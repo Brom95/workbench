@@ -106,15 +106,18 @@ test("the mode message prices the ways a script finds a tool and sends the run t
 	assert.ok(content, "no mode message was handed to a script-only run");
 	const route = content.split("\n").filter((line) => /ALL_TOOLS|describeTool|searchTools/.test(line)).join("\n");
 	assert.ok(route, "the message says nothing about how a script finds a tool");
-	assert.match(route, /searchTools\([^)]*limit/, "the message sends the run to searchTools without capping how many tools it brings back; its default is 8, measured at 11447 characters for 5: " + JSON.stringify(route));
-	assert.match(route, /ALL_TOOLS[^\n]{0,400}([0-9]{4,}|tens of thousands)/, "the message names ALL_TOOLS without a price for it; the dumps measured live were 61676 characters and a 14284-token truncation: " + JSON.stringify(route));
-	assert.ok(route.indexOf("searchTools") < route.indexOf("ALL_TOOLS"), "ALL_TOOLS is offered before searchTools, so the whole-list route reads as the ordinary one: " + JSON.stringify(route));
+	assert.match(route, /searchTools\([^)]*limit/, `the message sends the run to searchTools without capping how many tools it brings back; its default is 8, measured at 11447 characters for 5: ${JSON.stringify(route)}`);
+	assert.match(route, /ALL_TOOLS[^\n]{0,400}([0-9]{4,}|tens of thousands)/, `the message names ALL_TOOLS without a price for it; the dumps measured live were 61676 characters and a 14284-token truncation: ${JSON.stringify(route)}`);
+	assert.ok(route.indexOf("searchTools") < route.indexOf("ALL_TOOLS"), `ALL_TOOLS is offered before searchTools, so the whole-list route reads as the ordinary one: ${JSON.stringify(route)}`);
 	// The bound moved from 2900 to 3100 with row 3.1 of each-extension-stands-in-its-own-repository: the
 	// composition counts the doors of every declared unit now, so more of them are named as this repository's own
 	// instead of as another extension's. Measured the same day against the installed composition: 3048 characters,
 	// 148 above the figure the row that set the old bound measured, with the headroom named rather than the guard
-	// quietly widened.
-	assert.ok(content.length < 3100, "the mode message grew to " + content.length + " characters; the point of this row is that the compact lever is the one installed, and tools/agent-measure/tool-surface.mjs quotes the figure the file composes today");
+	// quietly widened. Row 3.1 of a-run-reaches-a-tool-by-its-own-words moved it again, to 3300: the catalog lines
+	// now carry the argument names and the action words each tool declares, and the price line names the counts a
+	// later run can re-take (measure/tool-call-friction.mjs). Measured against this fixture: 3145 characters, the
+	// same nine doors 2405 before the composition change (the pair is quoted in the row's record).
+	assert.ok(content.length < 3300, `the mode message grew to ${content.length} characters; the point of this row is that the compact lever is the one installed, and tools/agent-measure/tool-surface.mjs quotes the figure the file composes today`);
 });
 
 
@@ -358,6 +361,19 @@ test("the doors a pointer names are doors the catalog carries, each stated with 
 // surfaceReading keeps only the foreign doors the harness does NOT declare, so the two doors this machine
 // declares never reach the catalog at all. The failure quotes the composed length of the message, because the
 // row that prices the message reads the before figure out of this run.
+// Row 3.1 of a-run-reaches-a-tool-by-its-own-words: the price the message quotes has to be a figure a later run
+// can re-take. The counts it carried were measured 2026-11-19 from live processes and never re-taken; the reading
+// this change commits (measure/tool-call-friction.mjs) answers different numbers over a named window.
+test("the price line of the message carries the counts the committed reading measures (3.1)", async () => {
+	const content = await modeMessage(hostFixture("only"));
+	assert.ok(content, "no mode message was handed to a script-only run");
+	const line = content.split("\n").find((l) => /To find a tool a script can call/.test(l)) || "";
+	assert(/tool-call-friction/.test(line), `the price line names no reading a later run can re-take: ${JSON.stringify(line.slice(0, 200))}`);
+	assert(/argument refusals[^.]{0,120}\d+|\d+ argument refusals/.test(line), `the price line carries no count of calls refused on an argument: ${JSON.stringify(line.slice(0, 300))}`);
+	assert(/discovery calls[^.]{0,160}\d+|\d+ discovery calls/.test(line), `the price line carries no count of discovery calls: ${JSON.stringify(line.slice(0, 300))}`);
+	assert(/since 20\d\d-\d\d-\d\d/.test(line), `the price line does not name the window its counts were taken over: ${JSON.stringify(line.slice(0, 300))}`);
+});
+
 test("the mode message names a ready-made door the harness declares", async () => {
 	const content = await modeMessage(hostFixture("only", [], [], null, null, MACHINE_ACTIVE_FOREIGN));
 	assert.ok(content, "no mode message was handed to a script-only run of this door set");

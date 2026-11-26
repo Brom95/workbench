@@ -26,8 +26,9 @@
 
 ## 3. The price line carries measured figures
 
-- [ ] 3.1 The message a run is handed quotes the counts row 1.1 measured
+- [x] 3.1 The message a run is handed quotes the counts row 1.1 measured
   Verify: the guard over the composed message fails while the price sentence carries the character counts of 2026-11-19, and passes when it names the 2026-11-26 counts with the window they were measured over and the command that measures them.
+  Measured 2026-11-26: red first, the new case run in a worktree at cad812445... at HEAD cad8045 (git worktree add /tmp/wt-price HEAD, the changed test copied in): 13 pass 1 fail, reading «AssertionError: the price line names no reading a later run can re-take: "To find a tool a script can call: searchTools(\"<question>\", { limit: 3 }) ranks them by the work asked (11447 characters for five answers, its default limit is 8), then describeTool(\"<name>\") answers …». || the sentence the case turned green on: «… None of the three declares anything to the model. What guessing a tool's arguments costs on this machine, measured 2026-11-26 over 32 sessions since 2026-11-18 (bun run measure/tool-call-friction.mjs --since 2026-11-18): 113 argument refusals, 3.5 per session, and 410 discovery calls - 94 searchTools, 247 describeTool, 69 ALL_TOOLS - over 13955 script runs.», and the reading it names is committed at measure/tool-call-friction.mjs. || the price of saying it: the composed message measured 3145 characters over this fixture, so the character bound the same file guards moved from 3100 to 3300 with the figure written into the case's comment (the same nine doors cost 2405 characters before the composition change, 2850 after).
 
 ## 4. The finding call, decided by a number
 
