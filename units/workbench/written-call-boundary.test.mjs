@@ -119,7 +119,7 @@ test("a name no script of this session declares is corrected without a form bein
 	// reads in the two paths no longer says the same thing about the same name.
 	// The two sides read one rule. The bridge's sentence lives in the bridge's own repository; this cross-check reaches it
 	// by the checkout the machine installs from, and says so when that checkout is not on this machine.
-	const bridgeCheckout = process.env.PIBOT_CHECKOUT || join(HERE, "..", "..", "..", "pibot");
+	const bridgeCheckout = process.env.WORKBENCH_CHECKOUT || join(HERE, "..", "..", "..", "pibot");
 	const go = readFileSync(join(bridgeCheckout, "internal", "agent", "pi", "protocol.go"), "utf8");
 	for (const reach of ["searchTools", "describeTool", "ALL_TOOLS"]) {
 		assert(go.includes(reach), "internal/agent/pi/protocol.go no longer names " + reach + " in the sentence it hands the agent for an unmapped nested name");

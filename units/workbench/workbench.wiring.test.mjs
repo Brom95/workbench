@@ -2846,7 +2846,7 @@ test("the harness notice is not the reader's word (3.4)", async () => {
 	activate({ registerTool: () => undefined, on: (name, h) => { handlers[name] = h; } }, f.deps);
 
 	// The bridge's own words for a self-restart wake-up, tag and all - the case the journal read at 13:12:49.
-	const notice = "[pibot] You ended yourself: the reader's tap was accepted, this session's host shut down at its run's settle, and the bridge is waking you back up.";
+	const notice = "[workbench] You ended yourself: the reader's tap was accepted, this session's host shut down at its run's settle, and the bridge is waking you back up.";
 	const handed = await handlers.before_agent_start({ type: "before_agent_start", messageType: "user", prompt: notice }, { cwd: root });
 
 	const rec = readWork(root, "delta-change");
@@ -2857,7 +2857,7 @@ test("the harness notice is not the reader's word (3.4)", async () => {
 	const logs = f.calls.log.join("\n");
 	assert.doesNotMatch(logs, /openspec-work-cleared: delta-change/, "a driven wake-up must not answer for his word: " + logs);
 	assert.match(logs, /openspec-work-rest: delta-change/, "the check that stopped the clearing names itself: " + logs);
-	assert.match(logs, /\[pibot\]/, "and says the tag is the reason, in the tag's own bytes: " + logs);
+	assert.match(logs, /\[workbench\]/, "and says the tag is the reason, in the tag's own bytes: " + logs);
 
 	const text = String((handed && handed.message && handed.message.content) || "");
 	assert.match(text, /blocked/, "and the run is met with the rest that stands: " + text.slice(0, 500));

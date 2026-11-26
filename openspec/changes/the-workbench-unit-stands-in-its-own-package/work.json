@@ -31,6 +31,30 @@
         "Renaming the settings names is cheap and local. Renaming the record file and the package directory is a change of the installer and of the door that reads it, on both repositories at once, and is not this row's.",
         "No import in the moved sources reaches the bridge checkout: every cross-file reference is a string naming where a reading was taken."
       ]
+    },
+    "1.4": {
+      "files": [
+        "tools/agent-extensions/install.sh",
+        "tools/agent-extensions/installer.test.mjs",
+        "install.sh",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The record line format is unchanged: installedPath<TAB>sha256<TAB>sourcePath. Only the file name moves, so the readers that parse it do not change.",
+        "Measured 2026-11-26: .pibot-installed stands in 22 places over units/workbench (6 in index.ts) and its tests; the migration renames the file in each installed package directory and the loose directories the legacy records live in.",
+        "Variant A is the reader's word of 2026-11-26: rename and migrate rather than narrow the row."
+      ]
+    },
+    "1.5": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/names-are-own.test.mjs",
+        "units/workbench/workbench.wiring.test.mjs"
+      ],
+      "notes": [
+        "Measured 2026-11-26: the unit reads PIBOT_OPENSPEC_BIN, PIBOT_OPENSPEC_TTL_MS, PIBOT_OPENSPEC_TIMEOUT_MS, PIBOT_OPENSPEC_MAX_ANSWER, PIBOT_SURFACE_READING_TIMEOUT_MS, PIBOT_INSTALLER_CHECK_TIMEOUT_MS, PIBOT_SELF_RESTART_WINDOW_MS (7 in index.ts) and writes the tag [pibot].",
+        "The cache file <cache>/pibot/openspec-tool-state.json moves to <cache>/pi-workbench/, and the migration renames it when the old one stands there."
+      ]
     }
   }
 }

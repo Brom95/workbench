@@ -143,12 +143,12 @@ const RELEASE_API = "https://api.github.com/repos/Fission-AI/openspec/releases/l
 // machine's words for the reader's. Measured live at 13:12:49: a driven self-restart wake-up cleared a block the
 // agent had set on its own judgement at 13:09 - "openspec-work-cleared: work-resumes-on-the-readers-word - the goal
 // was blocked" - with no reader message between the two journal lines.
-const HARNESS_PROMPT_TAG = "[pibot]";
+const HARNESS_PROMPT_TAG = "[workbench]";
 
 export function defaultDeps(): Deps {
 	return {
 		log: (line: string) => { console.error(line); },
-		binary: process.env.PIBOT_OPENSPEC_BIN || "openspec",
+		binary: process.env.WORKBENCH_OPENSPEC_BIN || "openspec",
 		runCli: runCli,
 		runProgram: runProgram,
 		cwd: () => process.cwd(),
@@ -188,7 +188,7 @@ export function defaultDeps(): Deps {
 			}
 		},
 		fetchUpstream: () => fetchUpstream(RELEASE_API),
-		stateFile: join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "pibot", "openspec-tool-state.json"),
+		stateFile: join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "pi-workbench", "openspec-tool-state.json"),
 		readJson: (p) => {
 			try {
 				return JSON.parse(readFileSync(p, "utf8"));
@@ -204,15 +204,15 @@ export function defaultDeps(): Deps {
 				/* a cache that cannot be written costs the next call one network round trip */
 			}
 		},
-		ttlMs: envInt("PIBOT_OPENSPEC_TTL_MS", DEFAULT_TTL_MS),
+		ttlMs: envInt("WORKBENCH_OPENSPEC_TTL_MS", DEFAULT_TTL_MS),
 		now: () => Date.now(),
 		binPath: () => which(depsRef().binary) || join(homedir(), ".local", "bin", "openspec"),
 		runInstall: (version) => {
 			const r = spawnSync(which(depsRef().binary) || depsRef().binary, ["install", version], { encoding: "utf8", timeout: 120000 });
 			return { code: r.status, stdout: r.stdout || "", stderr: r.stderr || "", killed: !!r.error, failedToStart: r.error ? String(r.error.message) : null };
 		},
-		callTimeoutMs: envInt("PIBOT_OPENSPEC_TIMEOUT_MS", DEFAULT_CALL_TIMEOUT_MS),
-		maxAnswerChars: envInt("PIBOT_OPENSPEC_MAX_ANSWER", DEFAULT_MAX_ANSWER_CHARS),
+		callTimeoutMs: envInt("WORKBENCH_OPENSPEC_TIMEOUT_MS", DEFAULT_CALL_TIMEOUT_MS),
+		maxAnswerChars: envInt("WORKBENCH_OPENSPEC_MAX_ANSWER", DEFAULT_MAX_ANSWER_CHARS),
 		sessionId: () => process.env.PI_SESSION_ID || "",
 		// The records the installers of this machine leave beside what they wrote; see
 		// agentSurfaceRecordSources below, which is where the addresses live.
@@ -222,8 +222,8 @@ export function defaultDeps(): Deps {
 		readPackageDeclarations: () => readPackageDeclarationsFrom(agentDirOf(process.env)),
 		runInstallerCheck: (timeoutMs) => runInstallerCheckOf(depsRef(), timeoutMs),
 		startSurfaceReading: (opts) => startSurfaceReadingOf(depsRef(), opts),
-		surfaceReadingTimeoutMs: envInt("PIBOT_SURFACE_READING_TIMEOUT_MS", DEFAULT_SURFACE_READING_TIMEOUT_MS),
-		installerCheckTimeoutMs: envInt("PIBOT_INSTALLER_CHECK_TIMEOUT_MS", DEFAULT_INSTALLER_CHECK_TIMEOUT_MS),
+		surfaceReadingTimeoutMs: envInt("WORKBENCH_SURFACE_READING_TIMEOUT_MS", DEFAULT_SURFACE_READING_TIMEOUT_MS),
+		installerCheckTimeoutMs: envInt("WORKBENCH_INSTALLER_CHECK_TIMEOUT_MS", DEFAULT_INSTALLER_CHECK_TIMEOUT_MS),
 		sessionToolInventory: () => null,
 		sessionMode: () => "",
 		setDeclaredTools: () => false,
@@ -232,27 +232,52 @@ export function defaultDeps(): Deps {
 		// new file name, and a guard that disarms itself at the moment it is needed guards nothing. Two chats
 		// working in one directory share one window, and the refusal says so.
 		restartMarkerFile: () => restartMarkerFileOf(process.env, process.cwd()),
-		selfRestartWindowMs: envInt("PIBOT_SELF_RESTART_WINDOW_MS", DEFAULT_SELF_RESTART_WINDOW_MS),
+		selfRestartWindowMs: envInt("WORKBENCH_SELF_RESTART_WINDOW_MS", DEFAULT_SELF_RESTART_WINDOW_MS),
 	};
 }
 
-// Where the installers leave their records, named in one place so the surface answer follows the installer rather
-// than a remembered directory. Each installer writes `.pibot-installed` beside the files it wrote:
-//   <agent dir>/packages/pibot-agent/  the extension units this repository installs, since
-//                                      agent-surface-travels-as-one-declared-package
-//   <agent dir>/extensions/            the layout the same installer used to write, kept readable because a
-//                                      machine being upgraded holds one of the two
+// Row 1.3 of the-workbench-unit-stands-in-its-own-package: one record file name for every installer, and the
+// package directories that hold one come from what the harness declares - not from one repository's package name.
+//   <agent dir>/packages/<package>     the directory of a package the machine declares, which is where its
+//                                      extension units were installed
+//   <agent dir>/extensions/            the layout an installer used to write, kept readable because a machine
+//                                      being upgraded holds one of the two
 //   <agent dir>/skills/, <agent dir>/  the skills and the machine rules file
 // PI_CODING_AGENT_DIR is what the machine's own environment layer passes as `--agent-dir`, so the rules-file
 // record is read from where it was written.
+export const INSTALL_RECORD = ".installed-record";
+
 export function agentSurfaceRecordSources(env: Record<string, string | undefined>): { surface: string; path: string }[] {
 	const agentDir = env.PI_CONFIG_DIR || env.PI_CODING_AGENT_DIR || join(env.HOME || "", ".pi/agent");
-	return [
-		{ surface: "extension files", path: join(agentDir, "packages", "pibot-agent", ".pibot-installed") },
-		{ surface: "extension files, layout before the package", path: join(agentDir, "extensions", ".pibot-installed") },
-		{ surface: "skills", path: join(agentDir, "skills", ".pibot-installed") },
-		{ surface: "rules file", path: join(agentDir, ".pibot-installed") },
+	const sources = [
+		{ surface: "extension files, layout before the package", path: join(agentDir, "extensions", INSTALL_RECORD) },
+		{ surface: "skills", path: join(agentDir, "skills", INSTALL_RECORD) },
+		{ surface: "rules file", path: join(agentDir, INSTALL_RECORD) },
 	];
+	for (const packageDir of declaredLocalPackageDirsOf(agentDir)) {
+		sources.push({ surface: "extension files", path: join(packageDir, INSTALL_RECORD) });
+	}
+	return sources;
+}
+
+// The package directories this machine declares, read from the harness's own package list. An `npm:` entry is
+// somebody else's install and holds no install record of ours.
+function declaredLocalPackageDirsOf(agentDir: string): string[] {
+	let entries: unknown[] = [];
+	try {
+		const settings = JSON.parse(readFileSync(join(agentDir, "settings.json"), "utf8"));
+		entries = Array.isArray(settings.packages) ? settings.packages : [];
+	} catch {
+		return [];
+	}
+	const dirs: string[] = [];
+	for (const raw of entries) {
+		const text = String(raw || "").trim();
+		if (!text || text.startsWith("npm:")) continue;
+		const dir = isAbsolute(text) ? text : resolve(agentDir, text);
+		if (dirs.indexOf(dir) < 0) dirs.push(dir);
+	}
+	return dirs;
 }
 
 // The agent directory the machine's installers write into, asked of the environment: PI_CODING_AGENT_DIR is
@@ -370,7 +395,7 @@ type StreamOut = {
 
 function fetchUpstream(url: string): Promise<Upstream> {
 	return new Promise((done) => {
-		const req = get(url, { headers: { "user-agent": "pibot-openspec-tool", accept: "application/vnd.github+json" } }, (res: StreamOut) => {
+		const req = get(url, { headers: { "user-agent": "pi-workbench-openspec-tool", accept: "application/vnd.github+json" } }, (res: StreamOut) => {
 			let body = "";
 			res.on("data", (d: unknown) => (body += String(d)));
 			res.on("end", () => {
@@ -2269,7 +2294,7 @@ async function surfaceInstalledAnswer(deps: Deps): Promise<ReturnType<typeof tex
 		lines.push("no harness binary to ask: the machine reading needs one to start a session, and none is on PATH here");
 		return textResult(lines.join("\n"), { packages: declared.entries, packagesFrom: declared.source, check: check.line, checkProblem: check.problem, reading: null });
 	}
-	const scratch = mkdtempSync(join(tmpdir(), "pibot-surface-reading-"));
+	const scratch = mkdtempSync(join(tmpdir(), "workbench-surface-reading-"));
 	let reading: { command: string; counts: string | null; startedIn: string; problem: string | null };
 	try {
 		reading = await deps.startSurfaceReading({ scratchDir: scratch, timeoutMs: deps.surfaceReadingTimeoutMs });
@@ -2530,7 +2555,7 @@ function surfaceCountsAnswer(deps: Deps): ReturnType<typeof textResult> {
 // declared, and which are hidden. One reading for both answers that speak about it - the surface-counts door and the
 // mode notice below - so the two can never hand a session different numbers about one and the same process.
 // The directories this bridge installs its extension units into, read from the installers' own record - the
-// `.pibot-installed` files `deps.surfaceRecords` already reads, whose lines are `installedPath<TAB>sha256<TAB>
+// install-record files `deps.surfaceRecords` already reads, whose lines are `installedPath<TAB>sha256<TAB>
 // sourcePath`. A repository surface is not one file: this repository installs a workbench unit and a bridge unit
 // (row 1.1 and 2.1 of bridge-doors-and-session-handoff), and a door of either is a door of this repository.
 // Row 2.1 of the-install-record-is-read-for-its-destinations: an entry of deps.surfaceRecords names the record FILE
@@ -3682,7 +3707,7 @@ function carryCallAdvice(deps: Deps, pointers: Map<string, string>) {
 		if (!advice) return undefined;
 		pointers.delete(event.toolCallId);
 		const content = Array.isArray(event.content) ? event.content.slice() : [];
-		content.push({ type: "text", text: "pibot: " + advice });
+		content.push({ type: "text", text: "workbench: " + advice });
 		deps.log("source-search: the pointer travelled with the result of " + event.toolCallId);
 		return { content };
 	};

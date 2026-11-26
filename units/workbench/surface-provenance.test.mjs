@@ -7,7 +7,7 @@
 // fixed in the installed copy while the row that found them carried no source path at all.
 //
 // The map belongs to the installers: tools/agent-extensions/install.sh and tools/agent-skills/install.sh each keep a
-// `.pibot-installed` record of `installedPath<TAB>sha256<TAB>sourcePath`, and tools/agent-environment/agent-env.sh
+// `.installed-record` record of `installedPath<TAB>sha256<TAB>sourcePath`, and tools/agent-environment/agent-env.sh
 // keeps the same shape for the rules file it copies. The door below only reads those records out; it invents no path,
 // and when the checkout the records name is not on the machine it says absent.
 //
@@ -62,7 +62,7 @@ function fixture() {
 	const records = [
 		{
 			surface: "extension files",
-			path: put(inst, "extensions/.pibot-installed", [
+			path: put(inst, "extensions/.installed-record", [
 				`${join(inst, "extensions/workbench/index.ts")}\t${sha("SOURCE WORKBENCH\n")}\t${join(src, "tools/agent-extensions/workbench.ts")}`,
 				`${join(inst, "skills/dropped/SKILL.md")}\t${sha("ORPHAN STILL ON DISK\n")}\t${join(src, "tools/agent-skills/dropped/SKILL.md")}`,
 				`${join(inst, "extensions/git-history/index.ts")}\t${sha("GONE BOTH SIDES\n")}\t${join(src, "tools/agent-extensions/git-history.ts")}`,
@@ -74,17 +74,17 @@ function fixture() {
 			surface: "skills",
 			// The digest is of the bytes the installer left, exactly as install.sh records them for a copy: the copy has
 			// been hand-edited since, so its bytes still match the record while its source has moved on - a real drift.
-			path: put(inst, "skills/.pibot-installed", `${join(inst, "skills/keep/SKILL.md")}\t${sha("HAND EDITED AFTER INSTALL\n")}\t${join(src, "tools/agent-skills/keep/SKILL.md")}\n`),
+			path: put(inst, "skills/.installed-record", `${join(inst, "skills/keep/SKILL.md")}\t${sha("HAND EDITED AFTER INSTALL\n")}\t${join(src, "tools/agent-skills/keep/SKILL.md")}\n`),
 		},
 		{
 			// A record written before installers marked the files they generate: the line names the installer's own
 			// script as the source, and the bytes on disk are still the digest the record carries for them.
 			surface: "legacy extension files",
-			path: put(inst, "legacy/.pibot-installed", `${join(inst, "legacy/package.unmarked.json")}\t${sha("GENERATED, UNMARKED\n")}\t${join(src, "tools/agent-extensions/install.sh")}\n`),
+			path: put(inst, "legacy/.installed-record", `${join(inst, "legacy/package.unmarked.json")}\t${sha("GENERATED, UNMARKED\n")}\t${join(src, "tools/agent-extensions/install.sh")}\n`),
 		},
 		{
 			surface: "rules file",
-			path: put(inst, ".pibot-installed", `${join(inst, "AGENTS.md")}\t${sha("SOURCE RULES\n")}\t${join(src, "vendor/legacy-rules/AGENTS.md")}\n`),
+			path: put(inst, ".installed-record", `${join(inst, "AGENTS.md")}\t${sha("SOURCE RULES\n")}\t${join(src, "vendor/legacy-rules/AGENTS.md")}\n`),
 		},
 	];
 	return { src, inst, records };
@@ -94,13 +94,22 @@ function fixture() {
 // answer follows where the installer writes. A package's record stands beside its manifest, and the record of the
 // layout before the package stays readable while a machine is being upgraded - a door that reads only one of the
 // two answers a half-upgraded machine as if it were either.
-test("the door reads the record beside the package, and the one beside the layout it replaced", () => {
-	const sources = agentSurfaceRecordSources({ PI_CONFIG_DIR: "/fixture/agent", HOME: "/fixture/home" });
+// Row 1.3 of the-workbench-unit-stands-in-its-own-package: which package directories hold a record is asked of
+// the harness's own package list, so no package name of another repository stands in this unit's sources. The
+// fixture is a real agent directory with a real settings file, because the reading is of a machine.
+test("the door reads the record beside every declared package, and the one beside the layout it replaced", () => {
+	const agent = mkdtempSync(join(tmpdir(), "record-sources-"));
+	mkdirSync(join(agent, "packages", "unit-one"), { recursive: true });
+	writeFileSync(join(agent, "settings.json"), JSON.stringify({ packages: ["packages/unit-one", join(agent, "packages", "unit-two"), "npm:somebody-else"] }, null, 2));
+	const sources = agentSurfaceRecordSources({ PI_CONFIG_DIR: agent, HOME: "/fixture/home" });
 	const paths = sources.map((s) => s.path);
-	assert.ok(paths.includes(join("/fixture/agent", "packages", "pibot-agent", ".pibot-installed")), "the package record is read: " + paths.join(" | "));
-	assert.ok(paths.includes(join("/fixture/agent", "extensions", ".pibot-installed")), "the record of the layout before the package is still read: " + paths.join(" | "));
-	const packageEntry = sources.find((s) => s.path.endsWith("packages/pibot-agent/.pibot-installed"));
+	assert.ok(paths.includes(join(agent, "packages", "unit-one", ".installed-record")), "the record of a declared package is read: " + paths.join(" | "));
+	assert.ok(paths.includes(join(agent, "packages", "unit-two", ".installed-record")), "a package declared by absolute path is read too: " + paths.join(" | "));
+	assert.ok(paths.includes(join(agent, "extensions", ".installed-record")), "the record of the layout before the package is still read: " + paths.join(" | "));
+	assert.equal(paths.filter((p) => p.includes("node_modules")).length, 0, "a package installed from npm holds no install record of ours: " + paths.join(" | "));
+	const packageEntry = sources.find((s) => s.path.endsWith("packages/unit-one/.installed-record"));
 	assert.equal(packageEntry.surface, "extension files", "the package record answers for the extension surface: " + JSON.stringify(packageEntry));
+	rmSync(agent, { recursive: true, force: true });
 });
 
 async function answer(records) {
@@ -193,7 +202,7 @@ test("when the checkout is not on this machine the answer says absent and names 
 	// path. An invented path would send a session to edit the wrong tree, so the answer must refuse instead.
 	const inst = mkdtempSync(join(tmpdir(), "provenance-inst-"));
 	const gone = "/nonexistent-checkout-of-this-machine/vendor/legacy-rules/AGENTS.md";
-	const records = [{ surface: "rules file", path: put(inst, ".pibot-installed", `${join(inst, "AGENTS.md")}\t0000\t${gone}\n`) }];
+	const records = [{ surface: "rules file", path: put(inst, ".installed-record", `${join(inst, "AGENTS.md")}\t0000\t${gone}\n`) }];
 	try {
 		const { body } = await answer(records);
 		assert.match(body, /source checkout: \/nonexistent-checkout-of-this-machine[^\n]*\(absent/, `the answer did not refuse a checkout that is not there:\n${body}`);
@@ -205,7 +214,7 @@ test("when the checkout is not on this machine the answer says absent and names 
 
 test("a machine with no installer record says so instead of answering an empty map", async () => {
 	const inst = mkdtempSync(join(tmpdir(), "provenance-empty-"));
-	const records = [{ surface: "extension files", path: join(inst, "extensions/.pibot-installed") }];
+	const records = [{ surface: "extension files", path: join(inst, "extensions/.installed-record") }];
 	try {
 		const { body } = await answer(records);
 		assert.match(body, /no installer record/, `an empty record reads as an empty map, not as an absence of records:\n${body}`);
@@ -240,7 +249,7 @@ test("the installed answer names a skill whose copy differs from its source, wit
 			matches: 0,
 			problem: null,
 		}),
-		readPackageDeclarations: () => ({ entries: ["packages/pibot-agent"], problem: null, source: "/fixture/settings.json" }),
+		readPackageDeclarations: () => ({ entries: ["packages/bridge-package"], problem: null, source: "/fixture/settings.json" }),
 		runInstallerCheck: () => ({ command: "fixture check", line: "fixture check: nothing to report", problem: null }),
 		surfaceRecords: () => f.records,
 	});

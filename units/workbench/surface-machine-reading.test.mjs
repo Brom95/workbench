@@ -23,7 +23,7 @@ function readable(seen) {
 		installedSurfaceDrift: () => ({ absent: 0, differs: [], matches: 0, problem: null }),
 		readPackageDeclarations: () => ({
 			source: "/fixture/agent/settings.json",
-			entries: ["npm:pi-lens", "packages/pibot-agent"],
+			entries: ["npm:pi-lens", "packages/bridge-package"],
 			problem: null,
 		}),
 		runInstallerCheck: (timeoutMs) => {
@@ -52,7 +52,7 @@ test("the door answers the installed machine and names its sources (1.1)", async
 	const head = a.body.slice(0, 300);
 	assert.ok(a.body.indexOf("agent_surface answers") < 0, "refused as unknown action: " + head);
 	assert.ok(a.body.includes("packages of this machine:"), "no package listing: " + head);
-	assert.ok(a.body.includes("packages/pibot-agent"), "no package named: " + head);
+	assert.ok(a.body.includes("packages/bridge-package"), "no package named: " + head);
 	assert.ok(a.body.includes("/fixture/agent/settings.json"), "package line names no file: " + head);
 	assert.ok(a.body.includes("check: agent extensions check: 8 same"), "no check line: " + head);
 	assert.ok(a.body.includes("registers: 13 registered, 1 declared, 12 hidden"), "no counts: " + head);

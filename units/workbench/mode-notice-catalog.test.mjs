@@ -127,7 +127,7 @@ test("the mode message prices the ways a script finds a tool and sends the run t
 test("the run-start message counts the doors installed under a second extension directory", async () => {
 	const units = mkdtempSync(join(tmpdir(), "pibot-units-"));
 	const unitDir = join(units, "pibot-integration");
-	const record = join(units, ".pibot-installed");
+	const record = join(units, ".installed-record");
 	// The record exactly as install.sh, tools/agent-extensions/install.sh, agent-skills/install.sh and agent-env.sh
 	// write it: one destination per line, TAB-separated, with the checksum and the source it came from.
 	writeFileSync(record, [
@@ -156,7 +156,7 @@ test("a recorded destination that is not code names no extension unit", async ()
 	const units = mkdtempSync(join(tmpdir(), "pibot-units-"));
 	const codeUnit = join(units, "pibot-integration");
 	const skillsDir = join(units, "skills");
-	const record = join(units, ".pibot-installed");
+	const record = join(units, ".installed-record");
 	writeFileSync(record, [
 		join(codeUnit, "index.ts") + "\t" + "a".repeat(64) + "\t" + join(HERE, "pibot-integration.ts"),
 		join(skillsDir, "SKILL.md") + "\t" + "b".repeat(64) + "\t" + join(HERE, "..", "agent-skills", "SKILL.md"),
@@ -179,7 +179,7 @@ test("a recorded destination that is not code names no extension unit", async ()
 // is using.
 test("a record that cannot be read still counts the extension that composes the message", async () => {
 	const f = hostFixture("only", [], []);
-	const content = await modeMessage(f, { surfaceRecords: () => [{ surface: "extension files", path: join(tmpdir(), "no-such-install", ".pibot-installed") }] });
+	const content = await modeMessage(f, { surfaceRecords: () => [{ surface: "extension files", path: join(tmpdir(), "no-such-install", ".installed-record") }] });
 	assert.ok(content, "no mode message was handed to a script-only run that has no install record");
 	const counts = (content.match(/registered (\d+), declared to the model (\d+), hidden (\d+)/) || [])[0];
 	const want = "registered " + DOORS.length;
@@ -195,7 +195,7 @@ test("the message that counts this repository's doors names the directories it c
 	const units = mkdtempSync(join(tmpdir(), "pibot-units-"));
 	const codeUnit = join(units, "pibot-integration");
 	const ownUnit = join(units, "workbench");
-	const record = join(units, ".pibot-installed");
+	const record = join(units, ".installed-record");
 	writeFileSync(record, [
 		join(ownUnit, "index.ts") + "\t" + "a".repeat(64) + "\t" + SRC,
 		join(codeUnit, "index.ts") + "\t" + "b".repeat(64) + "\t" + join(HERE, "pibot-integration.ts"),

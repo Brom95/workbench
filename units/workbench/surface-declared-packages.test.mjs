@@ -25,7 +25,7 @@ function sha(text) {
 function machine() {
 	const agent = mkdtempSync(join(tmpdir(), "surface-agent-"));
 	const checkout = mkdtempSync(join(tmpdir(), "surface-checkout-"));
-	const pkg = join(agent, "packages", "pibot-agent");
+	const pkg = join(agent, "packages", "bridge-package");
 	mkdirSync(join(pkg, "units", "pibot-integration"), { recursive: true });
 	mkdirSync(join(pkg, "skills", "ask-the-master"), { recursive: true });
 	mkdirSync(join(checkout, "tools", "agent-extensions", "skills", "ask-the-master"), { recursive: true });
@@ -33,7 +33,7 @@ function machine() {
 	writeFileSync(join(pkg, "skills", "ask-the-master", "SKILL.md"), SKILL_BYTES);
 	writeFileSync(join(checkout, "tools", "agent-extensions", "pibot-integration.ts"), UNIT_BYTES);
 	writeFileSync(join(checkout, "tools", "agent-extensions", "skills", "ask-the-master", "SKILL.md"), SKILL_BYTES);
-	const extRecord = join(pkg, ".pibot-installed");
+	const extRecord = join(pkg, ".installed-record");
 	writeFileSync(extRecord, [
 		join(pkg, "units", "pibot-integration", "index.ts") + "\t" + sha(UNIT_BYTES) + "\t" + join(checkout, "tools", "agent-extensions", "pibot-integration.ts"),
 		join(pkg, "package.json") + "\t" + sha("{}\n") + "\t" + join(checkout, "tools", "agent-extensions", "install.sh") + "\tgenerated",
@@ -42,7 +42,7 @@ function machine() {
 	const skillRecord = join(agent, "skills", ".pibot-skills-installed");
 	writeFileSync(skillRecord, join(pkg, "skills", "ask-the-master", "SKILL.md") + "\t" + sha(SKILL_BYTES) + "\t" + join(checkout, "tools", "agent-extensions", "skills", "ask-the-master", "SKILL.md") + "\n");
 	const settings = join(agent, "settings.json");
-	writeFileSync(settings, JSON.stringify({ packages: ["npm:pi-lens", "packages/pibot-agent", "../../../../media/x/pi-workbench"] }, null, 2));
+	writeFileSync(settings, JSON.stringify({ packages: ["npm:pi-lens", "packages/bridge-package", "../../../../media/x/pi-workbench"] }, null, 2));
 	return { agent, checkout, pkg, extRecord, skillRecord, settings };
 }
 
@@ -61,13 +61,13 @@ test("the map names the declared package a unit stands in, beside the record lin
 			{ surface: "extension files", path: m.extRecord },
 			{ surface: "skills", path: m.skillRecord },
 		],
-		readPackageDeclarations: () => ({ source: m.settings, entries: ["npm:pi-lens", "packages/pibot-agent", "../../../../media/x/pi-workbench"], problem: null }),
+		readPackageDeclarations: () => ({ source: m.settings, entries: ["npm:pi-lens", "packages/bridge-package", "../../../../media/x/pi-workbench"], problem: null }),
 	});
 
-	assert.match(body, /declared package packages\/pibot-agent/, "the unit is answered as a file of a declared package, not as a copy: " + body.slice(0, 900));
+	assert.match(body, /declared package packages\/bridge-package/, "the unit is answered as a file of a declared package, not as a copy: " + body.slice(0, 900));
 	assert.match(body, /pibot-integration/, "and the unit inside that package is named: " + body.slice(0, 900));
 	assert.match(body, /ask-the-master/, "the declared skill is named through the same package: " + body.slice(0, 900));
-	assert.match(body, /packages\/pibot-agent \(.*packages\/pibot-agent\)/, "the package line names the directory the declaration resolves to: " + body.slice(0, 900));
+	assert.match(body, /packages\/bridge-package \(.*packages\/bridge-package\)/, "the package line names the directory the declaration resolves to: " + body.slice(0, 900));
 });
 
 test("the map door no longer claims a skills installer this repository does not have (2.3)", async () => {

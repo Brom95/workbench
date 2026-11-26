@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildTools, makeDeps } from "./index.ts";
 
-const MANIFEST_BRIDGE = JSON.stringify({ name: "pibot-agent", pi: { extensions: ["./units/pibot-integration/index.ts"] } }, null, 2);
+const MANIFEST_BRIDGE = JSON.stringify({ name: "bridge-package", pi: { extensions: ["./units/pibot-integration/index.ts"] } }, null, 2);
 const MANIFEST_WORKBENCH = JSON.stringify({ name: "pi-workbench", pi: { extensions: ["./units/workbench/index.ts"] } }, null, 2);
 const MANIFEST_TRANSLATOR = JSON.stringify({ name: "pi-translator", pi: { extensions: ["./units/translator/index.ts"] } }, null, 2);
 
@@ -22,7 +22,7 @@ const MANIFEST_TRANSLATOR = JSON.stringify({ name: "pi-translator", pi: { extens
 function machine() {
 	const agent = mkdtempSync(join(tmpdir(), "declared-units-agent-"));
 	const repos = mkdtempSync(join(tmpdir(), "declared-units-repos-"));
-	const bridgeUnit = join(agent, "packages", "pibot-agent", "units", "pibot-integration");
+	const bridgeUnit = join(agent, "packages", "bridge-package", "units", "pibot-integration");
 	const workUnit = join(repos, "pi-workbench", "units", "workbench");
 	const translUnit = join(repos, "pi-translator", "units", "translator");
 	mkdirSync(bridgeUnit, { recursive: true });
@@ -31,13 +31,13 @@ function machine() {
 	writeFileSync(join(bridgeUnit, "index.ts"), "export default function r(pi) { pi.registerTool({ name: \"ask_user_question\" }); }\n");
 	writeFileSync(join(workUnit, "index.ts"), "export default function r(pi) { pi.registerTool({ name: \"openspec_query\" }); }\n");
 	writeFileSync(join(translUnit, "index.ts"), "export default function r(pi) { pi.registerTool({ name: \"translation\" }); }\n");
-	writeFileSync(join(agent, "packages", "pibot-agent", "package.json"), MANIFEST_BRIDGE);
+	writeFileSync(join(agent, "packages", "bridge-package", "package.json"), MANIFEST_BRIDGE);
 	writeFileSync(join(repos, "pi-workbench", "package.json"), MANIFEST_WORKBENCH);
 	writeFileSync(join(repos, "pi-translator", "package.json"), MANIFEST_TRANSLATOR);
-	const record = join(agent, "packages", "pibot-agent", ".pibot-installed");
+	const record = join(agent, "packages", "bridge-package", ".installed-record");
 	writeFileSync(record, join(bridgeUnit, "index.ts") + "\t0000000000000000000000000000000000000000000000000000000000000000\t/media/x/pibot/tools/agent-extensions/pibot-integration.ts\n");
 	const settings = join(agent, "settings.json");
-	writeFileSync(settings, JSON.stringify({ packages: ["packages/pibot-agent", repos + "/pi-workbench", repos + "/pi-translator"] }, null, 2));
+	writeFileSync(settings, JSON.stringify({ packages: ["packages/bridge-package", repos + "/pi-workbench", repos + "/pi-translator"] }, null, 2));
 	return { agent, repos, bridgeUnit, workUnit, translUnit, record, settings };
 }
 
@@ -52,7 +52,7 @@ test("the counts read the doors of every declared unit, not only the unit that c
 	const m = machine();
 	const a = await counts({
 		surfaceRecords: () => [{ surface: "extension files", path: m.record }],
-		readPackageDeclarations: () => ({ source: m.settings, entries: ["packages/pibot-agent", m.repos + "/pi-workbench", m.repos + "/pi-translator"], problem: null }),
+		readPackageDeclarations: () => ({ source: m.settings, entries: ["packages/bridge-package", m.repos + "/pi-workbench", m.repos + "/pi-translator"], problem: null }),
 		sessionToolInventory: () => ({
 			registered: [
 				{ name: "ask_user_question", exposure: "declared", source: join(m.bridgeUnit, "index.ts") },
@@ -81,7 +81,7 @@ test("a declared npm package names no unit of this repository (3.1)", async () =
 	writeFileSync(join(m.agent, "npm", "node_modules", "pi-lens", "package.json"), JSON.stringify({ name: "pi-lens", pi: { extensions: ["./dist/index.ts"] } }, null, 2));
 	const a = await counts({
 		surfaceRecords: () => [{ surface: "extension files", path: m.record }],
-		readPackageDeclarations: () => ({ source: m.settings, entries: ["packages/pibot-agent", m.repos + "/pi-workbench", m.repos + "/pi-translator", "npm:pi-lens"], problem: null }),
+		readPackageDeclarations: () => ({ source: m.settings, entries: ["packages/bridge-package", m.repos + "/pi-workbench", m.repos + "/pi-translator", "npm:pi-lens"], problem: null }),
 		sessionToolInventory: () => ({
 			registered: [
 				{ name: "ask_user_question", exposure: "declared", source: join(m.bridgeUnit, "index.ts") },
@@ -99,7 +99,7 @@ test("a declared package that is not a unit of this repository brings no door in
 	const m = machine();
 	const a = await counts({
 		surfaceRecords: () => [{ surface: "extension files", path: m.record }],
-		readPackageDeclarations: () => ({ source: m.settings, entries: ["packages/pibot-agent", m.repos + "/pi-workbench", m.repos + "/pi-translator"], problem: null }),
+		readPackageDeclarations: () => ({ source: m.settings, entries: ["packages/bridge-package", m.repos + "/pi-workbench", m.repos + "/pi-translator"], problem: null }),
 		sessionToolInventory: () => ({
 			registered: [
 				{ name: "ask_user_question", exposure: "declared", source: join(m.bridgeUnit, "index.ts") },

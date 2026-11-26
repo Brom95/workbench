@@ -18,7 +18,10 @@ const NAV_LINE = "When the task is about code you have not read, look at its str
 const NAV_TOOLS = ["symbol_search", "ast_grep_search", "ast_grep_outline", "read_symbol", "read_enclosing", "module_report", "project_report", "effective_config", "lsp_navigation"];
 
 function args(argv) {
-	const out = { pi: process.env.PIBOT_PI_BIN || "pi", dump: "" };
+	// Row 1.3 of the-workbench-unit-stands-in-its-own-package: a measure of this repository names no other
+// repository's environment variable. Pass --pi=<path> to price a binary that is not the one on PATH.
+const piFlag = process.argv.find((arg) => arg.startsWith("--pi="));
+const out = { pi: piFlag ? piFlag.slice("--pi=".length) : "pi", dump: "" };
 	for (let i = 0; i < argv.length; i += 1) {
 		if (argv[i] === "--pi") { out.pi = argv[i + 1]; i += 1; }
 		else if (argv[i] === "--dump") { out.dump = argv[i + 1]; i += 1; }
