@@ -2558,7 +2558,56 @@ function extensionDirs(deps: Deps, primary: string): string[] {
 			if (dirOf && dirs.indexOf(dirOf) < 0) dirs.push(dirOf);
 		}
 	}
+	// Row 3.1 of each-extension-stands-in-its-own-repository: a unit that stands in its own repository is declared
+	// with the harness's own package command and leaves no install record of ours. The composition that counts the
+	// doors of this repository's units reads the declared packages and the entry points their own manifests name,
+	// so the doors of the units that stand apart are counted beside the doors of the unit that composes the
+	// message - and a package that declares no extension entry point of ours names no unit, which keeps a door of
+	// somebody else's package out of this repository's count.
+	let declared: { source: string; entries: string[] | null; problem: string | null } | null = null;
+	try {
+		declared = deps.readPackageDeclarations();
+	} catch {
+		declared = null;
+	}
+	if (declared && declared.entries && declared.entries.length) {
+		const agentDir = dirname(String(declared.source || ""));
+		for (const entry of declared.entries) {
+			// An `npm:` package is somebody else's, declared on the same machine. Its manifest naming an entry point
+			// does not make its doors this repository's surface - measured the same day on the live machine, an
+			// unqualified version of this reading reported «30 tool names and the counts 30/13/17, plus 0 registered by
+			// other extensions», which swept pi-lens's doors into the count.
+			if (String(entry || "").trim().startsWith("npm:")) continue;
+			const packageDir = declaredPackageDirOf(agentDir, entry);
+			if (!packageDir) continue;
+			for (const unitDir of packageUnitDirsOf(deps, packageDir)) {
+				if (dirs.indexOf(unitDir) < 0) dirs.push(unitDir);
+			}
+		}
+	}
 	return dirs;
+}
+
+// The unit directories a declared package names: the entry points its own package.json lists under pi.extensions,
+// resolved against the package directory. A package whose manifest cannot be read, or which declares no extension
+// entry point, names no unit here.
+function packageUnitDirsOf(deps: Deps, packageDir: string): string[] {
+	let manifest: Record<string, unknown>;
+	try {
+		manifest = JSON.parse(deps.readFile(join(packageDir, "package.json")));
+	} catch {
+		return [];
+	}
+	const piManifest = (manifest && (manifest.pi as Record<string, unknown>)) || {};
+	const listed = Array.isArray(piManifest.extensions) ? (piManifest.extensions as unknown[]) : [];
+	const found: string[] = [];
+	for (const rel of listed) {
+		const text = String(rel || "").trim();
+		if (!/\.(ts|js|mjs|cjs)$/.test(text)) continue;
+		const dirOf = dirname(resolve(join(packageDir, text)));
+		if (dirOf && found.indexOf(dirOf) < 0) found.push(dirOf);
+	}
+	return found;
 }
 
 // Row 1.2 of the-mode-notice-names-the-web-doors: `foreign` carries every door another extension registers,

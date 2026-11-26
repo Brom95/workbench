@@ -13,14 +13,51 @@
 // agree on what a long sentence is.
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const SENTENCE_MAX_CHARS = 140;
-const DEFAULT_SKILLS_DIR = "~/.pi/agent/skills";
+const AGENT_DIR = "~/.pi/agent";
+const LOOSE_SKILLS_DIR = AGENT_DIR + "/skills";
 
-function skillsDir(argv) {
+// Row 2.3 of each-extension-stands-in-its-own-repository: a machine skill travels inside a declared package now,
+// so the standing measure reads the skills the machine DECLARES - the directories each declared package names in
+// its own manifest - beside whatever still stands loose in the agent skills directory. A measure that looked only
+// at the loose directory would report a clean machine with nothing installed in it.
+function declaredSkillsDirs() {
+  let entries = [];
+  try {
+    entries = JSON.parse(readFileSync(join(AGENT_DIR, "settings.json"), "utf8")).packages || [];
+  } catch {
+    return [LOOSE_SKILLS_DIR];
+  }
+  const dirs = [LOOSE_SKILLS_DIR];
+  for (const entry of entries) {
+    const text = String(entry || "").trim();
+    if (!text) continue;
+    // An `npm:` package is somebody else's, and its skills are its own to keep. The measure guards the skills
+    // this machine's own packages install, which is what a skill edit in this repository owes the three parts to.
+    if (text.startsWith("npm:")) continue;
+    const packageDir = text.startsWith("npm:")
+      ? join(AGENT_DIR, "npm", "node_modules", text.slice(4))
+      : text.startsWith("/") ? text : resolve(AGENT_DIR, text);
+    let manifest;
+    try {
+      manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
+    } catch {
+      continue;
+    }
+    const listed = manifest && manifest.pi && Array.isArray(manifest.pi.skills) ? manifest.pi.skills : [];
+    for (const rel of listed) {
+      const dir = resolve(packageDir, String(rel || ""));
+      if (existsSync(dir) && dirs.indexOf(dir) < 0) dirs.push(dir);
+    }
+  }
+  return dirs;
+}
+
+function skillsDirs(argv) {
   const flag = argv.find((arg) => arg.startsWith("--skills-dir="));
-  return flag ? flag.slice("--skills-dir=".length) : DEFAULT_SKILLS_DIR;
+  return flag ? [flag.slice("--skills-dir=".length)] : declaredSkillsDirs();
 }
 
 function headings(body) {
@@ -100,14 +137,19 @@ function readSkills(dir) {
 }
 
 function main() {
-  const dir = skillsDir(process.argv.slice(2));
-  if (!existsSync(dir)) {
-    process.stderr.write("no skills directory at " + dir + "\n");
+  const dirs = skillsDirs(process.argv.slice(2));
+  const missingDir = dirs.filter((dir) => !existsSync(dir));
+  if (missingDir.length === dirs.length) {
+    process.stderr.write("no skills directory at " + dirs.join(", ") + "\n");
     process.exitCode = 2;
     return;
   }
-  const skills = readSkills(dir);
-  process.stdout.write("skills from " + dir + "\n");
+  const skills = [];
+  for (const dir of dirs) {
+    if (!existsSync(dir)) continue;
+    skills.push(...readSkills(dir));
+  }
+  process.stdout.write("skills from " + dirs.join(", ") + "\n");
   const missing = [];
   for (const skill of skills) {
     process.stdout.write([
