@@ -2,7 +2,7 @@
 
 ## Why
 
-The mode notice states what it did to the session's declared tools. Measured 2026-11-26 over every mode notice this machine's session transcripts carry (`/tmp/mode-notice-counts.mjs`, 94 notices): 46 say the finding call `was withdrawn from this session's declared tools` and 46 say it `is still declared: this harness answers no call to change the declared set`. The two shapes carry the *same* surface counts - the last six notices read `registered 14, declared to the model 2, hidden 12` whether the withdrawal reported success or not - so the message asserts an outcome its own numbers cannot distinguish, and a reader cannot tell a refused call from a call that had nothing to withdraw.
+The mode notice states what it did to the session's declared tools. Measured 2026-11-26 over every mode notice this machine's session transcripts carry (`measure/mode-notice-sentences.mjs`, 94 notices): 46 say the finding call `was withdrawn from this session's declared tools` and 46 say it `is still declared: this harness answers no call to change the declared set`. The two shapes carry the *same* surface counts - the last six notices read `registered 14, declared to the model 2, hidden 12` whether the withdrawal reported success or not - so the message asserts an outcome its own numbers cannot distinguish, and a reader cannot tell a refused call from a call that had nothing to withdraw.
 
 Two of the machine's own code paths end in the second sentence without meaning the same thing: the harness answering no call to change the declared set, and the declared set already lacking the tool so the withdrawal never ran. The second case is described as the first.
 
