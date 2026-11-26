@@ -1,7 +1,8 @@
 # reader-instruction-routing Specification
 
 ## Purpose
-TBD - created by archiving change a-readers-message-becomes-work-or-a-rule. Update Purpose after archive.
+
+What a run does with a message the reader sends while it is working. The capability states where such a message lands - an open change, a rules file, or a new change proposal - and what the writing tool owes a project that holds no rules file yet.
 
 ## Requirements
 
