@@ -1,20 +1,27 @@
 {
   "goal": {
-    "state": "active",
-    "reason": "The reader's word of 2026-11-26: the voice the agent answers in is bad English and the instruction text that teaches it is to be found and removed. The rules and the AGENTS.md files are rewritten; the tool descriptions and the run-start message that a session also reads still use the invented names, and that is the remaining row.",
+    "state": "paused",
+    "reason": "All three rows are closed and committed (pi-workbench 30f50b8, pibot b5b15c9). What is left is archiving, and an archive is the reader's named word, not this agent's judgement - the same is true of each-extension-stands-in-its-own-repository, closed 7 of 7 in pibot.",
     "at": "2026-11-26",
-    "set_at": "2026-11-26T08:33:21Z",
+    "set_at": "2026-11-26T08:47:52Z",
     "set_by": "agent",
-    "holder": "01a2162d-18bf-7026-b43a-fcf07a9c8c5b",
     "left_row": "",
-    "unfinished_at": "",
-    "unfinished_row": "",
+    "holder": "01a2162d-18bf-7026-b43a-fcf07a9c8c5b",
     "history": [
       {
         "state": "active",
         "reason": "The reader's word of 2026-11-26: the voice the agent answers in is bad English, and the instruction text that teaches it is to be found and removed. Both rows are worked from this session.",
         "at": "2026-11-26",
         "set_at": "2026-11-26T08:25:02Z",
+        "set_by": "agent",
+        "left_row": "",
+        "holder": "01a2162d-18bf-7026-b43a-fcf07a9c8c5b"
+      },
+      {
+        "state": "active",
+        "reason": "The reader's word of 2026-11-26: the voice the agent answers in is bad English and the instruction text that teaches it is to be found and removed. The rules and the AGENTS.md files are rewritten; the tool descriptions and the run-start message that a session also reads still use the invented names, and that is the remaining row.",
+        "at": "2026-11-26",
+        "set_at": "2026-11-26T08:33:21Z",
         "set_by": "agent",
         "left_row": "",
         "holder": "01a2162d-18bf-7026-b43a-fcf07a9c8c5b"
