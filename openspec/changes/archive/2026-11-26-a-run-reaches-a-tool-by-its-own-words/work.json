@@ -91,7 +91,8 @@
       ],
       "notes": [
         "Installing the unit is the installer's step; a pi process already running keeps the tools it started with, so only a session begun after the install carries the new text.",
-        "The after-count cannot be taken until at least one such session exists - say whose hands it is in rather than ticking the row early."
+        "The after-count cannot be taken until at least one such session exists - say whose hands it is in rather than ticking the row early.",
+        "Row 5.1 waits on one restart of this session's host, so the process answers on the composition committed in 6b85d0b; then the two readings it names: measure/tool-call-friction.mjs over the sessions started after the restart, beside the window 2026-11-18..2026-11-26, and the figure the installed composition composes today for the run-start message."
       ]
     }
   }
