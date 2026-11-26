@@ -1,7 +1,7 @@
 # session-skill-selection Specification
 
 ## Purpose
-TBD - created by archiving change a-run-is-told-the-skills-it-chose. Update Purpose after archive.
+States, at the start of every run, which of the machine's skills carry the work the session is standing in, so a run spends its attention on the skills that apply instead of rediscovering which ones do. It covers what the statement owes - the names, the project fact behind them, and the rest of the list named as standing for the moment they apply - and the rule that no skill is taken away from a session, because the skill a run has not needed yet is the one it may need next.
 
 ## Requirements
 
