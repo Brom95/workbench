@@ -9,9 +9,9 @@
 // one child process per question, the file read and write a close needs, the upstream lookup, and the
 // arming of the host's own close at the settle boundary.
 //
-// tools/agent-extensions/install.sh installs this file as
-// <agent dir>/packages/pibot-agent/units/workbench/index.ts and asks the harness to declare that package, so
-// pi list names it; a new pi process is what picks it up.
+// This file stands in its own repository (pi-workbench) and is declared with the harness's own package command
+// (pi install <path>), so pi list names the checkout and a new pi process is what picks it up. It is not copied
+// into the machine's package directory: the bridge's installer installs the bridge unit only.
 
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -2159,7 +2159,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			" not hold is reported absent, because an invented path sends a session to edit" +
 			" the wrong tree. The map comes from" +
 			" the installers' own records - `tools/agent-extensions/install.sh` for the" +
-			" extension files, `tools/agent-skills/install.sh` for the skills," +
+			" extension files, the harness's declared packages for the resources of a package," +
 			" `tools/agent-environment/agent-env.sh` for the rules file - so the answer is as" +
 			" current as the last install run, and it names the record each line came from." +
 			" A session elsewhere carries this answer into its row notes, so a fix reaches" +
@@ -2328,6 +2328,31 @@ function harnessInstallLine(deps: Deps): string {
 	return `the harness that runs this session: pi ${found.version}, version read from ${found.versionFile}; its code sits at ${found.packageDir}, read through ${found.binPath}`;
 }
 
+// The directory a declared package entry names, read the way the harness keeps it: an `npm:` entry lives under
+// the agent directory's npm tree, `packages/<name>` and a relative path resolve from the directory the settings
+// file itself stands in, and an absolute path is used as it is given.
+function declaredPackageDirOf(agentDir: string, entry: string): string {
+	const trimmed = String(entry || "").trim();
+	if (trimmed === "") return "";
+	if (trimmed.startsWith("npm:")) return join(agentDir, "npm", "node_modules", trimmed.slice(4));
+	return isAbsolute(trimmed) ? trimmed : resolve(agentDir, trimmed);
+}
+
+// What a declared package carries of the machine's installed surface, named the way the package layout names
+// it: units/<name>/ is a unit, skills/<name>/ is a skill, and anything else is said by its path inside the
+// package. A session elsewhere carries these names into its row notes; the copied file paths are the map's
+// own business.
+function resourceNamesOf(dir: string, installed: string[]): string[] {
+	const names: string[] = [];
+	for (const file of installed) {
+		const parts = relative(dir, file).split("/");
+		if (parts.length >= 2 && parts[0] === "units") names.push("unit " + parts[1]);
+		else if (parts.length >= 2 && parts[0] === "skills") names.push("skill " + parts[1]);
+		else names.push(parts.join("/"));
+	}
+	return Array.from(new Set(names));
+}
+
 function surfaceMapAnswer(deps: Deps, params: Record<string, unknown>): ReturnType<typeof textResult> {
 	const wanted = String((params && params.surface) || "");
 	const declared = deps.surfaceRecords();
@@ -2336,6 +2361,9 @@ function surfaceMapAnswer(deps: Deps, params: Record<string, unknown>): ReturnTy
 	const refused = (body: string, details: Record<string, unknown>) => textResult(lines.concat(body).join("\n"), details);
 	if (!records.length) return refused(`no installer record covers a surface called "${wanted}". The surfaces this machine declares: ${declared.map((r) => r.surface).join(", ")}`, { checkout: null, surfaces: [] });
 
+	// Every installed file the readable records name, kept flat so the declared-package reading below can say
+	// which package each of them stands in (row 2.3 of each-extension-stands-in-its-own-repository).
+	const allEntries: { surface: string; installed: string }[] = [];
 	const read = records.map((r) => {
 		let text: string | null = null;
 		try { text = deps.readFile(r.path); } catch { text = null; }
@@ -2357,6 +2385,7 @@ function surfaceMapAnswer(deps: Deps, params: Record<string, unknown>): ReturnTy
 			if (!generated) sources.push(source);
 			return { installed: installed, source: source, digest: c[1], generated: generated, status: surfaceEntryStatus(deps, installed, source, c[1], c[3]) };
 		});
+		for (const entry of entries) allEntries.push({ surface: record.surface, installed: entry.installed });
 		const counts = new Map<string, number>([["same", 0], ["differs", 0], ["not installed", 0], ["no source in this checkout", 0], ["source gone", 0], [SURFACE_GENERATED, 0], [SURFACE_GENERATED_EDITED, 0]]);
 		for (const e of entries) {
 			if (e.status === "same") counts.set("same", (counts.get("same") || 0) + 1);
@@ -2402,6 +2431,26 @@ function surfaceMapAnswer(deps: Deps, params: Record<string, unknown>): ReturnTy
 	const checkout = commonSourceDir(deps, sources);
 	const present = checkout ? deps.existsDir(checkout.replace(/ \(the recorded sources share .*\)$/, "")) : false;
 	lines.splice(1, 1, `source checkout: ${checkout ?? "unknown - the records name no source path"} (${present ? "present" : "absent - this machine does not hold that checkout; the records name it and nothing here invents a path"})`);
+	// Row 2.3 of each-extension-stands-in-its-own-repository: a unit of this machine is a file of a declared
+	// package, and the package is the name a session elsewhere has to carry - the thing to update, not one copied
+	// file. The declaration is read from the harness's own settings file, never composed from a path of this
+	// checkout.
+	const declaredPackages = deps.readPackageDeclarations();
+	const declaredEntries = declaredPackages.entries || [];
+	if (declaredEntries.length) {
+		const agentDir = dirname(declaredPackages.source);
+		lines.push("declared packages of this machine, and what each one carries installed (read from " + declaredPackages.source + "):");
+		for (const entry of declaredEntries) {
+			const dir = declaredPackageDirOf(agentDir, entry);
+			const mine = dir ? allEntries.filter((e) => e.installed === dir || e.installed.startsWith(dir + "/")) : [];
+			const resources = resourceNamesOf(dir, mine.map((e) => e.installed));
+			lines.push(
+				`  declared package ${entry} (${dir || "no directory this machine holds"}): ${mine.length} ${mine.length === 1 ? "installed file" : "installed files"}${resources.length ? " - " + resources.join(", ") : " - nothing the records name stands inside it"}`
+			);
+		}
+	} else {
+		lines.push("declared packages of this machine: none read - " + declaredPackages.problem + " (asked of " + declaredPackages.source + ")");
+	}
 	lines.push(harnessInstallLine(deps));
 	lines.push("Compared byte for byte against the source as it stands now; a line the installer marked generated is compared against the digest its record carries for the bytes it wrote, because no checkout file stands behind it. Nothing was written here.");
 	return textResult(lines.join("\n"), { checkout: checkout, present: present, surfaces: surfaces });
