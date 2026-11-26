@@ -1917,7 +1917,14 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				if (problem) return textResult("openspec_change: " + problem + "; nothing was created.", { refused: true, created: false });
 				if (name === "archive") return textResult('openspec_change: "archive" names the directory finished changes move into, so it is not a change name.', { refused: true, created: false });
 				const target = join(changesDir(deps, where.root), name);
-				if (deps.existsDir(target)) return textResult("openspec_change: change " + JSON.stringify(name) + " already exists at " + target + "; nothing was created.", { refused: true, created: false, path: target });
+				// Rows 1.1-1.2 of opening-a-change-claims-its-name-before-the-cli-does: what used to sit here was a look
+				// (deps.existsDir(target) refused) and a create by another process - a check and a create in two acts,
+				// the window pi-lens names toctou, measured twice on 2026-11-26 at line 1920 and again at 1847 before
+				// the store-root mend. The CLI already claims the name: in a scratch root at /tmp/claim-test, with
+				// openspec/changes/pre-made standing, `openspec new change pre-made` answered «✖ Error: Change
+				// 'pre-made' already exists at .../pre-made» on stderr and created nothing. So the claim is asked of the
+				// CLI and its answer is read as this door's refusal - and a door that mkdir'd the name first would break
+				// the very command that fills it.
 				const asked: Record<string, string> = { name: name };
 				if (params.schema) asked.schema = String(params.schema);
 				if (params.description) asked.description = String(params.description);
@@ -1927,7 +1934,14 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				const built = core.buildArgv("new", asked);
 				if (built.error) return textResult("openspec_change: " + built.error, { refused: true, created: false });
 				const answer = core.interpretRun(await deps.runCli(built.argv, deps.callTimeoutMs, signal, where.root));
-				if (!answer.ok) return textResult("openspec_change: " + answer.message, { refused: true, created: false, exit: (answer as any).exit ?? null, argv: built.argv });
+				if (!answer.ok) {
+					// The CLI's refusal of a name it could not claim is said in this door's own words, the ones the
+					// spec quotes: the name, the path it is taken at, and that nothing was created.
+					if (/already exists/i.test(String(answer.message || ""))) {
+						return textResult("openspec_change: change " + JSON.stringify(name) + " already exists at " + target + "; the CLI refused the claim and nothing was created.", { refused: true, created: false, path: target, argv: built.argv });
+					}
+					return textResult("openspec_change: " + answer.message, { refused: true, created: false, exit: (answer as any).exit ?? null, argv: built.argv });
+				}
 				return textResult(clip(answer.stdout, deps.maxAnswerChars), { created: true, root: where.root, change: name, argv: built.argv });
 			}
 			if (action === "archive") {

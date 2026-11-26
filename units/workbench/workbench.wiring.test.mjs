@@ -419,19 +419,33 @@ test("an instruction names its change: refused among several, filled in when one
 });
 
 test("a change opens only on a name that is a name, and never over an existing one", async () => {
-	const f = fakeDeps();
+	// Row 1.1 of opening-a-change-claims-its-name-before-the-cli-does: the CLI is what claims the name. The fake
+	// answers as the real one did on 2026-11-26 in a scratch root at /tmp/claim-test, where an existing
+	// openspec/changes/pre-made drew «✖ Error: Change 'pre-made' already exists at …/pre-made» on stderr and an
+	// empty stdout, and the directory kept what it held.
+	const f = fakeDeps({
+		cliAnswer: (argv, cwd) => {
+			const name = argv[0] === "new" && argv[1] === "change" ? argv[2] : "";
+			const target = join(cwd, "openspec", "changes", name);
+			if (name && existsSync(target)) return { code: 1, stdout: "", stderr: "- Creating change '" + name + "' with schema 'spec-driven'...\n✖ Error: Change '" + name + "' already exists at " + target, killed: false, failedToStart: null };
+			return { code: 0, stdout: "{\"ok\":true}", stderr: "", killed: false, failedToStart: null };
+		},
+	});
 	const root = scratchProject(["taken-change"]);
 	for (const bad of ["Bad Name", "snake_case", "with/slash", ".."]) {
 		const res = await tool(f, "openspec_change").execute("n-" + bad, { action: "new", change: bad, project: root });
 		assert.match(text(res), /kebab-case/, "refused " + JSON.stringify(bad) + ": " + text(res).slice(0, 80));
 	}
+	assert.equal(f.calls.cli.length, 0, "a name that is not a name never reaches the CLI: " + JSON.stringify(f.calls.cli));
 	const taken = await tool(f, "openspec_change").execute("n5", { action: "new", change: "taken-change", project: root });
-	assert.match(text(taken), /already exists/, "an existing change is refused, not merged into");
+	assert.match(text(taken), /already exists/, "an existing change is refused, not merged into: " + text(taken));
+	assert.equal((taken.details || {}).created, false, "and the answer says nothing was created: " + JSON.stringify(taken.details));
+	assert.equal(f.calls.cli.length, 1, "the refusal came from the claim itself - the door no longer looks first and then creates: " + JSON.stringify(f.calls.cli));
 	const reserved = await tool(f, "openspec_change").execute("n6", { action: "new", change: "archive", project: root });
 	assert.match(text(reserved), /not a change name/, "and the archive directory is not a name to take");
-	assert.equal(f.calls.cli.length, 0, "none of that reached the CLI");
 	await tool(f, "openspec_change").execute("n7", { action: "new", change: "fresh-change", project: root });
-	assert.deepEqual(f.calls.cli[0], ["new", "change", "fresh-change", "--json"], "a clean name makes exactly one call, the argv the table builds");
+	assert.deepEqual(f.calls.cli[1], ["new", "change", "fresh-change", "--json"], "a clean name makes exactly one call, the argv the table builds: " + JSON.stringify(f.calls.cli));
+	assert.equal(f.calls.cli.length, 2, "one claim refused by the CLI, one accepted: " + JSON.stringify(f.calls.cli));
 });
 
 test("an archive waits for the change name repeated and quotes the open rows first", async () => {

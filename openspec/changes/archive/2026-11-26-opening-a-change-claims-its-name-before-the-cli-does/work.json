@@ -1,0 +1,34 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the reader asked to work every open workbench change to archive",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T12:55:40Z",
+    "set_by": "agent",
+    "holder": "01a2177e-1816-75ef-ae6e-2f1ef60018d3",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/change-door-name.test.mjs"
+      ],
+      "notes": [
+        "Measured 2026-11-26 in a scratch OpenSpec root (/tmp/claim-test): with openspec/changes/pre-made standing, openspec new change pre-made answered «✖ Error: Change 'pre-made' already exists at /tmp/claim-test/openspec/changes/pre-made» and created nothing.",
+        "The CLI's answer is the claim; the door reads it and states its own refusal, so no window opens between a check and a create."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The rule is pi-lens's toctou rule; the finding was reported twice, before and after the store-root mend of the-change-door-takes-the-root-the-other-doors-take."
+      ]
+    }
+  }
+}
