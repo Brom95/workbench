@@ -20,7 +20,15 @@ function host() {
 		registerTool: () => undefined,
 		on: (name, handler) => { (handlers[name] = handlers[name] || []).push(handler); },
 		getSettings: () => ({ codemode: { mode: "only" } }),
-		getAllTools: () => [{ name: "codemode", exposure: "model-only" }, { name: "symbol_search", exposure: "codemode" }, { name: "ast_grep_search", exposure: "codemode" }],
+		// A tool the process reports also reports its declaration, and the pointer line is composed from it (row 2.3
+		// of a-run-reaches-a-tool-by-its-own-words). The parameters are copied from what describeTool answers for
+		// symbol_search on this machine - lang, limit, paths, query - 2026-11-26. ast_grep_search stands here
+		// without one, which is what a process that reports a name without a description looks like.
+		getAllTools: () => [
+			{ name: "codemode", exposure: "model-only" },
+			{ name: "symbol_search", exposure: "codemode", parameters: { properties: { lang: { type: "string" }, limit: { type: "number" }, paths: { type: "array" }, query: { type: "string" } } } },
+			{ name: "ast_grep_search", exposure: "codemode" },
+		],
 		getActiveTools: () => ["codemode"],
 	};
 	activate(pi, makeDeps({ log: (m) => logs.push(String(m)) }));

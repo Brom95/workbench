@@ -22,6 +22,13 @@ function hostFixture(registeredNames) {
 	const seen = { declared: [], setActiveTools: 0 };
 	const logs = [];
 	let declared = ["codemode", "read", "bash"];
+	// A real report carries each tool's own declaration, and the pointer line is composed from it (row 2.3 of
+	// a-run-reaches-a-tool-by-its-own-words). The parameters below are copied from what describeTool answers for
+	// symbol_search on this machine (lang, limit, paths, query), 2026-11-26; a name the fixture gives without a
+	// declaration stands for a tool the process reports but does not describe.
+	const DECLARATIONS = {
+		symbol_search: { properties: { lang: { type: "string" }, limit: { type: "number" }, paths: { type: "array" }, query: { type: "string" } } },
+	};
 	const registered = registeredNames.map((name) => ({
 		name,
 		// The exposure pi-lens records for its own tools is not what the rule filters on: the rule asks whether the
@@ -29,10 +36,14 @@ function hostFixture(registeredNames) {
 		// is not declared to the model.
 		exposure: "codemode",
 		sourceInfo: { path: "pi-lens:dist/index.js" },
+		parameters: DECLARATIONS[name],
 	}));
 	const pi = {
 		registerTool: () => undefined,
-		on: (name, handler) => { (handlers[name] = handlers[name] || []).push(handler); },
+		on: (name, handler) => {
+			handlers[name] = handlers[name] || [];
+			handlers[name].push(handler);
+		},
 		getSettings: () => ({ codemode: { mode: "only" } }),
 		getAllTools: () => registered,
 		getActiveTools: () => declared,
@@ -53,19 +64,19 @@ test("a session whose lens offers the code-pattern tools has them declared befor
 	const missing = CODE_PATTERN_TOOLS.filter((name) => f.declaredNow().indexOf(name) < 0);
 	assert(
 		missing.length === 0,
-		"the code-pattern tools were not declared to the run: absent " + (missing.join(", ") || "(none)") + "; the declared set reads " + f.declaredNow().join(", ") + " and setActiveTools was called " + f.seen.setActiveTools + " time(s). Journal lines: " + f.logs.filter((l) => /code-pattern/.test(String(l))).join(" | ") || "(none)",
+		`the code-pattern tools were not declared to the run: absent ${missing.join(", ") || "(none)"}; the declared set reads ${f.declaredNow().join(", ")} and setActiveTools was called ${f.seen.setActiveTools} time(s). Journal lines: ${f.logs.filter((l) => /code-pattern/.test(String(l))).join(" | ") || "(none)"}`,
 	);
-	assert(f.seen.declared.length > 0 && CODE_PATTERN_TOOLS.every((name) => f.seen.declared[f.seen.declared.length - 1].includes(name)), "the declared set reached the tools without a call naming them being recorded first; calls read: " + JSON.stringify(f.seen.declared));
-	assert(f.logs.some((l) => /code-pattern/.test(String(l)) && CODE_PATTERN_TOOLS.every((name) => String(l).includes(name))), "no journal line names the tools it declared; lines: " + f.logs.join(" | "));
+	assert(f.seen.declared.length > 0 && CODE_PATTERN_TOOLS.every((name) => f.seen.declared[f.seen.declared.length - 1].includes(name)), `the declared set reached the tools without a call naming them being recorded first; calls read: ${JSON.stringify(f.seen.declared)}`);
+	assert(f.logs.some((l) => /code-pattern/.test(String(l)) && CODE_PATTERN_TOOLS.every((name) => String(l).includes(name))), `no journal line names the tools it declared; lines: ${f.logs.join(" | ")}`);
 	// The two lists must not drift: the names the test declares are the names the extension acts on.
-	assert(Array.isArray(workbench.CODE_PATTERN_TOOLS) && workbench.CODE_PATTERN_TOOLS.join(",") === CODE_PATTERN_TOOLS.join(","), "the extension's own code-pattern list is " + JSON.stringify(workbench.CODE_PATTERN_TOOLS) + " while the test reads " + CODE_PATTERN_TOOLS.join(", "));
+	assert(Array.isArray(workbench.CODE_PATTERN_TOOLS) && workbench.CODE_PATTERN_TOOLS.join(",") === CODE_PATTERN_TOOLS.join(","), `the extension's own code-pattern list is ${JSON.stringify(workbench.CODE_PATTERN_TOOLS)} while the test reads ${CODE_PATTERN_TOOLS.join(", ")}`);
 });
 
 test("a session whose lens offers nothing keeps its declared set and says so in the journal", async () => {
 	const f = hostFixture(["codemode", "read", "bash", "agent_surface"]);
 	await startRun(f);
-	assert(f.seen.setActiveTools === 0, "the declared set was changed for a session with no lens in the process: calls recorded " + JSON.stringify(f.seen.declared));
-	assert(f.logs.some((l) => /code-pattern/.test(String(l)) && /no |none|offers nothing|absent/i.test(String(l))), "no journal line says the lens offered nothing; lines: " + f.logs.join(" | "));
+	assert(f.seen.setActiveTools === 0, `the declared set was changed for a session with no lens in the process: calls recorded ${JSON.stringify(f.seen.declared)}`);
+	assert(f.logs.some((l) => /code-pattern/.test(String(l)) && /no |none|offers nothing|absent/i.test(String(l))), `no journal line says the lens offered nothing; lines: ${f.logs.join(" | ")}`);
 });
 
 // Row 1.3 of guards-declare-instead-of-refusing: a pointer may name only a door this process really carries. The
@@ -88,14 +99,14 @@ test("a search for a name is answered by the door that reads names, and only whe
 	const f = hostFixture(["codemode", "read", "bash", "symbol_search", "ast_grep_search"]);
 	await startRun(f);
 	const run = await searchResult(f, 'grep -rn "DocumentSendMaxBytes" internal/telegram/*.go', "name-1");
-	assert(run.blocked === undefined, "the call was held back: " + JSON.stringify(run.blocked));
-	assert(/symbol_search \{[^}]+\}/.test(run.result), "a search for a name was pointed at a shape tool only: " + run.result);
+	assert(run.blocked === undefined, `the call was held back: ${JSON.stringify(run.blocked)}`);
+	assert(/symbol_search \{[^}]+\}/.test(run.result), `a search for a name was pointed at a shape tool only: ${run.result}`);
 });
 
 test("a process that carries neither door is told nothing about doors", async () => {
 	const f = hostFixture(["codemode", "read", "bash"]);
 	await startRun(f);
 	const run = await searchResult(f, 'grep -rn "DocumentSendMaxBytes" internal/telegram/*.go', "none-1");
-	assert(run.blocked === undefined, "the call was held back: " + JSON.stringify(run.blocked));
-	assert(!/ast_grep_search|symbol_search/.test(run.result), "the pointer named a door this process does not carry: " + run.result);
+	assert(run.blocked === undefined, `the call was held back: ${JSON.stringify(run.blocked)}`);
+	assert(!/ast_grep_search|symbol_search/.test(run.result), `the pointer named a door this process does not carry: ${run.result}`);
 });

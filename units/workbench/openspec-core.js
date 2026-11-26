@@ -2249,6 +2249,22 @@ function appendRule(existing, rule) {
 	return { created: false, text: String(existing).replace(/\s+$/, "") + "\n\n" + line + "\n" };
 }
 
+// --- a tool declaration, read as the catalog prints it (rows 2.1-2.3 of
+// a-run-reaches-a-tool-by-its-own-words) -----------------------------------------
+// The process reports each tool's own parameter schema. The catalog line is composed from it: the argument names
+// the declaration carries, and for a parameter named action the words it may take. A tool that answers no
+// declaration - pi-lens registers its marking tool only when another tool activates it - answers nothing here,
+// and the extension names that exception instead of keeping a hand-copied shape.
+function declarationShape(parameters) {
+	const props = (parameters && parameters.properties) || {};
+	const names = Object.keys(props);
+	const enumOf = (name) => {
+		const entry = props[name];
+		return entry && Array.isArray(entry.enum) ? entry.enum.map(String) : null;
+	};
+	return { args: names, actionValues: names.indexOf("action") >= 0 ? enumOf("action") : null };
+}
+
 export { capabilityPromises };
 
 export default {
@@ -2333,4 +2349,5 @@ export default {
 	ruleAlreadyPresent: ruleAlreadyPresent,
 	ruleLine: ruleLine,
 	appendRule: appendRule,
+	declarationShape: declarationShape,
 };

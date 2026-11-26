@@ -2882,7 +2882,7 @@ function packageUnitDirsOf(deps: Deps, packageDir: string): string[] {
 // Row 1.2 of the-mode-notice-names-the-web-doors: `foreign` carries every door another extension registers,
 // with a flag for whether this harness also declares it - the catalog needs both sets, the journal counts them
 // apart. The three numbers the counts door prints stay about THIS repository's own doors (ours/shown/hidden).
-function surfaceReading(deps: Deps): { ours: { name: string }[]; shown: { name: string }[]; hidden: { name: string }[]; foreign: { name: string; declared: boolean }[]; dir: string; dirs: string[] } | null {
+function surfaceReading(deps: Deps): { ours: any[]; shown: any[]; hidden: any[]; foreign: { name: string; declared: boolean; args?: string[]; actionValues?: string[] | null }[]; dir: string; dirs: string[] } | null {
 	const inv = deps.sessionToolInventory();
 	if (!inv || !inv.registered || !inv.declared) return null;
 	const dir = agentSurfaceInfo().dir;
@@ -2906,7 +2906,9 @@ function surfaceReading(deps: Deps): { ours: { name: string }[]; shown: { name: 
 	// description, where nothing says which work in the shell it takes over.
 	const foreign = inv.registered
 		.filter((t) => !String(t.source || "").startsWith("builtin:") && !underOurs(t))
-		.map((t) => ({ name: String(t.name), declared: shownSet.has(String(t.name)) }));
+		// Row 2.2: the declaration travels with the name, so a door another extension registers is named in the
+		// catalog with the arguments that extension's own tool declares.
+		.map((t) => ({ name: String(t.name), declared: shownSet.has(String(t.name)), args: (t as any).args, actionValues: (t as any).actionValues }));
 	return {
 		ours,
 		shown: ours.filter((t) => shownSet.has(t.name)),
@@ -2933,44 +2935,15 @@ function surfaceReading(deps: Deps): { ours: { name: string }[]; shown: { name: 
 // put them out of the request, while a script in the same session reached doors that had never been declared at all.
 export type CatalogGroup = { work: string; tools: string[]; replaces: string };
 
-// Row 1.3 of guards-declare-instead-of-refusing: a door named in the catalog is named with the shape a script
-// writes for it, so a run does not have to guess the arguments of a door it was pointed to. Read from the
-// declarations these tools answer (describeTool of each, 2026-11-20); the one tool that answers no declaration
-// until it is activated (lens_diagnostic_mark) carries the activation call as its shape.
-export const TOOL_SHAPES: Record<string, string> = {
-	openspec_query: "{ action, change, args }",
-	openspec_work: "{ action, change, args }",
-	openspec_write: "{ action, change, row, files, notes }",
-	openspec_row_close: "{ change, row, evidence }",
-	openspec_change: "{ action, change, confirm }",
-	openspec_project: "{ action, confirm }",
-	openspec_install_state: "{ no required arguments }",
-	openspec_install_update: "{ confirm }",
-	service_journal: "{ action, unit, pattern, since }",
-	restart_own_host: "{ note }",
-	start_next_session: "{ chat_id, command, reason }",
-	agent_surface: "{ action, surface }",
-	// Row 2.1 of the-mode-notice-names-the-web-doors: the shapes describeTool answered for the two web doors of
-	// pi-unsloth-webtools on this machine, 2026-11-25 - the parameter names the live declaration carries.
-	web_search: "{ query, maxResults, timeoutMs }",
-	web_fetch: "{ url, maxChars, timeoutMs }",
-	// Row 2.2 of the-mode-notice-names-the-web-doors: the two doors pi-lens registers on this machine that no
-	// group carried, with the shapes describeTool answered for them here on 2026-11-25.
-	pi_lens_activate_tools: "{ tools }",
-	symbol_search: "{ query, limit, paths }",
-	ast_grep_search: "{ pattern, lang, paths }",
-	ast_grep_outline: "{ paths, items, lang }",
-	ast_grep_replace: "{ pattern, rewrite, apply }",
-	read_symbol: "{ path, symbol, kind }",
-	read_enclosing: "{ path, line, kinds }",
-	module_report: "{ path, preset, focus }",
-	project_report: "{ focus, limit, view }",
-	effective_config: "{ path }",
-	lsp_navigation: "{ operation, path, line }",
-	lens_diagnostics: "{ source, scope, paths, mode }",
+// Rows 2.1-2.3 of a-run-reaches-a-tool-by-its-own-words: the table of hand-copied argument lines is gone. Every
+// shape the catalog prints is composed from the declaration the process reports for that tool
+// (core.declarationShape over pi.getAllTools(), read in sessionToolInventory), so no argument name and no action
+// word in the message is a copy a later change has to keep honest - and the copy that stood here named
+// `row` for openspec_write, an argument that tool does not take. One exception is stated in the open rather
+// than hidden in a shape: pi-lens registers its marking tool only after pi_lens_activate_tools runs, so when the
+// notice is composed the process reports no declaration for it, and the line says what a run has to do first.
+export const TOOL_SHAPE_EXCEPTIONS: Record<string, string> = {
 	lens_diagnostic_mark: "activated by pi_lens_activate_tools { tools }",
-	vcc_recall: "{ mode, query, page, expand }",
-	ask_user_question: "{ question, options }",
 };
 
 // Row 1.1 of tool-catalog-in-the-mode-message-names-what-a-tool-replaces: the catalog the mode message carries, one
@@ -3012,19 +2985,52 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 
 // The catalog lines for the tools one process reports, and the untagged tail: a name the process reports that no
 // group carries arrives in the message named as such, so a run never mistakes it for a tool that answers the work.
-export function toolCatalog(names: string[]): string[] {
-	const reported = new Set(names);
+// A catalog entry is a tool the process reports: its name, and - when the harness answers its declaration - the
+// argument names and the words its `action` parameter may take. A bare name is still accepted, and prints bare.
+export type CatalogEntry = string | { name: string; args?: string[]; actionValues?: string[] | null };
+
+function catalogName(entry: CatalogEntry): string { return typeof entry === "string" ? entry : String(entry.name); }
+
+// The line one tool is named with: the argument names its own declaration carries, with the action words written
+// beside the parameter they belong to. A tool the process reports without a declaration falls back to the stated
+// exception, and a bare name stays bare - the guard in catalog-names-its-tools.test.mjs refuses a bare line for
+// a tool whose declaration is answered, so the exception list is the only place a shape is written by hand.
+export function catalogShape(entry: CatalogEntry): string {
+	const name = catalogName(entry);
+	if (typeof entry === "string") {
+		const exception = TOOL_SHAPE_EXCEPTIONS[name];
+		return exception ? name + " " + exception : name;
+	}
+	if (!entry.args) {
+		const exception = TOOL_SHAPE_EXCEPTIONS[name];
+		return exception ? name + " " + exception : name;
+	}
+	// A declaration that carries no parameters is an answer too: the tool takes nothing, and the line says so
+	// instead of printing a bare name a run has to guess about.
+	if (!entry.args.length) return name + " { no arguments }";
+	const parts: string[] = [];
+	for (const arg of entry.args) {
+		if (arg === "action" && entry.actionValues && entry.actionValues.length) parts.push("action: " + entry.actionValues.join(" | "));
+		else parts.push(arg);
+	}
+	return name + " { " + parts.join(", ") + " }";
+}
+
+export function toolCatalog(entries: CatalogEntry[]): string[] {
+	const reported = new Map<string, CatalogEntry>();
+	for (const entry of entries) if (!reported.has(catalogName(entry))) reported.set(catalogName(entry), entry);
+	const names = [...reported.keys()];
 	const lines: string[] = [];
 	const covered = new Set<string>();
 	for (const group of TOOL_CATALOG) {
 		const present = group.tools.filter((n) => reported.has(n));
 		if (!present.length) continue;
 		present.forEach((n) => covered.add(n));
-		lines.push(`- ${group.work}: ${present.map((n) => (TOOL_SHAPES[n] ? n + " " + TOOL_SHAPES[n] : n)).join(", ")} - replaces ${group.replaces}`);
+		lines.push(`- ${group.work}: ${present.map((n) => catalogShape(reported.get(n) || n)).join(", ")} - replaces ${group.replaces}`);
 	}
 	const untagged = names.filter((n) => !covered.has(n));
 	if (untagged.length) {
-		lines.push(`- no tag covers: ${untagged.join(", ")} - a check over the catalog fails for these names until a line says what they take over`);
+		lines.push(`- no tag covers: ${untagged.map((n) => catalogShape(reported.get(n) || n)).join(", ")} - a check over the catalog fails for these names until a line says what they take over`);
 	}
 	return lines;
 }
@@ -3032,7 +3038,7 @@ export function toolCatalog(names: string[]): string[] {
 // Row 1.3 of tool-catalog-in-the-mode-message-names-what-a-tool-replaces: exported so tools/agent-measure/tool-surface.mjs
 // can read the size of the message as this file composes it, instead of keeping a hand-counted figure in the measure.
 export function modeNoticeText(
-	reading: { ours: { name: string }[]; shown: { name: string }[]; hidden: { name: string }[]; foreign?: { name: string; declared?: boolean }[]; dirs?: string[] },
+	reading: { ours: { name: string }[]; shown: { name: string }[]; hidden: CatalogEntry[]; foreign?: { name: string; declared?: boolean; args?: string[]; actionValues?: string[] | null }[]; dirs?: string[] },
 	findingCallWithdrawn: boolean,
 ): string {
 	return [
@@ -3040,7 +3046,7 @@ export function modeNoticeText(
 		`Surface of this repository as this process reports it: registered ${reading.ours.length}, declared to the model ${reading.shown.length}, hidden ${reading.hidden.length}.${(reading.dirs && reading.dirs.length) ? " Counted over the units installed under: " + reading.dirs.join(", ") + "." : ""}`,
 		[
 			`Ready-made tools a script can call, declared or not - call one inside a script as tools.<name>({ ... }); the catalog groups them by the work each answers, and a tag names the shell work it takes over:`,
-			...toolCatalog([...reading.hidden.map((t) => t.name), ...(reading.foreign || []).map((t) => t.name)]),
+			...toolCatalog([...reading.hidden, ...(reading.foreign || [])] as CatalogEntry[]),
 			// Row 1.3 of make-a-run-choose-the-ready-tool-by-wording-or-by-declaring: the three script-side routes are named
 			// in the order of their price, and each carries the figure it was measured at. Today the run takes the dear one:
 			// over 86 session files with 4183 codemode calls, ALL_TOOLS appears in 15 sessions against 9 for describeTool
@@ -3678,8 +3684,14 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			const all = typeof tools.getAllTools === "function" ? tools.getAllTools() : null;
 			const active = typeof tools.getActiveTools === "function" ? tools.getActiveTools() : null;
 			if (!all || !active) return null;
+			// Row 2.2 of a-run-reaches-a-tool-by-its-own-words: the same reading carries what each tool's own
+			// declaration says - its argument names and the words its `action` parameter may take - because the
+			// catalog and the pointer are composed from that, not from a table copied into this file.
 			return {
-				registered: (all as any[]).map((t: any) => ({ name: String(t.name), exposure: String(t.exposure ?? ""), source: String((t.sourceInfo && t.sourceInfo.path) || "") })),
+				registered: (all as any[]).map((t: any) => {
+					const shape = core.declarationShape(t.parameters);
+					return { name: String(t.name), exposure: String(t.exposure ?? ""), source: String((t.sourceInfo && t.sourceInfo.path) || ""), args: shape.args, actionValues: shape.actionValues };
+				}),
 				declared: (active as any[]).map(String),
 			};
 		} catch {
@@ -3941,17 +3953,19 @@ function sourceSearchGuard(deps: Deps, pointers: Map<string, string>, advised: S
 
 function pointerDoor(deps: Deps, pattern: string): string {
 	const inventory = typeof deps.sessionToolInventory === "function" ? deps.sessionToolInventory() : null;
-	const reported = new Set<string>();
+	// Row 2.3: the pointer names the door with the shape its own declaration carries, the same reading the catalog
+	// uses - no hand-written argument line is left anywhere in this file.
+	const reported = new Map<string, CatalogEntry>();
 	if (inventory) {
-		for (const tool of (inventory.registered || [])) reported.add(String(tool.name));
-		for (const name of (inventory.declared || [])) reported.add(String(name));
+		for (const tool of (inventory.registered || [])) reported.set(String(tool.name), tool as CatalogEntry);
+		for (const name of (inventory.declared || [])) if (!reported.has(String(name))) reported.set(String(name), String(name));
 	}
 	// A question put by NAME is answered by the door that reads names; a question put as a SHAPE is the shape
 	// door's own work. Naming ast_grep_search for a symbol was measured wrong in the session that opened this
 	// change: three calls ended on Go method patterns the tool never matches.
 	const door = /^[A-Za-z_][A-Za-z0-9_]*$/.test(String(pattern || "")) ? "symbol_search" : "ast_grep_search";
 	if (!reported.has(door)) return "";
-	return door + " " + (TOOL_SHAPES[door] || "");
+	return catalogShape(reported.get(door) || door);
 }
 
 // The second half of the same guard, on the channel that can speak beside a call: the call ran, and the pointer to

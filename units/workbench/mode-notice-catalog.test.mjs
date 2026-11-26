@@ -15,7 +15,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { makeDeps, default as activate, toolCatalog, TOOL_CATALOG, TOOL_SHAPES } from "./index.ts";
+import { buildTools, makeDeps, makeWorkState, default as activate, toolCatalog, TOOL_CATALOG } from "./index.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, "index.ts");
@@ -244,27 +244,61 @@ test("the catalog check names a ready-made tool that arrives with no tag", async
 // that opened this change: the source-search pointer sent the writer to ast_grep_search three times over Go method
 // patterns (a method definition, a method call, a member selection) that the tool never matches, while the doors
 // that answer a question by NAME - symbol_search, read_symbol - were named nowhere in the mode message.
-test("a catalog line states, for every door it names, the arguments a script writes for it", () => {
-	// Row 2.3 of the-mode-notice-names-the-web-doors: the four doors the widened catalog brings in are named with
-	// the arguments a script writes for them, and this case is what refuses a bare name.
-	const lines = toolCatalog(["symbol_search", "ast_grep_search", "read_symbol", "service_journal", "openspec_query", "web_search", "web_fetch", "lens_diagnostics", "pi_lens_activate_tools"]);
-	for (const group of TOOL_CATALOG) {
-		for (const name of group.tools) {
-			assert(TOOL_SHAPES[name], "the catalog carries " + name + " with no shape written for it: " + group.work);
-		}
+// One tool list of one catalog line, split where a comma stands outside a shape - the action vocabulary of a
+// door is a list of words separated by ´|´, and a comma inside the braces belongs to the shape, not to the next tool.
+function splitEntries(listed) {
+	const out = [];
+	let depth = 0;
+	let current = "";
+	for (const ch of listed) {
+		if (ch === "{") depth += 1;
+		if (ch === "}") depth -= 1;
+		if (ch === "," && depth === 0) { out.push(current.trim()); current = ""; continue; }
+		current += ch;
 	}
-	for (const name of ["web_search", "web_fetch", "lens_diagnostics", "pi_lens_activate_tools"]) {
-		assert(new RegExp(name + " \\{[^}]+\\}").test(lines.join(" | ")), "the catalog names " + name + " without stating the shape a script writes for it: " + lines.join(" | "));
+	if (current.trim()) out.push(current.trim());
+	return out.filter((entry) => /[a-z_][a-z0-9_]+/.test(entry));
+}
+
+test("a catalog line states, for every door it names, the arguments its own declaration carries", () => {
+	// Rows 2.2-2.3 of a-run-reaches-a-tool-by-its-own-words. A shape is printed from a declaration, so the fixture
+	// has to carry declarations: this repository's doors are read from the tools themselves, and the four names
+	// another extension registers carry the parameters describeTool answers for them on this machine (2026-11-26).
+	// Two names the widened catalog brings in - ast_grep_search and lens_diagnostics - are left out here rather
+	// than given a parameter list written from memory: the case that guards their shapes is the one that reads the
+	// live declarations, catalog-names-its-tools.test.mjs.
+	const declared = buildTools(makeDeps({ log: () => {} }), makeWorkState())
+		.filter((t) => TOOL_CATALOG.some((g) => g.tools.indexOf(t.name) >= 0))
+		.map((t) => {
+			const props = (t.parameters && t.parameters.properties) || {};
+			return { name: t.name, args: Object.keys(props), actionValues: props.action && Array.isArray(props.action.enum) ? props.action.enum.map(String) : null };
+		});
+	const foreign = [
+		{ name: "symbol_search", args: ["lang", "limit", "paths", "query"], actionValues: null },
+		{ name: "read_symbol", args: ["path", "symbol", "kind"], actionValues: null },
+		{ name: "web_search", args: ["query", "maxResults", "timeoutMs"], actionValues: null },
+		{ name: "web_fetch", args: ["url", "maxChars", "timeoutMs"], actionValues: null },
+		{ name: "pi_lens_activate_tools", args: ["tools"], actionValues: null },
+		"lens_diagnostic_mark",
+	];
+	const lines = toolCatalog([...declared, ...foreign]);
+	const printed = lines.join(" | ");
+	for (const tool of [...declared, ...foreign.filter((e) => typeof e === "string")]) {
+		const name = typeof tool === "string" ? tool : tool.name;
+		assert(printed.includes(name), "the catalog leaves out a door the process reports: " + name);
 	}
-	assert(lines.length >= 4, "the catalog printed too few lines to cover the doors reported: " + JSON.stringify(lines));
+	assert(printed.includes("lens_diagnostic_mark activated by pi_lens_activate_tools { tools }"), "the one tool the process reports no declaration for is not named with the words that say why: " + printed);
+	assert(lines.length >= 4, `the catalog printed too few lines to cover the doors reported: ${JSON.stringify(lines)}`);
 	for (const line of lines) {
 		if (/no tag covers/.test(line)) continue;
-		const listed = line.replace(/^.*: /, "").split(" - replaces ")[0];
-		const entries = listed.match(/[a-z_][a-z0-9_]*(?: \{[^}]*\})?/g) || [];
-		assert(entries.length, "the catalog line names no door: " + line);
+		// The first colon is the one that ends the tag; the action vocabulary of a door carries colons of its own.
+		const head = line.slice(2);
+		const colon = head.indexOf(": ");
+		const listed = (colon >= 0 ? head.slice(colon + 2) : head).split(" - replaces ")[0];
+		const entries = splitEntries(listed);
+		assert(entries.length, `the catalog line names no door: ${line}`);
 		for (const entry of entries) {
-			const name = entry.replace(/ \{[^}]*\}$/, "");
-			assert(/ \{[^}]+\}$/.test(entry), "the catalog names " + name + " without stating the shape a script writes: " + line);
+			assert(/ \{[^}]+\}$/.test(entry) || / activated by [a-z_]+ \{[^}]+\}$/.test(entry), `the catalog names ${entry.trim()} without stating the shape a script writes: ${line}`);
 		}
 	}
 });
@@ -301,12 +335,22 @@ async function runSearch(f, command, callId) {
 test("the doors a pointer names are doors the catalog carries, each stated with its shape", async () => {
 	const f = guardHost();
 	const run = await runSearch(f, 'grep -rn "DocumentSendMaxBytes" internal/telegram/*.go', "cat-1");
-	assert(run.blocked === undefined && run.result, "the search was held back or carried nothing: " + JSON.stringify(run));
-	const lines = toolCatalog(["symbol_search", "ast_grep_search", "read_symbol", "service_journal", "openspec_query"]);
+	assert(run.blocked === undefined && run.result, `the search was held back or carried nothing: ${JSON.stringify(run)}`);
+	// The declarations behind the names, copied from what describeTool answers on this machine (2026-11-26):
+	// ast_grep_search carries context, dump, follows, groupByFile, hasDescendantKind, hasKind, insideKind, lang,
+	// maxMatches, nodeKind, paths, pattern, precedes, rule, selector, skip, strictness, validateOnly.
+	const lines = toolCatalog([
+		{ name: "symbol_search", args: ["lang", "limit", "paths", "query"], actionValues: null },
+		{ name: "ast_grep_search", args: ["context", "dump", "follows", "groupByFile", "hasDescendantKind", "hasKind", "insideKind", "lang", "maxMatches", "nodeKind", "paths", "pattern", "precedes", "rule", "selector", "skip", "strictness", "validateOnly"], actionValues: null },
+		{ name: "read_symbol", args: ["path", "symbol", "kind"], actionValues: null },
+		{ name: "service_journal", args: ["action", "unit", "pattern", "since"], actionValues: null },
+		{ name: "openspec_query", args: ["action", "change", "args"], actionValues: ["changes", "rows", "status"] },
+		"lens_diagnostic_mark",
+	]);
 	const carried = lines.join(" | ");
 	for (const name of ["ast_grep_search", "symbol_search", "read_symbol"]) {
 		if (!new RegExp("\\b" + name + "\\b").test(run.result)) continue;
-		assert(new RegExp(name + " \\{[^}]+\\}").test(carried), "the pointer names " + name + " while the catalog states no shape for it: " + carried);
+		assert(new RegExp(name + " \\{[^}]+\\}").test(carried), `the pointer names ${name} while the catalog states no shape for it: ${carried}`);
 	}
 });
 
