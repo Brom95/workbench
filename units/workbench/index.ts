@@ -3502,6 +3502,43 @@ export function machineRulesSection(deps: Deps) {
 	};
 }
 
+// Rows 1.2-1.3 of a-run-is-told-the-skills-it-chose: which skills carry the work in front of the session, stated in
+// the skills section that run already reads. The measure beside this change (measure/skill-offer-and-use.mjs, 48
+// sessions since 2026-11-18) found 8.65 skills offered per run for 4594 characters of prompt, 62 skill files opened
+// between them, and four offered names never opened - which is why the choice is stated rather than the list cut:
+// the four that stood unused in that window are the ones a source-search run opens, and nothing at run start knows
+// which moment is coming.
+const SKILL_SELECTION_MARK = "Skills in play for this session:";
+const PIPELINE_SKILLS = ["openspec-pipeline", "openspec-artifact-writing"];
+
+export function skillSelectionOf(deps: Deps, dir: string): { carrying: string[]; because: string } {
+	const where = locateRoot(deps, dir);
+	if (where.reason !== "") return { carrying: [], because: "this session stands where it holds no OpenSpec root of its own" };
+	const open = activeChanges(deps, where.root);
+	if (!open.length) return { carrying: [], because: "no change is open in " + where.root };
+	return { carrying: PIPELINE_SKILLS, because: "an active change stands in " + where.root + ": " + open[0] };
+}
+
+export function skillSelectionSection(deps: Deps) {
+	return async function onRunStart(event: any, ctx: any): Promise<void> {
+		const options = event && event.systemPromptOptions;
+		const sections = options && options.sections;
+		if (!sections || typeof sections.skills !== "string" || sections.skills.trim() === "") {
+			deps.log("skill-selection: the run hands no skills section, so the choice of skills is not stated to this run");
+			return;
+		}
+		const chosen = skillSelectionOf(deps, (ctx && ctx.cwd) || deps.cwd());
+		const said = chosen.carrying.length ? chosen.carrying.join(" and ") + " - " + chosen.because : "none - " + chosen.because;
+		// pi patches the section that changed and keeps the rest of the prompt the model already carries, so a section
+		// this extension rewrote at an earlier run can arrive already holding its line: the mark is cut before it is
+		// restated, so a session is told once per run rather than once per run plus every run before it.
+		const base = String(sections.skills);
+		const at = base.indexOf(SKILL_SELECTION_MARK);
+		const kept = (at >= 0 ? base.slice(0, at) : base).replace(/\s+$/, "");
+		sections.skills = kept + "\n" + SKILL_SELECTION_MARK + " " + said + ". The rest of the list stands for the moment its own description names.";
+		deps.log("skill-selection: " + (chosen.carrying.length ? chosen.carrying.join(", ") : "none") + " - " + chosen.because);
+	};
+}
 // The longest directory path shared by every recorded source. For a one-line record that is the directory of that
 // one source, and the answer says so by naming the path it checked: the point is not a tidy repository root, it is
 // a path the reader can cd into, or an honest statement that it is not there.
@@ -3893,6 +3930,11 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// before_agent_start: collections are mutable, and later handlers see the change).
 		const rulesSection = machineRulesSection(deps);
 		pi.on("before_agent_start", async (event: any, ctx: any) => { await rulesSection(event, ctx); });
+		// Rows 1.2-1.3 of a-run-is-told-the-skills-it-chose: the same section mechanism, used to state which of the
+		// machine's skills carry the work in front of this run. Mutated rather than injected, for the same reason the
+		// standing rules are.
+		const skillsSection = skillSelectionSection(deps);
+		pi.on("before_agent_start", async (event: any, ctx: any) => { await skillsSection(event, ctx); });
 		const brief = workBriefing(deps, work);
 		pi.on("before_agent_start", async (event: any, ctx: any) => {
 			// Row 3.1 of work-resumes-on-the-readers-word: a run begun by the human side of this conversation lifts a

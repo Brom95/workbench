@@ -54,6 +54,21 @@ the boundaries between the steps, the quality bar for an artifact, and what belo
 Pipeline discussion is a chain of questions in both directions. When the reader raises an idea, the answer
 is a proposal, a number, or a question - never an implementation done in advance.
 
+## When a change needs exploration, and what the exploration owes
+
+Three tests, and any one of them sends the run to the explore step before a row is worked:
+
+- the change wants behaviour the specs of this project do not hold;
+- it rests on a file the session has not read in this run;
+- it rests on a fact no local file carries - an upstream behaviour, a harness detail, or a number the machine
+  has never printed.
+
+An exploration pays for itself in the record, not in memory. What it read, what it measured with the exact command
+and the window it measured over, and what it ruled out go into the notes of the row that did the work
+(`openspec_write` action=row carrying `files` and `notes`, or `openspec_work` action=note), so the next session starts
+from the findings instead of running the reading again. An exploration that changes nothing - the specs already held
+the answer - says so in the proposal's Why, and the change keeps no design section it does not need.
+
 ## What a Verify line and an evidence line owe
 
 - **The test goes red first, and the evidence names that red.** Write the test, run it, read it fail for the

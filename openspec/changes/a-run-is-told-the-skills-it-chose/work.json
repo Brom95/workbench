@@ -1,0 +1,66 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "Working the queued change to its close: the measure first, then the selection stated where a run reads it.",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T17:43:57Z",
+    "set_by": "agent",
+    "holder": "01a218aa-8344-773b-aa1a-b309df2e0693",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "measure/skill-offer-and-use.mjs",
+        "measure/skill-offer-and-use.test.mjs"
+      ],
+      "notes": [
+        "Offered list: sections.skills of the system entry, one <name> each. Load: a read toolCall on a path matching /skills/<name>/SKILL.md, or a nested tools.read call inside a codemode script. A path named in prose is not a load - the first version counted 222 of those."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/skill-selection.test.mjs"
+      ],
+      "notes": [
+        "The selection is exported as skillSelectionSection(deps) returning the same onRunStart shape machineRulesSection returns, so the test calls it directly with a fake event carrying systemPromptOptions.sections."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Reuse activeChanges(deps, root) and locateRoot rather than a new reading of the project. Registered as a before_agent_start subscription beside the machine rules one; the wiring test that counts run-start handlers needs its figure updated, and the journal names the case where the hands no mutable sections."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "skills/openspec-pipeline/SKILL.md"
+      ],
+      "notes": [
+        "The rule is prose a run follows; the evidence is the sentence quoted from the file, not a test."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "openspec/changes/a-run-is-told-the-skills-it-chose/specs/session-skill-selection/spec.md"
+      ],
+      "notes": [
+        "ADDED capability only. agent-tool-review is left alone on purpose - its machine-skill requirement text is damaged (cut mid-sentence, scenario headings cut out of one sentence) and the damage is opened as its own queued change."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/skill-selection.test.mjs"
+      ],
+      "notes": [
+        "live: every open row of this repository's own checklist answers its criterion (openspec-core.test.js) reads the active changes' checklists - keeping a row open in an active change is what keeps it green."
+      ]
+    }
+  }
+}
