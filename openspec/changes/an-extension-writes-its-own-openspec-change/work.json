@@ -72,7 +72,8 @@
         "units/workbench/index.ts"
       ],
       "notes": [
-        "The briefing is composed once per session (the once-per-session guard); the quiet half - the project holds no open row - is the branch that a directory of several roots falls into today."
+        "The briefing is composed once per session (the once-per-session guard); the quiet half - the project holds no open row - is the branch that a directory of several roots falls into today.",
+        "Measured live 2026-11-26 from <workspace>, which stands above the units this machine installs: openspec_query { action: \"changes\" } naming no store was refused naming 7 sub-directories holding an OpenSpec root - blackhole-web (0 changes), pi-translator (1 change, 0 open of 0), pi-workbench (6 changes, 15 open of 25), pibot (12 changes, 0 open of 8), snaketris (0), speedometer (1 change, 4 open of 28), yanatranslate (4 changes, 0 open of 56) - while openspec_project { action: \"stores\" } listed 2 registered stores (pi-translator, pi-workbench) plus those 7 sub-projects in one answer."
       ]
     },
     "5.1": {

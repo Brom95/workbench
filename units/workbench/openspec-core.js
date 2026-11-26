@@ -1544,6 +1544,23 @@ function briefingText(facts) {
 // The first run of a session in a project where the work is over: an archive where the changes went, or a
 // checklist with every row ticked. Silence is what this used to answer, and a session pays for it by reading the
 // planning tree with ls and cat (design D1). The state is short, and it names the doors the questions belong to.
+// The first run of a session standing above several OpenSpec roots: the roots it could work in, each with the
+// counts of its own checklist, and the argument that names one. Silence is what this used to answer (row 4.1 of
+// an-extension-writes-its-own-openspec-change): locateRoot found no root, workBriefing returned null, and the
+// session learned about its own sub-projects by running ls.
+function rootsAboveBriefingText(facts) {
+	const f = facts || {};
+	const roots = f.roots || [];
+	const num = (v) => String(Number(v) || 0);
+	const lines = [VOICE];
+	lines.push("This session stands above " + num(roots.length) + " OpenSpec roots and in none of them: " + String(f.dir || "") + " holds no openspec/ of its own.");
+	for (const r of roots) {
+		lines.push("  " + String(r.id || "") + " - " + num(r.changes) + " active change" + (Number(r.changes) === 1 ? "" : "s") + ", " + num(r.open) + " open of " + num(r.total) + " rows.");
+	}
+	lines.push('Name the root to work in with the store argument of any openspec door: openspec_query { action: "changes", args: { store: "<name>" } }, openspec_write { action: "artifact", ..., store: "<name>" }. A door will not pick one for a run that did not name one.');
+	return lines.join("\n");
+}
+
 function quietBriefingText(facts) {
 	const f = facts || {};
 	const num = (v) => String(Number(v) || 0);
@@ -2224,6 +2241,7 @@ export default {
 	briefingText: briefingText,
 	goalAgeText: goalAgeText,
 	quietBriefingText: quietBriefingText,
+	rootsAboveBriefingText: rootsAboveBriefingText,
 	cutHereDocs: cutHereDocs,
 	CREATES_ROOT: ["init"],
 };

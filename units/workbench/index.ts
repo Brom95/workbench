@@ -952,7 +952,22 @@ function spendLeftMark(deps: Deps, file: string, recordText: string, change: str
 export function workBriefing(deps: Deps, work: WorkState) {
 	return (facts: { project?: string; cleared?: { change: string; state: string; reason: string; set_by: string; left_row: string } | null }): Record<string, unknown> | null => {
 		const where = locateRoot(deps, facts.project);
-		if (where.reason !== "") return null;
+		if (where.reason !== "") {
+			// A session standing above several OpenSpec roots is told which ones it can write in (row 4.1 of
+			// an-extension-writes-its-own-openspec-change): here it used to be handed nothing at all, and it found
+			// its own sub-projects by running ls.
+			const above = isAbsolute(String(facts.project || "")) ? String(facts.project) : deps.cwd();
+			const roots = subProjectRoots(deps, above);
+			if (roots.length === 0 || work.briefedFor === above) return null;
+			work.briefedFor = above;
+			deps.log("openspec-work-briefing: above " + roots.length + " roots - " + roots.map((r) => r.id).join(", ") + ", handed to this session's first run unasked");
+			return {
+				customType: "openspec-work-briefing",
+				content: core.rootsAboveBriefingText({ dir: above, roots: roots }),
+				display: false,
+				details: { aboveRoots: roots.map((r) => r.id), open: roots.reduce((n, r) => n + r.open, 0), quiet: false },
+			};
+		}
 		const root = where.root;
 		// Row 6.1: the once-per-session guard answers only the first briefing. A later run in a project whose goal
 		// is active is met with the same facts restated, unless the run before it read one of the OpenSpec doors -

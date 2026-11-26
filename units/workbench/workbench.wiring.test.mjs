@@ -2990,3 +2990,18 @@ test("the stores question answers registered stores and sub-projects in one list
 	for (const repo of ["repo-a", "repo-b"]) assert.ok(text.includes(repo), "the sub-project " + repo + " is in the answer: " + text.slice(0, 600));
 	assert.match(text, /sub-project/, "each entry says which kind it is: " + text.slice(0, 600));
 });
+
+test("a session standing above two OpenSpec sub-projects is told which roots it can write in (4.1)", async () => {
+	const f = aboveTwoRepos();
+	const work = makeWorkState();
+	const brief = await workBriefing(depsOf(f), work)({ firstRunOfSession: true });
+	assert.ok(brief !== null, "a session above two roots is handed more than nothing: " + JSON.stringify(brief));
+	const text = String(brief.content);
+	for (const repo of ["repo-a", "repo-b"]) {
+		assert.ok(text.includes(repo), "the briefing names " + repo + ": " + text.slice(0, 400));
+	}
+	assert.match(text, /2 open/, "and names each root by its open rows: " + text.slice(0, 400));
+	assert.match(text, /store/, "and names the argument that picks one: " + text.slice(0, 400));
+	const again = await workBriefing(depsOf(f), work)({ firstRunOfSession: true });
+	assert.equal(again, null, "the briefing above several roots is handed once per session: " + JSON.stringify(again));
+});

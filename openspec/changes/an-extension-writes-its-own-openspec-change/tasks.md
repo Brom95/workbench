@@ -32,8 +32,9 @@
 
 ## 4. A session standing above several roots is told what it can write in
 
-- [ ] 4.1 A session standing above several roots is told which ones it can write in
+- [x] 4.1 A session standing above several roots is told which ones it can write in
   Verify: a case over the composed run-start briefing fails while a session above a directory holding two OpenSpec sub-projects is handed the text meant for a project with no root, and passes when the briefing names both roots with their open-row counts and the argument that names one.
+  Measured 2026-11-26: RED FIRST, bun test --timeout 30000 units/workbench/workbench.wiring.test.mjs (116 pass, 1 skip, 1 fail): «AssertionError: a session above two roots is handed more than nothing: null» - workBriefing returned null whenever locateRoot found no root, so a session standing above OpenSpec sub-projects was handed no briefing at all and learned its own sub-projects by running ls. GREEN: workBriefing hands core.rootsAboveBriefingText (units/workbench/openspec-core.js), which names every root with the counts of its own checklist and the store argument that picks one, once per session (work.briefedFor over the directory the session stands in). Suite: 351 pass, 1 skip, 0 fail across 26 files; bun run typecheck clean.
 
 ## 5. The machine shows it working
 - [x] 5.1 A change of the translation service is opened and written in its own root by one call
