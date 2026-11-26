@@ -766,6 +766,35 @@ function specsDeltaFile(args, facts) {
 	return { file: "specs/" + cap + "/spec.md", newCapability: false };
 }
 
+// Rows 1.1 and 1.2 of a-checklist-rewrite-refuses-to-drop-rows. A whole-file checklist rewrite is the one write
+// that can lose rows silently: measured 2026-11-25, a rewrite aimed at adding a second heading dropped the three
+// rows already closed, and their entries in the record beside the checklist went stale. A row is the number the
+// checklist gave it (Decision 2 of that change), so a retitle and a move between groups are not drops.
+function checklistRowLoss(existingText, newText) {
+	const held = parseTasks(existingText);
+	if (!held.length) return { held: [], lost: [] };
+	const written = new Set(parseTasks(newText).map(function (r) { return r.id; }));
+	return { held: held, lost: held.filter(function (r) { return !written.has(r.id); }) };
+}
+
+// The refusal quotes each lost row whole - its number, whether it was closed, its title, its criterion and its
+// evidence - so carrying the row into the new content is a copy rather than a reconstruction from memory.
+function rowLossRefusal(loss) {
+	const quote = function (r) {
+		const lines = ["  - " + r.id + " (" + (r.done ? "closed" : "open") + "): " + r.title];
+		if (r.verify) lines.push("      Verify: " + r.verify);
+		else lines.push("      (this row carries no Verify line, and the checklist owes it one)");
+		const evidence = r.noteLines.map(function (l) { return l.trim(); }).filter(function (l) { return l !== "" && !VERIFY_LABEL.test(l) && !INLINE_VERIFY.test(l); });
+		if (evidence.length) lines.push("      " + evidence.join(" "));
+		return lines.join("\n");
+	};
+	return "this checklist rewrite would drop " + loss.lost.length + " row(s) the checklist already holds, and nothing was written:\n"
+		+ loss.lost.map(quote).join("\n")
+		+ "\nCarry those rows whole into the content - each one is quoted above, so copying it is the fix - or add a row with"
+		+ " openspec_write { action: \"row\", change, title, verify, files | notes }, which writes the row and its record entry in one act."
+		+ " tasks.md stays yours to edit by hand for prose, a retitle, or a row you mean to retire: what this door refuses is a whole-file write that loses rows and their evidence."
+}
+
 function renderArtifactWrite(args, facts) {
 	const kind = String((args && args.kind) || "").trim();
 	if (ARTIFACT_KINDS.indexOf(kind) === -1) {
@@ -788,6 +817,11 @@ function renderArtifactWrite(args, facts) {
 	}
 	let file = ARTIFACT_FILES[kind];
 	let newCapability = false;
+	// The guard on a checklist rewrite runs before anything is written: a refusal here writes no byte.
+	if (kind === "tasks") {
+		const loss = checklistRowLoss(String((facts && facts.tasksText) || ""), String(content));
+		if (loss.lost.length) return { error: rowLossRefusal(loss), rowsLost: loss.lost.map(function (r) { return r.id; }) };
+	}
 	if (kind === "specs") {
 		const delta = specsDeltaFile(args, facts);
 		if (delta.error) return delta;

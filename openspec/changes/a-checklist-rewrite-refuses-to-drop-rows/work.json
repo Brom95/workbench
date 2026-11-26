@@ -1,0 +1,69 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "Working the queued change to its close: rows, delta, tests red first.",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T16:29:49Z",
+    "set_by": "agent",
+    "holder": "01a218aa-8344-773b-aa1a-b309df2e0693",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/tasks-rewrite-keeps-rows.test.mjs"
+      ],
+      "notes": [
+        "The red must be real: run the new file against the tree at e5199a3 before writing any guard, and quote the failure the Verify line names.",
+        "The fixture rows are copied from the door's own shape in units/workbench/workbench.wiring.test.mjs - a closed row with a Verify line and a Measured line - not invented."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/openspec-core.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The guard lives in renderArtifactWrite (kind tasks, facts.tasksText is the file as it stands); index.ts writeArtifactAnswer only passes the refusal through and must not reach writeFile.",
+        "Row identity is parseTasks(row).id - matching on title text reads an honest retitle as a drop."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "openspec/changes/a-checklist-rewrite-refuses-to-drop-rows/specs/openspec-workflow-access/spec.md"
+      ],
+      "notes": [
+        "The existing requirement 'An artifact is written whole through the door' is 479 characters, so the new sentence cannot join it: the spec-shape guard fails a requirement over 500. It is a separate ADDED requirement."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/tasks-rewrite-keeps-rows.test.mjs"
+      ],
+      "notes": [
+        "The case asserts on the door's answer text, not only on details: the stale record number has to be readable by the run that wrote the checklist."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "readRecord(deps, recordPath(deps, root, change)) is already in the glue beside the artifact writer; parse the new checklist with core.parseTasks before comparing entry keys."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js",
+        "units/workbench/tasks-rewrite-keeps-rows.test.mjs"
+      ],
+      "notes": [
+        "The door-text budget test (units/workbench/door-text-budget.test.mjs, bound 5400 per door / 22500 total) moves if the refusal text reaches a door description - quote both figures when it does."
+      ]
+    }
+  }
+}

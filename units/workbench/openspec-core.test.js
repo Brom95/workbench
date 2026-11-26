@@ -1291,7 +1291,11 @@ test("the four artifacts each land at the path the project's layout names", () =
 		{ kind: "specs", capability: "openspec-workflow-access", file: "specs/openspec-workflow-access/spec.md" },
 	];
 	for (const c of cases) {
-		const body = c.kind === "specs" ? "# openspec-workflow-access delta\n\n## ADDED Requirements\n" : "# " + c.kind + "\n\ncontent\n";
+		const body = c.kind === "specs" ? "# openspec-workflow-access delta\n\n## ADDED Requirements\n"
+			// A checklist rewrite carries the rows that checklist already holds (row 1.2 of
+			// a-checklist-rewrite-refuses-to-drop-rows): this one closes 1.2 and keeps both row numbers.
+			: c.kind === "tasks" ? ART_TASKS.replace("- [ ] 1.2 The door is registered.", "- [x] 1.2 The door is registered.")
+			: "# " + c.kind + "\n\ncontent\n";
 		const res = core.renderArtifactWrite({ kind: c.kind, capability: c.capability, content: body }, { capabilities: caps, tasksText: ART_TASKS });
 		assert.ok(!res.error, c.kind + " must be written, got: " + res.error);
 		assert.equal(res.file, c.file, c.kind + " must land at the layout's path: " + JSON.stringify(res).slice(0, 200));

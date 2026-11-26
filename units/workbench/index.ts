@@ -3612,6 +3612,24 @@ function writeArtifactAnswer(deps: Deps, root: string, change: string, params: R
 	// For a rewritten checklist the counts the answer carries are the counts of the file the call just wrote -
 	// "after the write" is not "before it" (the row-creation requirement says so in as many words).
 	const counts = (res.kind === "tasks" ? core.countRows(chars) : res.counts) as { open: number; done: number; total: number };
+	// Rows 2.1-2.2 of a-checklist-rewrite-refuses-to-drop-rows: a checklist the door did write is checked against the
+	// record beside it, because that record is keyed by row number and a whole-file rewrite can leave entries naming no
+	// row. The entries are reported, never pruned - a record entry is context a run attached to a row.
+	let recordLine = "";
+	let staleCount = 0;
+	if (res.kind === "tasks") {
+		const work = core.parseWork(readRecord(deps, recordPath(deps, root, change)));
+		const written = core.parseTasks(chars);
+		const entries = Object.keys(work.tasks);
+		const stale = core.staleWorkEntries(work, written);
+		staleCount = stale.length;
+		recordLine = work.present
+			? "\nthe record beside the checklist was checked against it: " + entries.length + " record entries over " +
+				written.length + " rows, " + (entries.length - stale.length) + " naming a row of the checklist just written" +
+				(stale.length ? "; " + stale.length + " name no row of it: " + stale.join(", ") +
+					" (re-attach one with openspec_work { action: \"note\", change, row }, or remove it by hand beside a row you mean to retire)" : "") + "."
+			: "\nthe record beside the checklist was checked against it: this change holds no record yet - a row written with { action: \"row\", ... } writes its entry in the same act.";
+	}
 	// A capability the project has never held is written here as a delta inside the change; the directory under
 	// openspec/specs/ is the archive's act, and the answer says which of the two this call did (row 1.2 of
 	// an-extension-writes-its-own-openspec-change).
@@ -3623,8 +3641,8 @@ function writeArtifactAnswer(deps: Deps, root: string, change: string, params: R
 			(namedStore ? "\nroot: " + root + " - named by store " + JSON.stringify(namedStore) + "." : "") + newCapabilityLine +
 		(tasksText === "" && res.kind !== "tasks"
 			? " - this change holds no tasks.md yet: write it with { action: \"artifact\", kind: \"tasks\", ... }, then its rows with { action: \"row\" }, each carrying its files or its notes."
-			: ""),
-		{ file: file, rel: rel, kind: res.kind, counts: counts, created: true, refused: false });
+			: "") + recordLine,
+		{ file: file, rel: rel, kind: res.kind, counts: counts, recordStale: staleCount, created: true, refused: false });
 }
 
 // The row half of the writing door: one act for both halves, the checklist gaining the row and the record beside it
