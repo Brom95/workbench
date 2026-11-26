@@ -20,6 +20,17 @@
         "The copied tool-surface-budget.test.mjs builds both units (it imports the bridge unit) and stayed in the bridge repository; this repository needs its own figure, taken from its own buildTools.",
         "Measured 2026-11-26 with the bridge's test: deferred total bound 34600 over 12 doors counted across both units."
       ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/surface-provenance.test.mjs"
+      ],
+      "notes": [
+        "Measured 2026-11-26 over the moved tree: 179 hits for pibot|telegram|bridge|daemon (excluding the fixtures copied from the bridge archive): PIBOT_* settings names, the installer record file .pibot-installed and the package directory packages/pibot-agent the surface door reads, the prompt tag [pibot], and comments naming where a number was measured.",
+        "Renaming the settings names is cheap and local. Renaming the record file and the package directory is a change of the installer and of the door that reads it, on both repositories at once, and is not this row's.",
+        "No import in the moved sources reaches the bridge checkout: every cross-file reference is a string naming where a reading was taken."
+      ]
     }
   }
 }
