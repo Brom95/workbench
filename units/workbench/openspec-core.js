@@ -2131,7 +2131,14 @@ function checkCapabilityDeltas(proposalText, deltaCapabilities) {
 	};
 }
 
-module.exports = {
+// The package is "type": "module", so the exports are written the way the package is read: an ES default
+// export, not a CommonJS module.exports (measured 2026-11-26: tsc over the unit with allowJs answered
+// "Module ... openspec-core has no default export" while index.ts imported it as the default).
+// One name is imported directly by the measure and by its test, so it is exported both ways instead of
+// making every importer reach through the default object.
+export { capabilityPromises };
+
+export default {
 	capabilityPromises: capabilityPromises,
 	checkCapabilityDeltas: checkCapabilityDeltas,
 	composeRowWrites,

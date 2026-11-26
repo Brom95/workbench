@@ -6,19 +6,21 @@
 // one with open rows for the closes and the refusals. Nothing here waits on a clock, and nothing here
 // writes outside a temp directory.
 
-"use strict";
+// The package is "type": "module" and the pure module exports an ES default, so this file is written as an
+// ES module too (measured 2026-11-26: a CommonJS require of an ES module answered core.countRows is not a
+// function, and 94 tests died on the shape of the import rather than on the behaviour they hold).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import core from "./openspec-core.js";
 
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
-const crypto = require("node:crypto");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
-
-const HERE = __dirname;
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..", "..");
-const core = require("./openspec-core.js");
 
 // Fixtures: copies of four archived tasks.md files, taken from the OpenSpec archive of the bridge repository
 // (pibot) on 2026-11-26, the day this unit moved out of it. They are copies kept here as documents, not history:

@@ -1,11 +1,8 @@
 // Rows 2.1 and 2.3 of artifacts-are-written-through-the-tool: a row cannot be created without the context
 // found while exploring, and a row written into a checklist takes that checklist's own shape.
-"use strict";
-
-const test = require("node:test");
-const assert = require("node:assert/strict");
-
-const core = require("./openspec-core.js");
+import test from "node:test";
+import assert from "node:assert/strict";
+import core from "./openspec-core.js";
 
 // A checklist in this repository's own shape: numbered groups, two-space Verify continuation.
 const CHECK = [

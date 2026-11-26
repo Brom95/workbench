@@ -6,6 +6,8 @@
     "moduleResolution": "nodenext",
     "strict": true,
     "allowJs": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
     "checkJs": false,
     "noEmit": true,
     "skipLibCheck": true,

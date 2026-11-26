@@ -1,0 +1,24 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js"
+      ],
+      "notes": [
+        "Measured 2026-11-26, session record 2026-11-26T04-46-23-936Z_01a2162d: the call { action: goal, change: each-extension-stands-in-its-own-repository, args: { state: active, reason: «the reader asked on 2026-11-26 that extensions be installed normally and stand apart from pibot» } } carried no whose, and the record answered set_by agent.",
+        "index.ts:2030 refuses a whose that is neither agent nor «the reader» and defaults an empty one to agent. What is missing is the question about a reason that speaks in his voice."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "index.ts:2033 refuses an active goal only when another change holds an ACTIVE one; a change left blocked for the reader's archive word is not counted, so moving on is silent.",
+        "The reader's rule of 2026-11-16: an analysis comes after the archive, when the whole change is visible end to end. This row asks what else the machine may not begin before that word."
+      ]
+    }
+  }
+}

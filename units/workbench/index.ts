@@ -400,7 +400,10 @@ function locateRoot(deps: Deps, rawPath: string | undefined) {
 	const base = rawPath && String(rawPath).trim() !== "" ? resolve(deps.cwd(), String(rawPath)) : deps.cwd();
 	if (!existsSafe(deps, base)) return { root: "", reason: "no such directory: " + base };
 	if (deps.existsDir(join(base, "openspec"))) return { root: base, reason: "" };
-	return { root: "", reason: core.rootState(false, "changes").message };
+	// rootState answers { ok: true } when the directory is a root, so the message of the refused shape is
+	// taken from that shape only.
+	const said = core.rootState(false, "changes");
+	return { root: "", reason: said.ok ? "no OpenSpec root here: " + base : String(said.message || "") };
 }
 
 function existsSafe(_deps: Deps, p: string): boolean {
@@ -409,6 +412,54 @@ function existsSafe(_deps: Deps, p: string): boolean {
 	} catch {
 		return false;
 	}
+}
+
+// The stores this machine registers, read from the CLI that owns the registry (openspec store list --json):
+// a store is a standalone OpenSpec repository, and which ids exist is the CLI's answer, not a path this door
+// guesses. An empty list is an answer, not a failure: a machine with no registered store has none.
+async function knownStores(deps: Deps): Promise<{ stores: { id: string; root: string }[]; problem: string }> {
+	const built = core.buildArgv("stores", {});
+	if (built.error) return { stores: [], problem: built.error };
+	const run = await deps.runCli(built.argv, deps.callTimeoutMs);
+	if (run.code !== 0) return { stores: [], problem: "openspec store list answered " + String(run.stderr || run.stdout || "").trim().split("\n")[0] };
+	let parsed: { stores?: { id?: unknown; root?: unknown }[] } = {};
+	try {
+		parsed = JSON.parse(run.stdout || "{}");
+	} catch {
+		return { stores: [], problem: "openspec store list answered text this door cannot read" };
+	}
+	const list = (parsed.stores || [])
+		.map((s) => ({ id: String((s && s.id) || ""), root: String((s && s.root) || "") }))
+		.filter((s) => s.id !== "" && s.root !== "");
+	return { stores: list, problem: "" };
+}
+
+// The OpenSpec root a door call names. args.store asks for a registered store by id and reads the repository that
+// store points at; a `project` path names a directory directly; neither is the session's own directory unless the
+// call says so. Measured 2026-11-26 (row 1.3 of each-extension-stands-in-its-own-repository): the store argument
+// passed the argument check and was dropped, so a call naming pi-workbench was answered with the bridge
+// repository's changes and the answer looked like a store the tool had never read.
+async function rootNamed(deps: Deps, params: Record<string, unknown>): Promise<{ root: string; reason: string; store: string }> {
+	const storeId = String(((params.args as Record<string, unknown>) || {}).store || "").trim();
+	if (storeId === "") {
+		const where = locateRoot(deps, params.project as string | undefined);
+		return { root: where.root, reason: where.reason, store: "" };
+	}
+	const known = await knownStores(deps);
+	if (known.problem !== "") return { root: "", reason: known.problem, store: storeId };
+	const hit = known.stores.find((s) => s.id === storeId);
+	if (!hit) {
+		return {
+			root: "",
+			reason:
+				"no store named " + JSON.stringify(storeId) + " is registered on this machine; the stores it knows: " +
+				(known.stores.map((s) => s.id).join(", ") || "none - openspec_project { action: \"stores\" } registers one"),
+			store: storeId,
+		};
+	}
+	const where = locateRoot(deps, hit.root);
+	if (where.reason !== "") return { root: "", reason: "store " + JSON.stringify(storeId) + " points at " + hit.root + ": " + where.reason, store: storeId };
+	return { root: where.root, reason: "", store: storeId };
 }
 
 // The capabilities a change holds deltas for: the directories under its specs/ that carry a spec.md,
@@ -466,8 +517,8 @@ function rowSummary(deps: Deps, file: string) {
 	} catch {
 		return { present: false, open: 0, done: 0, total: 0, rows: [] as ReturnType<typeof core.parseTasks> };
 	}
-	const rows = core.parseTasks(text);
-	const open = rows.filter((r) => !r.done);
+	const rows: ReturnType<typeof core.parseTasks> = core.parseTasks(text);
+	const open = (rows as { done: boolean }[]).filter((r) => !r.done);
 	return { present: true, open: open.length, done: rows.length - open.length, total: rows.length, rows: rows };
 }
 
@@ -1379,10 +1430,12 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			if (action === "" && params.calls === undefined) {
 				return textResult("openspec_query: the call asks nothing - give it action (one of " + Object.keys(core.ACTIONS).join(", ") + ") or calls (a list of { action, args } questions, answered in one call). No command ran.", { refused: true, cliRuns: 0, argv: null });
 			}
-			const where = locateRoot(deps, params.project as string | undefined);
-			if (where.reason !== "") return textResult("openspec_query: " + where.reason, { refused: true, created: false });
+			const where = await rootNamed(deps, params);
+			if (where.reason !== "") return textResult("openspec_query: " + where.reason, { refused: true, created: false, store: where.store });
 			// One root for the whole call: a batch asks its questions against the root this call resolved, and
-			// no element gets to point somewhere else.
+			// no element gets to point somewhere else. args.store resolves that root through the store registry;
+			// a store id in one batch element is not a second root (measured 2026-11-26: the argument was read
+			// and dropped, so the whole batch came back from the calling project).
 			const root = where.root;
 			if (params.calls !== undefined) {
 				if (!Array.isArray(params.calls)) {

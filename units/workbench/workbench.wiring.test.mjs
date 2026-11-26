@@ -587,15 +587,38 @@ test("the guidelines carry the pipeline and the store, so no skill has to restat
 	assert.ok((q.parameters.properties.args || {}).description.indexOf("store") >= 0, "and the query says so in its own argument description");
 });
 
-test("a store given to a call arrives on the CLI line, and a call whose CLI has no store refuses it", async () => {
-	const f = fakeDeps();
-	const root = scratchProject(["alpha-change"]);
+// Row 1.3 of each-extension-stands-in-its-own-repository: a store is a registered repository, and the
+// registry is the CLI's own answer. A call naming one reads that repository - on the CLI line and in the
+// files the door reads - and a call naming an id the machine does not register is refused with the ids it
+// does know, never answered from the session's own directory.
+test("a registered store arrives on the CLI line and names its own root; an unknown id is refused (1.3)", async () => {
+	const stored = scratchProject(["stored-change"]);
+	const session = scratchProject(["sessions-change"]);
+	const f = fakeDeps({
+		cliAnswer: (argv) => {
+			if (argv.join(" ").indexOf("store list --json") !== -1) {
+				return { code: 0, stdout: JSON.stringify({ stores: [{ id: "team-store", root: stored }], status: [] }), stderr: "", killed: false, failedToStart: null };
+			}
+			return { code: 0, stdout: "{\"changes\":[]}", stderr: "", killed: false, failedToStart: null };
+		},
+	});
 	const q = tool(f, "openspec_query");
-	await q.execute("s1", { action: "changes", project: root, args: { store: "team-store" } });
+	const asked = await q.execute("s1", { action: "changes", args: { store: "team-store" } });
 	const line = f.calls.cli[f.calls.cli.length - 1];
 	assert.deepEqual(line.slice(line.length - 2), ["--store", "team-store"], "the flag arrives last, where the CLI wants it: " + line.join(" "));
 	assert.deepEqual(line.slice(0, 2), ["list", "--json"], "and the question itself is unchanged: " + line.join(" "));
-	const refused = await q.execute("s2", { action: "doctor", project: root, args: { storey: "misspelled" } });
+	assert.match(text(asked), /stored-change/, "the answer is the store repository's own change: " + text(asked).slice(0, 200));
+	assert.ok(text(asked).indexOf("sessions-change") < 0, "and not the change sitting in the session's directory: " + text(asked).slice(0, 200));
+
+	const unknown = await q.execute("s1b", { action: "changes", args: { store: "no-such-store" } });
+	assert.match(text(unknown), /no store named "no-such-store"/, "an id the machine does not register is refused: " + text(unknown).slice(0, 160));
+	assert.match(text(unknown), /team-store/, "and the refusal names the stores it does know: " + text(unknown).slice(0, 160));
+	assert.ok(text(unknown).indexOf("sessions-change") < 0, "no answer is built from the calling project: " + text(unknown).slice(0, 160));
+
+	const byPath = await q.execute("s1c", { action: "changes", project: stored });
+	assert.match(text(byPath), /stored-change/, "a path still names its own root: " + text(byPath).slice(0, 160));
+
+	const refused = await q.execute("s2", { action: "doctor", project: session, args: { storey: "misspelled" } });
 	assert.match(text(refused), /does not take storey/, "an argument the action does not declare is refused, not dropped: " + text(refused).slice(0, 90));
 });
 
