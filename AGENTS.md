@@ -39,6 +39,33 @@ register is refused with the ids it does know, and is never answered from the se
 was the bug, where the argument passed the argument check and was dropped, so a call naming pi-workbench answered with
 another repository's changes.
 
+
+## A spec stands where the code that answers it stands
+
+The requirements that state what the OpenSpec doors, the run-start surface and the tool-review skill do live here, in
+`openspec/specs/openspec-workflow-access` and `openspec/specs/agent-tool-review`, moved 2026-11-26 from the bridge
+repository by `2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them` while its pair
+`2026-11-26-the-bridge-stops-describing-doors-it-does-not-write` carried the matching removals and retired those two
+capabilities there. A requirement moves when its own text names a door this unit registers or the surface this unit
+composes; it stays where the bridge is, when its text names a door the bridge registers
+(`restart_own_host`, `service_journal`, `start_next_session`, `ask_user_question`). Moved text is copied whole and
+checked byte-for-byte (`measure/spec-move-split.mjs --check-copy`, `--check-pair`), never retyped on the way; an
+archive that empties a capability declares `retire_capabilities: true` in the change's `.openspec.yaml`.
+
+## The finding call is priced, and the price is in the message
+
+`tool_search` stays withdrawn from a codemode-only session's declared tools: measured 2026-11-26 in fresh processes
+(`measure/tool-discovery-probe.mjs`), a tool the session was not shown was reached in 1 call with the finding call
+declared and in 1 call with it withdrawn, and `tool_search` was used 0 times on either route. The probe's arm that
+needs the call declared asks for it with `WORKBENCH_KEEP_FINDING_CALL=1`, and the journal names the switch rather
+than leaving a silent hole. Re-price it before changing the choice, not from intuition.
+
+## The run-start message has two figures, and only one is bounded
+
+The guard over the composed notice bounds the *fixture's* composition - 3425 characters against the 3500 it holds.
+The machine's own notice measured 6543 characters over 8 named doors on 2026-11-26, because it names every hidden
+tool and the doors of three declared units. Quote both figures when the size of the run-start text is the question.
+
 ## Where a reader message goes
 
 A message the reader sends during work becomes one of three things before the run goes on: a row or a note in an open change, a rule written into a rules file the run names, or a new change proposal; the run's final message says which one it became and where it stands. A rule written into a rules file is one sentence, in the voice that file already uses; the writing tool appends it to the file the run names and creates the file when the project holds none, and it refuses a rule the file already carries.
