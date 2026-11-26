@@ -96,7 +96,9 @@ the work is waiting on, in the shape `openspec_work` writes and reads.
 
 - `goal`: `active`, `blocked` or `paused`, with a `reason` and the session that set it. One project holds one
   `active` goal; a second is refused, because the machine pushing at the work cannot say which change it is
-  pushing on.
+  pushing on. A reason written in his voice names the hand it claims - `whose` says whether the reader or the
+  agent set the state - and while another change of the project holds a rest whose reason names his word, the
+  project takes no new active goal: lifting that rest is his act.
 - `tasks`, keyed by row number: `files` the row touches, `notes` - what the row needs that its Verify line does
   not say, one short sentence each - and `block` with its `reason` and `whose` hands it is in.
 - `hold`: which session took the change, and when.

@@ -1,8 +1,8 @@
-// Holds tools/agent-extensions/workbench.ts - the pi glue over openspec-core.js.
+// Holds units/workbench/index.ts - the pi glue over openspec-core.js.
 // The seam is pi and the child process: the test builds scratch OpenSpec projects on disk and fakes
 // the CLI call, the binary facts and the network, so a refusal, a count or a written note is asserted
 // against real files, not against a mock of the file layer.
-//   node --test tools/agent-extensions/
+//   bun test --timeout 30000 units/workbench/workbench.wiring.test.mjs
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -2490,7 +2490,8 @@ test("a goal write refused for want of a reason leaves the record byte for byte 
 	const f = fakeDeps();
 	const root = workProject("reason-change");
 	const w = tool(f, "openspec_work");
-	await w.execute("r1", { action: "goal", change: "reason-change", state: "active", reason: "the reader asked for the loop", project: root });
+	// Row 1.1 of a-goal-that-moves-on-says-who-moved-it: a reason in his voice now has to say whose hand it is, so this fixture names his.
+	await w.execute("r1", { action: "goal", change: "reason-change", state: "active", reason: "the reader asked for the loop", whose: "the reader", project: root });
 	const file = join(root, "openspec", "changes", "reason-change", "work.json");
 	const before = shaOf(file);
 	for (const state of ["interrupted", "paused", "blocked"]) {
@@ -2502,7 +2503,7 @@ test("a goal write refused for want of a reason leaves the record byte for byte 
 	}
 	const read = JSON.parse(readFileSync(file, "utf8"));
 	assert.equal(read.goal.state, "active", "and the work keeps its active goal through all three refusals: " + JSON.stringify(read.goal));
-	assert.equal(read.goal.set_by, "agent", "with the hand that set it still named: " + JSON.stringify(read.goal));
+	assert.equal(read.goal.set_by, "the reader", "with the hand the reason claims named in the record: " + JSON.stringify(read.goal));
 	rmSync(root, { recursive: true, force: true });
 });
 
@@ -3004,4 +3005,50 @@ test("a session standing above two OpenSpec sub-projects is told which roots it 
 	assert.match(text, /store/, "and names the argument that picks one: " + text.slice(0, 400));
 	const again = await workBriefing(depsOf(f), work)({ firstRunOfSession: true });
 	assert.equal(again, null, "the briefing above several roots is handed once per session: " + JSON.stringify(again));
+});
+
+// ---------- row 1.2 of a-goal-that-moves-on-says-who-moved-it ----------
+// Measured 2026-11-26: a run put its finished change's goal to blocked - reason «6 of 6 rows closed; the archive
+// is the reader's word» - and at 05:23:42Z wrote an active goal on a change it had created minutes earlier. The
+// machine was pushing on new work in a project that still held a rest only he can lift, and nothing in the record
+// said so: the standing rule counted only another ACTIVE goal, and a rest is not active.
+
+test("a new active goal is refused while a change of the project holds a rest only the reader can lift (1.2)", async () => {
+	const f = fakeDeps();
+	const root = workProject("finished-change", {
+		work: { goal: { state: "blocked", reason: "6 of 6 rows closed; the archive is the reader's word", at: "2026-11-26", set_at: "2026-11-26T04:46:23Z", set_by: "agent" } },
+	});
+	mkdirSync(join(root, "openspec", "changes", "new-change"), { recursive: true });
+	const w = tool(f, "openspec_work");
+	const taken = await w.execute("goal-1", { action: "goal", change: "new-change", state: "active", reason: "row 1.1 is the next thing this run can work", project: root });
+	const body = text(taken);
+	assert.equal((taken.details || {}).refused, true, "the machine may not walk past a rest only he can lift: " + body);
+	assert.match(body, /finished-change/, "the refusal names the change whose rest stands: " + body);
+	assert.match(body, /the reader's word/, "and the reason that makes the lifting his: " + body);
+	assert.match(body, /whose: "the reader"/, "and the call that carries his word: " + body);
+	assert.ok(!existsSync(join(root, "openspec", "changes", "new-change", "work.json")), "a refused goal write leaves no record behind: " + body);
+	// The next row the machine offers is still the one under the rest, not the one under the change it tried to start.
+	const next = text(await w.execute("goal-2", { action: "next", change: "finished-change", project: root }));
+	assert.ok(/finished-change/.test(next), "the work it offers next belongs to the change that holds the rest: " + next.slice(0, 300));
+});
+
+test("his own word takes the new goal, and a rest he did not choose is not a wall (1.2)", async () => {
+	const f = fakeDeps();
+	const root = workProject("rested-change", {
+		work: { goal: { state: "paused", reason: "the measure is red and this run cannot fix it", at: "2026-11-26", set_at: "2026-11-26T04:46:23Z", set_by: "agent" } },
+	});
+	mkdirSync(join(root, "openspec", "changes", "other-change"), { recursive: true });
+	const w = tool(f, "openspec_work");
+	// An agent's own rest, with no claim on his word in its reason, does not stop the machine from starting elsewhere.
+	const mine = await w.execute("goal-3", { action: "goal", change: "other-change", state: "active", reason: "row 2.1 is the next thing this run can work", project: root });
+	assert.ok(!/refused/.test(JSON.stringify(mine.details || {})), "a rest that names no claim on his word is not a wall: " + text(mine));
+	// And when he is the hand, the refusal is not in the way: his message may carry the work onto another change.
+	const other = workProject("held-rest", {
+		work: { goal: { state: "blocked", reason: "the archive is the reader's word", at: "2026-11-26", set_at: "2026-11-26T04:46:23Z", set_by: "agent" } },
+	});
+	mkdirSync(join(other, "openspec", "changes", "next-work"), { recursive: true });
+	const his = await w.execute("goal-4", { action: "goal", change: "next-work", state: "active", reason: "the reader said to work the next change", whose: "the reader", project: other });
+	assert.ok(!/refused/.test(JSON.stringify(his.details || {})), "his word is the hand that may move on: " + text(his));
+	rmSync(root, { recursive: true, force: true });
+	rmSync(other, { recursive: true, force: true });
 });

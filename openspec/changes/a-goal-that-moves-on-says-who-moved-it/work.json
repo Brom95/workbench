@@ -1,5 +1,16 @@
 {
-  "goal": null,
+  "goal": {
+    "state": "active",
+    "reason": "the reader asked on 2026-11-26 to work every open workbench change to archive; this change is next",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T12:30:07Z",
+    "set_by": "the reader",
+    "holder": "01a2177e-1816-75ef-ae6e-2f1ef60018d3",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
   "tasks": {
     "1.1": {
       "files": [

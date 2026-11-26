@@ -1192,7 +1192,7 @@ function readRecord(deps: Deps, file: string): string {
 function goalStates(deps: Deps, root: string) {
 	return activeChanges(deps, root).map((name) => {
 		const w = core.parseWork(readRecord(deps, recordPath(deps, root, name)));
-		return { change: name, state: w.goal ? w.goal.state : "", holder: w.goal ? w.goal.holder : "" };
+		return { change: name, state: w.goal ? w.goal.state : "", holder: w.goal ? w.goal.holder : "", reason: w.goal ? w.goal.reason : "", setBy: w.goal ? w.goal.set_by : "" };
 	});
 }
 
@@ -2105,7 +2105,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 					type: "string",
 					enum: ["next", "state", "ready", "note", "block", "unblock", "goal"],
 					description:
-						"What to ask or write about one change's work: next (the row to work now, whole, with what is attached to it), state (the work record as it stands), ready (the preflight: can this change be carried to its close), note (attach files and notes to a row), block (declare a row blocked, with its reason and whose hands it is in), unblock (lift that block and offer the row again), goal (set the change's goal state: active, blocked, paused or interrupted - and interrupted is honest only for a question nobody on this side can answer, or for a finding the explore stage missed that you are compensating while working; a report of where the work stands is not a reason for it, and after a report the goal stays active). The project's own OpenSpec questions - every change's counts, one change's whole open row list, status, instructions, doctor, and above all strict validation - are openspec_query's questions, asked there with { action: \"validate\", args: { item: \"<change>\" } }; a write to the change itself (new, archive) belongs to openspec_change.",
+						"What to ask or write about one change's work: next (the row to work now, whole, with what is attached to it), state (the work record as it stands), ready (the preflight: can this change be carried to its close), note (attach files and notes to a row), block (declare a row blocked, with its reason and whose hands it is in), unblock (lift that block and offer the row again), goal (set the change's goal state: active, blocked, paused or interrupted - and interrupted is honest only for a question nobody on this side can answer, or for a finding the explore stage missed that you are compensating while working; a report of where the work stands is not a reason for it, and after a report the goal stays active). A reason written in the reader's voice names the hand it claims (whose: the reader or agent), and while another change of the project holds a rest whose reason names his word, no new active goal is taken here - lifting it is his act. The project's own OpenSpec questions - every change's counts, one change's whole open row list, status, instructions, doctor, and above all strict validation - are openspec_query's questions, asked there with { action: \"validate\", args: { item: \"<change>\" } }; a write to the change itself (new, archive) belongs to openspec_change.",
 				},
 				change: { type: "string", description: "Which change the question is about. Leave it out when this session already took one, or when the project holds exactly one open change: two open changes with no goal recorded are answered by naming both, not by a guess." },
 				store: { type: "string", description: "Which OpenSpec root this call works in: a registered store id, or the name of a sub-project of the working directory that holds an openspec/ directory of its own. Leave it out for the working directory's own root." },
@@ -2303,6 +2303,19 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 					return textResult(
 						"openspec_work: " + change + " cannot take an active goal: " + others.map((o) => o.change + (o.holder ? " (held by session " + o.holder + ")" : "")).join(" and ") + " already " + (others.length === 1 ? "holds" : "hold") + " this project's active goal. One project carries one active goal, or the machine pushing at the work cannot say which change it is pushing on. Put that one to rest first: openspec_work { action: \"goal\", change: " + JSON.stringify(others[0].change) + ", state: \"paused\", reason: \"<why>\" }. Nothing was written.",
 						{ refused: true, activeGoal: others[0].change, active: goals.filter((g) => g.state === "active").map((g) => g.change), ran: false },
+					);
+				}
+				// Row 1.2 of a-goal-that-moves-on-says-who-moved-it: a rest whose reason names the reader's word is his
+				// to lift, and the standing rule counted only another ACTIVE goal. Measured 2026-11-26: the same run put
+				// its finished change's goal to blocked at 04:46:23Z - «6 of 6 rows closed; the archive is the reader's
+				// word» - and wrote an active goal on a change it had created itself at 05:23:42Z, so the machine was
+				// pushing on new work in a project that still held a decision it did not own.
+				const awaitingHim = goals.filter((g) => g.change !== change && g.state !== "" && g.state !== "active" && core.goalReasonNamesReader(String(g.reason || "")));
+				if (awaitingHim.length && goalHand !== "the reader") {
+					const named = awaitingHim.map((g) => g.change + " holds " + g.state + ": " + JSON.stringify(g.reason) + (g.setBy ? " (set by " + g.setBy + ")" : "")).join("; ");
+					return textResult(
+						"openspec_work: " + change + " cannot take an active goal while " + named + " stands in this project. That rest names the reader's word, so lifting it is his act and not the machine's. Close what his word has already finished - openspec_change { action: \"archive\", change: " + JSON.stringify(awaitingHim[0].change) + ", confirm: " + JSON.stringify(awaitingHim[0].change) + " } - or carry his words into the record: openspec_work { action: \"goal\", change: " + JSON.stringify(awaitingHim[0].change) + ", state: \"active\", reason: \"<his words>\", whose: \"the reader\" }. Nothing was written.",
+						{ refused: true, ran: false, heldForReader: awaitingHim.map((g) => g.change), goals: goals.map((g) => g.change + ":" + g.state) },
 					);
 				}
 				// The holder used to be a precondition of this branch, and the name it wanted came from a variable

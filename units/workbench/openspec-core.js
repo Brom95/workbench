@@ -1086,6 +1086,26 @@ function goalLine(goal, now) {
 		+ (String(g.left_row || "") !== "" ? ", leaving row " + String(g.left_row) + " open" : "");
 }
 
+// Row 1.1 of a-goal-that-moves-on-says-who-moved-it: a reason written in the reader's voice. The question is not
+// style. The record names a hand - agent or the reader - and the next run decides from that name whose message
+// lifts a rest and whose decision a goal carries. A reason that says he asked, landed under a record that says
+// the agent decided, is the record lying about who decided.
+const READER_VOICE = /(?:\bthe reader\b[^.;:]{0,40}?\b(?:asked|asks|said|says|wants|wanted|granted|chose|chooses|decides|decided|ordered|told|bade|instructed|directed|word)\b)|(?:\bhis word\b)/i;
+function goalReasonNamesReader(reason) {
+	return READER_VOICE.test(String(reason || ""));
+}
+
+// The question row 1.1 asks, kept out of renderWork so the guard is one thing one can read on its own: a goal
+// taken as active, a reason in his voice, and no hand named. Answers with the refusal, or with "" when the write
+// may stand.
+function goalHandQuestion(o, state, reason) {
+	if (state !== "active") return "";
+	if (!goalReasonNamesReader(reason)) return "";
+	if (String(o.whose || "").trim() !== "") return "";
+	if (String(o.setBy || "").trim() === "the reader") return "";
+	return 'the reason "' + reason + '" speaks in the reader\'s voice while the record would name the hand that set this goal "agent". Say which hand it is: whose: "the reader" when his word set it, or whose: "agent" when you decided it and his message only told you about it. Nothing was written.';
+}
+
 function goalStamp(o) {
 	if (typeof o.setAt === "string" && o.setAt.trim()) return o.setAt.trim();
 	return new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -1151,6 +1171,11 @@ function renderWork(current, op, rows) {
 		}
 		const reason = String(o.reason || "").replace(/\s+/g, " ").trim();
 		if (state !== "active" && reason === "") return { error: 'a goal set to "' + state + '" owes the reason it was set, because that reason is what the reader and the next session read. Pass reason: "...".' };
+		// Row 1.1: his voice in the reason, the agent's name in the record. The door asks instead of choosing, and
+		// the answer names both hands. A rest whose reason awaits his word is not a start he claimed - the hand
+		// that sets the rest is honest either way, and the state says who may lift it.
+		const handQuestion = goalHandQuestion(o, state, reason);
+		if (handQuestion !== "") return { error: handQuestion, refused: true, hands: ["agent", "the reader"] };
 		doc.goal = {
 			state: state, reason: reason, at: (o.at || new Date().toISOString().slice(0, 10)),
 			set_at: goalStamp(o), set_by: String(o.setBy || "").trim(),
@@ -2271,6 +2296,8 @@ export default {
 	pushChoose: pushChoose,
 	briefingText: briefingText,
 	goalAgeText: goalAgeText,
+	goalReasonNamesReader: goalReasonNamesReader,
+	goalHandQuestion: goalHandQuestion,
 	quietBriefingText: quietBriefingText,
 	rootsAboveBriefingText: rootsAboveBriefingText,
 	cutHereDocs: cutHereDocs,

@@ -1386,9 +1386,11 @@ test("the goal entry carries the hand and the moment, and a replaced state leave
 	assert.equal(first.goal.set_by, "agent", "the hand that set the state is written");
 	assert.equal(first.goal.set_at, "2026-11-17T06:12:34Z", "the moment the state was set is written to the second");
 
+	// The reason names his word as the thing that moved the work, so the hand the record names is his: row 1.1 of
+	// a-goal-that-moves-on-says-who-moved-it refuses this write when the hand is left un-named.
 	const second = core.renderWork(first.text, {
 		kind: "goal", state: "active", reason: "the reader said to carry on",
-		holder: "session-7", setBy: "agent", at: "2026-11-17", setAt: "2026-11-17T08:00:00Z",
+		holder: "session-7", whose: "the reader", setBy: "the reader", at: "2026-11-17", setAt: "2026-11-17T08:00:00Z",
 	}, rows);
 	assert.ok(!second.error, second.error);
 	assert.equal(second.goal.state, "active");
@@ -1526,7 +1528,7 @@ test("one call interrupts the work on purpose: it names the reason, the row it l
 // to sleep by saying nothing.
 test("an interruption, a pause and a block without a reason are refused naming the argument, and the record is untouched (7.2)", () => {
 	const rows = core.parseTasks(RECORD_TASKS);
-	const standing = core.renderWork("", { kind: "goal", state: "active", reason: "the reader asked for the loop", at: "2026-11-17", setBy: "agent", setAt: "2026-11-17T09:00:00Z" }, rows);
+	const standing = core.renderWork("", { kind: "goal", state: "active", reason: "the reader asked for the loop", at: "2026-11-17", whose: "the reader", setBy: "the reader", setAt: "2026-11-17T09:00:00Z" }, rows);
 	assert.ok(!standing.error, standing.error);
 
 	for (const state of ["interrupted", "paused", "blocked"]) {
@@ -1593,4 +1595,47 @@ test("a capability name that cannot become a path is refused, and no specs refus
 	// The refusal for a capability name that is not a directory name names the capability it refused.
 	const bad = core.renderArtifactWrite({ kind: "specs", capability: "specs/nested", content: NEW_CAPABILITY_DELTA }, { capabilities: ["agent-instruction-voice"], tasksText: "" });
 	assert.ok(bad.error.indexOf("specs/nested") >= 0, "the refusal names the capability it refused: " + bad.error);
+});
+
+// ---------- row 1.1 of a-goal-that-moves-on-says-who-moved-it ----------
+// Measured 2026-11-26 in session 2026-11-26T04-46-23-936Z_01a2162d: the call { action: "goal", state: "active",
+// reason: «the reader asked on 2026-11-26 that extensions be installed normally and stand apart from pibot» }
+// carried no whose, and the record answered set_by "agent". The reason speaks in his voice; the record names his
+// decision as the agent's. The door now asks which hand it is rather than choosing for him.
+
+test("a goal reason in the reader's voice names the hand it claims, or the door asks (1.1)", () => {
+	const rows = core.parseTasks(RECORD_TASKS);
+	const silent = core.renderWork("", { kind: "goal", change: "each-extension-stands-in-its-own-repository", state: "active", reason: "the reader asked on 2026-11-26 that extensions stand apart from pibot", at: "2026-11-26", setBy: "agent", setAt: "2026-11-26T05:23:42Z" }, rows);
+	assert.ok(silent.error, "a reason in his voice recorded as the agent's hand cannot land in silence: " + JSON.stringify(silent));
+	assert.match(silent.error, /the reader/, "the refusal names his hand: " + silent.error);
+	assert.match(silent.error, /agent/, "and the hand the record would have written: " + silent.error);
+	assert.match(silent.error, /whose/, "and the argument that answers it: " + silent.error);
+	assert.equal(silent.text, undefined, "a refused write hands back no record text");
+
+	// His hand, said out loud, lands as his.
+	const his = core.renderWork("", { kind: "goal", state: "active", reason: "the reader asked to work every open change to archive", at: "2026-11-26", setBy: "the reader", whose: "the reader", setAt: "2026-11-26T12:30:07Z" }, rows);
+	assert.ok(!his.error, "his hand named is not a refusal: " + his.error);
+	assert.equal(his.goal.set_by, "the reader", "the record says the hand the reason claims: " + JSON.stringify(his.goal));
+
+	// The agent's own judgement, in his own voice, is written without a question.
+	const mine = core.renderWork("", { kind: "goal", state: "active", reason: "row 1.1 is the next thing this run can work", at: "2026-11-26", setBy: "agent", setAt: "2026-11-26T12:31:00Z" }, rows);
+	assert.ok(!mine.error, "an agent's reason is not held to this question: " + mine.error);
+	assert.equal(mine.goal.set_by, "agent");
+
+	// A rest that awaits his word is not a start he claimed: the write stands, and the hand that set the rest is
+	// the fact the next run answers to.
+	const rest = core.renderWork(mine.text, { kind: "goal", state: "blocked", reason: "6 of 6 rows closed; the archive is the reader's word", at: "2026-11-26", setBy: "agent", setAt: "2026-11-26T04:46:23Z" }, rows);
+	assert.ok(!rest.error, "a rest awaiting his word is a legitimate state to record: " + rest.error);
+	assert.equal(rest.goal.set_by, "agent", "the record names who set the rest: " + JSON.stringify(rest.goal));
+	assert.ok(core.goalReasonNamesReader(rest.goal.reason), "and the next run can see that the state is his to lift: " + JSON.stringify(rest.goal.reason));
+});
+
+test("which reasons name the reader as the hand behind the work (1.1)", () => {
+	for (const reason of ["the reader asked for X", "the reader said to restart", "the reader's word: archive them all", "his word lifts the rest", "the reader granted every archive"]) {
+		assert.equal(core.goalReasonNamesReader(reason), true, "a reason in his voice: " + reason);
+	}
+	for (const reason of ["row 1.1 is the next thing this run can work", "the measure is red and I can fix it", "waiting on row 2.1 of another change"]) {
+		assert.equal(core.goalReasonNamesReader(reason), false, "a reason that is the agent's own: " + reason);
+	}
+	assert.equal(core.goalReasonNamesReader(""), false, "no reason names nobody");
 });
