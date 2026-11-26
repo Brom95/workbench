@@ -464,27 +464,70 @@ async function knownStores(deps: Deps): Promise<{ stores: { id: string; root: st
 // call says so. Measured 2026-11-26 (row 1.3 of each-extension-stands-in-its-own-repository): the store argument
 // passed the argument check and was dropped, so a call naming pi-workbench was answered with the bridge
 // repository's changes and the answer looked like a store the tool had never read.
-async function rootNamed(deps: Deps, params: Record<string, unknown>): Promise<{ root: string; reason: string; store: string }> {
-	const storeId = String(((params.args as Record<string, unknown>) || {}).store || "").trim();
+// The OpenSpec roots standing one level below a directory: the child repositories a session that stands above
+// them could mean, each with the row counts of its own checklist (row 2.1 of
+// an-extension-writes-its-own-openspec-change).
+function subProjectRoots(deps: Deps, dir: string) {
+	return deps
+		.listDir(dir)
+		.filter((name: string) => !name.startsWith(".") && name !== "node_modules" && deps.existsDir(join(dir, name, "openspec")))
+		.sort()
+		.map((name: string) => {
+			const root = join(dir, name);
+			const changes = activeChanges(deps, root);
+			let open = 0;
+			let total = 0;
+			for (const change of changes) {
+				const counts = rowSummary(deps, tasksPath(deps, root, change));
+				open += counts.open;
+				total += counts.total;
+			}
+			return { id: name, root: root, changes: changes.length, open: open, total: total };
+		});
+}
+
+// What a call above several roots is answered with: the roots it could work in, and no pick. Choosing one for a
+// run that did not name one is the defect this machine measured on 2026-11-26, when a store argument passed the
+// argument check, was dropped, and the answer came from another repository.
+function rootsAboveAnswer(roots: { id: string; changes: number; open: number; total: number }[]): string {
+	return "this directory holds no openspec/ of its own, and " + roots.length + " of its sub-directories are OpenSpec roots: " +
+		roots.map((r) => r.id + " (" + r.changes + " active change" + (r.changes === 1 ? "" : "s") + ", " + r.open + " open of " + r.total + " rows)").join("; ") +
+		". Name the one to work in with store; nothing was read or written.";
+}
+
+async function rootNamed(deps: Deps, params: Record<string, unknown>): Promise<{ root: string; reason: string; store: string; subProject: boolean }> {
+	// The store argument may sit in args (the reading doors) or at the top of the call (the writing doors), which
+	// is how openspec_change already takes it.
+	const storeId = String((((params.args as Record<string, unknown>) || {}).store) || params.store || "").trim();
 	if (storeId === "") {
 		const where = locateRoot(deps, params.project as string | undefined);
-		return { root: where.root, reason: where.reason, store: "" };
+		if (where.reason !== "") {
+			const roots = subProjectRoots(deps, deps.cwd());
+			if (roots.length > 0) return { root: "", reason: rootsAboveAnswer(roots), store: "", subProject: false };
+		}
+		return { root: where.root, reason: where.reason, store: "", subProject: false };
 	}
 	const known = await knownStores(deps);
-	if (known.problem !== "") return { root: "", reason: known.problem, store: storeId };
+	const subs = subProjectRoots(deps, deps.cwd());
+	if (known.problem !== "" && subs.length === 0) return { root: "", reason: known.problem, store: storeId, subProject: false };
 	const hit = known.stores.find((s) => s.id === storeId);
-	if (!hit) {
-		return {
-			root: "",
-			reason:
-				"no store named " + JSON.stringify(storeId) + " is registered on this machine; the stores it knows: " +
-				(known.stores.map((s) => s.id).join(", ") || "none - openspec_project { action: \"stores\" } registers one"),
-			store: storeId,
-		};
+	if (hit) {
+		const where = locateRoot(deps, hit.root);
+		if (where.reason !== "") return { root: "", reason: "store " + JSON.stringify(storeId) + " points at " + hit.root + ": " + where.reason, store: storeId, subProject: false };
+		return { root: where.root, reason: "", store: storeId, subProject: false };
 	}
-	const where = locateRoot(deps, hit.root);
-	if (where.reason !== "") return { root: "", reason: "store " + JSON.stringify(storeId) + " points at " + hit.root + ": " + where.reason, store: storeId };
-	return { root: where.root, reason: "", store: storeId };
+	const sub = subs.find((r) => r.id === storeId);
+	if (sub) return { root: sub.root, reason: "", store: storeId, subProject: true };
+	return {
+		root: "",
+		reason:
+			"no store named " + JSON.stringify(storeId) + " is registered on this machine; the stores it knows: " +
+			(known.stores.map((s) => s.id).join(", ") || "none") +
+			"; the OpenSpec sub-projects of this directory: " + (subs.map((r) => r.id).join(", ") || "none") +
+			" - openspec_project { action: \"stores\" } lists both.",
+		store: storeId,
+		subProject: false,
+	};
 }
 
 // The capabilities a change holds deltas for: the directories under its specs/ that carry a spec.md,
@@ -609,6 +652,7 @@ function closeParameters() {
 				description:
 					"What satisfies the row's Verify line, in the words that were measured: the test named and its result, the commit, the command and its number. Required - a tick without evidence is refused.",
 			},
+			store: { type: "string", description: "Which OpenSpec root this call works in: a registered store id, or the name of a sub-project of the working directory that holds an openspec/ directory of its own. Leave it out for the working directory's own root." },
 			project: { type: "string", description: "Which OpenSpec project; leave it out for the working directory's own." },
 		},
 		required: ["change", "row", "evidence"],
@@ -1455,13 +1499,13 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			if (action === "" && params.calls === undefined) {
 				return textResult("openspec_query: the call asks nothing - give it action (one of " + Object.keys(core.ACTIONS).join(", ") + ") or calls (a list of { action, args } questions, answered in one call). No command ran.", { refused: true, cliRuns: 0, argv: null });
 			}
-			const where = await rootNamed(deps, params);
-			if (where.reason !== "") return textResult("openspec_query: " + where.reason, { refused: true, created: false, store: where.store });
-			// One root for the whole call: a batch asks its questions against the root this call resolved, and
-			// no element gets to point somewhere else. args.store resolves that root through the store registry;
-			// a store id in one batch element is not a second root (measured 2026-11-26: the argument was read
-			// and dropped, so the whole batch came back from the calling project).
-			const root = where.root;
+			// A call names its root, or works in the directory it stands in. When that directory sits above several
+			// OpenSpec roots, a batch is still answerable - every entry of one names its own root - so the refusal is
+			// held back and each entry is asked on its own (row 3.2 of an-extension-writes-its-own-openspec-change).
+			const named = await rootNamed(deps, params);
+			const aboveRoots = named.reason !== "" && params.calls !== undefined;
+			if (named.reason !== "" && !aboveRoots) return textResult("openspec_query: " + named.reason, { refused: true, created: false, store: named.store });
+			const root = named.root;
 			if (params.calls !== undefined) {
 				if (!Array.isArray(params.calls)) {
 					return textResult("openspec_query: calls must be a list of { action, args }; it arrived as " + (params.calls === null ? "null" : typeof params.calls) + ". 0 commands ran.", { refused: true, cliRuns: 0 });
@@ -1509,7 +1553,22 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 					}
 					const elAction = String(element.action || "");
 					const elArgs = (element.args || {}) as Record<string, unknown>;
-					const one = await answerOne(elAction, elArgs, root, signal, (n: number) => {
+					// Each entry carries its own root when it names one (row 3.2 of
+					// an-extension-writes-its-own-openspec-change): measured 2026-11-26, a batch whose every entry
+					// named args.store was answered whole from the calling project.
+					let elRoot = root;
+					let elLabel = core.batchLabel(elAction || "(no action)", elArgs);
+					if (String(elArgs.store || "").trim() !== "" || elRoot === "") {
+						const elWhere = await rootNamed(deps, { args: elArgs });
+						if (elWhere.reason !== "") {
+							refusedCount++;
+							answers.push({ label: elLabel, text: "openspec_query: " + elWhere.reason + " No command ran for this element." });
+							continue;
+						}
+						elRoot = elWhere.root;
+						elLabel = core.batchLabel(elAction || "(no action)", elArgs) + " [" + elWhere.root + "]";
+					}
+					const one = await answerOne(elAction, elArgs, elRoot, signal, (n: number) => {
 						cliRuns += n;
 					});
 					if (one.refused) refusedCount++;
@@ -1552,7 +1611,8 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		],
 			parameters: closeParameters(),
 		async execute(_id: string, params: Record<string, unknown>, _signal?: AbortSignal, _onUpdate?: unknown, ctx?: any) {
-			const where = locateRoot(deps, params.project as string | undefined);
+			// The root the call names - a store, a sub-project, a path - the way the reading doors read it.
+			const where = await rootNamed(deps, params);
 			if (where.reason !== "") return textResult("openspec_row_close: " + where.reason, { refused: true, created: false });
 			const change = String(params.change || "");
 			const file = tasksPath(deps, where.root, change);
@@ -1661,12 +1721,14 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				group: { type: "string", description: "For action row: which numbered group of the checklist takes the row, given by its number (\"2\"); leave it out and the row joins the last group the file holds." },
 				files: { type: "array", items: { type: "string" }, description: "For action row: the paths this row touches." },
 				notes: { type: "array", items: { type: "string" }, description: "For action row: what the row needs that its Verify line does not say." },
+				store: { type: "string", description: "Which OpenSpec root this call works in: a registered store id, or the name of a sub-project of the working directory that holds an openspec/ directory of its own. Leave it out for the working directory's own root." },
 				project: { type: "string", description: "Which OpenSpec project; leave it out for the working directory's own." },
 			},
 			required: ["change", "action"],
 		},
 		async execute(_id: string, params: Record<string, unknown>, _signal?: AbortSignal, _onUpdate?: unknown, _ctx?: any) {
-			const where = locateRoot(deps, params.project as string | undefined);
+			// The root the call names - a store, a sub-project, a path - the way the reading doors read it.
+			const where = await rootNamed(deps, params);
 			if (where.reason !== "") return textResult("openspec_write: " + where.reason, { refused: true, created: false });
 			const change = String(params.change || "");
 			const named = core.changeNameProblem(change);
@@ -1679,7 +1741,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 					{ refused: true, created: false });
 			}
 			const action = String(params.action || "");
-			if (action === "artifact") return writeArtifactAnswer(deps, where.root, change, params);
+			if (action === "artifact") return writeArtifactAnswer(deps, where.root, change, params, where.store);
 			if (action === "row") return writeRowAnswer(deps, where.root, change, params, work);
 			return textResult(
 				"openspec_write: this tool writes no action " + JSON.stringify(action) + ". It takes \"artifact\" (kind: " + core.ARTIFACT_KINDS.join(" | ") + ", with `content`, and `capability` for a delta) and \"row\" (`title`, `verify`, and either `files` or `notes`). The rest of the surface: openspec_query asks the project's questions, openspec_work answers where the work stands, openspec_row_close closes a row with its evidence, openspec_change opens or archives a change.",
@@ -1893,7 +1955,11 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			if (built.error) return textResult("openspec_project: " + built.error, { refused: true, argv: null });
 			const answer = core.interpretRun(await deps.runCli(built.argv, deps.callTimeoutMs, signal));
 			if (!answer.ok) return textResult("openspec_project: " + answer.message, { refused: true, exit: (answer as any).exit ?? null, argv: built.argv });
-			return textResult(clip(answer.stdout, deps.maxAnswerChars), { action: action, argv: built.argv });
+			// The registry is one half of the stores answer. The OpenSpec roots standing under the directory this
+			// call works in are the other half (row 2.2 of an-extension-writes-its-own-openspec-change).
+			const subs = action === "stores" ? subProjectRoots(deps, deps.cwd()) : [];
+			const subsLine = subs.length === 0 ? "" : "\nsub-projects of " + deps.cwd() + " holding an OpenSpec root (" + subs.length + "):\n" + subs.map((r) => "  " + r.id + " - sub-project, " + r.changes + " active change" + (r.changes === 1 ? "" : "s") + ", " + r.open + " open of " + r.total + " rows").join("\n");
+			return textResult(clip(answer.stdout + subsLine, deps.maxAnswerChars), { action: action, argv: built.argv, subProjects: subs.map((r) => r.id) });
 		},
 	};
 
@@ -1921,6 +1987,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 						"What to ask or write about one change's work: next (the row to work now, whole, with what is attached to it), state (the work record as it stands), ready (the preflight: can this change be carried to its close), note (attach files and notes to a row), block (declare a row blocked, with its reason and whose hands it is in), unblock (lift that block and offer the row again), goal (set the change's goal state: active, blocked, paused or interrupted - and interrupted is honest only for a question nobody on this side can answer, or for a finding the explore stage missed that you are compensating while working; a report of where the work stands is not a reason for it, and after a report the goal stays active). The project's own OpenSpec questions - every change's counts, one change's whole open row list, status, instructions, doctor, and above all strict validation - are openspec_query's questions, asked there with { action: \"validate\", args: { item: \"<change>\" } }; a write to the change itself (new, archive) belongs to openspec_change.",
 				},
 				change: { type: "string", description: "Which change the question is about. Leave it out when this session already took one, or when the project holds exactly one open change: two open changes with no goal recorded are answered by naming both, not by a guess." },
+				store: { type: "string", description: "Which OpenSpec root this call works in: a registered store id, or the name of a sub-project of the working directory that holds an openspec/ directory of its own. Leave it out for the working directory's own root." },
 				project: { type: "string", description: "Which OpenSpec project: leave it out for the working directory's own; it names a project, never a file inside one." },
 				row: { type: "string", description: "For note, block and unblock: the row the writing belongs to - its number (2.1), its title, or a distinctive part of a title. A row the checklist does not hold is refused with the numbers it does hold." },
 				files: { type: "array", items: { type: "string" }, description: "For note: the paths this row touches, as paths - the files a session would otherwise go and find again. Stored against the row's number in the record, never in the checklist." },
@@ -1933,7 +2000,8 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		},
 		async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal, _onUpdate?: unknown, ctx?: any) {
 			const action = String(params.action || "");
-			const where = locateRoot(deps, params.project as string | undefined);
+			// The root the call names - a store, a sub-project, a path - the way the reading doors read it.
+			const where = await rootNamed(deps, params);
 			if (where.reason !== "") return textResult("openspec_work: " + where.reason, { refused: true, ran: false });
 			const root = where.root;
 			const open = activeChanges(deps, root);
@@ -3301,7 +3369,7 @@ export function rowTickGuard(deps: Deps) {
 // capabilities the project holds (the directory names under openspec/specs/) and this change's checklist, whose
 // counts come back with the answer - and it writes only after the guard on the path has passed. A refusal writes
 // no byte: every return before the writeFile line leaves the disk as it was.
-function writeArtifactAnswer(deps: Deps, root: string, change: string, params: Record<string, unknown>) {
+function writeArtifactAnswer(deps: Deps, root: string, change: string, params: Record<string, unknown>, namedStore?: string) {
 	const caps = deps.listDir(join(root, "openspec", "specs")).filter((n: string) => deps.existsDir(join(root, "openspec", "specs", n)));
 	let tasksText = "";
 	try { tasksText = deps.readFile(tasksPath(deps, root, change)); } catch { tasksText = ""; }
@@ -3334,7 +3402,8 @@ function writeArtifactAnswer(deps: Deps, root: string, change: string, params: R
 		? "\ncapability " + String(params.capability) + " is new to this project: this call wrote the delta inside the change, and the archive is what creates openspec/specs/" + String(params.capability) + "/spec.md."
 		: "";
 	return textResult(
-		"openspec_write: wrote " + rel + " (" + chars.length + " characters), kind " + res.kind + ".\n" + countsLine(change, counts) + newCapabilityLine +
+		"openspec_write: wrote " + rel + " (" + chars.length + " characters), kind " + res.kind + ".\n" + countsLine(change, counts) +
+			(namedStore ? "\nroot: " + root + " - named by store " + JSON.stringify(namedStore) + "." : "") + newCapabilityLine +
 		(tasksText === "" && res.kind !== "tasks"
 			? " - this change holds no tasks.md yet: write it with { action: \"artifact\", kind: \"tasks\", ... }, then its rows with { action: \"row\" }, each carrying its files or its notes."
 			: ""),

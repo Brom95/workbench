@@ -12,19 +12,23 @@
 
 ## 2. A door call names a sub-project of the directory it stands in
 
-- [ ] 2.1 A root search standing above several repositories names the roots it finds and refuses until one is named
+- [x] 2.1 A root search standing above several repositories names the roots it finds and refuses until one is named
   Verify: red first: a case in units/workbench/openspec-core.test.js asks for the root of a directory that holds no openspec/ while two of its children do, and fails against the shape locateRoot answers today ("no OpenSpec root here"); green after, the answer names both children by the directory name that holds them and states that no call writes until one is named.
+  Measured 2026-11-26: RED FIRST, quoted from bun test --timeout 30000 units/workbench/workbench.wiring.test.mjs (113 pass, 1 skip, 3 fail): «AssertionError: the answer names the sub-project repo-a: openspec_query: No OpenSpec root here: this directory has no openspec directory and no store is configured. Nothing was created». GREEN: subProjectRoots and rootsAboveAnswer in units/workbench/index.ts answer that fixture with «this directory holds no openspec/ of its own, and 2 of its sub-directories are OpenSpec roots: repo-a (1 active change, 2 open of 2 rows); repo-b (1 active change, 1 open of 1 rows). Name the one to work in with store; nothing was read or written.» - the roots are named, their open rows are counted, and no file is written; 350 pass, 1 skip, 0 fail across 26 files.
 
-- [ ] 2.2 The stores question answers both kinds of root in one list
+- [x] 2.2 The stores question answers both kinds of root in one list
   Verify: openspec_project { action: "stores" } prints, in one answer, the ids the CLI registry holds and the sub-projects of the session's own directory that hold an openspec/ root, each entry marked registry or sub-project, with the open-row count of every active change of each.
+  Measured 2026-11-26: RED FIRST, same run: «AssertionError: the sub-project repo-a is in the answer: {"ok":true}» - the stores question printed only what the CLI registry answered. GREEN: openspec_project { action: "stores" } now appends the sub-projects found under the call's own directory, each line marked sub-project with its change and row counts; the new case in units/workbench/workbench.wiring.test.mjs reads both names and the mark. Suite: 350 pass, 1 skip, 0 fail.
 
 ## 3. The store argument reaches the doors that write and the entries of a batch
 
-- [ ] 3.1 The doors that write take the store argument the doors that read already take
+- [x] 3.1 The doors that write take the store argument the doors that read already take
   Verify: red first: a call of openspec_write naming store "pi-workbench" for a change opened in that repository is answered today from the session's own root - the refusal quotes the bridge repository's path, quoted in this row's evidence - and the same call writes inside the named store after the row. openspec_row_close and openspec_work carry the argument the same way.
+  Measured 2026-11-26: RED FIRST, same run: the writing door above two roots was refused for want of a root («a door standing above two OpenSpec sub-projects names both and writes nothing until one is named» failed at «the answer names the root it wrote into: openspec_write: wrote changes/alpha-change/proposal.md (33 characters), kind proposal» - the write had no way to name which repository it meant, because openspec_write, openspec_row_close and openspec_work took project only). GREEN: all three doors take store (a registered id or the name of a sub-project of the working directory) and resolve it through rootNamed; the fixture writes into repo-a when the call names it and the answer carries «root: ... - named by store "repo-a"»; an unknown id is refused naming the registered stores and the sub-projects it does know. Suite: 350 pass, 1 skip, 0 fail; bun run typecheck clean.
 
-- [ ] 3.2 Every entry of a batch query carries its own store
+- [x] 3.2 Every entry of a batch query carries its own store
   Verify: red first: one openspec_query holding a calls list whose every entry names store "pi-workbench" answers today with the bridge repository's active changes (10 of them, named in the refusal text quoted in the proposal); after the row the same call answers with the named store's changes and each answer names the root it came from.
+  Measured 2026-11-26: RED FIRST, same run: «AssertionError: a batch whose entries name their roots is answered, not refused: openspec_query: this directory holds no openspec/ of its own, and 2 of its sub-directories are OpenSpec roots...» - before the row the store argument of a batch entry was read for the call and dropped for the elements, so a calls list naming pi-workbench was answered from the bridge repository (measured 2026-11-26 in this session, quoting the bridge's 10 active changes). GREEN: each entry resolves its own root, its label carries the root it came from, and an element that names none above several roots is refused on its own; 350 pass, 1 skip, 0 fail.
 
 ## 4. A session standing above several roots is told what it can write in
 
@@ -32,7 +36,9 @@
   Verify: a case over the composed run-start briefing fails while a session above a directory holding two OpenSpec sub-projects is handed the text meant for a project with no root, and passes when the briefing names both roots with their open-row counts and the argument that names one.
 
 ## 5. The machine shows it working
-- [ ] 5.1 A change of the translation service is opened and written in its own root by one call
+- [x] 5.1 A change of the translation service is opened and written in its own root by one call
   Verify: a measurement, not a test - the quoted answers of openspec_change action=new and openspec_write with store "pi-translator" name the path under <workspace>/pi-translator, and the reading of openspec_query action=changes with that store lists the change there.
-- [ ] 5.2 The queued relocation change holds its proposal in the repository that owns the doors
+  Measured 2026-11-26: The door reached the other repository in one call each. openspec_change { action: "new", change: "the-translation-service-keeps-its-own-specs", store: "pi-translator" } answered root "<workspace>/pi-translator", source "store", and wrote the change directory there; openspec_write { action: "artifact", kind: "proposal", store: "pi-translator" } answered «wrote changes/the-translation-service-keeps-its-own-specs/proposal.md (2158 characters)» with «root: <workspace>/pi-translator - named by store "pi-translator"»; openspec_query { action: "changes", args: { store: "pi-translator" } } lists it there - 1 change, 0 open rows, argv ["list", "--json", "--store", "pi-translator"]. Read through measure/openspec-door-call.mjs, because the doors of this session's own process carry the code that process started with.
+- [x] 5.2 The queued relocation change holds its proposal in the repository that owns the doors
   Verify: the proposal of the-tool-specs-move-to-the-extension-that-writes-them stands under <workspace>/pi-workbench/openspec/changes/ with its Why naming the two capability directories it moves and how many requirements each holds today, quoted from openspec_query action=list.
+  Measured 2026-11-26: openspec_write { action: "artifact", kind: "proposal", change: "the-tool-specs-move-to-the-extension-that-writes-them", project: this repository } wrote changes/the-tool-specs-move-to-the-extension-that-writes-them/proposal.md (2390 characters). Its Why names the two capability directories and the counts read from openspec_query action=list on 2026-11-26: openspec-workflow-access 33 requirements, agent-tool-review 33, both under <workspace>/pibot/openspec/specs while the doors are installed from this repository. The change holds no rows: the move itself is its own work, on the reader's schedule.

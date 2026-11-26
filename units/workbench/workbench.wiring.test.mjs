@@ -2935,3 +2935,58 @@ test("the workbench keeps its arrival lines and its mark, and writes no ending s
 	assert.deepEqual(appended.map((e) => e.customType).filter((t) => t === "pibot:run-ending"), [], "this unit appended an ending statement, where the bridge unit is the writer: " + JSON.stringify(appended.map((e) => e.customType)));
 	rmSync(root, { recursive: true, force: true });
 });
+
+// ---------- rows 2.1, 2.2, 3.1 and 3.2 of an-extension-writes-its-own-openspec-change ----------
+// A session standing above several repositories: the doors name the OpenSpec roots they can work in, refuse to
+// pick one for a run that did not name one, and write into the one a call does name.
+function aboveTwoRepos(opts) {
+	const o = opts || {};
+	const f = fakeDeps({ cliAnswer: (argv) => ({ code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null }), records: o.records, inventory: o.inventory });
+	for (const pair of [["repo-a", "alpha-change", 2], ["repo-b", "beta-change", 1]]) {
+		const dir = join(f.dir, pair[0], "openspec", "changes", pair[1]);
+		mkdirSync(dir, { recursive: true });
+		const rows = ["# Tasks", "", "## 1. A group", ""];
+		for (let i = 1; i <= pair[2]; i++) rows.push("- [ ] 1." + i + " One open row of " + pair[0] + ".\n  Verify: the door answers.");
+		writeFileSync(join(dir, "tasks.md"), rows.join("\n") + "\n");
+	}
+	return f;
+}
+
+test("a door standing above two OpenSpec sub-projects names both and writes nothing until one is named (2.1, 3.1)", async () => {
+	const f = aboveTwoRepos();
+	const q = tool(f, "openspec_query");
+	const asked = await q.execute("q-above", { action: "changes" });
+	assert.ok(asked.details.refused, "a question above two roots is refused until one is named: " + JSON.stringify(asked.details).slice(0, 200));
+	for (const repo of ["repo-a", "repo-b"]) {
+		assert.ok(asked.content[0].text.includes(repo), "the answer names the sub-project " + repo + ": " + asked.content[0].text.slice(0, 400));
+	}
+	assert.match(asked.content[0].text, /2 open/, "and it carries the open-row count of each root: " + asked.content[0].text.slice(0, 500));
+	assert.match(asked.content[0].text, /store/, "and names the argument that picks one: " + asked.content[0].text.slice(0, 500));
+	const w = tool(f, "openspec_write");
+	const above = await w.execute("w-above", { change: "alpha-change", action: "artifact", kind: "proposal", content: "# Why\n\nA door standing above two roots.\n" });
+	assert.ok(above.details.refused && !above.details.created, "the writing door above two roots writes nothing: " + JSON.stringify(above.details).slice(0, 200));
+	assert.ok(!existsSync(join(f.dir, "repo-a", "openspec", "changes", "alpha-change", "proposal.md")), "no proposal appeared in either sub-project");
+	const named = await w.execute("w-named", { change: "alpha-change", action: "artifact", kind: "proposal", content: "# Why\n\nA door that named repo-a.\n", store: "repo-a" });
+	assert.ok(named.details.created, "a call naming a sub-project writes in it: " + named.content[0].text.slice(0, 300));
+	assert.equal(readFileSync(join(f.dir, "repo-a", "openspec", "changes", "alpha-change", "proposal.md"), "utf8"), "# Why\n\nA door that named repo-a.\n", "the artifact lands under the repository the call named");
+	assert.match(named.content[0].text, /repo-a/, "and the answer names the root it wrote into: " + named.content[0].text.slice(0, 300));
+});
+
+test("every entry of a batch carries its own store (3.2)", async () => {
+	const f = aboveTwoRepos();
+	const q = tool(f, "openspec_query");
+	const res = await q.execute("q-batch", { calls: [{ action: "changes", args: { store: "repo-a" } }, { action: "changes", args: { store: "repo-b" } }] });
+	const text = (res.content || []).map((c) => String(c.text || "")).join("\n");
+	assert.ok(!res.details.refused, "a batch whose entries name their roots is answered, not refused: " + text.slice(0, 400));
+	assert.match(text, /alpha-change/, "the first answer came from repo-a: " + text.slice(0, 600));
+	assert.match(text, /beta-change/, "the second came from repo-b: " + text.slice(0, 600));
+});
+
+test("the stores question answers registered stores and sub-projects in one list, each marked (2.2)", async () => {
+	const f = aboveTwoRepos();
+	const p = tool(f, "openspec_project");
+	const res = await p.execute("p-stores", { action: "stores" });
+	const text = (res.content || []).map((c) => String(c.text || "")).join("\n");
+	for (const repo of ["repo-a", "repo-b"]) assert.ok(text.includes(repo), "the sub-project " + repo + " is in the answer: " + text.slice(0, 600));
+	assert.match(text, /sub-project/, "each entry says which kind it is: " + text.slice(0, 600));
+});
