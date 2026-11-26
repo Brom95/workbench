@@ -50,11 +50,13 @@
     },
     "2.2": {
       "files": [
-        "openspec/specs/agent-tool-review/spec.md"
+        "openspec/specs/agent-tool-review/spec.md",
+        "openspec/specs/openspec-workflow-access/spec.md"
       ],
       "notes": [
         "12 of the 18 damaged requirements of the register stand in agent-tool-review; 2.1 takes the two heaviest (18 of the 39 scenarios), this row the other 10 requirements and their 21 scenarios.",
-        "12 of the 18 register entries stand in this spec; row 2.1 takes 2 of them, this row the other 10 requirements and their 21 fragment scenarios. Where the guard's mark is a false read - a scenario genuinely named after a short requirement title - the row says so in the register comment."
+        "12 of the 18 register entries stand in this spec; row 2.1 takes 2 of them, this row the other 10 requirements and their 21 fragment scenarios. Where the guard's mark is a false read - a scenario genuinely named after a short requirement title - the row says so in the register comment.",
+        "Correcting the earlier note on this row: agent-tool-review carries 11 of the 16 damaged requirements (the two of row 2.1 plus 9 others) and 21 fragment scenarios remain there - Guidance a door gives in prose 5, The installed surface names the repository it comes from 5, An archive refuses while a named capability has no delta 3, Every agent extension this repository ships 2, One extension composes the surface 2, A check that reads the project's own work files 1, Text meant for another program 1, The installed agent surface is declared 1, The way a run is pointed at ready tools 1."
       ]
     },
     "5.1": {

@@ -7,32 +7,10 @@ Keeps the standards by which a tool the repository adds to an agent's own sessio
 
 ### Requirement: The machine carries the checklist for its own tools
 
-The system SHALL install, machine-wide and for every project a session runs in, the checklist a review of the tools a repository adds to an agent's own session works through. The checklist SHALL be found by the moment it applies - a tool added, a tool changed, a review of the tool surface written - and SHALL NOT be a standing rule repeated into every request. The checklist SHALL reach the text of a tool as well as its shape: the four parts a description owes, A review of the surface SHALL state
-
-#### Scenario: The machine carries the checklist for its own tools - and the source of any standard in
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** and the source of any standard in it that this project did not measure itself.
-
-#### Scenario: The machine carries the checklist for its own tools - what that surface costs every request
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** what that surface costs every request, measured as characters and approximate tokens of the descriptions it sends,
-
-#### Scenario: The machine carries the checklist for its own tools - and must keep a budget for that
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** and SHALL keep a budget for that cost in the repository, where a later run re-measures it against the baseline a
-
-#### Scenario: The machine carries the checklist for its own tools - dated note records
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** dated note records.
-
-#### Scenario: The machine carries the checklist for its own tools - A trim that removes a sentence carrying
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** A trim that removes a sentence carrying a measurement is a loss and not a saving.
+The system SHALL install, machine-wide and for every project a session runs in, the checklist a review of the tools a
+repository adds to an agent's own session works through. The checklist SHALL be found by the moment it applies - a tool
+added, a tool changed, a review of the tool surface written - and SHALL NOT be a standing rule repeated into every
+request.
 
 #### Scenario: The checklist is complete enough to review against
 
@@ -52,10 +30,10 @@ The system SHALL install, machine-wide and for every project a session runs in, 
 - **WHEN** the reader asks what to improve about the agent's tools, or a review of them is being written
 - **THEN** the review works through the checklist and names the number each of its claims rests on
 
-#### Scenario: The apparatus that used to route the agent is gone
+### Requirement: The checklist reaches the text of a tool as well as its shape
 
-- **WHEN** a standing routing table or measuring apparatus is withdrawn from the machine
-- **THEN** what it knew moves into the descriptions of the tools it steered, and no smaller table takes its place
+The checklist SHALL reach the text of a tool as well as its shape: the four parts a description owes, and the source of
+any standard in it that this project did not measure itself.
 
 #### Scenario: A description is checked as text
 
@@ -68,11 +46,27 @@ The system SHALL install, machine-wide and for every project a session runs in, 
 - **WHEN** the checklist or a review states a standard this project did not measure itself
 - **THEN** it names where the standard came from and when it was read, beside the number this project measured
 
+#### Scenario: The apparatus that used to route the agent is gone
+
+- **WHEN** a standing routing table or measuring apparatus is withdrawn from the machine
+- **THEN** what it knew moves into the descriptions of the tools it steered, and no smaller table takes its place
+
+### Requirement: A review states what the tool surface costs every request
+
+A review of the tool surface SHALL state what that surface costs every request, measured as characters and approximate
+tokens of the descriptions it sends.
+
 #### Scenario: The cost of the surface is measured, not felt
 
 - **WHEN** a review reports that the surface's descriptions grew or were trimmed
 - **THEN** it names the character and token figures, the file they were measured from, and that the figure is
   multiplied by every project the surface is installed into
+
+### Requirement: The repository keeps a budget for what its tool surface costs
+
+The repository SHALL keep a budget for what its tool surface costs every request, where a later run re-measures it
+against the baseline a dated note records. A trim that removes a sentence carrying a measurement is a loss and not a
+saving.
 
 #### Scenario: The budget is re-measured rather than re-argued
 
@@ -82,77 +76,13 @@ The system SHALL install, machine-wide and for every project a session runs in, 
 
 #### Scenario: A sentence carrying a measurement survives a trim
 
-- **WHEN** shortening a description would remove the measured case that put a sentence there
-- **THEN** the review keeps the sentence and names the measurement, rather than reporting the token saving
+- **WHEN** a description is trimmed to bring the surface under its bound
+- **THEN** a sentence naming a measured figure stays, and what is cut is prose that names no number
+### Requirement: A review records each measurement it rests on in a dated note
 
-### Requirement: A claim about a tool carries where its number can be re-run
-
-Every claim a review rests on a measurement SHALL be recorded with its evidence in a dated research note kept with the change that made the claim, naming what the next review is to re-measure rather than re-argue, and the review SHALL state plainly which of its findings were measured and which were read off the shape of the code. When the claim is about what a session spent, the note SHALL name the transcript it was read from and the window it was read The same was it later review can re-run.
-
-#### Scenario: A claim about a tool carries where its number can be re-run - the detail it settles
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** with, and the machine SHALL carry the instrument that reads a session transcript and counts the doors the agent
-
-#### Scenario: A claim about a tool carries where its number can be re-run - called and the shell readings they were
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** called and the shell readings they were to replace as two numbers, per window and for the whole session.
-
-#### Scenario: A claim about a tool carries where its number can be re-run - instrument must answer the reach question across
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** instrument SHALL answer the reach question across the sessions of a window - for each tool of the machine:
-
-#### Scenario: A claim about a tool carries where its number can be re-run - registered
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** registered, was it declared to the model, was it called - and SHALL treat a session of the harness started from
-
-#### Scenario: A claim about a tool carries where its number can be re-run - inside another session as a session of
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** inside another session as a session of its own, naming the call that started it, rather than as one shell call.
-
-#### Scenario: A claim about a tool carries where its number can be re-run - A measurement written for one run only
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** A measurement written for one run only, in a place the repository does not keep, SHALL NOT be cited as evidence a
-
-#### Scenario: A claim about a tool carries where its number can be re-run - Every class the instrument counts must be
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** Every class the instrument counts SHALL be named in words that say what its pattern
-
-#### Scenario: A claim about a tool carries where its number can be re-run - the detail it settles
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** matches, and a class quoted in a report SHALL NOT gather documents the machine's own doors do not answer.
-
-#### Scenario: A claim about a tool carries where its number can be re-run - written to show that something is absent
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** written to show that something is absent SHALL be reported as a check that answered, when the absence is the
-
-#### Scenario: A claim about a tool carries where its number can be re-run - answer asked for
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** answer asked for, and SHALL NOT be counted among the wasted moves.
-
-#### Scenario: A claim about a tool carries where its number can be re-run - When the calls of a session are
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** When the calls of a session are carried inside one wrapper tool - the mode in which the model is shown a script tool and every call it really makes sits in that script's text - the instrument SHALL state that mode where the two numbers stand, SHALL answer the doors read out of the scripts as counts of their own beside them, SHALL keep apart the doors whose script came back an error, and SHALL name the deeper reading that goes through the same record and names every script that died with the error it died on.
-
-#### Scenario: A claim about a tool carries where its number can be re-run - A door count quoted in a report
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** A door count quoted in a report SHALL name the reading that printed it, and the count taken from the names on the calls SHALL NOT be merged with the count read out of the wrapper scripts:
-
-#### Scenario: A claim about a tool carries where its number can be re-run - the same transcript can answer zero to
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** the same transcript can answer zero to one and hundreds to the other, so a bare door count names neither reading and cannot be re-taken by the command a later review would run.
+Every claim a review rests on a measurement SHALL be recorded with its evidence in a dated research note kept with the
+change that made the claim, naming what the next review is to re-measure rather than re-argue, and the review SHALL
+state plainly which of its findings were measured and which were read off the shape of the code.
 
 #### Scenario: A finding is written down
 
@@ -170,12 +100,32 @@ Every claim a review rests on a measurement SHALL be recorded with its evidence 
 - **WHEN** a later review begins work on the same surface
 - **THEN** it reads the newest dated note that touches tools, and disagrees with a number by re-measuring it
 
+### Requirement: The instrument counts door calls and the shell readings they replace
+
+When the claim is about what a session spent, the note SHALL name the transcript it was read from and the window it was
+read with, and the machine SHALL carry the instrument that reads a session transcript and counts the door calls and the
+shell readings they were to replace as two numbers, per window and for the whole session.
+
 #### Scenario: A cost claim is read again from a later session
 
 - **WHEN** a later review wants to know whether the doors it added took the shell readings down
 - **THEN** it runs the instrument over the newest transcript, and the answer prints the door calls and the shell
   readings of planning files as two numbers for the window asked and for the session, beside the counts the earlier
   note recorded
+
+#### Scenario: A sighting quoted from the record it came from
+
+- **WHEN** a report quotes the calls that surrounded one numbered call of a transcript, and a later review wants
+  that quote re-taken
+- **THEN** the instrument prints those calls from the same walk it already makes, given the call number, and no
+  second script is needed
+- **AND** the figure or quotation in the report is re-taken by that one command
+
+### Requirement: The instrument answers the reach question for every tool of the machine
+
+The instrument SHALL answer the reach question across the sessions of a window - for each tool of the machine: was it
+registered, was it declared to the model, was it called - and SHALL treat a session of the harness started from inside
+another session as a session of its own, naming the call that started it, rather than as one shell call.
 
 #### Scenario: The reach question is re-measured, not remembered
 
@@ -184,27 +134,30 @@ Every claim a review rests on a measurement SHALL be recorded with its evidence 
   registered, declared, called - and lists the nested harness sessions separately from the shell calls that
   started them
 
+### Requirement: A measurement kept outside the repository is not evidence
+
+A measurement written for one run only, in a place the repository does not keep, SHALL NOT be cited as evidence a later
+review can re-run.
+
 #### Scenario: A measurement that cannot outlive its run is not evidence
 
 - **WHEN** a review would cite a figure produced by a script kept outside the repository
 - **THEN** the figure is either re-taken by the instrument the repository keeps, or the finding is written as read
   off the code and says so
 
-#### Scenario: a class name that promises more than the pattern matches
+### Requirement: A class the instrument counts says what its pattern matches
+
+Every class the instrument counts SHALL be named in words that say what its pattern matches, and a class quoted in a
+report SHALL NOT gather documents the machine's own doors do not answer.
+
+#### Scenario: A class name that promises more than the pattern matches
 
 - **WHEN** the instrument prints a count of shell readings of planning files
 - **THEN** the pattern behind that count names the files the doors answer - the checklist, the proposal, the
   design, a spec delta, the work record - and not any path under the planning directory
 - **AND** the printed line names the class, so that a report can quote it without widening its meaning
 
-#### Scenario: an absence that is the wanted answer
-
-- **WHEN** a command in the session exists to show that a pattern occurs zero times, and it exits nonzero for
-  exactly that reason
-- **THEN** the instrument reports it as a check that answered, naming the count it returned
-- **AND** the wasted-move count does not grow by it
-
-#### Scenario: a call the harness sent back for another attempt
+#### Scenario: A call the harness sent back for another attempt
 
 - **WHEN** a call in the session was returned by the harness to be tried again - a read record that expired, an
   anchor that was not in the file, a submit that applied in part
@@ -212,20 +165,56 @@ Every claim a review rests on a measurement SHALL be recorded with its evidence 
   session
 - **AND** the wasted-move count does not grow by it, because the call was retried rather than wasted
 
-#### Scenario: a sighting quoted from the record it came from
+### Requirement: A check that answered by showing an absence is not a wasted move
 
-- **WHEN** a report quotes the calls that surrounded one numbered call of a transcript, and a later review wants
-  that quote re-taken
-- **THEN** the instrument prints those calls from the same walk it already makes, given the call number, and no
-  second script is needed
-- **AND** the figure or quotation in the report is re-taken by that one command
+A check written to show that something is absent SHALL be reported as a check that answered, when the absence is the
+answer asked for, and SHALL NOT be counted among the wasted moves.
 
-#### Scenario: A door count names the reading that printed it
+#### Scenario: An absence that is the wanted answer
+
+- **WHEN** a command in the session exists to show that a pattern occurs zero times, and it exits nonzero for
+  exactly that reason
+- **THEN** the instrument reports it as a check that answered, naming the count it returned
+- **AND** the wasted-move count does not grow by it
+
+### Requirement: The instrument states the wrapper mode where its two numbers stand
+
+When the calls of a session are carried inside one wrapper tool - the model is shown a script tool and the calls it
+really makes sit in that script's text - the instrument SHALL state that mode where the two numbers stand, SHALL answer
+the door calls read out of the scripts as counts of their own beside them, and SHALL keep apart the doors whose script
+came back an error.
+
+#### Scenario: A session whose calls sit inside one script
+
+- **WHEN** the model is shown one script tool and every call it really makes sits in that script's text
+- **THEN** the answer states that mode beside the two numbers, prints the door calls read out of the scripts as
+  counts of their own, and keeps the doors whose script returned an error apart
+
+### Requirement: A script call that died is named by the reading that lists its error
+
+The instrument SHALL name the deeper reading that goes through the same transcript and lists every script call that
+died with the error it died on.
+
+#### Scenario: The wrapper script that came back an error
+
+- **WHEN** a script call of the session returned an error rather than an answer
+- **THEN** the deeper reading lists that script with the error it died on, and that list stays a count of its own
+  beside the two numbers the instrument prints for the window
+
+### Requirement: A door count names the reading that printed it
+
+A door count quoted in a report SHALL name the reading that printed it, and the count taken from the names on the calls
+SHALL NOT be merged with the count read out of the wrapper scripts: the same transcript can answer zero to one and
+hundreds to the other, so a bare door count names neither reading and cannot be re-taken by the command a later review
+would run.
+
+#### Scenario: The report says which reading printed the count
 
 - **WHEN** a report quotes how many doors a session called, or how many readings of planning files its shell still did
-- **THEN** the report names the reading that printed the figure, and the count read off the names on the calls and the count read out of the wrapper scripts stay apart rather than becoming one number
-- **AND** the named reading gives that figure back when the next review runs it, and the other reading is allowed to answer zero for the same transcript only if it says, beside the zero, that this mode hides the doors
-
+- **THEN** the report names the reading that printed the figure, and the count read off the names on the calls and the
+  count read out of the wrapper scripts stay apart rather than becoming one number
+- **AND** the named reading gives that figure back when the next review runs it, and the other reading is allowed to
+  answer zero for the same transcript only if it says, beside the zero, that this mode hides the doors
 ### Requirement: A measurement that changes code names the text it changes
 
 A measurement that changes a file in order to show what a test would catch - a mutation, a probe, a temporary

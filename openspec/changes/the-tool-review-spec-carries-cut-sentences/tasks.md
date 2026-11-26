@@ -24,13 +24,14 @@
 
 ## 2. The tool-review spec is restated whole
 
-- [ ] 2.1 «The machine carries the checklist for its own tools» and «A claim about a tool carries where its number can
+- [x] 2.1 «The machine carries the checklist for its own tools» and «A claim about a tool carries where its number can
   be re-run» become whole requirements, split so each states one behaviour inside the 500-character bound, with their
   18 fragment scenarios (13 and 5) replaced by the cases they were cut out of, and the 21 well-formed scenarios they
   carry re-filed under the split requirements.
   Verify: the register loses those two entries and the guard stays green; the restored text is checked line by line
   against openspec/changes/archive/2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them/specs/agent-tool-review/spec.md,
   and no sentence the introducing change stated is missing.
+  Measured 2026-11-26: Both requirements are whole and the register no longer names them. The checklist requirement (5 fragments, body ending "the four parts a description owes, A review of the surface SHALL state") became four - «The machine carries the checklist for its own tools», «The checklist reaches the text of a tool as well as its shape», «A review states what the tool surface costs every request», «The repository keeps a budget for what its tool surface costs» - and the measurement requirement (13 fragments) became nine, including «A script call that died is named by the reading that lists its error», which is the one clause of the wrapper-mode sentence that had to split to stand inside the 500-character bound. Every sentence the introducing change stated is carried: the text was compared against openspec/changes/archive/2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them/specs/agent-tool-review/spec.md line by line (the only other change naming these requirements is the archived restatement that cut them), and 18 fragment scenarios - each carrying the WHEN "a run reaches the case the requirement names" - are gone. node --test units/workbench/spec-shape.test.mjs -> tests 4, pass 4, fail 0, printing "SPEC SHAPE DEBT: 33 fragment scenarios over 16 requirements, 5 cut requirement bodies" (down from 51 over 18 and 6); node --test 'units/workbench/*.test.mjs' -> 251 pass, 0 fail; openspec validate --specs --strict -> 11 items, 0 failed. The intermediate red that named the work: after the splice the guard printed "agent-tool-review|A door count names the reading that printed it: 1 fragment scenarios stand here that the register does not name - new damage" and "requirement \"The instrument states the wrapper mode where its two numbers stand\" states its behaviour in 518 characters, over the bound 500" - the scenario was renamed for its case and the 518-character body was split.
 
 - [ ] 2.2 The other 10 fragmented requirements of agent-tool-review, carrying the remaining 21 fragment scenarios, are
   restated whole or left in the register with the reason the guard's mark is a false read on them.
