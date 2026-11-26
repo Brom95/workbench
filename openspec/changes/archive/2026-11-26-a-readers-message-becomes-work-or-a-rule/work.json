@@ -1,0 +1,45 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the reader asked to work every open workbench change to archive",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T13:04:53Z",
+    "set_by": "agent",
+    "holder": "01a2177e-1816-75ef-ae6e-2f1ef60018d3",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/reader-rule-write.test.mjs"
+      ],
+      "notes": [
+        "The rules file is named by the call, relative to the root the call already resolves (a store, a sub-project, a path) or absolute for the agent-home file; the door's existing mkdir dependency makes the parent directory.",
+        "Duplicate comparison folds whitespace and markdown list markers, so «- Rule» and «Rule» are the same rule."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/standing-voice.test.mjs",
+        "AGENTS.md"
+      ],
+      "notes": [
+        "The sentence is folded into the existing OpenSpec workflow block rather than added as a new numbered block: every character of the standing text is paid on every request of every project on this machine.",
+        "The routing wording must stay plain English - the same guard refuses 'door', 'the act', the reader's word, guillemets and dated incident stories in these files."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "openspec/changes/a-readers-message-becomes-work-or-a-rule/specs/reader-instruction-routing/spec.md"
+      ],
+      "notes": [
+        "Two requirements: a message lands in one of three places before the run continues and the run says where; the writing tool appends a rule to a named file, creates it when it is absent, and refuses a duplicate or an unnamed file."
+      ]
+    }
+  }
+}

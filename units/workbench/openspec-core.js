@@ -2222,6 +2222,33 @@ function checkCapabilityDeltas(proposalText, deltaCapabilities) {
 // "Module ... openspec-core has no default export" while index.ts imported it as the default).
 // One name is imported directly by the measure and by its test, so it is exported both ways instead of
 // making every importer reach through the default object.
+// --- a rules file: one line of standing prose a run appends (rows 1.1 and 1.3 of
+// a-readers-message-becomes-work-or-a-rule) ---------------------------------------
+// A message the reader sends while a run is working becomes a row in an open change, a rule in a rules file, or a
+// new change proposal. This is the middle of those three. A rules file (AGENTS.md and its equals) is read line by
+// line by the guard over the standing voice, so a rule is written as one list item; comparison folds the marker and
+// the whitespace, because "- Do X" and "Do X" are the same rule, and the same rule twice in a rules file is a
+// mistake rather than a second copy.
+function normalizeRule(text) {
+	return String(text === undefined ? "" : text).replace(/^\s*[-*+]\s+/, "").replace(/\s+/g, " ").trim();
+}
+
+function ruleAlreadyPresent(fileText, rule) {
+	const want = normalizeRule(rule);
+	if (want === "") return false;
+	return String(fileText === undefined ? "" : fileText).split("\n").some((line) => normalizeRule(line) === want);
+}
+
+function ruleLine(rule) { return "- " + normalizeRule(rule); }
+
+// A project with no rules file gets one with a heading, so the appended line sits in a file that reads as a rules
+// file instead of a stray paragraph at the end of something else.
+function appendRule(existing, rule) {
+	const line = ruleLine(rule);
+	if (existing === null || existing === undefined) return { created: true, text: "# Rules\n\n" + line + "\n" };
+	return { created: false, text: String(existing).replace(/\s+$/, "") + "\n\n" + line + "\n" };
+}
+
 export { capabilityPromises };
 
 export default {
@@ -2302,4 +2329,8 @@ export default {
 	rootsAboveBriefingText: rootsAboveBriefingText,
 	cutHereDocs: cutHereDocs,
 	CREATES_ROOT: ["init"],
+	normalizeRule: normalizeRule,
+	ruleAlreadyPresent: ruleAlreadyPresent,
+	ruleLine: ruleLine,
+	appendRule: appendRule,
 };

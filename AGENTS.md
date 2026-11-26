@@ -38,3 +38,7 @@ goes on the CLI line and the files the tool reads come from the store's own root
 register is refused with the ids it does know, and is never answered from the session's own directory: that fallback
 was the bug, where the argument passed the argument check and was dropped, so a call naming pi-workbench answered with
 another repository's changes.
+
+## Where a reader message goes
+
+A message the reader sends during work becomes one of three things before the run goes on: a row or a note in an open change, a rule written into a rules file the run names, or a new change proposal; the run's final message says which one it became and where it stands. A rule written into a rules file is one sentence, in the voice that file already uses; the writing tool appends it to the file the run names and creates the file when the project holds none, and it refuses a rule the file already carries.

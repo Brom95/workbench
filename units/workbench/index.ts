@@ -1825,7 +1825,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				action: {
 					type: "string",
 					description:
-						"\"artifact\" writes one artifact whole into the change directory; \"row\" adds one task row to that change's checklist with the context it was created with. This tool takes no other action, and the questions it does not answer live in the tools its description names: openspec_query for the project's own questions and the guidance a kind keeps, openspec_work for the next row to work, openspec_row_close to close a row with its evidence, openspec_change to open or archive a change."
+						"\"artifact\" writes one artifact whole into the change directory; \"row\" adds one task row to that change's checklist with the context it was created with; \"rule\" appends one standing rule to the rules file named by `file`, creating that file when the project holds none. This tool takes no other action, and the questions it does not answer live in the tools its description names: openspec_query for the project's own questions and the guidance a kind keeps, openspec_work for the next row to work, openspec_row_close to close a row with its evidence, openspec_change to open or archive a change."
 				},
 				kind: { type: "string", description: "For action artifact: proposal | design | tasks | specs (specs is the delta under specs/<capability>/spec.md)." },
 				capability: { type: "string", description: "For a specs delta: the capability it is about - a directory name under openspec/specs/. A delta of ADDED requirements may open a capability the project does not hold yet; a MODIFIED or REMOVED delta aimed at an absent one is refused." },
@@ -1836,11 +1836,39 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				files: { type: "array", items: { type: "string" }, description: "For action row: the paths this row touches." },
 				notes: { type: "array", items: { type: "string" }, description: "For action row: what the row needs that its Verify line does not say." },
 				store: { type: "string", description: "Which OpenSpec root this call works in: a registered store id, or the name of a sub-project of the working directory that holds an openspec/ directory of its own. Leave it out for the working directory's own root." },
+				file: { type: "string", description: "For action rule: the rules file to append to - AGENTS.md or another path relative to the directory the call resolves, or an absolute path." },
+				rule: { type: "string", description: "For action rule: the standing sentence to write, one sentence, in the voice the rules file already uses. A rule the file already carries is refused." },
 				project: { type: "string", description: "Which OpenSpec project; leave it out for the working directory's own." },
 			},
-			required: ["change", "action"],
+			required: ["action"],
 		},
 		async execute(_id: string, params: Record<string, unknown>, _signal?: AbortSignal, _onUpdate?: unknown, _ctx?: any) {
+			// Rows 1.1-1.3 of a-readers-message-becomes-work-or-a-rule: a message the reader sends during work lands in a
+			// row, a rules file, or a new proposal. This is the rules-file branch, and it deliberately does not resolve an
+			// OpenSpec root - the point of the action is that a project without an openspec/ directory (and without any
+			// rules file yet) can still be told a standing rule. The directory it writes under is the `project` argument
+			// when one is given, else the session's working directory.
+			if (String(params.action || "") === "rule") {
+				const ruleFile = String(params.file || "").trim();
+				const ruleText = String(params.rule || "").trim();
+				if (ruleFile === "") return textResult("openspec_write: action rule needs the rules file to append to - pass file (AGENTS.md, a path under the directory this call resolves, or an absolute path). Nothing was written.", { refused: true, wrote: false, missing: "file" });
+				if (ruleText === "") return textResult("openspec_write: action rule needs the sentence to write - pass rule. Nothing was written.", { refused: true, wrote: false, missing: "rule" });
+				const base = params.project ? String(params.project) : deps.cwd();
+				const path = ruleFile.startsWith("/") || ruleFile.startsWith("~") ? ruleFile : join(base, ruleFile);
+				let held: string | null = null;
+				try { held = deps.readFile(path); } catch { held = null; }
+				if (held !== null && core.ruleAlreadyPresent(held, ruleText)) {
+					return textResult("openspec_write: the rule is already carried by " + path + "; nothing was written. " + core.ruleLine(ruleText), { refused: true, wrote: false, path: path });
+				}
+				const written = core.appendRule(held, ruleText);
+				deps.mkdir(dirname(path));
+				deps.writeFile(path, written.text);
+				return textResult(
+					"openspec_write: " + (written.created ? "created " : "appended to ") + path + (written.created ? " and wrote the rule into it" : " with the rule") + ". " + core.ruleLine(ruleText) +
+					(written.created ? "\n\nThe file had no rules of its own before this call, so it starts with a Rules heading." : ""),
+					{ wrote: true, created: written.created, path: path },
+				);
+			}
 			// The root the call names - a store, a sub-project, a path - the way the reading doors read it.
 			const where = await rootNamed(deps, params);
 			if (where.reason !== "") return textResult("openspec_write: " + where.reason, { refused: true, created: false });
@@ -3318,7 +3346,7 @@ export const MACHINE_RULES_SECTION = "machine_rules";
 // be "preamble". tools/agent-extensions/tool-surface-budget.test.mjs measures what this text costs every request of
 // every project on this machine, and prints the number against its bound.
 const MACHINE_RULES_BLOCKS: string[] = [
-	"1. **Work that changes what the application does goes through the OpenSpec workflow.** Write the behaviour down before building it: proposal, spec delta, task rows with a Verify line, then archive. A comment is not that. Add a row with the tool that records the files it touches and the notes about it; a row carrying neither is refused, because context written later is written from memory. Write the artifacts with that tool, in the sections its instructions name.\n\nA session on this machine calls tools through codemode scripts, and tools this repository registers are deferred: the session is not shown them. searchTools ranks what a script can call, describeTool answers one tool's arguments, and ALL_TOOLS lists them all, so reaching for one of those calls comes before a shell. A tool missing from the list a session is shown is not missing from the machine.",
+	"1. **Work that changes what the application does goes through the OpenSpec workflow.** Write the behaviour down before building it: proposal, spec delta, task rows with a Verify line, then archive. A comment is not that. A message the reader sends during work becomes one of three things before the run goes on: a row or a note in an open change, a rule written into a rules file the run names, or a new change proposal; the run's final message says which one it became and where it stands. Add a row with the tool that records the files it touches and the notes about it; a row carrying neither is refused, because context written later is written from memory. Write the artifacts with that tool, in the sections its instructions name.\n\nA session on this machine calls tools through codemode scripts, and tools this repository registers are deferred: the session is not shown them. searchTools ranks what a script can call, describeTool answers one tool's arguments, and ALL_TOOLS lists them all, so reaching for one of those calls comes before a shell. A tool missing from the list a session is shown is not missing from the machine.",
 	"2. **Documentation and code are written in English.**",
 	"3. **After a change is archived, offer the reader a session analysis.** An open change is unfinished work: while it is open, a run that stops reports the work record and what waits on whose decision. The analysis comes after the archive, when the whole change is visible. It offers the tool or skill that would speed the reader's work, saying what each improves and how that is checked, and it reviews what the session used, saying for each whether to keep, rework, narrow, widen or retire it. New tools alone are not an analysis; reworking what exists usually is. Describe the shape of the friction, not one project's names for it: a tool whose arguments are proper nouns of this repository is a script, not a tool. New tools go into the workbench extension. A check over the repository's work files must outlive that work: read a change with all rows closed as finished work, and fail naming the directory when its file is missing.",
 	"4. **A research step goes beyond the checkout.** When a fact is not in the repository, inside a change or on a plain request, search the internet. A guess about an outside fact costs more than a search. An empty search result says nothing about the internet: report which engine was searched and the status or error it returned.",

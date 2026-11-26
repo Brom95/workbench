@@ -33,6 +33,11 @@ const INSTRUCTION_FILES = [
 	"~/.pi/agent/AGENTS.md",
 ];
 
+test("the instruction files carry the routing rule beside the standing rules (1.2)", () => {
+	const missing = INSTRUCTION_FILES.filter((path) => !/reader (?:message|sends)/i.test(readFileSync(path, "utf8")));
+	assert(missing.length === 0, "the routing rule is missing from: " + missing.join(", ") + " - a message the reader sends during work is to become a row in an open change, a rule in a rules file, or a new change proposal.");
+});
+
 test("the repository instruction files carry no invented vocabulary either (1.2)", () => {
 	const hits = [];
 	for (const path of INSTRUCTION_FILES) {
@@ -97,6 +102,7 @@ const NAMED_RULES = [
 	[/backtick|template literal|here-?document/i, "a script is passed as written, so its quoting belongs to the writer"],
 	[/AGENTS\.md/, "how a run behaves is written in AGENTS.md or the standing text"],
 	[/queued|backlog/i, "queued work is a change, not a line in a file"],
+	[/reader (?:message|sends)/i, "a message the reader sends during work becomes a row in an open change, a rule in a rules file, or a new change proposal"],
 ];
 
 test("the standing rules carry no invented vocabulary (1.1)", () => {
@@ -117,6 +123,9 @@ test("the standing rules stay under the character bound they are measured agains
 	// Row 1.1 set this bound after the rewrite, against the figure the case above printed before it: the standing
 	// text measured 8546 characters with the incident stories and the invented vocabulary inside it, 4504 after the
 	// rewrite. The bound sits just above the figure the composition holds today, so a rule added back in its old
-	// shape has to move the bound on purpose rather than by accident.
-	assert(standing.length < 4600, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound row 1.1 set is 4600 (the text measured 8546 before the rewrite)");
+	// shape has to move the bound on purpose rather than by accident. Row 1.2 of a-readers-message-becomes-work-or-a-
+	// rule moved it from 4600 to 4950: the routing sentence costs 270 characters and the composition measures 4839
+	// (measured 2026-11-26 with bun -e over standingMachineRules()), folded into the workflow rule it belongs to
+	// rather than added as a new numbered block.
+	assert(standing.length < 4950, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 4950 (the text measured 8546 before the rewrite, 4569 before the routing sentence)");
 });
