@@ -27,11 +27,18 @@ resource filters in the settings; the workbench already rewrites what a session 
 
 ### Modified Capabilities
 
-- `agent-tool-review`: the machine skill requirements (its three parts, the measured edit gate, the installed copy)
-  gain the selection rule the skills are chosen under.
+- None. The selection was meant to extend the machine-skill requirements of `agent-tool-review`; those
+  requirements are damaged in the current spec - one requirement text stops mid-sentence and one carries scenario
+  headings cut out of a single sentence - and copying that whole into a delta would launder the damage into a new
+  requirement. The damage is opened as its own queued change; the selection lives in `session-skill-selection`.
 
 ## Impact
 
-- The skills installer and the skills themselves; the workbench composition that decides what a session is told.
-- A measure of what a session loads and what it used it for - the mechanism the Skill-Pro item left un-taken because
-  nothing recorded per-skill invocations.
+- `measure/skill-offer-and-use.mjs` with its test - the measure of what a session is handed and what it opens,
+  re-runnable with `bun run measure/skill-offer-and-use.mjs --since 2026-11-18`.
+- `units/workbench/index.ts` - `skillSelectionOf` and `skillSelectionSection`, subscribed at `before_agent_start`
+  beside the standing-rules handler, restating the skills section in place.
+- `skills/openspec-pipeline/SKILL.md` - the rule for when a change needs exploration and what the exploration owes
+  the row that did it.
+- No skills installer: the machine-wide skills installer was retired in pibot (commit b089b8e) and each package now
+  carries its own skills - which is why the choice had to be stated per session rather than installed per project.
