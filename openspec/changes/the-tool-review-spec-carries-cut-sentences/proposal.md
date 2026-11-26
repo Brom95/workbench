@@ -3,22 +3,32 @@
 ## Why
 
 The queue of 2026-11-23 asked for a selection rule to be added to the machine-skill requirements of the tool-review
-spec. The attempt failed on the text itself. Measured 2026-11-26 in openspec/specs/agent-tool-review/spec.md: the
-requirement «The machine carries the checklist for its own tools» ends «the four parts a description owes, A review of
-the surface SHALL state» - a sentence that stops where another sentence begins - and five of its scenarios carry
-headings that are fragments of that one sentence («- and the source of any standard in», «- what that surface costs
-every request», «- and must keep a budget for that», «- dated note records», «- A trim that removes a sentence
-carrying»), each with a WHEN line repeated verbatim and a THEN line that is the fragment again. Copying this whole
-into a MODIFIED delta - which is what this repository's archive rules require of a modified requirement - would carry
-the damage forward and issue it as a new requirement. Three changes have already worked around it; the skills-selection
-change dropped its planned modification for this reason.
+spec. The attempt failed on the text itself. Reading the specs with the guard this change lands (measured 2026-11-27,
+`node --test units/workbench/spec-shape.test.mjs`) shows the damage is not one requirement: 51 scenarios are headings
+cut out of their own requirement's sentence over 18 requirements, spread over three capability specs
+(agent-tool-review 39 of the 51, openspec-workflow-access 10, tool-surface-discovery 2), and 6 requirement bodies stop
+where another sentence begins - for instance the checklist requirement ends
+"the four parts a description owes, A review of the surface SHALL state" and the wrapper requirement ends
+"what would fix it - within the bound the". Each cut scenario carries the WHEN line "a run reaches the case the
+requirement names" - a placeholder written instead of a case - and a THEN line that is the fragment again.
+
+The shape is the signature of one step: the archive of 2026-11-26 that moved the tool specs into this repository and
+then restated the requirements that moved. Comparing the live spec with the delta of the change that introduced the
+text (openspec/changes/archive/2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them) shows the introduced
+text is whole and the restatement is what cut it - the repair change archived a mangled copy as
+«the-requirements-that-moved-fit-the-shape-here». Copying this whole into a MODIFIED delta, which is what this
+repository's archive rules require of a modified requirement, would carry the damage forward and issue it as a new
+requirement; the skills-selection change already dropped a planned modification for exactly this reason.
 
 ## What Changes
 
-- The damaged requirement is restated whole from the change that introduced it, its scenarios rewritten as the
-  sentences they were cut out of, each scenario's WHEN carrying the case it actually tests.
-- The spec-shape guard gains the check that would have caught it: a requirement whose text ends where another sentence
-  begins, and a scenario heading that repeats the requirement's own name.
+- The shape guard gains three checks - a scenario heading that repeats the name of its requirement, a WHEN line that
+  names no case, and a requirement body that stops mid-sentence - and lands carrying a dated register of the damage it
+  found, so the suite is green over the known debt, any damage the register does not name fails it, and the register
+  only shrinks.
+- The damaged requirements are restated whole, one behaviour per requirement and within the 500-character bound the
+  guard states, each scenario named for the case it tests, restored from the change that introduced the text.
+- The artifact-writing skill states what a MODIFIED copy owes, so the next archive cannot write a fragment again.
 
 ## Capabilities
 
@@ -28,11 +38,13 @@ change dropped its planned modification for this reason.
 
 ### Modified Capabilities
 
-- The tool-review capability of this repository, whose checklist requirement is the damaged text.
-- The spec-shape capability, whose guard is where the check belongs.
+- `agent-tool-review` - the damaged checklist and measurement requirements are restated whole.
+- `openspec-workflow-access` - the three cut bodies and their fragmented scenarios, in the rows that reach them.
+- `spec-shape` - the guard gains the cut-sentence and cut-scenario checks.
 
 ## Impact
 
-- openspec/specs/agent-tool-review/spec.md - the text being repaired.
-- units/workbench/spec-shape.test.mjs and the artifact-writing skill - the guard that refuses a cut sentence, so the
-  next archive cannot write one.
+- openspec/specs/agent-tool-review/spec.md, openspec/specs/openspec-workflow-access/spec.md,
+  openspec/specs/tool-surface-discovery/spec.md - the text being repaired.
+- units/workbench/spec-shape.test.mjs - the guard and its dated register.
+- skills/openspec-artifact-writing/SKILL.md - what a whole copy owes.

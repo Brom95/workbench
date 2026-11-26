@@ -149,6 +149,19 @@ validation, and the dropped scenario is a requirement that quietly disappears at
 - **THEN** ...
 ```
 
+## Copied means whole, not re-cut
+
+A copy that re-cuts the sentence it copies is how a spec gains a scenario named after its own requirement. Three
+marks, each refused by the guard in units/workbench/spec-shape.test.mjs: a `#### Scenario:` heading that repeats the
+name of its requirement - it is a piece of the requirement's sentence, not a case; a `**WHEN**` line that names no
+case, where "a run reaches the case the requirement names" stands in place of the thing an implementation must get
+wrong; a requirement body that stops where another sentence begins.
+
+A requirement whose body outgrows the bound the strict check warns at (500 characters) is split into separate
+requirements that each state one behaviour. It is never trimmed in the middle of a sentence, and it is never spread
+into scenarios that carry the halves. Measured 2026-11-27: 51 scenarios over 18 requirements in three capability
+specs of this repository carry these marks, and the archive that restated the moved tool specs on 2026-11-26 wrote
+most of them.
 ## When the change is finished
 
 Close every row with the measurement it asked for, then validate before archiving, because archiving

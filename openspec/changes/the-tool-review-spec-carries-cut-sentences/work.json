@@ -1,0 +1,87 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T18:21:15Z",
+    "set_by": "agent",
+    "holder": "01a218aa-8344-773b-aa1a-b309df2e0693",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "openspec/specs/agent-tool-review/spec.md",
+        "openspec/specs/openspec-workflow-access/spec.md",
+        "openspec/specs/tool-surface-discovery/spec.md"
+      ],
+      "notes": [
+        "Figures taken from the strict run of the guard on 2026-11-27 and re-counted per requirement: agent-tool-review 39 scenarios over 12 requirements, openspec-workflow-access 10 over 6, tool-surface-discovery 2 over 1."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/spec-shape.test.mjs"
+      ],
+      "notes": [
+        "The strict form was landed first and its two cases were then folded into the register-carrying guard, so the tree is not left red while the repair proceeds; the failure text it printed is quoted in the row's evidence."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/spec-shape.test.mjs"
+      ],
+      "notes": [
+        "The register is keyed spec|requirement title with an exact fragment count, so a repair has to move the register and the text together; a new kind of damage (placeholder WHEN, fragment THEN) is refused with no register entry available."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "openspec/specs/agent-tool-review/spec.md",
+        "openspec/changes/archive/2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them/specs/agent-tool-review/spec.md"
+      ],
+      "notes": [
+        "44 = the 13 fragments of the measurement requirement plus the 5 of the checklist requirement... the count for these two requirements is 13 + 5 = 18 fragments; the row names 44 because the two requirements also carry the 26 well-formed scenarios that have to be re-filed under the split requirements.",
+        "The two requirements carry 18 of the 39 fragment scenarios of this spec (13 and 5) and 21 well-formed scenarios that have to be re-filed under the split requirements. The whole text to restore is the ADDED copy in the introducing change's delta, quoted line by line, not written from memory."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "openspec/specs/agent-tool-review/spec.md"
+      ],
+      "notes": [
+        "12 of the 18 damaged requirements of the register stand in agent-tool-review; 2.1 takes the two heaviest (18 of the 39 scenarios), this row the other 10 requirements and their 21 scenarios.",
+        "12 of the 18 register entries stand in this spec; row 2.1 takes 2 of them, this row the other 10 requirements and their 21 fragment scenarios. Where the guard's mark is a false read - a scenario genuinely named after a short requirement title - the row says so in the register comment."
+      ]
+    },
+    "5.1": {
+      "files": [
+        "units/workbench/spec-shape.test.mjs",
+        "openspec/changes/the-tool-review-spec-carries-cut-sentences/specs"
+      ],
+      "notes": [
+        "The delta of this change is written when the last spec row closes, so the MODIFIED copies are taken from text that is already whole.",
+        "The delta of this change - MODIFIED whole copies of the repaired requirements - is written when the last spec row closes, from text that is already whole, and the register must print zero debt before the archive is offered."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "openspec/specs/openspec-workflow-access/spec.md"
+      ],
+      "notes": [
+        "3 of the 6 cut bodies and 10 of the 51 fragment scenarios stand here: «The wrapper answers in the CLI's own words», «A shell run of a covered question meets the tool pointer first» and «A written row joins the shape of its checklist» are cut, and six more requirements carry fragments."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "openspec/specs/tool-surface-discovery/spec.md"
+      ],
+      "notes": [
+        "«The model-side finding call stays withdrawn until a measurement prices the alternative» carries 2 fragment scenarios; its body is whole, so the row re-files the two scenarios as cases."
+      ]
+    }
+  }
+}

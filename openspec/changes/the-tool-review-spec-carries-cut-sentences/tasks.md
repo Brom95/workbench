@@ -1,0 +1,65 @@
+# Tasks
+
+## 1. The guard that sees a cut sentence
+
+- [x] 1.1 Measure the damage as it stands, rather than the one requirement the queue named.
+  Verify: this row is a measurement. It quotes the figures the guard printed over the specs as they stood - 51 fragment
+  scenarios over 18 requirements, 6 requirement bodies stopping mid-sentence - and one cut body quoted in the words the
+  spec itself uses.
+  Measured 2026-11-26: Measured, not a test. The guard, run over the specs as they stood (node --test units/workbench/spec-shape.test.mjs, 2026-11-27), recorded: "SPEC SHAPE DEBT: 51 fragment scenarios over 18 requirements, 6 cut requirement bodies" - 39 of the 51 in openspec/specs/agent-tool-review/spec.md over 12 requirements, 10 in openspec/specs/openspec-workflow-access/spec.md over 6, 2 in openspec/specs/tool-surface-discovery/spec.md over 1. The cut bodies, in the specs' own words: "The checklist SHALL reach the text of a tool as well as its shape: the four parts a description owes, A review of the surface SHALL state" and "...what is wrong and, when the CLI states one, what would fix it - within the bound the".
+
+- [x] 1.2 Write the strict checks first and read them fail over the damaged specs.
+  Verify: the added cases in units/workbench/spec-shape.test.mjs answered 2 fail over 5 tests, printing lines of the
+  shape `scenario "The machine carries the checklist for its own tools - dated note records" repeats the name of its
+  requirement` and of the shape `requirement "The wrapper answers in the CLI's own words" stops mid-sentence`, with the
+  failure text quoted.
+  Measured 2026-11-26: Strict form, no register, run against the damaged specs: node --test units/workbench/spec-shape.test.mjs -> tests 5, pass 3, fail 2. It printed "agent-tool-review: scenario \"The machine carries the checklist for its own tools - dated note records\" repeats the name of its requirement \"The machine carries the checklist for its own tools\" - a heading cut out of the requirement's sentence, not a case" and "agent-tool-review: requirement \"The machine carries the checklist for its own tools\" stops mid-sentence: \" well as its shape: the four parts a description owes, A review of the surface SHALL state\"" - 51 scenario lines and 6 body lines in all.
+
+- [x] 1.3 Land the guard carrying a dated register of the damage it found.
+  Verify: `node --test units/workbench/spec-shape.test.mjs` answers 0 fail with the register line printed
+  ("SPEC SHAPE DEBT: 51 fragment scenarios over 18 requirements, 6 cut requirement bodies"); the guard fails on a
+  fragment count that grows, on a fragment the register does not name, on a register entry whose text is whole again,
+  and on a WHEN line naming no case or a THEN line that is a fragment, which stand nowhere in the specs today.
+  Measured 2026-11-26: node --test units/workbench/spec-shape.test.mjs -> tests 4, pass 4, fail 0, printing "SPEC SHAPE DEBT: 51 fragment scenarios over 18 requirements, 6 cut requirement bodies". The register is keyed spec|requirement title with an exact count, so a fragment appearing in a clean requirement fails ("new damage"), a count that drifts either way fails ("register and text move together"), and a WHEN line naming no case or a THEN line that is a fragment fails with no register entry available - both stand at zero in the specs today. The whole workbench suite answers 251 pass, 0 fail over 252 tests.
+
+## 2. The tool-review spec is restated whole
+
+- [ ] 2.1 «The machine carries the checklist for its own tools» and «A claim about a tool carries where its number can
+  be re-run» become whole requirements, split so each states one behaviour inside the 500-character bound, with their
+  18 fragment scenarios (13 and 5) replaced by the cases they were cut out of, and the 21 well-formed scenarios they
+  carry re-filed under the split requirements.
+  Verify: the register loses those two entries and the guard stays green; the restored text is checked line by line
+  against openspec/changes/archive/2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them/specs/agent-tool-review/spec.md,
+  and no sentence the introducing change stated is missing.
+
+- [ ] 2.2 The other 10 fragmented requirements of agent-tool-review, carrying the remaining 21 fragment scenarios, are
+  restated whole or left in the register with the reason the guard's mark is a false read on them.
+  Verify: agent-tool-review holds no fragment scenario and no cut body, and the guard's register names nothing in that
+  spec.
+
+## 3. The other two specs the guard named
+
+- [ ] 3.1 «openspec-workflow-access»: its 3 cut bodies and 10 fragment scenarios restated whole.
+  Verify: the register names nothing in that spec and the guard stays green.
+
+- [ ] 3.2 «tool-surface-discovery»: its 2 fragment scenarios restated whole.
+  Verify: the register names nothing in that spec and the guard stays green.
+
+## 4. The next archive cannot write one
+
+- [x] 4.1 The artifact-writing skill states what a whole copy owes.
+  Verify: skills/openspec-artifact-writing/SKILL.md names a MODIFIED copy's obligation to carry the requirement whole,
+  forbids a scenario heading that repeats its requirement's name and a WHEN line naming no case, and says a requirement
+  over the bound is split rather than cut; the guard's own test file names the same three marks.
+  Measured 2026-11-26: skills/openspec-artifact-writing/SKILL.md gains «Copied means whole, not re-cut» (line 152), naming the three marks the guard refuses - a scenario heading repeating its requirement's name, a WHEN line standing in for the case with "a run reaches the case the requirement names", a body stopping where another sentence begins - and stating that a requirement over the 500-character bound is split rather than trimmed mid-sentence or spread into half-sentences. node --test 'units/workbench/*.test.mjs' -> 251 pass, 0 fail after the section landed.
+
+## 5. The repository agrees
+
+- [ ] 5.1 The suite and the validator agree over the repaired specs.
+  Verify: `node --test 'units/workbench/*.test.mjs'` answers 0 fail with the pass count quoted, the guard's register
+  line prints zero debt, and `openspec_query { action: "validate", args: { store: "pi-workbench" } }` answers every
+  item valid with the delta of this change included.
+
+## Workflow follow-up
+
+- Archive the change on the reader's named word.
