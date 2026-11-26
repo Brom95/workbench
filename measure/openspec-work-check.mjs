@@ -12,8 +12,8 @@
 // work) and row 3.1 of the-backlog-travels-into-openspec-changes, which moved it out of an untracked shell script
 // that had no root to be pointed at and no test over its answer.
 //
-//   node tools/agent-measure/openspec-work-check.mjs [--root DIR]
-//   bun test tools/agent-measure/openspec-work-check.test.mjs
+//   node measure/openspec-work-check.mjs [--root DIR]
+//   bun test measure/openspec-work-check.test.mjs
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

@@ -2,7 +2,7 @@
 // checkout's own code and asked of the records the installers left. A row about what the live machine answers is
 // closed on its output, and the next review can re-take the figure without a pi process running.
 //
-// Run: node tools/agent-measure/surface-map-live.mjs [surface]
+// Run: node measure/surface-map-live.mjs [surface]
 import { buildTools, makeDeps } from "../units/workbench/index.ts";
 
 const door = buildTools(makeDeps({})).find((tool) => tool.name === "agent_surface");

@@ -9,7 +9,7 @@ long the agent sat on his words before using them.
 
 Run it against a unit's journal:
 
-    tools/agent-measure/steer-boundary-wait.py --unit pibot.service --since '7 days ago'
+    measure/steer-boundary-wait.py --unit pibot.service --since '7 days ago'
 
 The unit, the window and both patterns are arguments, because the same reading answers any unit on any
 machine: --handover and --boundary take regular expressions matched against the journal line. The reading

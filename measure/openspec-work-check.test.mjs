@@ -4,7 +4,7 @@
 // built as fixtures here, so the check is exercised over a tree the test owns rather than over the repository's own
 // history - which is what scripts/openspec-work-check.sh could not do: it had no root to be pointed at.
 //
-//   bun test tools/agent-measure/openspec-work-check.test.mjs
+//   bun test measure/openspec-work-check.test.mjs
 
 import test from "node:test";
 import assert from "node:assert/strict";

@@ -2,8 +2,9 @@
 
 ## 1. The unit reads its own repository
 
-- [ ] 1.1 The door text and the measures name this repository's paths
+- [x] 1.1 The door text and the measures name this repository's paths
   Verify: bun test --timeout 30000 measure/session-scan.test.mjs holds the pointer case green - the usage block of measure/wrapper-call-scan.py and the path the report prints both open from this root - and the whole suite of this repository answers 0 fail.
+  Measured 2026-11-26: Red first, in the tree at HEAD 79b9419 (the guard was new, so the failure is the working tree's own; the pointer case that already stood in this file answered 38 pass 0 fail against the commit this change starts from, c0f8786, re-taken in a worktree): the new case printed 23 offenders, e.g. «session-scan.mjs:4 names tools/agent-measure/session-scan.mjs, which does not open from this root (the script stands at /media/…/pi-workbench/measure/session-scan.mjs)» and «sendback-probe.mjs:4 names <workspace>/pibot/measure/session-scan.mjs, a path outside this repository»; tightening the test-file rule to comment lines added «openspec-work-check.test.mjs:7 names tools/agent-measure/openspec-work-check.test.mjs» and two in skill-structure.test.mjs. Green after the retarget: bun test --timeout 30000 measure/session-scan.test.mjs -> 39 pass 0 fail; whole repository: 358 pass 1 skip 0 fail over 28 files; bun run typecheck clean.
 - [ ] 1.2 The door-text budget is measured over this unit's doors alone
   Verify: a budget test standing in this repository fails when the composed door text of this unit passes its bound; the bridge's own doors are counted in the bridge's suite.
 - [x] 1.3 The unit's own names stop borrowing the bridge's

@@ -4,7 +4,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -627,6 +627,26 @@ test("a door the repository registers is counted by the JS reading, and one it d
 	const inside = innerPlanningPair(flat, walked.results, planningDoorsOf(registryOf("fixture-registry")));
 	assert.equal(inside.doors, 1, "openspec_write is counted once: " + JSON.stringify(inside.byDoor));
 	assert.deepEqual(inside.byDoor, [["openspec_write", 1]], "the door a made-up name does not join the count: " + JSON.stringify(inside.byDoor));
+});
+
+test("every pointer a measure script prints names a script of this repository (1.1)", () => {
+	const here = dirname(fileURLToPath(import.meta.url));
+	const repoRoot = join(here, "..");
+	const offenders = [];
+	for (const entry of readdirSync(here).sort()) {
+		if (!/\.(mjs|py|js)$/.test(entry)) continue;
+		// A test file quotes what a session ran, in the words the session ran it in: those lines are records,
+		// not pointers this repository offers. Its own run instruction is a pointer, so a comment line counts.
+		const quotedOnly = /\.test\./.test(entry);
+		readFileSync(join(here, entry), "utf8").split("\n").forEach((line, i) => {
+			if (quotedOnly && !/^\s*\/\/|^\s*#/.test(line)) return;
+			const stale = line.match(/tools\/agent-measure\/([A-Za-z0-9_.-]+)/);
+			if (stale) offenders.push(entry + ":" + (i + 1) + " names tools/agent-measure/" + stale[1] + ", which does not open from this root (the script stands at " + join(repoRoot, "measure", stale[1]) + ")");
+			const outside = line.match(/\/media\/[^\s"']+/);
+			if (outside) offenders.push(entry + ":" + (i + 1) + " names " + outside[0] + ", a path outside this repository");
+		});
+	}
+	assert.equal(offenders.length, 0, "a measure script points somewhere its own repository does not hold:\n" + offenders.join("\n"));
 });
 
 function registryOf(tag) {

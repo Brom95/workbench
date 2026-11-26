@@ -2,11 +2,11 @@
 // parts in natural language - when it applies, what following it consists of, where it ends - and this check
 // holds the repository's installed skills to that shape, printing one row per skill that a skill edit must
 // quote with the old text and with the new.
-//   bun test tools/agent-measure/skill-structure.test.mjs
+//   bun test measure/skill-structure.test.mjs
 //
 // Written red first in change skills-carry-their-end-and-a-measured-edit-gate: before it, 0 of the four skills
 // named an end (grep for "Stop when|termination|ends when" over tools/agent-skills/*/SKILL.md returned no
-// closing condition), and tools/agent-measure/skill-structure-scan.mjs did not exist at all.
+// closing condition), and measure/skill-structure-scan.mjs did not exist at all.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -53,11 +53,11 @@ test("the standing measure prints one row per installed skill, with the numbers 
       "When the section exists.",
       "",
     ]);
-    const result = runScan(["--skills-dir=" + dir]);
+    const result = runScan([`--skills-dir=${dir}`]);
     const out = String(result.stdout || "");
-    assert.equal(result.status, 0, "scan exited " + result.status + ": " + result.stderr);
+    assert.equal(result.status, 0, `scan exited ${result.status}: ${result.stderr}`);
     const row = out.split("\n").find((line) => line.startsWith("sample-skill "));
-    assert.ok(row, "no row for the fixture skill in:\n" + out);
+    assert.ok(row, `no row for the fixture skill in:\n${out}`);
     assert.match(row, /chars=\d+/);
     assert.match(row, /longSentences=\d+/);
     assert.match(row, /activation=yes/);
@@ -88,9 +88,9 @@ test("a skill with no end fails the standing check, naming the missing part", ()
       "A procedure with no closing condition.",
       "",
     ]);
-    const result = runScan(["--skills-dir=" + dir]);
+    const result = runScan([`--skills-dir=${dir}`]);
     const out = String(result.stdout || "");
-    assert.notEqual(result.status, 0, "a skill with no end passed the check:\n" + out);
+    assert.notEqual(result.status, 0, `a skill with no end passed the check:\n${out}`);
     assert.match(out, /no-end-skill .*end=no/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -100,21 +100,21 @@ test("a skill with no end fails the standing check, naming the missing part", ()
 test("every skill the repository installs states its three parts", () => {
   const result = runScan(["--skills-dir=" + REPO_SKILLS]);
   const out = String(result.stdout || "");
-  assert.equal(result.status, 0, "a machine skill is missing a part it must state:\n" + out + "\n" + result.stderr);
+  assert.equal(result.status, 0, `a machine skill is missing a part it must state:\n${out}\n${result.stderr}`);
   // The repository's own skills. ask-the-master is not here: it exists to reach the reader through the bridge's
   // dialog, so it travels with the bridge unit and is checked by the bridge's own suite.
   for (const name of ["openspec-artifact-writing", "openspec-pipeline", "review-agent-tools"]) {
-    assert.match(out, new RegExp("^" + name + " .*activation=yes procedure=yes end=yes", "m"), "no complete row for " + name + ":\n" + out);
+    assert.match(out, new RegExp(`^${name} .*activation=yes procedure=yes end=yes`, "m"), `no complete row for ${name}:\n${out}`);
   }
 });
 
 test("the measure reads the installed copies when nothing is asked for", () => {
   const result = runScan([]);
   const out = String(result.stdout || "");
-  assert.equal(result.status, 0, "scan over the installed skills failed:\n" + out + "\n" + result.stderr);
+  assert.equal(result.status, 0, `scan over the installed skills failed:\n${out}\n${result.stderr}`);
   assert.match(out, /^skills from /m);
   for (const name of ["ask-the-master", "openspec-pipeline", "review-agent-tools"]) {
-    assert.match(out, new RegExp("^" + name + " ", "m"), "no row for the installed " + name + ":\n" + out);
+    assert.match(out, new RegExp(`^${name} `, "m"), `no row for the installed ${name}:\n${out}`);
   }
 });
 
@@ -125,6 +125,6 @@ test("the measure reads the installed copies when nothing is asked for", () => {
 test("the artifact-writing skill carries the sections its pointer sends a reader to", () => {
   const head = readFileSync(join(REPO_SKILLS, "openspec-artifact-writing", "SKILL.md"), "utf8");
   for (const heading of [/## Name what changes, not the mechanism/, /## The Verify line has to be able to fail/, /## MODIFIED means copied/]) {
-    assert.ok(heading.test(head), "the skill must carry the section " + heading + ": " + head.slice(0, 200));
+    assert.ok(heading.test(head), `the skill must carry the section ${heading}: ${head.slice(0, 200)}`);
   }
 });

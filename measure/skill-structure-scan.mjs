@@ -4,8 +4,8 @@
 //   <name> chars=<n> longSentences=<n> activation=<yes|no> procedure=<yes|no> end=<yes|no>
 // Exit is non-zero when a skill is missing a part, and the missing parts are named on stderr.
 //
-//   node tools/agent-measure/skill-structure-scan.mjs
-//   node tools/agent-measure/skill-structure-scan.mjs --skills-dir=tools/agent-skills
+//   node measure/skill-structure-scan.mjs
+//   node measure/skill-structure-scan.mjs --skills-dir=tools/agent-skills
 //
 // The three parts come from Skill-Pro (arXiv 2602.01869v2): activation condition, execution procedure,
 // termination condition. The 140-character long-sentence rule is the one
