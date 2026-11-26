@@ -113,11 +113,14 @@ test("the mode message prices the ways a script finds a tool and sends the run t
 	// composition counts the doors of every declared unit now, so more of them are named as this repository's own
 	// instead of as another extension's. Measured the same day against the installed composition: 3048 characters,
 	// 148 above the figure the row that set the old bound measured, with the headroom named rather than the guard
-	// quietly widened. Row 3.1 of a-run-reaches-a-tool-by-its-own-words moved it again, to 3300: the catalog lines
+	// quietly widened. Row 3.1 of a-run-reaches-a-tool-by-its-own-words moved it again, to 3300; row 4.2 of the
+	// same change moved it to 3500, because the finding-call sentence now carries the count that decided the
+	// choice: the fixture composes 3425 characters with it, 125 above the old bound, and the headroom is named
+	// rather than the guard quietly widened. (Row 3.1 of the same change: the catalog lines
 	// now carry the argument names and the action words each tool declares, and the price line names the counts a
 	// later run can re-take (measure/tool-call-friction.mjs). Measured against this fixture: 3145 characters, the
 	// same nine doors 2405 before the composition change (the pair is quoted in the row's record).
-	assert.ok(content.length < 3300, `the mode message grew to ${content.length} characters; the point of this row is that the compact lever is the one installed, and tools/agent-measure/tool-surface.mjs quotes the figure the file composes today`);
+	assert.ok(content.length < 3500, `the mode message grew to ${content.length} characters; the point of this row is that the compact lever is the one installed, and tools/agent-measure/tool-surface.mjs quotes the figure the file composes today`);
 });
 
 

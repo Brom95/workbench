@@ -125,6 +125,11 @@ export type Deps = {
 	/** Replace the set of tools the harness declares to the model, through pi.setActiveTools. False when the
 	 * host offers no such call, which is what an old pi and a test host both answer. */
 	setDeclaredTools: (names: string[]) => boolean;
+	/** Row 4.1 of a-run-reaches-a-tool-by-its-own-words: the instrument of the probe that compares two routes to a
+	 * tool the session is not shown - with the model-side finding call declared, and with it withdrawn as every
+	 * ordinary run has it. Only the probe sets it (WORKBENCH_KEEP_FINDING_CALL=1); a run that does not ask keeps
+	 * the loadout the mode rule states, and the journal line says which way this process went. */
+	keepModelSideFindingCall: boolean;
 	harnessInstall: () => { version: string; versionFile: string; binPath: string; packageDir: string } | null;
 };
 
@@ -282,6 +287,7 @@ export function defaultDeps(): Deps {
 		sessionToolInventory: () => null,
 		sessionMode: () => "",
 		setDeclaredTools: () => false,
+		keepModelSideFindingCall: /^(1|true|yes)$/i.test(String(process.env.WORKBENCH_KEEP_FINDING_CALL || "")),
 		harnessInstall: () => readManagedPiInstall(),
 		// Keyed by the working directory, not by pi's session file: a raised session may be resumed under a
 		// new file name, and a guard that disarms itself at the moment it is needed guards nothing. Two chats
@@ -3057,7 +3063,7 @@ export function modeNoticeText(
 		].join("\n"),
 		"A ready-made tool comes before redoing its work in bash: the shell is the last resort, not the first call of a run.",
 		findingCallWithdrawn
-			? `The model-side finding call ${MODEL_SIDE_FINDING_CALL} was withdrawn from this session's declared tools, because every tool it would load is already callable from a script.`
+			? `The model-side finding call ${MODEL_SIDE_FINDING_CALL} was withdrawn from this session's declared tools, because every tool it would load is already callable from a script. Measured 2026-11-26 in fresh processes asked a question only a hidden tool answers (bun run measure/tool-discovery-probe.mjs): that tool was reached in 1 call with the finding call declared and in 1 call with it withdrawn, and ${MODEL_SIDE_FINDING_CALL} itself was used 0 times on either route.`
 			: `The model-side finding call ${MODEL_SIDE_FINDING_CALL} is still declared: this harness answers no call to change the declared set.`,
 	].join("\n\n");
 }
@@ -3104,6 +3110,10 @@ function declareCodePatternTools(deps: Deps) {
 function withdrawModelSideFindingCall(deps: Deps): boolean {
 	const inv = deps.sessionToolInventory();
 	if (!inv || !inv.declared || inv.declared.indexOf(MODEL_SIDE_FINDING_CALL) < 0) return false;
+	if (deps.keepModelSideFindingCall) {
+		deps.log(`codemode-mode-notice: ${MODEL_SIDE_FINDING_CALL} is kept declared because WORKBENCH_KEEP_FINDING_CALL asks for it - the switch exists for measure/tool-discovery-probe.mjs, which compares the two routes to a tool a session is not shown; an ordinary run leaves it unset`);
+		return false;
+	}
 	const kept = inv.declared.filter((n: string) => n !== MODEL_SIDE_FINDING_CALL);
 	if (!deps.setDeclaredTools(kept)) {
 		deps.log(`codemode-mode-notice: the harness declares ${MODEL_SIDE_FINDING_CALL} to a ${SCRIPT_ONLY_MODE} session and answers no setActiveTools, so the declared set stands as it is`);

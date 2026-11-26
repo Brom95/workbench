@@ -18,6 +18,8 @@ A line keeps the tool name, its shape, and the group tag the catalog already car
 
 pi's `tool_search` was withdrawn from the declared set because every tool it would load is already callable from a script. Measured 2026-11-26: 0 calls to it over 21 sessions since the withdrawal, against 301 script-side discovery calls. Row 4.1 re-takes the question by counting the calls a fresh session needs to reach an undeclared tool with the catalog alone and with `tool_search` declared, and the pair of counts is what decides whether the withdrawal stands. Rejected: switching it back on the reader's intuition without the count.
 
+**Measured 2026-11-26 by row 4.1, and the withdrawal stands.** `bun run measure/tool-discovery-probe.mjs` starts two fresh `pi -p` processes in scratch projects and asks the same question that only a tool the session is not shown can answer (`openspec_install_state`), one arm as every ordinary session runs and one with the call kept declared through `WORKBENCH_KEEP_FINDING_CALL`. The hidden tool was reached in **1 call** on both routes, and `tool_search` was called **0 times** even where it was declared; the finding-call arm finished in 19s against 31s. The switch exists for that probe and says so in the journal, guarded by its own case in `units/workbench/codemode-mode-notice.test.mjs`.
+
 ## Decision 5 - the measured price line
 
 The notice's price sentence quotes counts this repository's own reading produces (`measure/tool-call-friction.mjs`), each with the window it was measured over, so the next review re-runs the same command instead of trusting a remembered character count.

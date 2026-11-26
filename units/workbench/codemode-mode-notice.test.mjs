@@ -39,7 +39,8 @@ function hostFixture(mode) {
 	const pi = {
 		registerTool: () => undefined,
 		on: (name, handler) => {
-			(handlers[name] = handlers[name] || []).push(handler);
+			handlers[name] = handlers[name] || [];
+			handlers[name].push(handler);
 		},
 		getSettings: () => (mode === null ? undefined : { codemode: { mode } }),
 		getAllTools: () => registered,
@@ -65,7 +66,7 @@ async function startRuns(f, runs) {
 	const handed = [];
 	for (let i = 1; i <= runs; i += 1) {
 		for (const handler of f.handlers.before_agent_start || []) {
-			const out = await handler({ messageType: "user", prompt: "run " + i }, { cwd: f.outside });
+			const out = await handler({ messageType: "user", prompt: `run ${i}` }, { cwd: f.outside });
 			if (out && out.message) handed.push(out.message);
 		}
 	}
@@ -81,20 +82,20 @@ test("a codemode-only run is handed its mode, the ready-made doors it is not sho
 	activate(f.pi, makeDeps({ log: () => {} }));
 	const handed = await startRuns(f, 1);
 	const notice = modeMessages(handed)[0];
-	assert(notice, "no mode message was handed at the start of a codemode-only run; the run was handed: " + JSON.stringify(handed.map((m) => m.customType)));
+	assert(notice, `no mode message was handed at the start of a codemode-only run; the run was handed: ${JSON.stringify(handed.map((m) => m.customType))}`);
 	const body = String(notice.content);
-	assert(body.includes("codemode-only"), "the message does not name the mode it reports: " + body);
+	assert(body.includes("codemode-only"), `the message does not name the mode it reports: ${body}`);
 	for (const door of DOORS) {
-		assert(body.includes(door), "the message leaves out a ready-made tool the model is not shown (" + door + "): " + body);
+		assert(body.includes(door), `the message leaves out a ready-made tool the model is not shown (${door}): ${body}`);
 	}
 	for (const reach of ["ALL_TOOLS", "searchTools", "bash"]) {
-		assert(body.includes(reach), "the message never names " + reach + " as the way to the rest: " + body);
+		assert(body.includes(reach), `the message never names ${reach} as the way to the rest: ${body}`);
 	}
 	for (const count of ["registered 11", "declared to the model 0", "hidden 11"]) {
-		assert(body.includes(count), "the message does not state the surface as this process reports it (" + count + "): " + body);
+		assert(body.includes(count), `the message does not state the surface as this process reports it (${count}): ${body}`);
 	}
 	assert(f.seen.setActiveTools >= 1, "the harness was never asked to change the declared set, so the model-side finding call stayed where it was");
-	assert(!f.seen.declared[0].includes("tool_search"), "the declared set handed to the harness still carries tool_search: " + JSON.stringify(f.seen.declared[0]));
+	assert(!f.seen.declared[0].includes("tool_search"), `the declared set handed to the harness still carries tool_search: ${JSON.stringify(f.seen.declared[0])}`);
 });
 
 test("one process hands the mode message once, and withdraws the finding call on every run", async () => {
@@ -107,15 +108,51 @@ test("one process hands the mode message once, and withdraws the finding call on
 	f.restoreFindingCall();
 	const second = await startRuns(f, 1);
 	assert.strictEqual(modeMessages(second).length, 0, "a second run of one process was handed the mode message again: once per process is what the session reads, and the transcript keeps it");
-	assert.strictEqual(f.seen.setActiveTools, 2, "the second run did not withdraw the finding call again: " + JSON.stringify(f.seen.declared));
+	assert.strictEqual(f.seen.setActiveTools, 2, `the second run did not withdraw the finding call again: ${JSON.stringify(f.seen.declared)}`);
+});
+
+// Row 4.2 of a-run-reaches-a-tool-by-its-own-words: the message is where the choice is stated, so the choice
+// has to carry the number that decided it (measure/tool-discovery-probe.mjs, 2026-11-26: the hidden tool was
+// reached in one call in both arms, and the finding call was used 0 times).
+test("the message names the probe that priced the withdrawn finding call and the count behind the choice (4.2)", async () => {
+	const f = hostFixture("only");
+	activate(f.pi, makeDeps({ log: () => {} }));
+	const handed = await startRuns(f, 1);
+	const body = String(modeMessages(handed)[0].content);
+	const sentence = body.split("\n").find((line) => /finding call/.test(line)) || "";
+	assert(/tool-discovery-probe/.test(sentence), `the finding-call sentence names no probe behind the choice: ${JSON.stringify(sentence)}`);
+	assert(/0 times|0 calls/.test(sentence), `the finding-call sentence names no count: ${JSON.stringify(sentence)}`);
+	assert(/1 call/.test(sentence), `the finding-call sentence does not say what one call costs on either route: ${JSON.stringify(sentence)}`);
+});
+
+// Row 4.1 of a-run-reaches-a-tool-by-its-own-words: the probe that answers whether the model-side finding call
+// would reach a hidden tool faster than the catalog does has to run one session with the call still declared.
+// The switch is that probe's instrument, and it is said in the journal rather than left as a silent hole.
+test("the measurement switch keeps the finding call declared and names the switch that kept it (4.1)", async () => {
+	const logs = [];
+	process.env.WORKBENCH_KEEP_FINDING_CALL = "1";
+	let f;
+	try {
+		f = hostFixture("only");
+		// The call has to be declared for the switch to have anything to keep - the same state a resumed session
+		// starts in, which is when the withdrawal runs at all.
+		f.restoreFindingCall();
+		activate(f.pi, makeDeps({ log: (m) => logs.push(String(m)) }));
+		await startRuns(f, 1);
+	} finally {
+		delete process.env.WORKBENCH_KEEP_FINDING_CALL;
+	}
+	// Nothing has to be taken out, so nothing is handed back: no call may drop it either.
+	assert(f.seen.declared.every((list) => list.includes("tool_search")), `a declared set handed to the harness dropped tool_search although the switch asked for it to stand: ${JSON.stringify(f.seen.declared)}`);
+	assert(logs.some((l) => /kept declared/.test(l) && /WORKBENCH_KEEP_FINDING_CALL/.test(l)), `no journal line names the switch that kept the call declared; lines: ${logs.join(" | ")}`);
 });
 
 test("a session of another mode is handed no mode message and keeps the finding call declared", async () => {
 	const f = hostFixture("on");
 	activate(f.pi, makeDeps({ log: () => {} }));
 	const handed = await startRuns(f, 1);
-	assert.strictEqual(modeMessages(handed).length, 0, "a codemode.mode on session was handed a mode message: " + JSON.stringify(modeMessages(handed).map((m) => String(m.content).slice(0, 120))));
-	assert.strictEqual(f.seen.setActiveTools, 0, "the declared set of a session in another mode was changed: " + JSON.stringify(f.seen.declared));
+	assert.strictEqual(modeMessages(handed).length, 0, `a codemode.mode on session was handed a mode message: ${JSON.stringify(modeMessages(handed).map((m) => String(m.content).slice(0, 120)))}`);
+	assert.strictEqual(f.seen.setActiveTools, 0, `the declared set of a session in another mode was changed: ${JSON.stringify(f.seen.declared)}`);
 });
 
 test("a harness that names no mode is told nothing about one", async () => {
@@ -123,5 +160,5 @@ test("a harness that names no mode is told nothing about one", async () => {
 	activate(f.pi, makeDeps({ log: () => {} }));
 	const handed = await startRuns(f, 1);
 	assert.strictEqual(modeMessages(handed).length, 0, "a host answering no getSettings was handed a mode message it cannot be checked against");
-	assert.strictEqual(f.seen.setActiveTools, 0, "the declared set was changed on a host whose mode is unknown: " + JSON.stringify(f.seen.declared));
+	assert.strictEqual(f.seen.setActiveTools, 0, `the declared set was changed on a host whose mode is unknown: ${JSON.stringify(f.seen.declared)}`);
 });
