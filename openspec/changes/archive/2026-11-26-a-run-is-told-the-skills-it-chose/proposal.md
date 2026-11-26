@@ -27,10 +27,10 @@ resource filters in the settings; the workbench already rewrites what a session 
 
 ### Modified Capabilities
 
-- None. The selection was meant to extend the machine-skill requirements of `agent-tool-review`; those
+- None. The selection was meant to extend the machine-skill requirements of the tool-review spec; those
   requirements are damaged in the current spec - one requirement text stops mid-sentence and one carries scenario
   headings cut out of a single sentence - and copying that whole into a delta would launder the damage into a new
-  requirement. The damage is opened as its own queued change; the selection lives in `session-skill-selection`.
+  requirement. The damage is opened as its own queued change, and the selection lives in the new capability alone.
 
 ## Impact
 
