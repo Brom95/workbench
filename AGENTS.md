@@ -42,12 +42,12 @@ another repository's changes.
 
 ## A spec stands where the code that answers it stands
 
-The requirements that state what the OpenSpec doors, the run-start surface and the tool-review skill do live here, in
+The requirements that state what the OpenSpec tools, the run-start surface and the tool-review skill do live here, in
 `openspec/specs/openspec-workflow-access` and `openspec/specs/agent-tool-review`, moved 2026-11-26 from the bridge
 repository by `2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them` while its pair
-`2026-11-26-the-bridge-stops-describing-doors-it-does-not-write` carried the matching removals and retired those two
-capabilities there. A requirement moves when its own text names a door this unit registers or the surface this unit
-composes; it stays where the bridge is, when its text names a door the bridge registers
+`2026-11-26-the-bridge-stops-describing-tools-it-does-not-write` carried the matching removals and retired those two
+capabilities there. A requirement moves when its own text names a tool this unit registers or the surface this unit
+composes; it stays where the bridge is, when its text names a tool the bridge registers
 (`restart_own_host`, `service_journal`, `start_next_session`, `ask_user_question`). Moved text is copied whole and
 checked byte-for-byte (`measure/spec-move-split.mjs --check-copy`, `--check-pair`), never retyped on the way; an
 archive that empties a capability declares `retire_capabilities: true` in the change's `.openspec.yaml`.
@@ -63,8 +63,8 @@ than leaving a silent hole. Re-price it before changing the choice, not from int
 ## The run-start message has two figures, and only one is bounded
 
 The guard over the composed notice bounds the *fixture's* composition - 3425 characters against the 3500 it holds.
-The machine's own notice measured 6543 characters over 8 named doors on 2026-11-26, because it names every hidden
-tool and the doors of three declared units. Quote both figures when the size of the run-start text is the question.
+The machine's own notice measured 6543 characters over 8 named tools on 2026-11-26, because it names every hidden
+tool and the tools of three declared units. Quote both figures when the size of the run-start text is the question.
 
 ## Where a reader message goes
 

@@ -147,6 +147,44 @@ test("the measurement switch keeps the finding call declared and names the switc
 	assert(logs.some((l) => /kept declared/.test(l) && /WORKBENCH_KEEP_FINDING_CALL/.test(l)), `no journal line names the switch that kept the call declared; lines: ${logs.join(" | ")}`);
 });
 
+// Rows 1.1 and 2.1 of the-notice-says-what-it-did-to-the-declared-set: the sentence about the finding call has to
+// say which of its states was measured, and the tools it names have to be the ones the session actually runs with
+// after any change - a claim of withdrawal beside a declared set that still carries the call is a message a reader
+// cannot trust.
+test("a session whose declared set never held the finding call is not told the harness refused (1.1)", async () => {
+	const f = hostFixture("only");
+	f.pi.setActiveTools(["codemode"]);
+	activate(f.pi, makeDeps({ log: () => {} }));
+	const handed = await startRuns(f, 1);
+	const body = String(modeMessages(handed)[0].content);
+	const line = body.split("\n").find((l) => /finding call/.test(l)) || "";
+	assert(!/answers no call to change the declared set/.test(line), `the message claims a refusal the fixture never built - nothing was declared, so nothing was refused: ${JSON.stringify(line)}`);
+	assert(/not declared to this session/.test(line), `the message does not say the call was never declared: ${JSON.stringify(line)}`);
+	assert(/do not name tool_search/.test(line), `the message never says what the declared set holds after the attempt: ${JSON.stringify(line)}`);
+});
+
+test("a refused change to the declared set is said as a refusal, with the call named in the counts (2.1)", async () => {
+	const f = hostFixture("only");
+	delete f.pi.setActiveTools;
+	activate(f.pi, makeDeps({ log: () => {} }));
+	const handed = await startRuns(f, 1);
+	const body = String(modeMessages(handed)[0].content);
+	const line = body.split("\n").find((l) => /finding call/.test(l)) || "";
+	assert(/answers no call to change the declared set/.test(line), `the harness answered no call and the message does not say so: ${JSON.stringify(line)}`);
+	assert(/still name tool_search/.test(line), `the message claims a change while its own declared tools still carry the call: ${JSON.stringify(line)}`);
+	assert(!/was withdrawn from/.test(line), `the message claims a withdrawal the declared set contradicts: ${JSON.stringify(line)}`);
+});
+
+test("a successful withdrawal names a declared set without the call (2.1)", async () => {
+	const f = hostFixture("only");
+	activate(f.pi, makeDeps({ log: () => {} }));
+	const handed = await startRuns(f, 1);
+	const body = String(modeMessages(handed)[0].content);
+	const line = body.split("\n").find((l) => /finding call tool_search was withdrawn/.test(l)) || "";
+	assert(line, `the withdrawal succeeded and the message does not claim it: ${JSON.stringify(body.slice(0, 200))}`);
+	assert(/do not name tool_search/.test(line), `the message claims the withdrawal without saying the declared set no longer names the call: ${JSON.stringify(line)}`);
+});
+
 test("a session of another mode is handed no mode message and keeps the finding call declared", async () => {
 	const f = hostFixture("on");
 	activate(f.pi, makeDeps({ log: () => {} }));

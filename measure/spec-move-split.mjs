@@ -8,13 +8,19 @@
 //   bun run measure/spec-move-split.mjs [--check-copy] [--check-pair]
 
 import { readFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const BRIDGE = "<workspace>/pibot_project/pibot/openspec/specs";
-const WORK = "<workspace>/pibot_project/pi-workbench/openspec";
+// The two roots are read as siblings of this repository rather than written as one machine's addresses: the pair
+// of changes this script checks stands in the repository beside this one, and SPEC_SPLIT_SIBLING names it.
+const HERE = dirname(fileURLToPath(import.meta.url));
+export const ROOT = join(HERE, "..");
+const SIBLING = process.env.SPEC_SPLIT_SIBLING || join(ROOT, "..", "pibot");
+const BRIDGE = join(SIBLING, "openspec", "specs");
 const CAPS = ["openspec-workflow-access", "agent-tool-review"];
-const CHANGE = join(WORK, "changes/the-tool-specs-move-to-the-extension-that-writes-them");
-const BRIDGE_CHANGE = "<workspace>/pibot_project/pibot/openspec/changes/the-bridge-stops-describing-doors-it-does-not-write";
+// Both halves of the pair are archived now, so the standing check reads the archived deltas.
+export const CHANGE = join(ROOT, "openspec", "changes", "archive", "2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them");
+export const BRIDGE_CHANGE = join(SIBLING, "openspec", "changes", "archive", "2026-11-26-the-bridge-stops-describing-tools-it-does-not-write");
 
 const BRIDGE_DOOR = /restart_own_host|service_journal|start_next_session|ask_user_question|translation|vcc_recall|telegram|wake-up|sendback/i;
 const MOVES = /openspec_|mode message|catalog|run-start|run start|agent surface|installed surface|tool surface|finding call|door text|installer|skill|checklist|spec delta|capability/i;
@@ -47,7 +53,11 @@ function main(only) {
 	let bad = 0;
 	for (const cap of only || CAPS) {
 		const path = join(BRIDGE, cap, "spec.md");
-		if (!existsSync(path)) { console.log("no spec file at " + path); process.exit(2); }
+		if (!existsSync(path)) {
+			const here = join(ROOT, "openspec", "specs", cap, "spec.md");
+			console.log("== " + cap + ": the bridge holds no such capability any more - it stands here with " + (existsSync(here) ? requirements(here).length : 0) + " requirements; the archived pair is read by --check-pair");
+			continue;
+		}
 		const reqs = requirements(path);
 		const moved = reqs.filter((r) => classify(r) === "moves");
 		const byCapability = reqs.filter((r) => classify(r) === "moves by capability");

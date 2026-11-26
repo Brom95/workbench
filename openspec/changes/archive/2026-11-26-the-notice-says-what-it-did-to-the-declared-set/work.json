@@ -1,0 +1,22 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T16:11:25Z",
+    "set_by": "agent",
+    "holder": "01a2177e-1816-75ef-ae6e-2f1ef60018d3",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "3.1": {
+      "files": [],
+      "notes": [
+        "Correction to row 3.1's record, written after the reading was extended: bun run measure/mode-notice-sentences.mjs now tallies the four states and the outcome clause, and prints 96 notices with «outcome clause - names the call: 0, does not name it: 0» - no session on this machine has run on the new composition yet, so the closed evidence's phrase about still-declared claims including such sessions was wrong and stands corrected here."
+      ]
+    }
+  }
+}

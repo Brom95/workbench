@@ -8,12 +8,18 @@
 //   bun run measure/spec-delta-copy.mjs
 
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { requirements, classify } from "./spec-move-split.mjs";
 
-const BRIDGE = "<workspace>/pibot_project/pibot/openspec/specs";
-const OURS = "<workspace>/pibot_project/pi-workbench/openspec/changes/the-tool-specs-move-to-the-extension-that-writes-them";
-const THEIRS = "<workspace>/pibot_project/pibot/openspec/changes/the-bridge-stops-describing-doors-it-does-not-write";
+// The sibling repository is named by the environment or taken as the one beside this repository, the same rule
+// measure/spec-move-split.mjs reads.
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, "..");
+const SIBLING = process.env.SPEC_SPLIT_SIBLING || join(ROOT, "..", "pibot");
+const BRIDGE = join(SIBLING, "openspec", "specs");
+const OURS = join(ROOT, "openspec", "changes", "archive", "2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them");
+const THEIRS = join(SIBLING, "openspec", "changes", "archive", "2026-11-26-the-bridge-stops-describing-tools-it-does-not-write");
 const CAPS = ["openspec-workflow-access", "agent-tool-review"];
 const REMOVAL_NOTE = [
 	"// The behaviour stays; only its home moves. Every block below is copied whole from this repository's own",

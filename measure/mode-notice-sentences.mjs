@@ -26,6 +26,10 @@ for (const path of files) {
       session: path.split('/').pop().slice(-40, -6),
       withdrawn: text.includes('was withdrawn from'),
       kept: text.includes('is still declared'),
+      notDeclared: text.includes('is not declared to this session'),
+      keptForProbe: text.includes('WORKBENCH_KEEP_FINDING_CALL asked for it'),
+      namesIt: text.includes('still name tool_search'),
+      omitsIt: text.includes('do not name tool_search'),
       reg: counts ? counts[1] : '?',
       declared: counts ? counts[2] : '?',
       hidden: counts ? counts[3] : '?',
@@ -33,10 +37,15 @@ for (const path of files) {
   }
 }
 rows.sort((a, b) => String(a.when) < String(b.when) ? -1 : 1);
-const key = (r) => r.withdrawn ? 'withdrawn' : 'still-declared';
+// Four states, the shape the notice prints since the-notice-says-what-it-did-to-the-declared-set, plus the two
+// older shapes the machine's transcripts still carry from before it.
+const key = (r) => r.withdrawn ? 'withdrawn' : r.notDeclared ? 'not-declared' : r.keptForProbe ? 'kept-for-probe' : 'still-declared (refused or the older wording)';
 const tally = new Map();
 for (const r of rows) { const k = key(r) + ' declared=' + r.declared; tally.set(k, (tally.get(k) || 0) + 1); }
+const named = rows.filter((r) => r.namesIt).length;
+const omitted = rows.filter((r) => r.omitsIt).length;
 console.log('notices: ' + rows.length);
 for (const [k, v] of [...tally.entries()].sort()) console.log('  ' + k + ' -> ' + v);
+console.log('outcome clause - names the call: ' + named + ', does not name it: ' + omitted + ' (0 of either means no session has run on the new composition yet)');
 console.log('last six:');
 for (const r of rows.slice(-6)) console.log('  ' + r.when.slice(0, 19) + ' ' + key(r) + ' registered ' + r.reg + ' declared ' + r.declared + ' hidden ' + r.hidden);

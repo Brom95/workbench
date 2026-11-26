@@ -1,20 +1,38 @@
 # agent-tool-review Specification
 
 ## Purpose
-TBD - created by archiving change the-tool-specs-move-to-the-extension-that-writes-them. Update Purpose after archive.
+Keeps the standards by which a tool the repository adds to an agent's own session is written and reviewed present in the machine rather than in one conversation, so a later review re-measures the earlier one instead of arguing it again. It covers what such a tool must state about itself, how a claim about it is measured and re-run, and how the installed copy of an extension is checked against the repository that builds it.
 
 ## Requirements
 
 ### Requirement: The machine carries the checklist for its own tools
 
-The system SHALL install, machine-wide and for every project a session runs in, the checklist a review of the tools
-a repository adds to an agent's own session works through. The checklist SHALL be found by the moment it applies - a
-tool added, a tool changed, a review of the tool surface written - and SHALL NOT be a standing rule repeated into
-every request. The checklist SHALL reach the text of a tool as well as its shape: the four parts a description owes,
-and the source of any standard in it that this project did not measure itself. A review of the surface SHALL state
-what that surface costs every request, measured as characters and approximate tokens of the descriptions it sends,
-and SHALL keep a budget for that cost in the repository, where a later run re-measures it against the baseline a
-dated note records. A trim that removes a sentence carrying a measurement is a loss and not a saving.
+The system SHALL install, machine-wide and for every project a session runs in, the checklist a review of the tools a repository adds to an agent's own session works through. The checklist SHALL be found by the moment it applies - a tool added, a tool changed, a review of the tool surface written - and SHALL NOT be a standing rule repeated into every request. The checklist SHALL reach the text of a tool as well as its shape: the four parts a description owes, A review of the surface SHALL state
+
+#### Scenario: The machine carries the checklist for its own tools - and the source of any standard in
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** and the source of any standard in it that this project did not measure itself.
+
+#### Scenario: The machine carries the checklist for its own tools - what that surface costs every request
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** what that surface costs every request, measured as characters and approximate tokens of the descriptions it sends,
+
+#### Scenario: The machine carries the checklist for its own tools - and must keep a budget for that
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** and SHALL keep a budget for that cost in the repository, where a later run re-measures it against the baseline a
+
+#### Scenario: The machine carries the checklist for its own tools - dated note records
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** dated note records.
+
+#### Scenario: The machine carries the checklist for its own tools - A trim that removes a sentence carrying
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** A trim that removes a sentence carrying a measurement is a loss and not a saving.
 
 #### Scenario: The checklist is complete enough to review against
 
@@ -69,22 +87,72 @@ dated note records. A trim that removes a sentence carrying a measurement is a l
 
 ### Requirement: A claim about a tool carries where its number can be re-run
 
-Every claim a review rests on a measurement SHALL be recorded with its evidence in a dated research note kept with
-the change that made the claim, naming what the next review is to re-measure rather than re-argue, and the review
-SHALL state plainly which of its findings were measured and which were read off the shape of the code. When the
-claim is about what a session spent, the note SHALL name the transcript it was read from and the window it was read
-with, and the machine SHALL carry the instrument that reads a session transcript and counts the doors the agent
-called and the shell readings they were to replace as two numbers, per window and for the whole session. The same
-instrument SHALL answer the reach question across the sessions of a window - for each tool of the machine: was it
-registered, was it declared to the model, was it called - and SHALL treat a session of the harness started from
-inside another session as a session of its own, naming the call that started it, rather than as one shell call.
-A measurement written for one run only, in a place the repository does not keep, SHALL NOT be cited as evidence a
-later review can re-run. Every class the instrument counts SHALL be named in words that say what its pattern
-matches, and a class quoted in a report SHALL NOT gather documents the machine's own doors do not answer. A check
-written to show that something is absent SHALL be reported as a check that answered, when the absence is the
-answer asked for, and SHALL NOT be counted among the wasted moves.
+Every claim a review rests on a measurement SHALL be recorded with its evidence in a dated research note kept with the change that made the claim, naming what the next review is to re-measure rather than re-argue, and the review SHALL state plainly which of its findings were measured and which were read off the shape of the code. When the claim is about what a session spent, the note SHALL name the transcript it was read from and the window it was read The same was it later review can re-run.
 
-When the calls of a session are carried inside one wrapper tool - the mode in which the model is shown a script tool and every call it really makes sits in that script's text - the instrument SHALL state that mode where the two numbers stand, SHALL answer the doors read out of the scripts as counts of their own beside them, SHALL keep apart the doors whose script came back an error, and SHALL name the deeper reading that goes through the same record and names every script that died with the error it died on. A door count quoted in a report SHALL name the reading that printed it, and the count taken from the names on the calls SHALL NOT be merged with the count read out of the wrapper scripts: the same transcript can answer zero to one and hundreds to the other, so a bare door count names neither reading and cannot be re-taken by the command a later review would run.
+#### Scenario: A claim about a tool carries where its number can be re-run - the detail it settles
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** with, and the machine SHALL carry the instrument that reads a session transcript and counts the doors the agent
+
+#### Scenario: A claim about a tool carries where its number can be re-run - called and the shell readings they were
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** called and the shell readings they were to replace as two numbers, per window and for the whole session.
+
+#### Scenario: A claim about a tool carries where its number can be re-run - instrument must answer the reach question across
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** instrument SHALL answer the reach question across the sessions of a window - for each tool of the machine:
+
+#### Scenario: A claim about a tool carries where its number can be re-run - registered
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** registered, was it declared to the model, was it called - and SHALL treat a session of the harness started from
+
+#### Scenario: A claim about a tool carries where its number can be re-run - inside another session as a session of
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** inside another session as a session of its own, naming the call that started it, rather than as one shell call.
+
+#### Scenario: A claim about a tool carries where its number can be re-run - A measurement written for one run only
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** A measurement written for one run only, in a place the repository does not keep, SHALL NOT be cited as evidence a
+
+#### Scenario: A claim about a tool carries where its number can be re-run - Every class the instrument counts must be
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** Every class the instrument counts SHALL be named in words that say what its pattern
+
+#### Scenario: A claim about a tool carries where its number can be re-run - the detail it settles
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** matches, and a class quoted in a report SHALL NOT gather documents the machine's own doors do not answer.
+
+#### Scenario: A claim about a tool carries where its number can be re-run - written to show that something is absent
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** written to show that something is absent SHALL be reported as a check that answered, when the absence is the
+
+#### Scenario: A claim about a tool carries where its number can be re-run - answer asked for
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** answer asked for, and SHALL NOT be counted among the wasted moves.
+
+#### Scenario: A claim about a tool carries where its number can be re-run - When the calls of a session are
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** When the calls of a session are carried inside one wrapper tool - the mode in which the model is shown a script tool and every call it really makes sits in that script's text - the instrument SHALL state that mode where the two numbers stand, SHALL answer the doors read out of the scripts as counts of their own beside them, SHALL keep apart the doors whose script came back an error, and SHALL name the deeper reading that goes through the same record and names every script that died with the error it died on.
+
+#### Scenario: A claim about a tool carries where its number can be re-run - A door count quoted in a report
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** A door count quoted in a report SHALL name the reading that printed it, and the count taken from the names on the calls SHALL NOT be merged with the count read out of the wrapper scripts:
+
+#### Scenario: A claim about a tool carries where its number can be re-run - the same transcript can answer zero to
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** the same transcript can answer zero to one and hundreds to the other, so a bare door count names neither reading and cannot be re-taken by the command a later review would run.
 
 #### Scenario: A finding is written down
 
@@ -180,12 +248,12 @@ NOT report the absence of an effect as a result.
 
 ### Requirement: Text meant for another program travels as its own value
 
-A measurement or a tool call that carries a longer text - an evidence note, a commit message, a line quoted from
-a log - SHALL pass that text as a value of its own, and SHALL NOT fold it into the source of the script that
-carries it, where the script's quoting can end it early. Text that would reach a file still carrying an
-unresolved substitution marker SHALL be refused before the file is written, and the refusal SHALL name the marker
-and where it stands in the text; the same text sent again, with the marker replaced by the value it was meant to
-carry, runs, with one journal line for the event.
+A measurement or a tool call that carries a longer text - an evidence note, a commit message, a line quoted from a log - SHALL pass that text as a value of its own, and SHALL NOT fold it into the source of the script that carries it, where the script's quoting can end it early. Text that would reach a file still carrying an unresolved substitution marker SHALL be refused before the file is written, and the refusal SHALL name the marker carry, runs, with one journal line for the event.
+
+#### Scenario: Text meant for another program travels as its own value - and where it stands in the text
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** and where it stands in the text; the same text sent again, with the marker replaced by the value it was meant to
 
 #### Scenario: The text is longer than the script that carries it
 
@@ -201,14 +269,32 @@ carry, runs, with one journal line for the event.
 
 ### Requirement: The installed surface names the repository it comes from
 
-An answer reachable from any project on the machine SHALL name the repository that is the source of the agent-side
-files this repository installs machine-wide, and the map from each installed file to its source. Where that checkout
-is absent from the machine, the answer SHALL say so plainly and SHALL NOT invent a path. The same answer SHALL name
-where the harness that runs the session is installed, so that a session reading that program's own code reaches it
-without writing the path from memory, and SHALL NOT name a harness path it has not read. The same door SHALL also
-answer the installed machine itself in one call: what the harness lists as the packages of the machine, what this
-repository's own check says about its installed files, and what a session started after that install registers,
-with its counts.
+An answer reachable from any project on the machine SHALL name the repository that is the source of the agent-side files this repository installs machine-wide, and the map from each installed file to its source. Where that checkout is absent from the machine, the answer SHALL say so plainly and SHALL NOT invent a path. The same answer SHALL name where the harness that runs the session is installed, so that a session reading that program's own code reaches it The same door SHALL also
+
+#### Scenario: The installed surface names the repository it comes from - without writing the path from memory
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** without writing the path from memory, and SHALL NOT name a harness path it has not read.
+
+#### Scenario: The installed surface names the repository it comes from - answer the installed machine itself in one
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** answer the installed machine itself in one call:
+
+#### Scenario: The installed surface names the repository it comes from - what the harness lists as the packages
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** what the harness lists as the packages of the machine, what this
+
+#### Scenario: The installed surface names the repository it comes from - repository's own check says about its installed
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** repository's own check says about its installed files, and what a session started after that install registers,
+
+#### Scenario: The installed surface names the repository it comes from - with its counts
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** with its counts.
 
 #### Scenario: A session in another project finds the source without a hunt
 
@@ -291,11 +377,12 @@ open until the reading is taken.
 
 ### Requirement: A check that reads the project's own work files survives the work finishing
 
-A check that reads the project's own work files - a task checklist, a work record - SHALL ask about the shape of
-those files, not about the state of the work in them, and SHALL NOT fail because the work it reads has finished.
-Where nothing is left open, the check SHALL read the finished artifact whole, or say the work is finished and pass.
-A change that carries a written proposal and no rows at all SHALL be read as a queued item and named as such, not
-as a failure, while a change that carries neither a proposal nor a checklist SHALL still fail by name.
+A check that reads the project's own work files - a task checklist, a work record - SHALL ask about the shape of those files, not about the state of the work in them, and SHALL NOT fail because the work it reads has finished. Where nothing is left open, the check SHALL read the finished artifact whole, or say the work is finished and pass. A change that carries a written proposal and no rows at all SHALL be read as a queued item and named as such, not
+
+#### Scenario: A check that reads the project's own work files survives the work finishing - as a failure
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** as a failure, while a change that carries neither a proposal nor a checklist SHALL still fail by name.
 
 #### Scenario: the last row closed today
 
@@ -471,14 +558,32 @@ a drift.
 
 ### Requirement: Guidance a door gives in prose has a refusal where the rule bites
 
-When a door's text warns the model away from a call the code can detect, the machine SHALL move that warning into a
-machine-written statement the run is given beside the call. A warning that redirects the run to another tool - a
-question a ready-made door answers more directly - SHALL NOT hold the call back: the call runs, and the statement
-carrying the exact call to make instead travels with its result. A warning that states a requirement the very same
-call can satisfy - the evidence a closed row carries, a text that still holds a leftover substitution marker - SHALL
-stay a refusal whose text names what was wrong, what was wanted, and the exact call to send instead, and it SHALL be
-given every time the same call is brought. Passing a refusal by repeating the call unchanged is not an answer the
-machine may rely on. Prose that prevents something no code can detect stays in the door's text.
+When a door's text warns the model away from a call the code can detect, the machine SHALL move that warning into a machine-written statement the run is given beside the call. A warning that redirects the run to another tool - a question a ready-made door answers more directly - SHALL NOT hold the call back: the call runs, and the statement carrying the exact call to make instead travels with its result. A warning that states a requirement the very same given every time the same call is brought.
+
+#### Scenario: Guidance a door gives in prose has a refusal where the rule bites - call can satisfy - the evidence a
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** call can satisfy - the evidence a closed row carries, a text that still holds a leftover substitution marker - SHALL
+
+#### Scenario: Guidance a door gives in prose has a refusal where the rule bites - stay a refusal whose text names what
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** stay a refusal whose text names what was wrong, what was wanted, and the exact call to send instead, and it SHALL be
+
+#### Scenario: Guidance a door gives in prose has a refusal where the rule bites - Passing a refusal by repeating the call
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** Passing a refusal by repeating the call unchanged is not an answer the
+
+#### Scenario: Guidance a door gives in prose has a refusal where the rule bites - machine may rely on
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** machine may rely on.
+
+#### Scenario: Guidance a door gives in prose has a refusal where the rule bites - Prose that prevents something no code can
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** Prose that prevents something no code can detect stays in the door's text.
 
 #### Scenario: A moved warning is still teachable
 
@@ -551,7 +656,22 @@ The system SHALL offer a reading, over the session files the machine already wri
 
 ### Requirement: An archive refuses while a named capability has no delta
 
-The system SHALL refuse to archive a change whose proposal names a capability under New, Modified or Removed Capabilities while that change holds no delta file for it, and the refusal SHALL name each such capability, the delta path expected inside the change directory, and the tool action that writes it. A capability the proposal never names SHALL NOT be checked, and a change whose deltas agree with its promises SHALL archive exactly as before, in the same argv it used before the refusal existed. A delta that no capability line names SHALL NOT be refused: the answer SHALL name it as a spec change the proposal did not promise.
+The system SHALL refuse to archive a change whose proposal names a capability under New, Modified or Removed Capabilities while that change holds no delta file for it, and the refusal SHALL name each such capability, the delta path expected inside the change directory, and the tool action that writes it.
+
+#### Scenario: An archive refuses while a named capability has no delta - A capability the proposal never names must
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** A capability the proposal never names SHALL NOT be checked, and a change whose deltas agree with its promises SHALL archive exactly as before, in the same argv it used before the refusal existed.
+
+#### Scenario: An archive refuses while a named capability has no delta - A delta that no capability line names
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** A delta that no capability line names SHALL NOT be refused:
+
+#### Scenario: An archive refuses while a named capability has no delta - the answer must name it as a
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** the answer SHALL name it as a spec change the proposal did not promise.
 
 #### Scenario: A promised capability has no delta
 
@@ -575,7 +695,12 @@ The system SHALL refuse to archive a change whose proposal names a capability un
 
 ### Requirement: The way a run is pointed at ready tools is chosen by a reading
 
-The way a run is pointed at the ready-made tools of a script-only session - the wording the session is handed, or declaring the tools to the model - SHALL be chosen by a reading that states what each candidate costs every request and what each changed in the runs, and the installed form SHALL be the one that reading shows effective at the lower cost. This requirement was promised by the proposal of make-a-run-choose-the-ready-tool-by-wording-or-by-declaring on 2026-11-19 and never written as a delta, so it reached neither the spec nor any later session; it is carried here in that proposal's own shape.
+The way a run is pointed at the ready-made tools of a script-only session - the wording the session is handed, or declaring the tools to the model - SHALL be chosen by a reading that states what each candidate costs every request and what each changed in the runs, and the installed form SHALL be the one that reading shows effective at the lower cost.
+
+#### Scenario: The way a run is pointed at ready tools is chosen by a reading - This requirement was promised by the proposal
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** This requirement was promised by the proposal of make-a-run-choose-the-ready-tool-by-wording-or-by-declaring on 2026-11-19 and never written as a delta, so it reached neither the spec nor any later session; it is carried here in that proposal's own shape.
 
 #### Scenario: Both candidates are priced on the machine
 
@@ -588,13 +713,18 @@ The way a run is pointed at the ready-made tools of a script-only session - the 
 - **THEN** the change records the number of the candidate not taken, so the next reading compares against a figure rather than against a memory
 
 ### Requirement: Every agent extension this repository ships is installed, checked and retired on its own
-The installer of this repository SHALL treat each extension it ships as its own unit: its own directory
-inside the package it installs, its own entry point, its own module files, and its own lines in the record
-it leaves beside what it wrote. Its check SHALL answer per that unit. An extension directory this
-repository installed and no longer declares SHALL be removed by that installer; a directory it did not
-install SHALL be left where it stands and named. An extension whose doors answer without the bridge SHALL
-reach the machine from a repository of its own through the harness's own package command, and this
-installer SHALL NOT write it.
+
+The installer of this repository SHALL treat each extension it ships as its own unit: its own directory inside the package it installs, its own entry point, its own module files, and its own lines in the record it leaves beside what it wrote. Its check SHALL answer per that unit. An extension directory this repository installed and no longer declares SHALL be removed by that installer; a directory it did not install SHALL be left where it stands and named. installer SHALL NOT write it.
+
+#### Scenario: Every agent extension this repository ships is installed, checked and retired on its own - An extension whose doors answer without the
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** An extension whose doors answer without the bridge SHALL
+
+#### Scenario: Every agent extension this repository ships is installed, checked and retired on its own - reach the machine from a repository of
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** reach the machine from a repository of its own through the harness's own package command, and this
 
 #### Scenario: An extension the repository stopped shipping
 - **WHEN** the installer runs over a machine that carries an extension directory this repository installed in an earlier run and no longer declares
@@ -610,12 +740,17 @@ installer SHALL NOT write it.
 
 ### Requirement: One extension composes the surface a run is told about over the extensions that stand apart
 
-The repository SHALL carry one extension that composes what every session of the machine is told about its own tool
-surface: the mode the harness runs in, the doors this repository installs that a script can reach, and the shell work each
-of them takes over. That composition SHALL count the doors this repository installs wherever they are registered, and the
-wording of a door's description SHALL remain this layer's to rewrite wherever that wording stands. The extensions whose
-doors count SHALL be the units named by the destinations recorded in the installers' own record files — a record file is
-never itself a unit, and a recorded destination that is not code is never an extension unit.
+The repository SHALL carry one extension that composes what every session of the machine is told about its own tool surface: the mode the harness runs in, the doors this repository installs that a script can reach, and the shell work each of them takes over. That composition SHALL count the doors this repository installs wherever they are registered, and the wording of a door's description SHALL remain this layer's to rewrite wherever that wording stands. The extensions whose
+
+#### Scenario: One extension composes the surface a run is told about over the extensions that stand apart - doors count must be the units named
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** doors count SHALL be the units named by the destinations recorded in the installers' own record files — a record file is
+
+#### Scenario: One extension composes the surface a run is told about over the extensions that stand apart - never itself a unit
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** never itself a unit, and a recorded destination that is not code is never an extension unit.
 
 #### Scenario: A door registered by another extension of this repository
 
@@ -660,12 +795,13 @@ it. A pointer that sends a run to a door shaped for a different question costs t
 - **THEN** the check over the catalog fails, naming the tool and the work its line was meant to answer
 
 ### Requirement: The installed agent surface is declared where the harness keeps its packages
-The installer SHALL declare the package it writes in the machine's own package settings, by asking the
-harness that runs sessions to install it, and a later run over the same machine SHALL NOT add a second
-declaration of the same package. The harness's own package listing SHALL name that package, and no unit
-this installer wrote SHALL remain installed where the harness discovers extensions by directory, so no
-unit loads twice. Every extension unit a session of this machine runs under SHALL be named by that
-listing, whatever repository it came from.
+
+The installer SHALL declare the package it writes in the machine's own package settings, by asking the harness that runs sessions to install it, and a later run over the same machine SHALL NOT add a second declaration of the same package. The harness's own package listing SHALL name that package, and no unit this installer wrote SHALL remain installed where the harness discovers extensions by directory, so no unit loads twice. listing, whatever repository it came from.
+
+#### Scenario: The installed agent surface is declared where the harness keeps its packages - Every extension unit a session of this
+
+- **WHEN** a run reaches the case the requirement names
+- **THEN** Every extension unit a session of this machine runs under SHALL be named by that
 
 #### Scenario: The machine's package listing names the surface
 - **WHEN** the harness is asked which packages the machine declares after this installer has run

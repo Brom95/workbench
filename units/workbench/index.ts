@@ -3045,8 +3045,14 @@ export function toolCatalog(entries: CatalogEntry[]): string[] {
 // can read the size of the message as this file composes it, instead of keeping a hand-counted figure in the measure.
 export function modeNoticeText(
 	reading: { ours: { name: string }[]; shown: { name: string }[]; hidden: CatalogEntry[]; foreign?: { name: string; declared?: boolean; args?: string[]; actionValues?: string[] | null }[]; dirs?: string[] },
-	findingCallWithdrawn: boolean,
+	findingCall: FindingCallState,
+	declaredNames: string[] = [],
 ): string {
+	const names = Array.isArray(declaredNames) ? declaredNames.map((n) => String(n)) : [];
+	const holds = names.indexOf(MODEL_SIDE_FINDING_CALL) >= 0;
+	// The clause the counts can show: what the declared set holds now, named from the same reading that produced
+	// the counts above it. Row 2.1 of the-notice-says-what-it-did-to-the-declared-set.
+	const outcome = holds ? `This session's declared tools still name ${MODEL_SIDE_FINDING_CALL}.` : `This session's declared tools do not name ${MODEL_SIDE_FINDING_CALL}.`;
 	return [
 		`This session runs in pi's ${SCRIPT_ONLY_MODE} tool mode (codemode.mode "only"): every tool call this agent makes goes through a codemode script, and a tool call written as a call of its own is not executed.`,
 		`Surface of this repository as this process reports it: registered ${reading.ours.length}, declared to the model ${reading.shown.length}, hidden ${reading.hidden.length}.${(reading.dirs && reading.dirs.length) ? " Counted over the units installed under: " + reading.dirs.join(", ") + "." : ""}`,
@@ -3062,10 +3068,28 @@ export function modeNoticeText(
 			`To find a tool a script can call: searchTools("<question>", { limit: 3 }) ranks them by the work asked (11447 characters for five answers, its default limit is 8), then describeTool("<name>") answers that one tool's arguments and declaration (1550 characters for symbol_search). ALL_TOOLS brings every tool's description at once and costs tens of thousands (61676 characters for 27 tools; a 38-tool process had one dump truncated at 14284 tokens) - take it only when the whole list is the answer. None of the three declares anything to the model. What guessing a tool's arguments costs on this machine, measured 2026-11-26 over 32 sessions since 2026-11-18 (bun run measure/tool-call-friction.mjs --since 2026-11-18): 113 argument refusals, 3.5 per session, and 410 discovery calls - 94 searchTools, 247 describeTool, 69 ALL_TOOLS - over 13955 script runs.`,
 		].join("\n"),
 		"A ready-made tool comes before redoing its work in bash: the shell is the last resort, not the first call of a run.",
-		findingCallWithdrawn
-			? `The model-side finding call ${MODEL_SIDE_FINDING_CALL} was withdrawn from this session's declared tools, because every tool it would load is already callable from a script. Measured 2026-11-26 in fresh processes asked a question only a hidden tool answers (bun run measure/tool-discovery-probe.mjs): that tool was reached in 1 call with the finding call declared and in 1 call with it withdrawn, and ${MODEL_SIDE_FINDING_CALL} itself was used 0 times on either route.`
-			: `The model-side finding call ${MODEL_SIDE_FINDING_CALL} is still declared: this harness answers no call to change the declared set.`,
+		findingCallSentence(findingCall, outcome),
 	].join("\n\n");
+}
+
+// Row 1.1 of the-notice-says-what-it-did-to-the-declared-set: the notice names which of these states it measured,
+// because two different states used to print the same sentence.
+export type FindingCallState = "withdrawn" | "refused" | "not-declared" | "kept-for-measurement";
+
+function findingCallSentence(state: FindingCallState, outcome: string): string {
+	const priced = ` Measured 2026-11-26 in fresh processes asked a question only a hidden tool answers (bun run measure/tool-discovery-probe.mjs): that tool was reached in 1 call with the finding call declared and in 1 call with it withdrawn, and ${MODEL_SIDE_FINDING_CALL} itself was used 0 times on either route.`;
+	switch (state) {
+		case "withdrawn":
+			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} was withdrawn from this session's declared tools, because every tool it would load is already callable from a script.${priced} ${outcome}`;
+		case "refused":
+			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} is still declared: this harness answers no call to change the declared set. ${outcome}`;
+		case "not-declared":
+			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} is not declared to this session: nothing had to be taken out. ${outcome}`;
+		case "kept-for-measurement":
+			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} is declared because WORKBENCH_KEEP_FINDING_CALL asked for it - the arm of measure/tool-discovery-probe.mjs that compares the two routes. ${outcome}`;
+		default:
+			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} stands as this harness reported it. ${outcome}`;
+	}
 }
 
 // Row 3.1 of enforced-drafts-and-mechanical-tool-choice. The names below are the ones this repository's own work table
@@ -3107,20 +3131,20 @@ function declareCodePatternTools(deps: Deps) {
 
 // Row 3.3, applied on every run of such a session: a resumed session restores the declared set its own transcript
 // carries, so the finding call comes back and is taken out again rather than remembered as gone.
-function withdrawModelSideFindingCall(deps: Deps): boolean {
+function withdrawModelSideFindingCall(deps: Deps): FindingCallState {
 	const inv = deps.sessionToolInventory();
-	if (!inv || !inv.declared || inv.declared.indexOf(MODEL_SIDE_FINDING_CALL) < 0) return false;
+	if (!inv || !inv.declared || inv.declared.indexOf(MODEL_SIDE_FINDING_CALL) < 0) return "not-declared";
 	if (deps.keepModelSideFindingCall) {
 		deps.log(`codemode-mode-notice: ${MODEL_SIDE_FINDING_CALL} is kept declared because WORKBENCH_KEEP_FINDING_CALL asks for it - the switch exists for measure/tool-discovery-probe.mjs, which compares the two routes to a tool a session is not shown; an ordinary run leaves it unset`);
-		return false;
+		return "kept-for-measurement";
 	}
 	const kept = inv.declared.filter((n: string) => n !== MODEL_SIDE_FINDING_CALL);
 	if (!deps.setDeclaredTools(kept)) {
 		deps.log(`codemode-mode-notice: the harness declares ${MODEL_SIDE_FINDING_CALL} to a ${SCRIPT_ONLY_MODE} session and answers no setActiveTools, so the declared set stands as it is`);
-		return false;
+		return "refused";
 	}
 	deps.log(`codemode-mode-notice: ${MODEL_SIDE_FINDING_CALL} was withdrawn from the declared tools of a ${SCRIPT_ONLY_MODE} session; every tool it loads is callable from a script`);
-	return true;
+	return "withdrawn";
 }
 
 // Whether this session's harness keeps a declared name out of what the model is shown. pi's own rule, not a
@@ -3329,7 +3353,8 @@ export function codemodeModeNotice(deps: Deps, work: WorkState) {
 	return async function onRunStart(): Promise<Record<string, unknown> | undefined> {
 		if (deps.sessionMode() !== "only") return undefined;
 		// The withdrawal first: the counts the notice carries are then the counts of the session as it now stands.
-		const withdrawn = withdrawModelSideFindingCall(deps);
+		const findingCall = withdrawModelSideFindingCall(deps);
+		const declaredAfter = (deps.sessionToolInventory() || { declared: [] }).declared || [];
 		if (work.modeNoticed) return undefined;
 		const reading = surfaceReading(deps);
 		if (!reading) return undefined;
@@ -3338,9 +3363,9 @@ export function codemodeModeNotice(deps: Deps, work: WorkState) {
 		return {
 			message: {
 				customType: "codemode-mode-notice",
-				content: modeNoticeText(reading, withdrawn),
+				content: modeNoticeText(reading, findingCall, declaredAfter),
 				display: false,
-				details: { mode: "only", registered: reading.ours.length, declared: reading.shown.length, hidden: reading.hidden.length, finding_call_withdrawn: withdrawn },
+				details: { mode: "only", registered: reading.ours.length, declared: reading.shown.length, hidden: reading.hidden.length, finding_call_state: findingCall, finding_call_withdrawn: findingCall === "withdrawn" },
 			},
 		};
 	};
