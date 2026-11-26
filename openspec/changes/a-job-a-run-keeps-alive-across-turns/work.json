@@ -1,0 +1,67 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "Working the queued change to its close: build the wall-time measure first, let the number decide whether a job must outlive a turn.",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T17:05:57Z",
+    "set_by": "agent",
+    "holder": "01a218aa-8344-773b-aa1a-b309df2e0693",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "~/.pi/agent/sessions"
+      ],
+      "notes": [
+        "Entry shape: {type:\"message\", timestamp, message:{role:\"assistant\", content:[{type:\"toolCall\", id, name}]}} then {type:\"message\", timestamp, message:{role:\"toolResult\", toolCallId, toolName}}. The message's own inner timestamp field is epoch millis; the entry timestamp is the ISO one to diff."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "measure/tool-wall-time.test.mjs"
+      ],
+      "notes": [
+        "Fixture transcript written by the test: a session line, an assistant line asking a call, a toolResult line 7s later, another pair 0.5s, and a 2s span with no call - so the share has a known denominator.",
+        "Reads the measure through import, so the red is the module being absent before row 1.3 and the assertions after it."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "measure/tool-wall-time.mjs"
+      ],
+      "notes": [
+        "Mirror measure/session-scan.mjs: exports the reading function, a main() guarded by process.argv[1], writes nothing, takes --since and --root-like arguments."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "measure/tool-wall-time.mjs"
+      ],
+      "notes": [
+        "The session store is ~/.pi/agent/sessions (106 files today); name the window and the count of sessions the run read, and separate the codemode-only sessions from the rest."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "openspec/changes/a-job-a-run-keeps-alive-across-turns/proposal.md",
+        "openspec/changes/a-job-a-run-keeps-alive-across-turns/design.md"
+      ],
+      "notes": [
+        "If the share says the win is inside one script, background-tasks is NOT written: rewrite the proposal's Capabilities to say None and why, so the archive claims no capability no delta holds."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "measure/tool-wall-time.mjs",
+        "measure/tool-wall-time.test.mjs"
+      ],
+      "notes": [
+        "The live test live: every open row of this repository's own checklist answers its criterion (openspec-core.test.js) reads active changes' checklists - keeping rows in the active changes is what keeps it green."
+      ]
+    }
+  }
+}
