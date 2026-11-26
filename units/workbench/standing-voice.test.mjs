@@ -28,8 +28,8 @@ const FIGURATIVE = [
 // Row 1.2: the same voice reaches a run through the repository instruction files too, so the guard reads
 // them with the standing rules. They are named absolutely because one of them is not in any repository.
 const INSTRUCTION_FILES = [
-	"<workspace>/pibot/AGENTS.md",
-	"<workspace>/pi-workbench/AGENTS.md",
+	"<workspace>/pibot_project/pibot/AGENTS.md",
+	"<workspace>/pibot_project/pi-workbench/AGENTS.md",
 	"~/.pi/agent/AGENTS.md",
 ];
 
