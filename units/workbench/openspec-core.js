@@ -1691,6 +1691,36 @@ function interpretRun(run) {
 	return { ok: true, stdout: stdout, stderr: stderr };
 }
 
+// The per-item verdicts a whole-tree validation printed, read from the answer the CLI wrote even when it
+// exited non-zero (row 2.1 of a-refused-read-question-names-the-call-and-where-it-stopped). Measured 2026-11-26:
+// `openspec validate --all --strict --json` over the bridge root printed 27192 characters of per-item JSON and
+// exited 1, while the caller saw the first sentence of that dump with no item named. ok false when the answer
+// carries no item list to read, so the caller falls back to the CLI's own words.
+function wholeTreeVerdicts(jsonText) {
+	let parsed = null;
+	try {
+		parsed = JSON.parse(String(jsonText || ""));
+	} catch {
+		parsed = null;
+	}
+	if (!parsed || !Array.isArray(parsed.items) || parsed.items.length === 0) return { ok: false, failed: [], items: 0, passed: 0 };
+	const failed = parsed.items
+		.filter((it) => it && it.valid === false)
+		.map((it) => ({
+			id: String(it.id || "(unnamed item)"),
+			kind: String(it.type || ""),
+			message: (Array.isArray(it.issues) ? it.issues : [])
+				.map((i) => (i && i.level ? i.level + " " : "") + (i && i.path ? i.path + ": " : "") + String((i && i.message) || ""))
+				.filter((m) => String(m).trim() !== "")
+				.join(" | ")
+				.slice(0, 400) || "refused without a message",
+		}));
+	const totals = parsed.summary && parsed.summary.totals ? parsed.summary.totals : null;
+	const items = totals && Number.isFinite(Number(totals.items)) ? Number(totals.items) : parsed.items.length;
+	const passed = totals && Number.isFinite(Number(totals.passed)) ? Number(totals.passed) : items - failed.length;
+	return { ok: true, failed: failed, items: items, passed: passed };
+}
+
 // What a `--requirements --json` answer says about a spec: the count the CLI reports, and the titles in
 // the CLI's own order - the same order `-r <n>` numbers, measured 2026-11-14: the answer carries
 // `requirementCount` and a `requirements` array whose `name` is the requirement's title. Nothing here
@@ -2209,6 +2239,7 @@ export default {
 	isWritablePath: isWritablePath,
 	rootState: rootState,
 	interpretRun: interpretRun,
+	wholeTreeVerdicts: wholeTreeVerdicts,
 	requirementAnswered: requirementAnswered,
 	changeAbout: changeAbout,
 	CHANGE_ABOUT_MAX: CHANGE_ABOUT_MAX,

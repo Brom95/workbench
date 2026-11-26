@@ -1261,7 +1261,28 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				refused: false,
 			};
 		}
-		if (!answer.ok) return refuse(answer.message || "the CLI answered with no message at all", { exit: (answer as any).exit ?? null, argv: built.argv, cliRuns: 1 });
+		if (!answer.ok) {
+			// Row 2.1 of a-refused-read-question-names-the-call-and-where-it-stopped: a whole-tree check keeps its
+			// per-item verdicts in the answer the CLI printed even when it exits non-zero. Measured 2026-11-26 in the
+			// bridge root: the answer was the CLI's first sentence with no item named, over a tree holding ten queued
+			// changes, and it read as a verdict about the project.
+			const tree = action === "validate" && args.item === undefined ? core.wholeTreeVerdicts(String(ran.stdout || "")) : { ok: false as const };
+			if (tree.ok) {
+				const failed = tree.failed.map((f: { id: string; kind: string; message: string }) => "  " + f.id + " (" + f.kind + "): " + f.message).join("\n");
+				return {
+					text: clip(
+						"the whole-tree check refused these items:\n" + failed +
+						"\ncounts: " + tree.failed.length + " failed of " + tree.items + " items (" + tree.passed + " passed) - the verdict is about these items, not about the project."
+						+ "\nAsk one item on its own with args: { item: \"<change>\" } for its own verdict and issues."
+						+ "\n(the command that ran: openspec " + built.argv.join(" ") + ")",
+						deps.maxAnswerChars,
+					),
+					details: { root: root, argv: built.argv, cliRuns: 1, failed: tree.failed.length, passed: tree.passed, items: tree.items, command: "openspec " + built.argv.join(" ") },
+					refused: false,
+				};
+			}
+			return refuse(answer.message || "the CLI answered with no message at all", { exit: (answer as any).exit ?? null, argv: built.argv, cliRuns: 1 });
+		}
 		// Two shapes of one question, both about size. Measured 2026-11-14 on this repository's biggest spec,
 		// telegram-bridge: its whole JSON answer is 153,615 characters against the bound this tool keeps of
 		// 24,000, and the clipped answer carried 88 of its 122 requirement names, stopped mid-string, with the
@@ -1507,7 +1528,22 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			const declaredShape = ["action", "args", "project", "calls"];
 			const stray = Object.keys(params || {}).filter((k) => declaredShape.indexOf(k) === -1);
 			if (stray.length > 0) {
-				return textResult("openspec_query: " + stray.map((k) => JSON.stringify(k)).join(", ") + " arrived at the top level of the call; an action's own arguments belong under args, as { action: " + JSON.stringify(action) + ", args: { " + stray[0] + ": ... } }. No command ran.", { refused: true, stray: stray, cliRuns: 0 });
+				// Row 1.1 of a-refused-read-question-names-the-call-and-where-it-stopped: the corrected shape has to name
+				// an action. Measured 2026-11-26, a call carrying a calls list and a top-level store was answered
+				// "{ action: "", args: { store: ... } }" - the shape it hands back named nothing the caller had written.
+				const askedList = Array.isArray(params.calls)
+					? (params.calls as Record<string, unknown>[]).map((c) => String((c && c.action) || ""))
+						.filter((a) => a !== "")
+					: [];
+				const shape = action !== ""
+					? "as { action: " + JSON.stringify(action) + ", args: { " + stray[0] + ": ... } }"
+					: askedList.length > 0
+						? "as { action: " + JSON.stringify(askedList[0]) + ", args: { " + stray[0] + ": ... } } inside each element it belongs to"
+						: "as { action: \"<one of " + Object.keys(core.ACTIONS).join(", ") + ">\", args: { " + stray[0] + ": ... } }";
+				const named = askedList.length > 0
+					? " The list this call carries asks: " + askedList.join(", ") + "."
+					: "";
+				return textResult("openspec_query: " + stray.map((k) => JSON.stringify(k)).join(", ") + " arrived at the top level of the call; an action's own arguments belong under args, " + shape + "." + named + " No command ran.", { refused: true, stray: stray, cliRuns: 0, actions: askedList });
 			}
 			// Neither a question of its own nor a list: the refusal names both shapes the call could have taken,
 			// instead of reporting an unknown action the caller never wrote.
@@ -1559,10 +1595,18 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 					const element = el as Record<string, unknown>;
 					const elStray = Object.keys(element).filter((k) => k !== "action" && k !== "args");
 					if (elStray.length > 0) {
+						// Row 1.1 of a-refused-read-question-names-the-call-and-where-it-stopped: the element's own action
+						// belongs in the refusal, so the caller can write the element again without guessing which part of
+						// its own call was meant.
+						const elName = String(element.action || "");
 						refusedCount++;
 						answers.push({
 							label: "element " + (i + 1),
-							text: "openspec_query: " + elStray.map((k) => JSON.stringify(k)).join(", ") + " arrived at the top level of batch element " + (i + 1) + "; an action's own arguments belong under args. No command ran for it.",
+							text: "openspec_query: " + elStray.map((k) => JSON.stringify(k)).join(", ") + " arrived at the top level of batch element " + (i + 1) + ""
+								+ (elName !== "" ? " (the action it carries: " + JSON.stringify(elName) + "), " : ", ")
+								+ "an action's own arguments belong under args"
+								+ (elName !== "" ? ", as { action: " + JSON.stringify(elName) + ", args: { " + elStray[0] + ": ... } }" : "")
+								+ ". No command ran for it.",
 						});
 						continue;
 					}
@@ -1806,7 +1850,12 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal) {
 			const action = String(params.action || "");
 			const name = String(params.change || "");
-			const where = locateRoot(deps, params.project as string | undefined);
+			// Rows 1.1-1.2 of the-change-door-takes-the-root-the-other-doors-take: the root comes from the same
+			// resolver every other door uses, so a registered store id or a sub-project name reaches this door too.
+			// Measured 2026-11-26 before this line existed: an archive asked with store "pi-translator" was refused for
+			// want of a root, and units/workbench/change-door-root.test.mjs showed an unregistered store id archiving
+			// in the session's own directory instead of refusing.
+			const where = await rootNamed(deps, params);
 			if (where.reason !== "") return textResult("openspec_change: " + where.reason, { refused: true, ran: false });
 			if (action === "new") {
 				const problem = core.changeNameProblem(name);
@@ -1817,7 +1866,9 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				const asked: Record<string, string> = { name: name };
 				if (params.schema) asked.schema = String(params.schema);
 				if (params.description) asked.description = String(params.description);
-				if (params.store) asked.store = String(params.store);
+				// The store rides the command only when it is a registered id; a sub-project name is this wrapper's
+				// reading of the directory and the CLI would refuse it as unknown_store.
+				if (where.store !== "" && !where.subProject) asked.store = where.store;
 				const built = core.buildArgv("new", asked);
 				if (built.error) return textResult("openspec_change: " + built.error, { refused: true, created: false });
 				const answer = core.interpretRun(await deps.runCli(built.argv, deps.callTimeoutMs, signal, where.root));
@@ -1834,7 +1885,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 					);
 				}
 				const archiveAsked: Record<string, string> = { change: name };
-				if (params.store) archiveAsked.store = String(params.store);
+				if (where.store !== "" && !where.subProject) archiveAsked.store = where.store;
 				// Row 1.2 of archive-refuses-while-a-named-capability-has-no-delta: the promise in proposal.md is
 				// checked against the deltas this change holds, before any command is built. Measured 2026-11-19:
 				// without this, a change naming a capability and holding no delta was archived in silence (the CLI
