@@ -47,6 +47,35 @@ test("the check reads each shape of change and names the ones that are not work"
 	assert(answer.totals.failed === 3 && answer.totals.queued === 1 && answer.totals.finished === 2 && answer.totals.working === 1 && answer.totals.changes === 8, "the totals do not match the fixtures: " + JSON.stringify(answer.totals));
 });
 
+
+// Row 1.2 of the-archive-answers-what-its-open-rows-mean. The open row below is copied line-for-line from
+// pibot/openspec/changes/archive/2026-11-05-blackhole-config-tuner-measured-on-the-model/tasks.md row 9.1 - the row
+// the Master cancelled at 18:44 UTC 2026-11-05 - so the red run is checked against a real sighting rather than an
+// invented one, and the statement beside it quotes the commit that records the cancellation (e82aac8).
+test("archived work the project stopped on purpose is told from unfinished work (1.2, 2.1)", () => {
+	const root = mkdtempSync(join(tmpdir(), "openspec-work-stopped-"));
+	const archive = join(root, "openspec", "changes", "archive");
+	const write = (dir, name, body) => { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, name), body); };
+	const cancelled = join(archive, "2026-11-05-blackhole-config-tuner-measured-on-the-model");
+	write(cancelled, "tasks.md", "# Tasks\n\n## 9. The act that never ran\n\n- [x] 9.0 A row that closed.\n  Verify: a test.\n\n- [ ] 9.1 Run the repo gate: `go build ./...`, `go vet ./...`, `gofmt -l` silent, `go test ./...` green with `internal/tune` named in the output. -- CANCELLED by the Master at 18:44 UTC 2026-11-05, see the record at the end of this file.\n  - Verify: the pass count quoted and no FAIL line, with the dependency guard tests named.\n");
+	write(cancelled, "withdrawal.md", "# Why this change's rows stayed open\n\nStopped on purpose: the Master cancelled the config tuner at 18:44 UTC 2026-11-05, and the six rows that cancellation named stayed open.\nWhose hand: the reader.\nRecorded in: pibot commit e82aac8 (\"openspec: archive the cancelled tuner change and record the cancelled carrier\").\n");
+	write(join(archive, "2026-11-25-archived-with-open-row"), "tasks.md", "# Tasks\n\n## 1. Work\n\n- [x] 1.1 Closed\n  Verify: a test.\n\n- [ ] 1.2 Left open, and nothing says why\n  Verify: a test.\n");
+	write(join(archive, "2026-11-06-withdrawn-a-direction-left"), "tasks.md", "# Tasks\n\n## 1. Work\n\n- [ ] 1.2 Left open by the withdrawal\n  Verify: a test.\n");
+
+	const answer = runWorkCheck(root);
+	const read = (name) => answer.lines.find((l) => l.change === name);
+	const stopped = read("2026-11-05-blackhole-config-tuner-measured-on-the-model");
+	assert(stopped.state === "STOPPED ON PURPOSE", "archived work that carries a statement about its open rows was read as " + stopped.state + ": " + JSON.stringify(stopped));
+	assert(stopped.text.includes("the Master cancelled the config tuner"), "the answer does not quote the statement it read: " + stopped.text);
+	assert(stopped.text.includes("the reader"), "and does not name whose hand stopped the work: " + stopped.text);
+	const silent = read("2026-11-25-archived-with-open-row");
+	assert(silent.state === "FAIL", "an archive that says nothing about its open rows stopped failing: " + JSON.stringify(silent));
+	assert(silent.text.includes("withdrawal.md"), "the FAIL line does not name what the check looked for: " + silent.text);
+	assert(read("2026-11-06-withdrawn-a-direction-left").text.includes("name"), "a withdrawn direction read from its name should say so: " + read("2026-11-06-withdrawn-a-direction-left").text);
+	assert(answer.exit === 1, "the silent archive did not move the exit: " + answer.exit);
+	assert(answer.totals.stopped === 1 && answer.totals.failed === 1 && answer.totals.changes === 3, "the totals do not match the fixtures: " + JSON.stringify(answer.totals));
+});
+
 test("a tree with nothing failing reads as work and queues, and its exit is zero", () => {
 	const root = fixtureTree();
 	for (const name of ["holds-nothing", "2026-11-25-archived-with-open-row", "2026-11-25-archived-no-checklist"]) {

@@ -2,10 +2,13 @@
 //
 // It reads every change directory the tree carries - active and archived - and answers one state per change:
 //
-//   FINISHED          every row of its checklist is closed
-//   WORK IN PROGRESS  rows are open
-//   BACKLOG           a proposal is written and no checklist exists yet - a queued item, not a failure
-//   FAIL              a change with neither a proposal nor a checklist, or archived work that is not closed work
+//   FINISHED           every row of its checklist is closed
+//   WORK IN PROGRESS   rows are open
+//   BACKLOG            a proposal is written and no checklist exists yet - a queued item, not a failure
+//   STOPPED ON PURPOSE archived work whose own statement says what stopped its rows - history, not damage
+//   WITHDRAWN          archived work the machine marks withdrawn in its directory name - the same history
+//   FAIL               a change with neither a proposal nor a checklist, or archived work that leaves rows open
+//                    and says nothing about why
 //
 // The states are the reader's standing rule about such a check (measured 2026-11-18, the day a change closed its
 // last row: a live check asked only for open rows, read 0, and died - a change with nothing open looked like no
@@ -38,6 +41,23 @@ function rowsOf(tasksPath) {
 // harness-boundary asks that it says so where it is read. The name is how this repository marks one.
 function isWithdrawn(name) { return /(^|\b)withdrawn-/.test(name); }
 
+// The statement an archived change writes about its own open rows (the-archive-answers-what-its-open-rows-mean,
+// row 1.3): a short file beside the checklist, naming what stopped the work, whose hand stopped it and the commit
+// that records it. Reading it is what keeps a cancelled direction from being reported as unfinished work.
+const WITHDRAWAL_FILE = "withdrawal.md";
+
+function readWithdrawal(dir) {
+	const file = join(dir, WITHDRAWAL_FILE);
+	if (!existsSync(file)) return null;
+	const lines = readFileSync(file, "utf8").split("\n").map((l) => l.trim()).filter((l) => l !== "");
+	const stop = lines.find((l) => /^stopped on purpose:/i.test(l));
+	const hand = lines.find((l) => /^whose hand:/i.test(l));
+	return {
+		sentence: stop ? stop.replace(/^stopped on purpose:/i, "").trim() : "",
+		hand: hand ? hand.replace(/^whose hand:/i, "").trim() : "",
+	};
+}
+
 function readOne(dir, name, archived) {
 	const tasks = join(dir, "tasks.md");
 	const proposal = join(dir, "proposal.md");
@@ -50,8 +70,13 @@ function readOne(dir, name, archived) {
 	}
 	const rows = rowsOf(tasks);
 	if (archived && rows.open > 0) {
-		if (isWithdrawn(name)) return { change: name, archived, state: "WITHDRAWN", ...rows, why: "a direction the project withdrew - its rows stayed open by design" };
-		return { change: name, archived, state: "FAIL", ...rows, why: "archived work carries open rows" };
+		const statement = readWithdrawal(dir);
+		if (statement && statement.sentence) {
+			return { change: name, archived, state: "STOPPED ON PURPOSE", ...rows, why: "stopped on purpose - " + statement.sentence + (statement.hand ? " (the hand that stopped it: " + statement.hand + ")" : "") + " - read from " + WITHDRAWAL_FILE };
+		}
+		if (isWithdrawn(name)) return { change: name, archived, state: "WITHDRAWN", ...rows, why: "a direction the project withdrew - its rows stayed open by design - read from the withdrawal in its name" };
+		if (statement) return { change: name, archived, state: "FAIL", ...rows, why: "archived work carries open rows, and its " + WITHDRAWAL_FILE + " names no stop - the file is there and its sentence is not" };
+		return { change: name, archived, state: "FAIL", ...rows, why: "archived work carries open rows, and nothing says why: no " + WITHDRAWAL_FILE + " beside its checklist and no withdrawal in its name" };
 	}
 	if (archived && rows.total === 0) return { change: name, archived, state: "FAIL", ...rows, why: "archived with no rows at all" };
 	if (rows.open > 0) return { change: name, archived, state: "WORK IN PROGRESS", ...rows, why: "" };
@@ -91,6 +116,8 @@ export function readWorkCheck(root) {
 		finished: readings.filter((r) => r.state === "FINISHED").length,
 		working: readings.filter((r) => r.state === "WORK IN PROGRESS").length,
 		queued: readings.filter((r) => r.state === "BACKLOG").length,
+		stopped: readings.filter((r) => r.state === "STOPPED ON PURPOSE").length,
+		withdrawn: readings.filter((r) => r.state === "WITHDRAWN").length,
 		failed: readings.filter((r) => r.state === "FAIL").length,
 		openRows: readings.reduce((sum, r) => sum + r.open, 0),
 	};
@@ -112,7 +139,7 @@ export function runWorkCheck(root) {
 	const print = [
 		...lines.map((l) => l.text),
 		"CHANGES READ: " + totals.changes + " (" + totals.active + " active, " + totals.archived + " archived)",
-		"STATE: finished " + totals.finished + ", work in progress " + totals.working + ", backlog " + totals.queued + ", failures " + totals.failed + " - open rows " + totals.openRows,
+		"STATE: finished " + totals.finished + ", work in progress " + totals.working + ", backlog " + totals.queued + ", stopped on purpose " + totals.stopped + ", withdrawn " + totals.withdrawn + ", failures " + totals.failed + " - open rows " + totals.openRows,
 		"FAILURES: " + lines.filter((l) => l.state === "FAIL").length,
 	].join("\n");
 	return { lines, totals, exit: totals.failed > 0 ? 1 : 0, print };

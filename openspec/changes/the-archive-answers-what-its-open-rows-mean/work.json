@@ -1,0 +1,71 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "Working the queued change to its close: read the archives, name what their open rows mean, guard the check.",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T16:44:42Z",
+    "set_by": "agent",
+    "holder": "01a218aa-8344-773b-aa1a-b309df2e0693",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "pibot/openspec/changes/archive/2026-11-05-blackhole-config-tuner-measured-on-the-model/tasks.md",
+        "pibot/openspec/changes/archive/2026-11-09-user-ask-asks-the-reader/tasks.md",
+        "pibot/openspec/changes/archive/2026-11-15-layered-module-architecture/tasks.md",
+        "openspec/changes/archive/2026-11-26-a-readers-message-becomes-work-or-a-rule/tasks.md"
+      ],
+      "notes": [
+        "The fourth archive is this repository's own: a-readers-message-becomes-work-or-a-rule row 1.3 is open, and openspec_row_close refuses to write into an archive - the same shape layered-module-architecture names in 1e9965b.",
+        "The commit bodies are the evidence: git log --all --format='%h %s%n%b' -- <archive dir> names who stopped the work, and the check cannot read a commit, which is why the statement gets a file."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "measure/openspec-work-check.test.mjs"
+      ],
+      "notes": [
+        "Fixture quoted from the real archive, line for line: blackhole row 9.1 - \"- [ ] 9.1 Run the repo gate: `go build ./...`, `go vet ./...`, `gofmt -l` silent, `go test ./...` green with `internal/tune` named in the output. -- CANCELLED by the Master at 18:44 UTC 2026-11-05, see the record at the end of this file.\"",
+        "The test file builds scratch roots (openspec/changes/archive/<name>/tasks.md) and calls readChanges / runWorkCheck exported from the measure."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "pibot/openspec/changes/archive/withdrawal.md"
+      ],
+      "notes": [
+        "Renaming an archive is a git mv of the directory; the CLI is not asked to re-archive anything.",
+        "Do not tick a box inside an archive: the hand-tick guard of this very extension refuses it, and Decision 4 of this change keeps it that way."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "measure/openspec-work-check.mjs"
+      ],
+      "notes": [
+        "readOne(dir, name, archived) is where the statement is read; isWithdrawn(name) stays for the fourteen name-marked archives, and the answer says which reading it used."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "openspec/changes/the-archive-answers-what-its-open-rows-mean/specs/agent-tool-review/spec.md"
+      ],
+      "notes": [
+        "The main spec's copy of the requirement is truncated mid-sentence at 455 characters (\"...named as such, not\") and carries a malformed scenario heading; the MODIFIED copy restores the sentence and drops that heading in favour of the queued-item scenario that holds its content."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "measure/openspec-work-check.mjs",
+        "measure/openspec-work-check.test.mjs"
+      ],
+      "notes": [
+        "pibot's root today answers \"STATE: finished 184, work in progress 0, backlog 4, failures 3 - open rows 212\"; the goal is failures 0 there and 0 here, with the open-row count still quoted."
+      ]
+    }
+  }
+}
