@@ -15,10 +15,10 @@
 
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { get } from "node:https";
 import { homedir, tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import core from "./openspec-core.js";
 // One source, installed as a byte-identical copy into each extension unit (decision 2 of
 // bridge-doors-and-session-handoff): the child process that answers a machine question, the key of the marker an
@@ -144,6 +144,61 @@ const RELEASE_API = "https://api.github.com/repos/Fission-AI/openspec/releases/l
 // agent had set on its own judgement at 13:09 - "openspec-work-cleared: work-resumes-on-the-readers-word - the goal
 // was blocked" - with no reader message between the two journal lines.
 const HARNESS_PROMPT_TAG = "[workbench]";
+
+// Row 1.5 of the-workbench-unit-stands-in-its-own-package: the settings this unit reads, and the record it caches,
+// carry this unit's own names. Before 2026-11-26 they carried the bridge's prefix and stood under the bridge's cache
+// directory, and a machine that still sets one of those old names loses its value without a word - the unit reads
+// the new name and never sees the old one. So the running process names what it does not read, and moves the record
+// the old path wrote. This is the one place the old prefix may be written, and the names guard
+// (units/workbench/names-are-own.test.mjs) states that exception with its reason.
+const SETTING_SUFFIXES = [
+	"OPENSPEC_BIN",
+	"OPENSPEC_TTL_MS",
+	"OPENSPEC_TIMEOUT_MS",
+	"OPENSPEC_MAX_ANSWER",
+	"SURFACE_READING_TIMEOUT_MS",
+	"INSTALLER_CHECK_TIMEOUT_MS",
+	"SELF_RESTART_WINDOW_MS",
+];
+const OWN_SETTING_PREFIX = "WORKBENCH_";
+const BRIDGE_SETTING_PREFIX = "PIBOT_";
+const STATE_FILE_NAME = "openspec-tool-state.json";
+
+export function legacySettingWarnings(env: Record<string, string | undefined>): string[] {
+	const out: string[] = [];
+	for (const suffix of SETTING_SUFFIXES) {
+		const mine = OWN_SETTING_PREFIX + suffix;
+		const carried = BRIDGE_SETTING_PREFIX + suffix;
+		if (env[carried] === undefined) continue;
+		if (env[mine] !== undefined) continue;
+		out.push("workbench-settings: " + carried + " is set, this unit reads " + mine + "; move the value to " + mine + " (the names are listed in this repository's AGENTS.md)");
+	}
+	return out;
+}
+
+// Both paths come from the state file this process was given, so a test that injects its own path moves a file in
+// its own directory and never reaches into the machine's cache.
+export function legacyStateFileFor(stateFile: string): string {
+	return join(dirname(stateFile), "..", "pibot", basename(stateFile) || STATE_FILE_NAME);
+}
+
+// One record of the OpenSpec version this machine last read. Two copies of that fact can disagree with each other,
+// so the file moves rather than being copied: the newer one wins, and the stale one is removed with the move named.
+export function legacyStateFileMove(oldPath: string, newPath: string): string {
+	if (oldPath === newPath) return "";
+	try {
+		if (!existsSync(oldPath)) return "";
+		if (existsSync(newPath)) {
+			rmSync(oldPath, { force: true });
+			return "workbench-settings: the record at " + newPath + " is the one this unit reads, the stale copy at " + oldPath + " is removed";
+		}
+		mkdirSync(dirname(newPath), { recursive: true });
+		renameSync(oldPath, newPath);
+		return "workbench-settings: the state file moved from " + oldPath + " to " + newPath;
+	} catch {
+		return "";
+	}
+}
 
 export function defaultDeps(): Deps {
 	return {
@@ -3522,6 +3577,11 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 	// One session's memory of which change it is working on: the work door writes it, the loop at the settle
 	// boundary reads it, and the two cannot disagree about which change a run concerns.
 	const work = makeWorkState();
+	// Row 1.5: a machine that still carries the bridge's name for a setting, or the record the old cache path wrote,
+	// is told which names this process reads. The move happens before any door reads the state file.
+	for (const line of legacySettingWarnings(process.env)) deps.log(line);
+	const movedRecord = legacyStateFileMove(legacyStateFileFor(deps.stateFile), deps.stateFile);
+	if (movedRecord) deps.log(movedRecord);
 	// Rows 3.1 to 3.3 of the-rules-name-the-way-to-a-tool-not-the-tools: three readings of the harness this process
 	// runs under, wired before the doors are built because two of them decide what gets built. The mode is pi's own
 	// setting, the surface is the two tool lists pi answers, and the declared set is something an extension is allowed

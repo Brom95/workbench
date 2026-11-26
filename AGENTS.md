@@ -22,6 +22,14 @@ project's bridge, so it names no project's daemon, socket or bridge in its sourc
   `units/workbench/standing-voice.test.mjs` fails when vocabulary that invents its own names for those things returns,
   and it reads the repository `AGENTS.md` files the same way.
 
+## Settings this unit reads, and the names a running machine must carry
+
+The unit reads its own setting names, every one of them prefixed `WORKBENCH_`: `WORKBENCH_OPENSPEC_BIN`, `WORKBENCH_OPENSPEC_TTL_MS`, `WORKBENCH_OPENSPEC_TIMEOUT_MS`, `WORKBENCH_OPENSPEC_MAX_ANSWER`, `WORKBENCH_SURFACE_READING_TIMEOUT_MS`, `WORKBENCH_INSTALLER_CHECK_TIMEOUT_MS`, `WORKBENCH_SELF_RESTART_WINDOW_MS`. Its own output lines carry the tag `[workbench]`. The OpenSpec version it last read is kept in one record, at `~/.cache/pi-workbench/openspec-tool-state.json` (under `XDG_CACHE_HOME` when that is set).
+
+These names and that record used to carry the bridge's prefix and the bridge's directory: the state file used to stand at `~/.cache/pibot/openspec-tool-state.json` and now stands at `~/.cache/pi-workbench/openspec-tool-state.json`, and the settings were `PIBOT_OPENSPEC_BIN`, `PIBOT_OPENSPEC_TTL_MS`, `PIBOT_OPENSPEC_TIMEOUT_MS`, `PIBOT_OPENSPEC_MAX_ANSWER`, `PIBOT_SURFACE_READING_TIMEOUT_MS`, `PIBOT_INSTALLER_CHECK_TIMEOUT_MS`, `PIBOT_SELF_RESTART_WINDOW_MS`. A machine that still sets one of them loses the value, because this unit reads the new name: the running process now says which name it does not read, and moves the record left at the old path. Carry each value to the `WORKBENCH_` name and delete the old setting.
+
+The bridge's own settings keep the bridge's prefix — `PIBOT_DRAIN_WINDOW_SECONDS`, `PIBOT_LEAVING_MARGIN_SECONDS`, `PIBOT_RESTART_PROJECT_DIR`, `PIBOT_SYSTEMD_UNIT`, `PIBOT_RESTART_CONTROL` belong to the pibot repository and are not renamed here.
+
 ## A store is a repository, and a call may name one
 
 Each OpenSpec root this machine keeps registers itself as a store (`openspec store register <path>`). A tool call that
