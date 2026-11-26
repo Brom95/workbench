@@ -1,0 +1,42 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the archive of the previous change put two requirements into the wrong capability; the reader asked to work every open workbench change to archive",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T12:49:54Z",
+    "set_by": "agent",
+    "holder": "01a2177e-1816-75ef-ae6e-2f1ef60018d3",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/spec-shape.test.mjs"
+      ],
+      "notes": [
+        "The guard reads openspec/specs/*/spec.md of this repository only.",
+        "A duplicated title is not a style problem: it is the trace of a delta that carried a requirement into the wrong capability."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "openspec/specs/work-goal-lifecycle/spec.md",
+        "openspec/changes/a-requirement-belongs-in-the-capability-spec-it-names/specs/work-goal-lifecycle/spec.md"
+      ],
+      "notes": [
+        "The removal is recorded as REMOVED Requirements in the delta, so the archive carries the decision, not only the edit."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "openspec/specs/spec-shape/spec.md"
+      ],
+      "notes": [
+        "The CLI writes the placeholder sentence when a capability is created and says the main spec is where it is fixed."
+      ]
+    }
+  }
+}
