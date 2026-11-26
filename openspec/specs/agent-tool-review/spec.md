@@ -261,32 +261,9 @@ marker replaced by the value it was meant to carry, runs, with one journal line 
 
 ### Requirement: The installed surface names the repository it comes from
 
-An answer reachable from any project on the machine SHALL name the repository that is the source of the agent-side files this repository installs machine-wide, and the map from each installed file to its source. Where that checkout is absent from the machine, the answer SHALL say so plainly and SHALL NOT invent a path. The same answer SHALL name where the harness that runs the session is installed, so that a session reading that program's own code reaches it The same door SHALL also
-
-#### Scenario: The installed surface names the repository it comes from - without writing the path from memory
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** without writing the path from memory, and SHALL NOT name a harness path it has not read.
-
-#### Scenario: The installed surface names the repository it comes from - answer the installed machine itself in one
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** answer the installed machine itself in one call:
-
-#### Scenario: The installed surface names the repository it comes from - what the harness lists as the packages
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** what the harness lists as the packages of the machine, what this
-
-#### Scenario: The installed surface names the repository it comes from - repository's own check says about its installed
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** repository's own check says about its installed files, and what a session started after that install registers,
-
-#### Scenario: The installed surface names the repository it comes from - with its counts
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** with its counts.
+An answer reachable from any project on the machine SHALL name the repository that is the source of the agent-side files
+this repository installs machine-wide, and the map from each installed file to its source. Where that checkout is absent
+from the machine, the answer SHALL say so plainly and SHALL NOT invent a path.
 
 #### Scenario: A session in another project finds the source without a hunt
 
@@ -307,11 +284,22 @@ An answer reachable from any project on the machine SHALL name the repository th
 - **THEN** the answer it got names the source repository, so the finding can be carried there instead of dying in
   the other project's checklist
 
+### Requirement: The surface answer names the harness installation it read
+
+The same answer SHALL name where the harness that runs the session is installed, so that a session reading that
+program's own code reaches it without writing the path from memory, and SHALL NOT name a harness path it has not read.
+
 #### Scenario: The program running the session is named, not guessed
 
 - **WHEN** a session asks the surface answer where the harness that runs it is installed
 - **THEN** one line names that installation path as read from the machine, and the session can read code there
   without a search or a remembered path
+
+### Requirement: The surface door answers the installed machine in one call
+
+The same door SHALL answer the installed machine itself in one call: what the harness lists as the packages of the
+machine, what this repository's own check says about its installed files, and what a session started after that install
+registers, with its counts.
 
 #### Scenario: The installed machine is answered in one call
 
@@ -550,39 +538,20 @@ a drift.
 - **THEN** the recorded figure names the number before the trim, the number after it, the day each was read, and
   the part of the door - description, parameter descriptions, guidelines, snippet - that lost the characters
 
-### Requirement: Guidance a door gives in prose has a refusal where the rule bites
+### Requirement: A warning the code can detect is moved into a statement beside the call
 
-When a door's text warns the model away from a call the code can detect, the machine SHALL move that warning into a machine-written statement the run is given beside the call. A warning that redirects the run to another tool - a question a ready-made door answers more directly - SHALL NOT hold the call back: the call runs, and the statement carrying the exact call to make instead travels with its result. A warning that states a requirement the very same given every time the same call is brought.
-
-#### Scenario: Guidance a door gives in prose has a refusal where the rule bites - call can satisfy - the evidence a
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** call can satisfy - the evidence a closed row carries, a text that still holds a leftover substitution marker - SHALL
-
-#### Scenario: Guidance a door gives in prose has a refusal where the rule bites - stay a refusal whose text names what
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** stay a refusal whose text names what was wrong, what was wanted, and the exact call to send instead, and it SHALL be
-
-#### Scenario: Guidance a door gives in prose has a refusal where the rule bites - Passing a refusal by repeating the call
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** Passing a refusal by repeating the call unchanged is not an answer the
-
-#### Scenario: Guidance a door gives in prose has a refusal where the rule bites - machine may rely on
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** machine may rely on.
-
-#### Scenario: Guidance a door gives in prose has a refusal where the rule bites - Prose that prevents something no code can
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** Prose that prevents something no code can detect stays in the door's text.
+When a door's text warns the model away from a call the code can detect, the machine SHALL move that warning into a
+machine-written statement the run is given beside the call.
 
 #### Scenario: A moved warning is still teachable
 
 - **WHEN** a guideline sentence is removed from a door
 - **THEN** a test makes the call that sentence warned against and quotes the statement the call now receives
+
+### Requirement: A redirect travels with the result and holds no call back
+
+A warning that redirects the run to another tool - a question a ready-made door answers more directly - SHALL NOT hold
+the call back: the call runs, and the statement carrying the exact call to make instead travels with its result.
 
 #### Scenario: A redirect does not hold the call back
 
@@ -596,11 +565,23 @@ When a door's text warns the model away from a call the code can detect, the mac
 - **WHEN** a covered question stands chained to other commands in one shell line
 - **THEN** the line runs whole and the pointer travels with the result, so no command is lost with the question
 
+### Requirement: A requirement the same call can satisfy stays a refusal
+
+A warning that states a requirement the very same call can satisfy - the evidence a closed row carries, a text that
+still holds a leftover substitution marker - SHALL stay a refusal whose text names what was wrong, what was wanted, and
+the exact call to send instead, and it SHALL be given every time the same call is brought. Passing a refusal by
+repeating the call unchanged is not an answer the machine may rely on.
+
 #### Scenario: A requirement the call can carry is refused every time it is brought
 
 - **WHEN** a checklist row is ticked by hand with no evidence under it, and the same call is sent again unchanged
 - **THEN** the second call is refused with the same text naming the row, its Verify line and the closer, and no tick
   without evidence runs
+
+### Requirement: Prose that prevents what no code can detect stays in the door's text
+
+A rule that prevents something no code can detect SHALL stay in the door's own text, where the run reads it, rather than
+become a machine-written refusal.
 
 #### Scenario: A rule no code can see is left in prose
 

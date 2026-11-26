@@ -116,8 +116,6 @@ function requirementEndProblem(part) {
 // requirement at a time: an entry leaves the register only when its text is whole again, and a number that grows
 // fails the guard.
 const FRAGMENT_DEBT = {
-	"agent-tool-review|Guidance a door gives in prose has a refusal where the rule bites": 5,
-	"agent-tool-review|The installed surface names the repository it comes from": 5,
 	"openspec-workflow-access|A list of OpenSpec questions answers in one call": 3,
 	"openspec-workflow-access|One call returns what is linked to a change": 2,
 	"openspec-workflow-access|A shell run of a covered question meets the tool pointer first": 2,
@@ -128,7 +126,6 @@ const FRAGMENT_DEBT = {
 };
 
 const CUT_BODY_DEBT = [
-	"agent-tool-review|The installed surface names the repository it comes from",
 	"openspec-workflow-access|A shell run of a covered question meets the tool pointer first",
 	"openspec-workflow-access|A written row joins the shape of its checklist",
 	"openspec-workflow-access|The wrapper answers in the CLI's own words",
