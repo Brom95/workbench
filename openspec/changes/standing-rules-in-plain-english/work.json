@@ -1,0 +1,40 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "The reader's word of 2026-11-26: the voice the agent answers in is bad English, and the instruction text that teaches it is to be found and removed. Both rows are worked from this session.",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T08:25:02Z",
+    "set_by": "agent",
+    "holder": "01a2162d-18bf-7026-b43a-fcf07a9c8c5b",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/standing-voice.test.mjs"
+      ],
+      "notes": [
+        "The composition must keep the exact sentence \"Documentation and code are written in English\": RULE_HEADS_FOR_DUPLICATE_CHECK in units/workbench/index.ts reads it to notice a run that was also handed the rules as a context file.",
+        "units/workbench/standing-speech.test.mjs requires a block opening with \"2. **\", requires that block to carry no speech guidance, and requires a block opening with \"3. **\" after it. units/workbench/language-rule.test.mjs refuses draft-work words anywhere in the standing text. The rewrite keeps both green.",
+        "The dated incident stories dropped from the rule text already stand in pibot/analyses and in the evidence under the closed changes that measured them, so removing them from the rules loses nothing the next review cannot re-read.",
+        "This text is sent to every request of every project on the machine, so the character count is part of the measurement: the rewrite should shorten it."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "pibot/AGENTS.md",
+        "pi-workbench/AGENTS.md",
+        "~/.pi/agent/AGENTS.md"
+      ],
+      "notes": [
+        "Knowledge about how a run behaves has two homes only - the project's AGENTS.md or the workbench text - so no third instruction file is added.",
+        "pibot/AGENTS.md today restates rules 1, 5, 6 and the test-placement rules that the standing text already carries; the rewrite states each once and keeps the decisions themselves.",
+        "~/.pi/agent/AGENTS.md is the agent-home copy of the rule about not stopping work because of context; it is hand-written, not installed, and is edited in place."
+      ]
+    }
+  }
+}
