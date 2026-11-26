@@ -29,6 +29,9 @@ requirement; the skills-selection change already dropped a planned modification 
 - The damaged requirements are restated whole, one behaviour per requirement and within the 500-character bound the
   guard states, each scenario named for the case it tests, restored from the change that introduced the text.
 - The artifact-writing skill states what a MODIFIED copy owes, so the next archive cannot write a fragment again.
+- The delta of this change states the guard it adds (one ADDED requirement of `spec-shape`). The repaired text is not new
+  behaviour: it is the text the archived move already specified, restored in the capability specs, and every row names the
+  archived copy it was read from - so the archive of this change does not re-issue requirement text it did not author.
 
 ## Capabilities
 

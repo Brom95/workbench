@@ -62,19 +62,25 @@
     "5.1": {
       "files": [
         "units/workbench/spec-shape.test.mjs",
-        "openspec/changes/the-tool-review-spec-carries-cut-sentences/specs"
+        "openspec/changes/the-tool-review-spec-carries-cut-sentences/specs/spec-shape/spec.md",
+        "openspec/specs/agent-tool-review/spec.md",
+        "openspec/specs/openspec-workflow-access/spec.md",
+        "openspec/specs/tool-surface-discovery/spec.md"
       ],
       "notes": [
         "The delta of this change is written when the last spec row closes, so the MODIFIED copies are taken from text that is already whole.",
-        "The delta of this change - MODIFIED whole copies of the repaired requirements - is written when the last spec row closes, from text that is already whole, and the register must print zero debt before the archive is offered."
+        "The delta of this change - MODIFIED whole copies of the repaired requirements - is written when the last spec row closes, from text that is already whole, and the register must print zero debt before the archive is offered.",
+        "The delta of this change carries one ADDED requirement (the shape guard's own rule) because the repairs restore text the archived move already specified; a MODIFIED copy of every repaired requirement would re-issue 40 requirement blocks this change did not author. Each repair is recorded row by row against the archived copy it was read from."
       ]
     },
     "3.1": {
       "files": [
-        "openspec/specs/openspec-workflow-access/spec.md"
+        "openspec/specs/openspec-workflow-access/spec.md",
+        "openspec/changes/archive/2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them/specs/openspec-workflow-access/spec.md"
       ],
       "notes": [
-        "3 of the 6 cut bodies and 10 of the 51 fragment scenarios stand here: «The wrapper answers in the CLI's own words», «A shell run of a covered question meets the tool pointer first» and «A written row joins the shape of its checklist» are cut, and six more requirements carry fragments."
+        "3 of the 6 cut bodies and 10 of the 51 fragment scenarios stand here: «The wrapper answers in the CLI's own words», «A shell run of a covered question meets the tool pointer first» and «A written row joins the shape of its checklist» are cut, and six more requirements carry fragments.",
+        "Two restored bodies carried their own provenance inside the requirement text and those sentences are recorded in the row evidence rather than kept in the spec, because a body has to state one behaviour inside the 500-character bound: «One call returns what is linked to a change» carried \"This requirement replaces the narrower promise this same file carried before (the linked set without identity, without counts, and without the source of each part): one text, not two that say different amounts.\""
       ]
     },
     "3.2": {

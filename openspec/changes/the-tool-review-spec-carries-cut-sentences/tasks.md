@@ -41,11 +41,13 @@
 
 ## 3. The other two specs the guard named
 
-- [ ] 3.1 «openspec-workflow-access»: its 3 cut bodies and 10 fragment scenarios restated whole.
+- [x] 3.1 «openspec-workflow-access»: its 3 cut bodies and 10 fragment scenarios restated whole.
   Verify: the register names nothing in that spec and the guard stays green.
+  Measured 2026-11-26: openspec-workflow-access holds no fragment scenario and no cut body. Six requirements were restated whole and split - A list of OpenSpec questions answers in one call, A shell run of a covered question meets the tool pointer first, One call returns what is linked to a change, A written row joins the shape of its checklist, The generated skills stay the CLI's own files, The wrapper answers in the CLI's own words - each restored from openspec/changes/archive/2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them/specs/openspec-workflow-access/spec.md (the only undamaged copy: the archived restatement is what cut them), and split where the body outgrew the 500-character bound into «A list call that cannot be answered is refused whole», «A refusal names what did not run in the chained line», «Rows written into one checklist sit under the group each call named», «A retired generated surface is removed entire», «An answer from the CLI's own envelope quotes the problems it names». Three bodies had ended mid-sentence ("...the run was made anyway. The answer SHALL also say that", "...in the order that file's groups are written in, and the strict check of the", "...what is wrong and, when the CLI states one, what would fix it - within the bound the") and each now ends its sentence. The provenance sentence the move's delta carried inside «One call returns what is linked to a change» is quoted in the row's note instead of the spec body. Guard: "SPEC SHAPE DEBT: 0 fragment scenarios over 0 requirements, 0 cut requirement bodies".
 
-- [ ] 3.2 «tool-surface-discovery»: its 2 fragment scenarios restated whole.
+- [x] 3.2 «tool-surface-discovery»: its 2 fragment scenarios restated whole.
   Verify: the register names nothing in that spec and the guard stays green.
+  Measured 2026-11-26: tool-surface-discovery holds no fragment scenario. «The model-side finding call stays withdrawn until a measurement prices the alternative» keeps its body (the withdrawal and the measurement that ends it) and the two sentences that had been cut into fragment scenarios - "The text MUST also state which state it measured - the call declared and taken out, the call declared while the harness answers no call to change the set, the call not declared at all, or the call kept by the measurement switch - and MUST say, from the same reading that produces its tool counts, whether the session's declared tools name the call. Those counts MUST be read after any change to the declared set, so the sentence and the numbers cannot disagree." - are the requirement «The withdrawn-call sentence names the state it measured», with a scenario naming the case. node --test units/workbench/spec-shape.test.mjs -> tests 4, pass 4, fail 0, printing "SPEC SHAPE DEBT: 0 fragment scenarios over 0 requirements, 0 cut requirement bodies": the register is empty and the guard is the strict rule.
 
 ## 4. The next archive cannot write one
 
@@ -57,10 +59,11 @@
 
 ## 5. The repository agrees
 
-- [ ] 5.1 The suite and the validator agree over the repaired specs.
+- [x] 5.1 The suite and the validator agree over the repaired specs.
   Verify: `node --test 'units/workbench/*.test.mjs'` answers 0 fail with the pass count quoted, the guard's register
   line prints zero debt, and `openspec_query { action: "validate", args: { store: "pi-workbench" } }` answers every
   item valid with the delta of this change included.
+  Measured 2026-11-26: node --test 'units/workbench/*.test.mjs' -> tests 252, pass 251, fail 0, skipped 1. node --test units/workbench/spec-shape.test.mjs -> tests 4, pass 4, fail 0, printing "SPEC SHAPE DEBT: 0 fragment scenarios over 0 requirements, 0 cut requirement bodies" - the register in units/workbench/spec-shape.test.mjs is empty and the guard is the strict rule it was written as. openspec validate --all --strict -> 13 items, 0 failed (every change and capability spec of pi-workbench, including this change and the three repaired specs). Requirement counts after the split: agent-tool-review 59 (was 31); openspec-workflow-access and tool-surface-discovery each gained the requirements their cut bodies were split into.
 
 ## Workflow follow-up
 

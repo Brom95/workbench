@@ -1,9 +1,9 @@
 {
   "goal": {
-    "state": "blocked",
-    "reason": "every row closed and the change validates; the archive waits on the reader's named word",
+    "state": "interrupted",
+    "reason": "rows closed and the archive waits on the reader's word; the active goal moves to the change being worked",
     "at": "2026-11-26",
-    "set_at": "2026-11-26T18:27:34Z",
+    "set_at": "2026-11-26T18:46:26Z",
     "set_by": "agent",
     "left_row": "",
     "holder": "01a218aa-8344-773b-aa1a-b309df2e0693",
@@ -13,6 +13,15 @@
         "reason": "the work is carried on: the closing of row 1.1",
         "at": "2026-11-26",
         "set_at": "2026-11-26T18:10:53Z",
+        "set_by": "agent",
+        "left_row": "",
+        "holder": "01a218aa-8344-773b-aa1a-b309df2e0693"
+      },
+      {
+        "state": "blocked",
+        "reason": "every row closed and the change validates; the archive waits on the reader's named word",
+        "at": "2026-11-26",
+        "set_at": "2026-11-26T18:27:34Z",
         "set_by": "agent",
         "left_row": "",
         "holder": "01a218aa-8344-773b-aa1a-b309df2e0693"

@@ -114,21 +114,12 @@ function requirementEndProblem(part) {
 // requirements, and 6 requirement bodies stop mid-sentence - the signature of the archive step that wrote the deltas
 // of 2026-11-26 into the specs. Rows 2.x and 3.x of the-tool-review-spec-carries-cut-sentences pay this debt one
 // requirement at a time: an entry leaves the register only when its text is whole again, and a number that grows
-// fails the guard.
+// fails the guard. Paid 2026-11-27, in rows 2.1, 2.2, 3.1 and 3.2 of that change: the register stands empty and the guard
+// is the strict rule - a new entry can only be written on purpose, next to text that shows the damage it names.
 const FRAGMENT_DEBT = {
-	"openspec-workflow-access|A list of OpenSpec questions answers in one call": 3,
-	"openspec-workflow-access|One call returns what is linked to a change": 2,
-	"openspec-workflow-access|A shell run of a covered question meets the tool pointer first": 2,
-	"tool-surface-discovery|The model-side finding call stays withdrawn until a measurement prices the alternative": 2,
-	"openspec-workflow-access|A written row joins the shape of its checklist": 1,
-	"openspec-workflow-access|The generated skills stay the CLI's own files": 1,
-	"openspec-workflow-access|The wrapper answers in the CLI's own words": 1,
 };
 
 const CUT_BODY_DEBT = [
-	"openspec-workflow-access|A shell run of a covered question meets the tool pointer first",
-	"openspec-workflow-access|A written row joins the shape of its checklist",
-	"openspec-workflow-access|The wrapper answers in the CLI's own words",
 ];
 
 function fragmentCountByRequirement() {
