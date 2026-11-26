@@ -1654,7 +1654,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 						"\"artifact\" writes one artifact whole into the change directory; \"row\" adds one task row to that change's checklist with the context it was created with. This tool takes no other action, and the questions it does not answer live in the tools its description names: openspec_query for the project's own questions and the guidance a kind keeps, openspec_work for the next row to work, openspec_row_close to close a row with its evidence, openspec_change to open or archive a change."
 				},
 				kind: { type: "string", description: "For action artifact: proposal | design | tasks | specs (specs is the delta under specs/<capability>/spec.md)." },
-				capability: { type: "string", description: "For a specs delta: the capability it changes - one directory name already held under openspec/specs/." },
+				capability: { type: "string", description: "For a specs delta: the capability it is about - a directory name under openspec/specs/. A delta of ADDED requirements may open a capability the project does not hold yet; a MODIFIED or REMOVED delta aimed at an absent one is refused." },
 				content: { type: "string", description: "For action artifact: the whole text of the artifact, its sections included." },
 				title: { type: "string", description: "For action row: the row's own line of work in the shape that checklist already uses - a sentence naming what gets done, not a heading over one." },
 				verify: { type: "string", description: "For action row: the criterion that says the row is done - the test named and run, or the command with the number it prints, or the document read. A row enters a checklist carrying one." },
@@ -3310,7 +3310,7 @@ function writeArtifactAnswer(deps: Deps, root: string, change: string, params: R
 	const res = core.renderArtifactWrite(
 		{ kind: params.kind, capability: params.capability, content: params.content },
 		{ capabilities: caps, tasksText: tasksText },
-	) as unknown as { error?: string; file?: string; text?: string; kind?: string; counts?: { open: number; done: number; total: number } };
+	) as unknown as { error?: string; file?: string; text?: string; kind?: string; newCapability?: boolean; counts?: { open: number; done: number; total: number } };
 	if (res.error) return textResult("openspec_write: " + res.error, { refused: true, created: false });
 	const rel = join("changes", change, String(res.file)).split("\\").join("/");
 	if (!core.isArtifactPath(rel)) {
@@ -3327,8 +3327,14 @@ function writeArtifactAnswer(deps: Deps, root: string, change: string, params: R
 	// For a rewritten checklist the counts the answer carries are the counts of the file the call just wrote -
 	// "after the write" is not "before it" (the row-creation requirement says so in as many words).
 	const counts = (res.kind === "tasks" ? core.countRows(chars) : res.counts) as { open: number; done: number; total: number };
+	// A capability the project has never held is written here as a delta inside the change; the directory under
+	// openspec/specs/ is the archive's act, and the answer says which of the two this call did (row 1.2 of
+	// an-extension-writes-its-own-openspec-change).
+	const newCapabilityLine = res.newCapability
+		? "\ncapability " + String(params.capability) + " is new to this project: this call wrote the delta inside the change, and the archive is what creates openspec/specs/" + String(params.capability) + "/spec.md."
+		: "";
 	return textResult(
-		"openspec_write: wrote " + rel + " (" + chars.length + " characters), kind " + res.kind + ".\n" + countsLine(change, counts) +
+		"openspec_write: wrote " + rel + " (" + chars.length + " characters), kind " + res.kind + ".\n" + countsLine(change, counts) + newCapabilityLine +
 		(tasksText === "" && res.kind !== "tasks"
 			? " - this change holds no tasks.md yet: write it with { action: \"artifact\", kind: \"tasks\", ... }, then its rows with { action: \"row\" }, each carrying its files or its notes."
 			: ""),

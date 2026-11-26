@@ -1306,10 +1306,10 @@ test("the answer carries the counts of the checklist after the write", () => {
 	assert.deepEqual(res.counts, want, "the counts must be the ones the project door would answer, got " + JSON.stringify(res.counts) + " want " + JSON.stringify(want));
 });
 
-test("a delta aimed at a capability the project does not hold is refused and names the ones it holds", () => {
+test("a delta that changes a capability the project does not hold is refused and names the ones it holds", () => {
 	const caps = ["openspec-workflow-access", "change-work-continuity"];
-	const res = core.renderArtifactWrite({ kind: "specs", capability: "openspec-workflow", content: "## ADDED Requirements\n" }, { capabilities: caps, tasksText: ART_TASKS });
-	assert.ok(res.error, "a capability the project does not hold must be refused: " + JSON.stringify(res).slice(0, 200));
+	const res = core.renderArtifactWrite({ kind: "specs", capability: "openspec-workflow", content: "## MODIFIED Requirements\n### Requirement: A door asks its own questions\n" }, { capabilities: caps, tasksText: ART_TASKS });
+	assert.ok(res.error, "a MODIFIED delta aimed at a capability the project does not hold is refused: " + JSON.stringify(res).slice(0, 200));
 	assert.match(res.error, /openspec-workflow/, "the refusal names what was asked for: " + res.error);
 	for (const c of caps) assert.ok(res.error.includes(c), "the refusal lists the capability the project holds (" + c + "): " + res.error);
 	assert.ok(res.text === undefined, "a refused write leaves no file: " + String(res.text).slice(0, 120));
@@ -1549,4 +1549,48 @@ test("an interruption, a pause and a block without a reason are refused naming t
 	const given = core.renderWork(standing.text, { kind: "goal", state: "interrupted", reason: "the answer I owe the reader needs his choice", at: "2026-11-17", setAt: "2026-11-17T10:00:00Z" }, rows);
 	assert.ok(!given.error, given.error);
 	assert.equal(given.goal.state, "interrupted");
+});
+
+// ---------- rows 1.1 and 1.2 of an-extension-writes-its-own-openspec-change: a delta may open a capability ----------
+// The refusal this pair is written against is copied from the answer the door gave on 2026-11-26, in the session
+// that opened the change, for kind "specs" with capability "tool-surface-discovery" in the pi-workbench root:
+//   the project holds no capability named "tool-surface-discovery": a delta is written for a capability that
+//   already has a directory under openspec/specs/, and no directory is created by this call. The capabilities
+//   this project holds: agent-instruction-voiceNaN
+// That trailing NaN is the second thing the pair guards: the sentence naming the capabilities the project holds
+// ends in a number that is not one, because the text carries "+ +" where it means "+".
+const NEW_CAPABILITY_DELTA = [
+	"## ADDED Requirements",
+	"",
+	"### Requirement: A door call names the OpenSpec root it writes in",
+	"",
+	"The writing door SHALL write its artifacts into the root the call names.",
+	"",
+	"#### Scenario: The root is a sub-project",
+	"",
+	"- **WHEN** a call names a sub-project of the directory the session stands in",
+	"- **THEN** the artifact lands under that sub-project's openspec/changes/",
+	"",
+].join("\n");
+
+test("a specs delta may introduce a capability the project does not hold, and the answer says so (1.1, 1.2)", () => {
+	const res = core.renderArtifactWrite(
+		{ kind: "specs", capability: "tool-surface-discovery", content: NEW_CAPABILITY_DELTA },
+		{ capabilities: ["agent-instruction-voice"], tasksText: "" },
+	);
+	assert.equal(res.error, undefined, "a delta that opens a capability was refused: " + res.error);
+	assert.equal(res.file, "specs/tool-surface-discovery/spec.md", "the delta lands in the change that names the capability: " + res.file);
+	assert.equal(res.newCapability, true, "the answer names the capability as new, so the reader knows the archive is what creates openspec/specs/<capability>/");
+});
+
+test("a capability name that cannot become a path is refused, and no specs refusal prints a number that is not one (1.1)", () => {
+	for (const cap of ["../escape", "a/b", ".", "..", "", "   "]) {
+		const res = core.renderArtifactWrite({ kind: "specs", capability: cap, content: NEW_CAPABILITY_DELTA }, { capabilities: ["agent-instruction-voice"], tasksText: "" });
+		assert.ok(res.error, JSON.stringify(cap) + ": a capability name that is not one directory name has to be refused: " + JSON.stringify(res));
+		assert.equal(res.text, undefined, JSON.stringify(cap) + ": a refused call hands back no artifact text");
+		assert.ok(!/NaN/.test(res.error), JSON.stringify(cap) + ": the refusal carries no NaN: " + res.error);
+	}
+	// The refusal for a capability name that is not a directory name names the capability it refused.
+	const bad = core.renderArtifactWrite({ kind: "specs", capability: "specs/nested", content: NEW_CAPABILITY_DELTA }, { capabilities: ["agent-instruction-voice"], tasksText: "" });
+	assert.ok(bad.error.indexOf("specs/nested") >= 0, "the refusal names the capability it refused: " + bad.error);
 });

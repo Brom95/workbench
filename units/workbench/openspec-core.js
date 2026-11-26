@@ -729,9 +729,11 @@ const ARTIFACT_FILES = { proposal: "proposal.md", design: "design.md", tasks: "t
 // `facts` is what the door read from disk before asking: the capabilities the project holds (the directory names
 // under openspec/specs/) and the checklist text of this change, whose counts the answer carries. A refused call
 // returns an error and no text, so the door writes nothing.
-// The `specs` branch on its own: a delta names one capability, that capability already has a directory under
-// openspec/specs/, and this call never creates one. Split out because the rule for the capability is a rule of its
-// own, and a caller reading the writer should see the four kinds before the path rules.
+// The `specs` branch on its own: a delta names one capability, and it goes to specs/<capability>/spec.md inside
+// the change. The capability may be one the project has never held: a change is how a capability enters a project,
+// and it is the archive that creates openspec/specs/<capability>/ - this call writes only the delta and says which
+// of the two it is. Split out because the rules for the name are a rule of their own, and a caller reading the
+// writer should see the four kinds before the path rules.
 function specsDeltaFile(args, facts) {
 	const cap = String((args && args.capability) || "").trim();
 	if (!cap) {
@@ -742,16 +744,26 @@ function specsDeltaFile(args, facts) {
 		return { error: "the capability " + JSON.stringify(cap) + " is not one directory name: it holds no path separator"
 			+ " and no dot-dot, because it becomes a path under openspec/specs/." };
 	}
+	// A name the project does not hold yet is not a mistake: a change is how a capability enters a project, and it
+	// is the archive that creates openspec/specs/<capability>/. What is refused is a delta that claims to CHANGE a
+	// capability that is not there - a MODIFIED or REMOVED heading aimed at an absent capability is a requirement
+	// that quietly disappears at archive time.
 	const caps = (facts && facts.capabilities) || [];
 	if (caps.indexOf(cap) === -1) {
-		return {
-			error: "the project holds no capability named " + JSON.stringify(cap) + ": a delta is written for a capability"
-				+ " that already has a directory under openspec/specs/, and no directory is created by this call. The"
-				+ " capabilities this project holds: " + (caps.length ? caps.join(", ") : "(none - the project has no spec yet)") +
-				+ ". Ask openspec_query what a capability holds: openspec_query { action: \"spec\", args: { item: \"<capability>\" } }.",
-		};
+		const content = String((args && args.content) || "");
+		const headings = ["MODIFIED", "REMOVED"].filter((h) => new RegExp("^#{2,4} " + h + " Requirements", "m").test(content));
+		if (headings.length) {
+			return {
+				error: "the project holds no capability named " + JSON.stringify(cap) + ", and this delta carries "
+					+ headings.map((h) => "## " + h + " Requirements").join(" and ")
+					+ ": only ADDED requirements open a capability, and the archive is what creates its directory under"
+					+ " openspec/specs/. The capabilities this project holds: "
+					+ (caps.length ? caps.join(", ") : "(none - this project holds no spec yet)"),
+			};
+		}
+		return { file: "specs/" + cap + "/spec.md", newCapability: true };
 	}
-	return { file: "specs/" + cap + "/spec.md" };
+	return { file: "specs/" + cap + "/spec.md", newCapability: false };
 }
 
 function renderArtifactWrite(args, facts) {
@@ -775,12 +787,14 @@ function renderArtifactWrite(args, facts) {
 		};
 	}
 	let file = ARTIFACT_FILES[kind];
+	let newCapability = false;
 	if (kind === "specs") {
 		const delta = specsDeltaFile(args, facts);
 		if (delta.error) return delta;
 		file = delta.file;
+		newCapability = delta.newCapability === true;
 	}
-	return { kind: kind, file: file, text: content, counts: countRows(String((facts && facts.tasksText) || "")) };
+	return { kind: kind, file: file, text: content, newCapability: newCapability, counts: countRows(String((facts && facts.tasksText) || "")) };
 }
 
 // ---------- the three doors name each other (row 1.2 of artifacts-are-written-through-the-tool) ----------

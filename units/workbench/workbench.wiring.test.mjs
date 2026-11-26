@@ -2328,11 +2328,21 @@ test("the writing door writes the four artifacts where the layout names them and
 	assert.equal(readFileSync(join(dir, "tasks.md"), "utf8"), NEW_TASKS, "the checklist on disk is the content the call carried");
 	assert.match(tasksRes.content[0].text, /1\/3 closed, 2 open of 3/, "the counts are the file after the write, not before it: " + tasksRes.content[0].text);
 
-	// A delta for a capability the project does not hold: refused, and no directory appears for it.
-	const bad = await w.execute("w-bad", { change: "write-door-change", action: "artifact", kind: "specs", capability: "beta-capability", content: "# beta-capability delta\n\n## ADDED Requirements\n", project: root });
-	assert.ok(bad.details.refused && !bad.details.created, "a delta for a capability the project has no directory for is refused: " + JSON.stringify(bad.details).slice(0, 200));
+	// Row 1.2 of an-extension-writes-its-own-openspec-change, the door half: a delta of ADDED requirements opens a
+	// capability the project has never held, and the answer says the directory under openspec/specs/ is the archive's
+	// act. A delta that claims to change an absent capability stays refused, naming what the project does hold.
+	const opener = await w.execute("w-new", { change: "write-door-change", action: "artifact", kind: "specs", capability: "beta-capability", content: "# beta-capability delta\n\n## ADDED Requirements\n\n### Requirement: A capability enters through a change\n", project: root });
+	assert.ok(opener.details.created, "a delta of ADDED requirements opens a capability: " + JSON.stringify(opener.details).slice(0, 200));
+	assert.equal(readFileSync(join(dir, "specs", "beta-capability", "spec.md"), "utf8"), "# beta-capability delta\n\n## ADDED Requirements\n\n### Requirement: A capability enters through a change\n", "the delta lands inside the change that names the capability");
+	assert.match(opener.content[0].text, /beta-capability is new/, "the answer names the capability as new: " + opener.content[0].text);
+	assert.match(opener.content[0].text, /openspec\/specs\/beta-capability\/spec\.md/, "and names what the archive is what creates: " + opener.content[0].text);
+	assert.ok(!existsSync(join(root, "openspec", "specs", "beta-capability")), "the main spec directory is the archive's act, not this call's");
+
+	const bad = await w.execute("w-bad", { change: "write-door-change", action: "artifact", kind: "specs", capability: "gamma-capability", content: "# gamma-capability delta\n\n## MODIFIED Requirements\n\n### Requirement: A requirement the project does not hold\n", project: root });
+	assert.ok(bad.details.refused && !bad.details.created, "a MODIFIED delta aimed at a capability the project has no directory for is refused: " + JSON.stringify(bad.details).slice(0, 200));
 	assert.match(bad.content[0].text, /alpha-capability/, "the refusal names the capability the project does hold: " + bad.content[0].text);
-	assert.ok(!existsSync(join(dir, "specs", "beta-capability")), "a refused delta created no directory and no file");
+	assert.ok(!/NaN/.test(bad.content[0].text), "and the list of names it prints is names only: " + bad.content[0].text);
+	assert.ok(!existsSync(join(dir, "specs", "gamma-capability")), "a refused delta created no directory and no file");
 
 	// A row through the door: the checklist gains it and the record beside it gains its context, in one act.
 	const row = await w.execute("w-row", { change: "write-door-change", action: "row", title: "A row created through the door.", verify: "the wiring test reads it back.", files: ["tools/agent-extensions/workbench.ts"], notes: ["The door writes both halves or neither."], project: root });

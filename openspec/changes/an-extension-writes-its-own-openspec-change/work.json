@@ -1,0 +1,96 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T09:46:23Z",
+    "set_by": "agent",
+    "holder": "01a21725-3fbf-705a-9780-c9a57ddafa07",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/openspec-core.test.js"
+      ],
+      "notes": [
+        "The rule stands in core.specsDeltaFile (units/workbench/openspec-core.js, the specsDeltaFile function) and the capabilities list is passed by writeArtifactAnswer (units/workbench/index.ts, the writeArtifactAnswer function) from a listing of openspec/specs/.",
+        "Measured 2026-11-26 in this session: the refusal for capability tool-surface-discovery printed \"The capabilities this project holds: agent-instruction-voiceNaN\" - the list ends in NaN, and the test names that shape before it is mended."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/openspec-core.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The main spec directory is created by the archive, not by this call - the change's delta is the only file written.",
+        "The proposal's Capabilities section is what names a new capability; the guard in the row that archives checks the delta against those names."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/openspec-core.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "locateRoot (units/workbench/index.ts) accepts a directory that itself holds openspec/ and nothing else; rootNamed layers the store argument on top of it.",
+        "No sub-project is picked for a run that did not name one: the measured defect of 2026-11-26 (a store argument that passed the check and was dropped) is the reason the refusal is the answer."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "knownStores (units/workbench/index.ts) reads openspec store list --json and is the half the door answers today.",
+        "Measured 2026-11-26: this machine's registry holds pi-translator and pi-workbench; the bridge repository is reached as the nearest root, not as a store."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "openspec_write, openspec_row_close and openspec_work take project (a path) today; openspec_change already takes store, and openspec_query takes args.store.",
+        "rootNamed (units/workbench/index.ts) is where the two halves meet; the writing doors call locateRoot directly today."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The batch branch and the single branch share one question function (measured 2026-11-26: the store argument was dropped in the batch path only)."
+      ]
+    },
+    "4.1": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The briefing is composed once per session (the once-per-session guard); the quiet half - the project holds no open row - is the branch that a directory of several roots falls into today."
+      ]
+    },
+    "5.1": {
+      "files": [
+        "openspec/changes/an-extension-writes-its-own-openspec-change/tasks.md"
+      ],
+      "notes": [
+        "pi-translator holds an openspec/ root with no specs and no changes today (read 2026-11-26); the queued change opened there is the one the reader asked for in the message of 2026-11-26 - a tool that runs python the way bash runs a command, written there rather than in the bridge."
+      ]
+    },
+    "5.2": {
+      "files": [
+        "openspec/changes/the-tool-specs-move-to-the-extension-that-writes-them/proposal.md"
+      ],
+      "notes": [
+        "openspec-workflow-access (33 requirements) and agent-tool-review (33) were read from the bridge repository on 2026-11-26.",
+        "This row writes no spec delta: the relocation itself is the queued change's work, on its own schedule."
+      ]
+    }
+  }
+}

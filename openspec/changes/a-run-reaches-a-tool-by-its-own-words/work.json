@@ -1,0 +1,87 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "measure/tool-call-friction.mjs"
+      ],
+      "notes": [
+        "The first version of this reading was written as /tmp/friction-scan.mjs and /tmp/friction2.mjs in the session that opened the change; the numbers quoted in the proposal came from those runs and have to be re-taken from the file that lands in measure/.",
+        "Sessions live under ~/.pi/agent/sessions/--<project>--/*.jsonl; a tool call is a toolCall block in an assistant message, and a script-side discovery call is a searchTools/describeTool/ALL_TOOLS mention inside a codemode script's code argument."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "measure/tool-call-friction.test.mjs",
+        "measure/tool-call-friction.mjs"
+      ],
+      "notes": [
+        "measure/session-scan.test.mjs already pins the sighted classifier failures of the other reading - prose quoting a command counted as a shell run, another tool's error text counted as a refusal of ours - and the new fixture follows that shape.",
+        "The fixture lines are copied from a transcript of this machine, not written from memory."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/catalog-names-its-tools.test.mjs"
+      ],
+      "notes": [
+        "pi-workbench HEAD at the opening of this change is a31244f; the red is re-taken in a worktree of it.",
+        "The fixture inventory stands in for pi.getAllTools(): each entry carries name, exposure, source and the parameters object of the tool definition."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "deps.sessionToolInventory is wired in activate() from pi.getAllTools()/getActiveTools() and today maps name, exposure and source only - the parameter names and the action enum have to be carried across.",
+        "surfaceReading() and toolCatalog() are the two functions that build the lines; modeNoticeText() renders them."
+      ]
+    },
+    "2.3": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/catalog-names-its-tools.test.mjs"
+      ],
+      "notes": [
+        "TOOL_SHAPES is exported today and its values are quoted in comments as describeTool readings of 2026-11-20 and 2026-11-25; removing it leaves those comments as history, not as source.",
+        "lens_diagnostic_mark is the one reported tool that answers no declaration until pi_lens_activate_tools runs."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/mode-notice-catalog.test.mjs"
+      ],
+      "notes": [
+        "The price sentence is the long searchTools/describeTool/ALL_TOOLS line inside modeNoticeText; its figures are quoted in the comment above it today."
+      ]
+    },
+    "4.1": {
+      "files": [
+        "measure/tool-discovery-probe.mjs"
+      ],
+      "notes": [
+        "measure/pi-tool-table-probe.mjs already starts a pi process with a probe extension and dumps the tool table through PI_TOOL_DUMP; the new probe follows that shape and counts calls through a transcript it reads back.",
+        "The scratch project has to be outside every OpenSpec root of this machine so the OpenSpec doors are not what the probe is reaching for."
+      ]
+    },
+    "4.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "withdrawModelSideFindingCall() decides the withdrawal and modeNoticeText() states it; the count belongs in the sentence, not in a comment."
+      ]
+    },
+    "5.1": {
+      "files": [
+        "measure/tool-call-friction.mjs"
+      ],
+      "notes": [
+        "Installing the unit is the installer's step; a pi process already running keeps the tools it started with, so only a session begun after the install carries the new text.",
+        "The after-count cannot be taken until at least one such session exists - say whose hands it is in rather than ticking the row early."
+      ]
+    }
+  }
+}
