@@ -29,7 +29,8 @@ call, so the number did not exist. It exists now: measure/tool-wall-time.mjs, ov
 
 ### New Capabilities
 
-- None. `background-tasks` was conditional on the measurement asking for a job that outlives its turn; the number
+- None. The task door this proposal opened conditionally - a job that outlives the turn that started it - was
+  conditional on the measurement asking for it; the number
   (row 2.1) did not ask for one, so no capability is claimed here and no extension unit is built.
 
 ### Modified Capabilities
