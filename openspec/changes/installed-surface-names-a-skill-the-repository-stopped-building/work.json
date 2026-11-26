@@ -1,0 +1,58 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "Working the queued change to its close: split the installed-skill counts, keep the withdrawn ones named.",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T16:56:40Z",
+    "set_by": "agent",
+    "holder": "01a218aa-8344-773b-aa1a-b309df2e0693",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The live machine has no ~/.pi/agent/skills/.installed-record at all today - the seven withdrawn names are only in the proposal's quoted measurement, so the test fixture is built from record lines the test owns."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/surface-provenance.test.mjs"
+      ],
+      "notes": [
+        "Use the real installedSurfaceDriftOf: build makeDeps with surfaceRecords pointing at a written record file and do NOT override installedSurfaceDrift, the way the existing installed-answer case overrides it.",
+        "Correction to the earlier note: the default installedSurfaceDrift arrow reaches the module's own depsRef(), so overriding surfaceRecords alone is not enough - pass installedSurfaceDrift: (surface) => installedSurfaceDriftOf(depsHoldingTheFixtureRecords, surface)."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "SurfaceDrift is exported and two test fakes build it (surface-machine-reading.test.mjs line 23, surface-provenance.test.mjs line 246); new fields must be optional or the fakes break, and installedSurfaceDriftLines must print 0 when a fake omits them."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "openspec/changes/installed-surface-names-a-skill-the-repository-stopped-building/specs/agent-tool-review/spec.md"
+      ],
+      "notes": [
+        "The strict check refuses a MODIFIED block that omits a scenario the spec holds: copy the scenario 'An installed skill edited in place' whole."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/surface-provenance.test.mjs"
+      ],
+      "notes": [
+        "The installed reading starts a scratch pi session, so it costs seconds; keep the door's own timeout (WORKBENCH_SURFACE_READING_TIMEOUT_MS) untouched."
+      ]
+    }
+  }
+}

@@ -15,16 +15,14 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, chmodSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { agentSurfaceRecordSources, buildTools, makeDeps, readManagedPiInstall } from "./index.ts";
+import { agentSurfaceRecordSources, buildTools, installedSurfaceDriftOf, makeDeps, readManagedPiInstall } from "./index.ts";
 
-const HERE = import.meta.dirname;
-const REPO = join(HERE, "..", "..");
-const ENV_SH = join(REPO, "tools/agent-environment/agent-env.sh");
+// The case that runs the rules installer itself stands beside that installer, in
+// tools/agent-environment/provenance-claims.test.mjs; it read the installer path from this file once.
 
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 
@@ -261,6 +259,51 @@ test("the installed answer names a skill whose copy differs from its source, wit
 	assert.match(body, /installed skills compared with their sources: [0-9]+ match, [0-9]+ differ/, "the installed answer says nothing about skills: " + body);
 	assert.ok(body.includes(join(f.inst, "skills/keep/SKILL.md")), "the installed path of the hand-edited skill is not named: " + body);
 	assert.ok(body.includes(join(f.src, "tools/agent-skills/keep/SKILL.md")), "and neither is the source it should match: " + body);
+});
+
+
+// Rows 1.2 and 1.3 of installed-surface-names-a-skill-the-repository-stopped-building. The two record lines below
+// are the shape this machine's own skills record held on 2026-11-26, when the door answered "installed skills
+// compared with their sources: 6 match, 0 differ, 7 not installed" and the seven names the count covers -
+// machine-rules, answer-shape, how-to-work, plan-before-code, own-the-tool, self-review, plain-russian-prose - read
+// as work to install. Their sources left the checkout when the skills copy-installer went (pibot commit b089b8e).
+test("the installed answer tells a skill the repository no longer builds from one it merely lacks (1.2, 1.3)", async () => {
+	const src = mkdtempSync(join(tmpdir(), "provenance-skills-src-"));
+	const inst = mkdtempSync(join(tmpdir(), "provenance-skills-inst-"));
+	put(src, "skills/keep/SKILL.md", "SOURCE SKILL\n");
+	put(inst, "skills/keep/SKILL.md", "SOURCE SKILL\n");
+	// The source is in the checkout and the machine lacks the copy: the one line an installer fixes.
+	put(src, "skills/own-the-tool/SKILL.md", "OWN THE TOOL\n");
+	const record = [
+		`${join(inst, "skills/keep/SKILL.md")}\t${sha("SOURCE SKILL\n")}\t${join(src, "skills/keep/SKILL.md")}`,
+		// The machine lacks the file and the checkout still holds the source: installing is what fixes this one.
+		`${join(inst, "skills/own-the-tool/SKILL.md")}\t${sha("OWN THE TOOL\n")}\t${join(src, "skills/own-the-tool/SKILL.md")}`,
+		// Neither the disk nor the checkout holds it: a line of history the record keeps, not work to do.
+		`${join(inst, "skills/machine-rules/SKILL.md")}\t${sha("MACHINE RULES\n")}\t${join(src, "skills/machine-rules/SKILL.md")}`,
+	].join("\n") + "\n";
+	const recordPath = put(inst, "skills/.installed-record", record);
+	const deps = makeDeps({
+		harnessBinary: () => "",
+		readPackageDeclarations: () => ({ entries: ["packages/bridge-package"], problem: null, source: "/fixture/settings.json" }),
+		runInstallerCheck: () => ({ command: "fixture check", line: "fixture check: nothing to report", problem: null }),
+		surfaceRecords: () => [{ surface: "skills", path: recordPath }],
+	});
+	// The default installedSurfaceDrift arrow reaches the module's own depsRef(), not the object makeDeps built,
+	// so a test that overrides surfaceRecords alone still reads this machine's records. The reading under test is
+	// held to the fixture records by passing it the deps that hold them.
+	const recordsOnly = { ...deps, surfaceRecords: () => [{ surface: "skills", path: recordPath }] };
+	try {
+		const door = buildTools({ ...recordsOnly, installedSurfaceDrift: (surface) => installedSurfaceDriftOf(recordsOnly, surface) }).find((t) => t.name === "agent_surface");
+		const res = await door.execute("p-skills", { action: "installed" });
+		const body = res.content.map((c) => c.text).join("");
+		const line = (body.split("\n").find((l) => l.startsWith("installed skills")) || body);
+		assert.ok(/no source in this checkout 1/.test(line), "the withdrawn skill is counted as a missing skill: " + line);
+		assert.ok(/1 not installed \(of which no source in this checkout 1\)/.test(line), "the actionable count is not separated from the history: " + line);
+		assert.ok(body.includes(join(inst, "skills/machine-rules/SKILL.md")), "and the withdrawn skill is not named by the path its record line carries: " + body);
+	} finally {
+		rmSync(src, { recursive: true, force: true });
+		rmSync(inst, { recursive: true, force: true });
+	}
 });
 
 // Rows 2.1 to 2.3 of a-generated-file-is-not-a-difference: the map is what a session reads to decide whether a

@@ -2563,10 +2563,10 @@ async function surfaceInstalledAnswer(deps: Deps): Promise<ReturnType<typeof tex
 // counts and nothing about skills. Measured 2026-11-25: the live map answered "skills: 13 lines, same 2, differs 4,
 // not installed 7" for four skills a session had edited in the repository without reinstalling, while
 // action=installed named no skill at all - which is how a drifted skill travels as if it were the repository's own.
-export type SurfaceDrift = { absent: number; differs: { installed: string; source: string }[]; matches: number; problem: string | null };
+export type SurfaceDrift = { absent: number; differs: { installed: string; source: string }[]; matches: number; problem: string | null, noSource?: { installed: string; source: string }[], sourceGone?: number };
 
 export function installedSurfaceDriftOf(deps: Deps, surface: string): SurfaceDrift {
-	const drift: SurfaceDrift = { absent: 0, differs: [], matches: 0, problem: null };
+	const drift: SurfaceDrift = { absent: 0, differs: [], matches: 0, problem: null, noSource: [], sourceGone: 0 };
 	const records = deps.surfaceRecords().filter((r) => r.surface === surface);
 	if (!records.length) {
 		drift.problem = "no installer record names this surface";
@@ -2581,6 +2581,11 @@ export function installedSurfaceDriftOf(deps: Deps, surface: string): SurfaceDri
 			const status = surfaceEntryStatus(deps, columns[0], columns[2]);
 			if (status === "same") drift.matches += 1;
 			else if (status === "differs") drift.differs.push({ installed: columns[0], source: columns[2] });
+			// Rows 1.2-1.3 of installed-surface-names-a-skill-the-repository-stopped-building: the record line whose source
+			// this checkout no longer holds is counted under its own name, because the count a run acts on is the one an
+			// installer can satisfy. The map answer already splits these two ways and the words are the map's words.
+			else if (status === SURFACE_NO_SOURCE) (drift.noSource = drift.noSource || []).push({ installed: columns[0], source: columns[2] });
+			else if (status === "source gone") drift.sourceGone = (drift.sourceGone || 0) + 1;
 			else drift.absent += 1;
 		}
 	}
@@ -2590,8 +2595,12 @@ export function installedSurfaceDriftOf(deps: Deps, surface: string): SurfaceDri
 // The installed answer's line for a drift reading, with the differing paths named. The whole list stays in the map
 // answer; this line carries enough to send a session to the right tree.
 function installedSurfaceDriftLines(drift: SurfaceDrift, surface: string): string[] {
-	const head = `installed ${surface} compared with their sources: ${drift.matches} match, ${drift.differs.length} differ, ${drift.absent} not installed`;
+	const stopped = drift.noSource || [];
+	const head = `installed ${surface} compared with their sources: ${drift.matches} match, ${drift.differs.length} differ, ${drift.absent} not installed (of which no source in this checkout ${stopped.length})` +
+		(drift.sourceGone ? `, ${drift.sourceGone} installed with no source in this checkout` : "");
 	const lines = [drift.problem ? head + " (" + drift.problem + ")" : head];
+	for (const entry of stopped.slice(0, 4)) lines.push(`  no source in this checkout: ${entry.installed} <- ${entry.source} (the record keeps a file this checkout no longer builds - installing is not what fixes this line)`);
+	if (stopped.length > 4) lines.push(`  ... and ${stopped.length - 4} more: agent_surface action=map surface=${surface} names the whole list`);
 	for (const entry of drift.differs.slice(0, 4)) lines.push(`  differs: ${entry.installed} <- ${entry.source}`);
 	if (drift.differs.length > 4) lines.push(`  ... and ${drift.differs.length - 4} more: agent_surface action=map surface=${surface} names the whole list`);
 	return lines;
