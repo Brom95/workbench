@@ -8,6 +8,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildTools, makeDeps, default as activate } from "./index.ts";
 import { standingMachineRules } from "./index.ts";
 
 // Words the standing text invents for things the harness already names: a tool, an action, a decision,
@@ -39,6 +43,47 @@ test("the repository instruction files carry no invented vocabulary either (1.2)
 		}
 	}
 	assert(hits.length === 0, "an instruction file still speaks in invented words:\n" + hits.join("\n"));
+});
+
+// Row 1.3: a session also reads the description of every tool it is offered and the message written at its
+// start. Text there is copied by the session the same way the rules are, so the same word test reads them.
+const TOOL_NAME_WORDS = [/\bdoors?\b/i];
+
+async function composedModeMessage() {
+	const handlers = {};
+	const pi = {
+		registerTool: () => undefined,
+		on: (name, handler) => { (handlers[name] = handlers[name] || []).push(handler); },
+		getSettings: () => ({ codemode: { mode: "only" } }),
+		getAllTools: () => [],
+		getActiveTools: () => [],
+		setActiveTools: () => undefined,
+	};
+	activate(pi, makeDeps({ log: () => {} }));
+	for (const handler of handlers.before_agent_start || []) {
+		const out = await handler({ messageType: "user", prompt: "run 1" }, { cwd: mkdtempSync(join(tmpdir(), "standing-voice-no-root-")) });
+		if (out && out.message && String(out.message.customType || "").indexOf("mode") >= 0) return String(out.message.content);
+	}
+	return "";
+}
+
+test("a tool description and the run-start message name a tool, not a door (1.3)", async () => {
+	const registered = buildTools(makeDeps({ log: () => {} }));
+	const hits = [];
+	for (const tool of registered) {
+		for (const p of TOOL_NAME_WORDS) {
+			const description = String((tool && tool.description) || "");
+			const at = description.search(p);
+			if (at >= 0) hits.push("description of " + tool.name + ": " + JSON.stringify(description.slice(Math.max(0, at - 40), at + 60)));
+		}
+	}
+	const message = await composedModeMessage();
+	for (const p of TOOL_NAME_WORDS) {
+		const at = message.search(p);
+		if (at >= 0) hits.push("run-start message: " + JSON.stringify(message.slice(Math.max(0, at - 60), at + 60)));
+	}
+	console.log("tool descriptions naming a door today: " + hits.length + "; message characters: " + message.length);
+	assert(hits.length === 0, "text a session reads still calls a tool a door:\n" + hits.join("\n"));
 });
 
 // The rules the rewrite must still state. A plain rewrite is not a shorter one by deletion.

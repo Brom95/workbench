@@ -748,7 +748,7 @@ function specsDeltaFile(args, facts) {
 			error: "the project holds no capability named " + JSON.stringify(cap) + ": a delta is written for a capability"
 				+ " that already has a directory under openspec/specs/, and no directory is created by this call. The"
 				+ " capabilities this project holds: " + (caps.length ? caps.join(", ") : "(none - the project has no spec yet)") +
-				+ ". Ask the project door what a capability holds: openspec_query { action: \"spec\", args: { item: \"<capability>\" } }.",
+				+ ". Ask openspec_query what a capability holds: openspec_query { action: \"spec\", args: { item: \"<capability>\" } }.",
 		};
 	}
 	return { file: "specs/" + cap + "/spec.md" };
@@ -758,7 +758,7 @@ function renderArtifactWrite(args, facts) {
 	const kind = String((args && args.kind) || "").trim();
 	if (ARTIFACT_KINDS.indexOf(kind) === -1) {
 		return {
-			error: "the writing door knows no artifact kind " + (kind ? JSON.stringify(kind) : "(none was given)") +
+			error: "openspec_write knows no artifact kind " + (kind ? JSON.stringify(kind) : "(none was given)") +
 				". It writes these kinds, each to the file the project's layout names: " + ARTIFACT_KINDS.join(", ") +
 				" (`specs` is the delta under specs/<capability>/spec.md). The sections a kind keeps are answered by"
 				+ " openspec_query { action: \"instructions\", args: { kind: \"proposal | specs | design | tasks | apply\" } }.",
@@ -770,7 +770,7 @@ function renderArtifactWrite(args, facts) {
 	if (typeof content !== "string" || content.trim() === "") {
 		return {
 			error: "an artifact of kind " + kind + " is written whole from the content the call carries, and the `content`"
-				+ " argument came empty. Ask the project door for the shape first: openspec_query { action: \"instructions\","
+				+ " argument came empty. Ask openspec_query for the shape first: openspec_query { action: \"instructions\","
 				+ " args: { kind: \"" + (kind === "specs" ? "specs" : kind) + "\" } }, then write the artifact with its sections.",
 		};
 	}
@@ -821,7 +821,7 @@ function doorNote(door) {
 		lastDoor = x.door;
 		parts.push(x.q + " - " + doorCall(x.door));
 	}
-	return "What this door never does: " + parts.join("; ") + ".";
+	return "What this tool never does: " + parts.join("; ") + ".";
 }
 
 // The check the requirement asks for: every one of the three doors names the other two, and no question is
@@ -830,7 +830,7 @@ function doorCrossProblems() {
 	const problems = [];
 	const seen = {};
 	for (const x of DOOR_QUESTIONS) {
-		if (seen[x.q]) problems.push("the question " + JSON.stringify(x.q) + " is offered at two doors: " + seen[x.q] + " and " + x.door);
+		if (seen[x.q]) problems.push("the question " + JSON.stringify(x.q) + " is answered by two tools: " + seen[x.q] + " and " + x.door);
 		seen[x.q] = x.door;
 	}
 	for (const d of THREE_DOORS) {
@@ -1493,7 +1493,7 @@ function briefingText(facts) {
 	const next = f.next || {};
 	const lines = [VOICE];
 	lines.push(f.metBefore
-		? "The work this session is carrying on, restated because the last run read none of the OpenSpec doors: " + String(f.change || "") + "."
+		? "The work this session is carrying on, restated because the last run read none of the OpenSpec tools: " + String(f.change || "") + "."
 		: "This session has not been told about the open change in this project, so here it is: " + String(f.change || "") + ".");
 	lines.push("tasks: " + Number(counts.done || 0) + "/" + Number(counts.total || 0) + " (" + Number(counts.share || 0) + "%) closed, " + Number(counts.open || 0) + " open of " + Number(counts.total || 0) + ".");
 	lines.push(goalLine(goal, f.now) + ".");

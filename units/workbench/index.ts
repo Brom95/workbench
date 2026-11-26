@@ -426,7 +426,7 @@ async function knownStores(deps: Deps): Promise<{ stores: { id: string; root: st
 	try {
 		parsed = JSON.parse(run.stdout || "{}");
 	} catch {
-		return { stores: [], problem: "openspec store list answered text this door cannot read" };
+		return { stores: [], problem: "openspec store list answered text this tool cannot read" };
 	}
 	const list = (parsed.stores || [])
 		.map((s) => ({ id: String((s && s.id) || ""), root: String((s && s.root) || "") }))
@@ -973,7 +973,7 @@ export function workBriefing(deps: Deps, work: WorkState) {
 			// says what was injected, on whose first run, and how big it was.
 			deps.log("openspec-work-briefing: " + change + " - the state of the work handed to this session's first run, unasked");
 		} else {
-			deps.log("openspec-work-reminder: " + change + " - the goal, its age and the row handed to this run, because the run before it read none of the OpenSpec doors");
+			deps.log("openspec-work-reminder: " + change + " - the goal, its age and the row handed to this run, because the run before it read none of the OpenSpec tools");
 		}
 		// The mark is spent here, after the text carrying it was composed: one unannounced end buys one meeting, not
 		// a notice repeated for the rest of the session (row 7.3).
@@ -1614,10 +1614,10 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		name: "openspec_write",
 		label: "OpenSpec write",
 		description:
-			"Write an OpenSpec change's artifacts through the tool instead of by hand - its proposal.md, design.md and tasks.md, and a delta under specs/<capability>/spec.md - from content the call carries, written whole. The same door adds a task row to that change's checklist together with the context it was created with: the files the row touches go in `files`, what the next session would otherwise rediscover go in `notes`, and a call that carries neither is refused. A refused call writes no byte, and the answer carries the checklist's counts as they stand after the write." + " " + core.doorNote("openspec_write"),
+			"Write an OpenSpec change's artifacts through the tool instead of by hand - its proposal.md, design.md and tasks.md, and a delta under specs/<capability>/spec.md - from content the call carries, written whole. The same tool adds a task row to that change's checklist together with the context it was created with: the files the row touches go in `files`, what the next session would otherwise rediscover go in `notes`, and a call that carries neither is refused. A refused call writes no byte, and the answer carries the checklist's counts as they stand after the write." + " " + core.doorNote("openspec_write"),
 		promptSnippet: "Write one OpenSpec artifact whole, or create one task row with the context it was created with; a refusal writes nothing.",
 		promptGuidelines: [
-			"Write artifacts with openspec_write, not by hand: first ask the project door for the shape the kind keeps - openspec_query { action: \"instructions\", args: { kind: \"proposal | specs | design | tasks | apply\" }, change: ... } - then write it whole in one call.",
+			"Write artifacts with openspec_write, not by hand: first ask openspec_query for the shape the kind keeps - openspec_query { action: \"instructions\", args: { kind: \"proposal | specs | design | tasks | apply\" }, change: ... } - then write it whole in one call.",
 		],
 		parameters: {
 			type: "object",
@@ -1626,7 +1626,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				action: {
 					type: "string",
 					description:
-						"\"artifact\" writes one artifact whole into the change directory; \"row\" adds one task row to that change's checklist with the context it was created with. This door takes no other action, and the questions it does not take live at the doors its description names: openspec_query for the project's own questions and the guidance a kind keeps, openspec_work for the next row to work, openspec_row_close to close a row with its evidence, openspec_change to open or archive a change."
+						"\"artifact\" writes one artifact whole into the change directory; \"row\" adds one task row to that change's checklist with the context it was created with. This tool takes no other action, and the questions it does not answer live in the tools its description names: openspec_query for the project's own questions and the guidance a kind keeps, openspec_work for the next row to work, openspec_row_close to close a row with its evidence, openspec_change to open or archive a change."
 				},
 				kind: { type: "string", description: "For action artifact: proposal | design | tasks | specs (specs is the delta under specs/<capability>/spec.md)." },
 				capability: { type: "string", description: "For a specs delta: the capability it changes - one directory name already held under openspec/specs/." },
@@ -1657,7 +1657,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			if (action === "artifact") return writeArtifactAnswer(deps, where.root, change, params);
 			if (action === "row") return writeRowAnswer(deps, where.root, change, params, work);
 			return textResult(
-				"openspec_write: this door writes no action " + JSON.stringify(action) + ". It takes \"artifact\" (kind: " + core.ARTIFACT_KINDS.join(" | ") + ", with `content`, and `capability` for a delta) and \"row\" (`title`, `verify`, and either `files` or `notes`). The rest of the surface: openspec_query asks the project's questions, openspec_work answers where the work stands, openspec_row_close closes a row with its evidence, openspec_change opens or archives a change.",
+				"openspec_write: this tool writes no action " + JSON.stringify(action) + ". It takes \"artifact\" (kind: " + core.ARTIFACT_KINDS.join(" | ") + ", with `content`, and `capability` for a delta) and \"row\" (`title`, `verify`, and either `files` or `notes`). The rest of the surface: openspec_query asks the project's questions, openspec_work answers where the work stands, openspec_row_close closes a row with its evidence, openspec_change opens or archives a change.",
 				{ refused: true, created: false });
 		},
 	};
@@ -1879,7 +1879,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		name: "openspec_work",
 		label: "OpenSpec work state",
 		description:
-			"Where one change's work stands, in one call: which row to work now (its number, its title, its Verify line whole, the files and notes attached to it) and how far the checklist has come (closed, open, total, and their share, counted from the file); everything the work record holds (the goal state with its reason and the session holding the change, each row's attached context, the rows blocked and whose hands they are in); whether the change can be carried to its close at all (the preflight: artifacts, strict validation, rows with no Verify line, rows waiting on a still-open row of the same change); and how to move that record (note, block, unblock, goal). In the shell this is a hand read of openspec/changes/<change>/tasks.md and of the proposal, plus a grep for the next unchecked box: the reading this replaces. The record is one file beside the checklist, openspec/changes/<change>/" + core.WORK_FILE + ", and a write here never touches the checklist: the row, its Verify line, its tick and its Measured evidence stay in tasks.md, and a row closes only through openspec_row_close. " + " " + core.doorNote("openspec_work"),
+			"Where one change's work stands, in one call: which row to work now (its number, its title, its Verify line whole, the files and notes attached to it) and how far the checklist has come (closed, open, total, and their share, counted from the file); everything the work record holds (the goal state with its reason and the session holding the change, each row's attached context, the rows blocked and what decision each one waits on); whether the change can be carried to its close at all (the preflight: artifacts, strict validation, rows with no Verify line, rows waiting on a still-open row of the same change); and how to move that record (note, block, unblock, goal). In the shell this is a hand read of openspec/changes/<change>/tasks.md and of the proposal, plus a grep for the next unchecked box: the reading this replaces. The record is one file beside the checklist, openspec/changes/<change>/" + core.WORK_FILE + ", and a write here never touches the checklist: the row, its Verify line, its tick and its Measured evidence stay in tasks.md, and a row closes only through openspec_row_close. " + " " + core.doorNote("openspec_work"),
 		promptSnippet: "One change's work: the next task with its attached context, its preflight, its blockers and its goal state.",
 		promptGuidelines: [
 			"When you learn something about a row that the next session would otherwise rediscover - which files it touches, a trap in it - record it with openspec_work action=note; say why a row is blocked with openspec_work action=block instead of leaving it open silently.",
@@ -1960,7 +1960,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 					if (c && (c.files.length || c.notes.length)) {
 						if (c.files.length) lines.push("  files this row touches: " + c.files.join(", "));
 						for (const note of c.notes) lines.push("  note: " + note);
-					} else lines.push("  no attached context for this row: the first thing it asks is which files it touches (openspec_work action=note, or a note under the row in tasks.md, which this door also reads)");
+					} else lines.push("  no attached context for this row: the first thing it asks is which files it touches (openspec_work action=note, or a note under the row in tasks.md, which openspec_work also reads)");
 					if (n.follow.length) lines.push("  what follows it, by number: " + n.follow.join(", "));
 					lines.push("  close it with openspec_row_close { change: " + JSON.stringify(change) + ", row: " + JSON.stringify(n.row.id) + ", evidence: \"<what you measured>\" }");
 				} else if (n.noneActionable) {
@@ -2165,7 +2165,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			" A session elsewhere carries this answer into its row notes, so a fix reaches" +
 			" the source and not the copy the next install replaces." +
 			" \`action: counts\` answers a second question about this very process: how many" +
-			" doors this extension registered and how many this session was actually shown," +
+			" tools this extension registered and how many this session was actually shown," +
 			" refusing when the harness names only one of the two - a resumed session" +
 			" restores the tool loadout recorded in its own transcript, so a deferral can" +
 			" exist and still be invisible to the session that reads the answer.",
@@ -2184,7 +2184,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			const action = String((params && params.action) || "map");
 			if (action === "counts") return surfaceCountsAnswer(deps);
 			if (action === "installed") return surfaceInstalledAnswer(deps);
-			if (action !== "map") return textResult(`agent_surface answers three questions: action "map" (where the installed extension, skills and rules file came from), action "counts" (how many doors this extension registered, and how many this session was shown) and action "installed" (what this machine declares and what a session started on it registers). "${action}" is neither.`, { refused: "unknown action" });
+			if (action !== "map") return textResult(`agent_surface answers three questions: action "map" (where the installed extension, skills and rules file came from), action "counts" (how many tools this extension registered, and how many this session was shown) and action "installed" (what this machine declares and what a session started on it registers). "${action}" is neither.`, { refused: "unknown action" });
 			return surfaceMapAnswer(deps, params || {});
 		},
 		exposure: "deferred",
@@ -2324,7 +2324,7 @@ function installedSurfaceDriftLines(drift: SurfaceDrift, surface: string): strin
 
 function harnessInstallLine(deps: Deps): string {
 	const found = deps.harnessInstall();
-	if (!found) return "the harness that runs this session: not located - PI_MANAGED_INSTALL_ROOT is unset or unreadable here, and this door prints no path it did not read";
+	if (!found) return "the harness that runs this session: not located - PI_MANAGED_INSTALL_ROOT is unset or unreadable here, and this tool prints no path it did not read";
 	return `the harness that runs this session: pi ${found.version}, version read from ${found.versionFile}; its code sits at ${found.packageDir}, read through ${found.binPath}`;
 }
 
@@ -2517,11 +2517,11 @@ function surfaceCountsAnswer(deps: Deps): ReturnType<typeof textResult> {
 	const list = (items: { name: string }[]) => items.map((t) => t.name).join(", ");
 	const lines = [
 		"agent_surface counts, read from this process and not from the machine:",
-		`this extension registered ${reading.ours.length} doors${reading.dirs && reading.dirs.length ? ` from ${reading.dirs.join(", ")}` : ""}: ${list(reading.ours)}`,
+		`this extension registered ${reading.ours.length} tools${reading.dirs && reading.dirs.length ? ` from ${reading.dirs.join(", ")}` : ""}: ${list(reading.ours)}`,
 		`declared to this session ${reading.shown.length}: ${list(reading.shown)}`,
 		`hidden from the model, registered and not declared ${reading.hidden.length}: ${reading.hidden.length ? list(reading.hidden) : "(none)"}`,
 		harnessInstallLine(deps),
-		"A deferred door is callable from a codemode script the moment it is registered, and tool_search declares it for the next call only while it is not already active. A session resumed under an older transcript restores the older declared set, which is why this answer names the two numbers instead of one.",
+		"A deferred tool is callable from a codemode script the moment it is registered, and tool_search declares it for the next call only while it is not already active. A session resumed under an older transcript restores the older declared set, which is why this answer names the two numbers instead of one.",
 	];
 	return textResult(lines.join("\n"), { registered: reading.ours.length, declared: reading.shown.length, hidden: reading.hidden.map((t) => t.name), from: reading.dirs });
 }
@@ -2734,7 +2734,7 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	{ work: "searching the source by what it is rather than by its text", tools: ["symbol_search", "ast_grep_search", "ast_grep_outline", "ast_grep_replace"], replaces: "grep and sed over the source, then whole files read to see what matched" },
 	// Row 2.2: the lens call that makes its situational doors callable is a door itself, and its tag names no
 	// shell command because no shell command stands in for it.
-	{ work: "opening another extension's situational doors for the next turn", tools: ["pi_lens_activate_tools"], replaces: "nothing in the shell - this is the call that makes the lens doors named above callable" },
+	{ work: "opening another extension's situational tools for the next turn", tools: ["pi_lens_activate_tools"], replaces: "nothing in the shell - this is the call that makes the lens tools named above callable" },
 	{ work: "one symbol's source, or the shape of a module", tools: ["read_symbol", "read_enclosing", "module_report", "project_report"], replaces: "cat of a whole file and a scroll for the function inside it" },
 	{ work: "what a setting resolves to, and what the types say about a file", tools: ["effective_config", "lsp_navigation", "lens_diagnostic_mark", "lens_diagnostics"], replaces: "config files read by hand, and a compile waited out to find the type error" },
 	{ work: "what an earlier session of this machine decided", tools: ["vcc_recall"], replaces: "grep over the session files under ~/.pi/agent/sessions" },
@@ -2768,7 +2768,7 @@ export function modeNoticeText(
 ): string {
 	return [
 		`This session runs in pi's ${SCRIPT_ONLY_MODE} tool mode (codemode.mode "only"): every tool call this agent makes goes through a codemode script, and a tool call written as a call of its own is not executed.`,
-		`Surface of this repository as this process reports it: registered ${reading.ours.length}, declared to the model ${reading.shown.length}, hidden ${reading.hidden.length}.${(reading.dirs && reading.dirs.length) ? " Counted over the doors installed under: " + reading.dirs.join(", ") + "." : ""}`,
+		`Surface of this repository as this process reports it: registered ${reading.ours.length}, declared to the model ${reading.shown.length}, hidden ${reading.hidden.length}.${(reading.dirs && reading.dirs.length) ? " Counted over the units installed under: " + reading.dirs.join(", ") + "." : ""}`,
 		[
 			`Ready-made tools a script can call, declared or not - call one inside a script as tools.<name>({ ... }); the catalog groups them by the work each answers, and a tag names the shell work it takes over:`,
 			...toolCatalog([...reading.hidden.map((t) => t.name), ...(reading.foreign || []).map((t) => t.name)]),
@@ -3289,7 +3289,7 @@ function writeArtifactAnswer(deps: Deps, root: string, change: string, params: R
 	if (res.error) return textResult("openspec_write: " + res.error, { refused: true, created: false });
 	const rel = join("changes", change, String(res.file)).split("\\").join("/");
 	if (!core.isArtifactPath(rel)) {
-		return textResult("openspec_write: refusing to write " + rel + ": the writing door writes only a change's proposal.md, design.md, tasks.md and specs/<capability>/spec.md - never a path outside one change directory.", { refused: true, created: false });
+		return textResult("openspec_write: refusing to write " + rel + ": openspec_write writes only a change's proposal.md, design.md, tasks.md and specs/<capability>/spec.md - never a path outside one change directory.", { refused: true, created: false });
 	}
 	const file = join(root, "openspec", "changes", change, String(res.file));
 	const chars = String(res.text);
@@ -3320,7 +3320,7 @@ function writeRowAnswer(deps: Deps, root: string, change: string, params: Record
 		tasksText = deps.readFile(file);
 	} catch {
 		return textResult(
-			"openspec_write: no tasks.md for " + change + " at " + file + ": a row joins a checklist. Write the checklist first with this door: openspec_write { action: \"artifact\", change: " + JSON.stringify(change) + ", kind: \"tasks\", content: \"# Tasks\\n\\n## 1. ...\\n\" }",
+			"openspec_write: no tasks.md for " + change + " at " + file + ": a row joins a checklist. Write the checklist first with openspec_write: openspec_write { action: \"artifact\", change: " + JSON.stringify(change) + ", kind: \"tasks\", content: \"# Tasks\\n\\n## 1. ...\\n\" }",
 			{ refused: true, created: false });
 	}
 	const recordFile = recordPath(deps, root, change);
@@ -3341,7 +3341,7 @@ function writeRowAnswer(deps: Deps, root: string, change: string, params: Record
 	return textResult(
 		"openspec_write: wrote row " + res.rowId + " of " + change + " (" + res.title + ") with " + attached.files.length +
 		" file(s) and " + attached.notes.length + " note(s) attached in " + core.WORK_FILE + ".\n" + countsLine(change, counts) +
-		"\nAsk the work door for it: openspec_work { action: \"next\", change: " + JSON.stringify(change) + " }.",
+		"\nAsk openspec_work for it: openspec_work { action: \"next\", change: " + JSON.stringify(change) + " }.",
 		{ rowId: res.rowId, counts: counts, files: attached.files, notes: attached.notes, file: file, record: recordFile, created: true, refused: false });
 }
 
@@ -3646,14 +3646,14 @@ function sourceSearchGuard(deps: Deps, pointers: Map<string, string>, advised: S
 			hit.verb + " over " + hit.target + " searches the text of files of a source kind (*." + hit.suffix + ")." +
 			(door
 				? " That question answers more directly from " + door + ", called from a codemode script."
-				: " No ready-made door is reported by this process for that question; the catalog of the mode notice names what this process does carry.") +
+				: " No ready-made tool is reported by this process for that question; the catalog of the mode notice names what this process does carry.") +
 			(hit.pattern ? " The pattern you were looking for stands in the call: " + hit.pattern.slice(0, 120) + "." : "") +
 			" This search ran; the shell is not held back here.";
 		if (event && typeof event.toolCallId === "string" && event.toolCallId) {
 			if (pointers.size >= 256) pointers.clear();
 			pointers.set(event.toolCallId, advice);
 		}
-		deps.log("source-search: " + hit.verb + " over " + hit.target + " (suffix ." + hit.suffix + ") ran; the pointer names " + (pointerDoor(deps, hit.pattern) || "no door this process reports") + " and travels with the result");
+		deps.log("source-search: " + hit.verb + " over " + hit.target + " (suffix ." + hit.suffix + ") ran; the pointer names " + (pointerDoor(deps, hit.pattern) || "no tool this process reports") + " and travels with the result");
 		return undefined;
 	};
 }

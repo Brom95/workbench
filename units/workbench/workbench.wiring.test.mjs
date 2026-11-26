@@ -2881,7 +2881,7 @@ test("the surface names two counts of its own doors, and refuses when only half 
 		declared: ["openspec_query", "service_journal", "read"],
 	});
 	const body = text(await tool(f, "agent_surface").execute("s1", { action: "counts" }));
-	assert.match(body, /this extension registered 3 doors/, `the count of doors this extension registered is missing:\n${body}`);
+	assert.match(body, /this extension registered 3 tools/, `the count of tools this extension registered is missing:\n${body}`);
 	assert.match(body, /declared to this session 2/, `the count this session was actually shown is missing:\n${body}`);
 	assert.match(body, /not declared 1: agent_surface/, `the doors hidden from the model are not named:\n${body}`);
 	// The same answer also says where the harness running the session is installed - here the fake's own marked

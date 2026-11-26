@@ -63,7 +63,7 @@ test("the counts read the doors of every declared unit, not only the unit that c
 		}),
 	});
 
-	assert.match(a.body, /this extension registered 3 doors/, "the composition counted " + a.details.registered + " doors: " + a.body.slice(0, 400));
+	assert.match(a.body, /this extension registered 3 tools/, "the composition counted " + a.details.registered + " tools: " + a.body.slice(0, 400));
 	for (const dir of [m.bridgeUnit, m.workUnit, m.translUnit]) {
 		assert.ok(a.body.includes(dir), "the answer does not name the unit directory it counted doors under: " + dir + " in " + a.body.slice(0, 400));
 	}
