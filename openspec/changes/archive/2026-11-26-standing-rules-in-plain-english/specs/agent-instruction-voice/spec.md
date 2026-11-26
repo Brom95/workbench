@@ -1,0 +1,50 @@
+## ADDED Requirements
+
+### Requirement: Instruction text a run is given uses the names the harness uses
+
+The standing rules an extension composes, the description of every tool it registers, and the message written
+at a run's start SHALL state their requirements in ordinary words: a tool is a tool, an action is an action, and
+a decision belongs to the person who made it. The text SHALL NOT tell the story of an earlier defect inside a
+rule; where a rule rests on a measurement, the measurement SHALL be reachable from the work record or the
+analysis that recorded it.
+
+#### Scenario: The standing rules are read
+
+- **WHEN** the standing rules are composed for a run on this machine
+- **THEN** no sentence names a tool or an action by an invented name, and no rule carries a dated account of an
+  earlier defect
+- **AND** every policy the text named before the wording changed is still named
+
+#### Scenario: A tool description and the run-start message are read
+
+- **WHEN** a session is given the description of a tool this extension registers and the message written at its
+  start
+- **THEN** both name the work the tool answers and the shell work it replaces in ordinary words
+
+### Requirement: The wording is guarded by a test that reads the text a run is given
+
+The extension that composes the instruction text SHALL carry a test reading the composed rules, the repository
+instruction files a run also reads, every registered tool description, and the composed run-start message. The
+test SHALL fail naming each place the invented vocabulary returns, SHALL fail when a policy is missing rather
+than restated, and SHALL fail when the composed text passes a stated character bound.
+
+#### Scenario: Invented vocabulary returns
+
+- **WHEN** a rule, an instruction file, or a tool description calls a tool by an invented name
+- **THEN** the test fails and names whose text regressed, quoting the place the phrase stands at
+
+#### Scenario: A policy is deleted instead of restated
+
+- **WHEN** a rewrite drops a policy the rules used to state
+- **THEN** the test fails naming the policy that is missing
+
+### Requirement: The cost of the instruction text is measured against a stated bound
+
+Because the standing rules travel with every request of every project on this machine, the composed text SHALL be
+measured in characters against a bound the guard states, and a rewrite that moves the bound SHALL name the figure
+measured before it and after it.
+
+#### Scenario: The composed rules grow
+
+- **WHEN** the composed standing rules exceed the bound the guard states
+- **THEN** the guard fails and prints the character count it measured
