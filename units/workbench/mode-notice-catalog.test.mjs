@@ -37,7 +37,8 @@ const MACHINE_ACTIVE_FOREIGN = [
 const MACHINE_INACTIVE_FOREIGN = ["ast_grep_search", "ast_grep_replace", "ast_grep_outline", "lsp_navigation", "lens_diagnostic_mark"];
 const DOORS = [
 	"agent_surface", "openspec_change", "openspec_install_state", "openspec_install_update", "openspec_project",
-	"openspec_query", "openspec_row_close", "openspec_work", "openspec_write", "restart_own_host", "service_journal",
+	"openspec_query", "openspec_row_close", "openspec_work", "openspec_write", "python_run", "restart_own_host",
+	"service_journal",
 ];
 
 function hostFixture(mode, extraDoors, foreign, installedDir, placedDoors, activeForeign) {
@@ -120,9 +121,28 @@ test("the mode message prices the ways a script finds a tool and sends the run t
 	// now carry the argument names and the action words each tool declares, and the price line names the counts a
 	// later run can re-take (measure/tool-call-friction.mjs). Measured against this fixture: 3145 characters, the
 	// same nine doors 2405 before the composition change (the pair is quoted in the row's record).
-	assert.ok(content.length < 3500, `the mode message grew to ${content.length} characters; the point of this row is that the compact lever is the one installed, and tools/agent-measure/tool-surface.mjs quotes the figure the file composes today`);
+	// The bound moved 3500 -> 3700 on 2026-11-26 for row 2.2 of a-python-door-shaped-like-bash: the python line adds
+	// 163 characters to what the fixture composes (3660 measured here), and what it buys is the number quoted in the
+	// test above - the shell habit it replaces stood in 542 of 14381 codemode scripts.
+	assert.ok(content.length < 3700, `the mode message grew to ${content.length} characters; the point of this row is that the compact lever is the one installed, and tools/agent-measure/tool-surface.mjs quotes the figure the file composes today`);
 });
 
+
+// Row 2.2 of a-python-door-shaped-like-bash: what a tool replaces has to be named where the run reads it, because
+// the shell route it takes over is a habit, not a missing fact. The habit was measured - 542 of 14381 codemode
+// scripts ran python through a shell over 2026-11-18 to 2026-11-26 (measure/python-through-shell-count.mjs) - and a
+// standing-rules block saying the same cost 248 more characters on every request of every project, so the line the
+// run already reads is where the rule lives.
+test("the run-start message names the python line and the here-document it takes over", async () => {
+	const content = await modeMessage(hostFixture("only"));
+	assert.ok(content, "no mode message was handed to a script-only run");
+	const lines = linesNaming(content, "python_run");
+	const line = lines.find((l) => /replaces/.test(l));
+	assert.ok(line, "python_run reaches a script-only run with no catalog line of its own: " + JSON.stringify(lines));
+	assert.match(line, /here-document/, "the line does not name the shell route it takes over: " + line);
+	// The argument names the line carries are checked against the tool's own declaration in
+	// catalog-names-its-tools.test.mjs, which builds the real tools; this fixture reports registered names only.
+});
 
 // Row 2.1 of the-install-record-is-read-for-its-destinations. Row 6.1 of bridge-doors-and-session-handoff promised
 // this counting, and its test handed deps.surfaceRecords records ALREADY SHAPED AS DESTINATIONS, so the reading written

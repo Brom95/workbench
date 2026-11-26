@@ -4,12 +4,15 @@
 // The figure used to be taken from the bridge's budget test (pibot tools/agent-extensions/tool-surface-budget.test.mjs),
 // which builds both units and stands at 34600 characters of deferred text over 12 doors counted across the two
 // repositories. A repository that owns its doors owns the measure of them: the bridge's doors are counted in the
-// bridge's suite, these nine in this file.
+// bridge's suite, these ten in this file.
 //
-// Measured 2026-11-26 in this checkout, over the nine doors buildTools returns for a codemode "only" session
-// (openspec_query 4980, openspec_row_close 1609, openspec_write 3092, openspec_work 5135, openspec_change 1956,
-// openspec_install_state 598, openspec_install_update 918, openspec_project 1365, agent_surface 1954): 21607
-// characters of description plus parameter description. The naming text core.doorNote appends is part of the same
+// Measured 2026-11-26 in this checkout, over the ten doors buildTools returns for a codemode "only" session
+// (openspec_query 4980, openspec_row_close 1609, openspec_write 3494, openspec_work 5369, openspec_change 1956,
+// openspec_install_state 598, openspec_install_update 918, openspec_project 1365, agent_surface 1954,
+// python_run 744): 22987 characters of description plus parameter description. python_run is the cheapest door this
+// unit has registered - it answers one small job and says what it does not answer - and the total bound moved
+// 22500 -> 24400 on that figure, keeping the 6% headroom the earlier raises kept. A door's promptSnippet is not
+// counted here, because a deferred door is never declared to the model side in this mode. The naming text core.doorNote appends is part of the same
 // string pi shows, so it is counted where it lands - inside the description.
 //
 // RED FIRST, as the row asks. The first version of this file carried the bridge's per-door bound (2400 for a door
@@ -22,7 +25,7 @@ import assert from "node:assert/strict";
 import { buildTools, makeDeps, makeWorkState } from "./index.ts";
 
 // A door's composed text is everything the model side pays for that door on a request: the registered description
-// (naming text included) and every parameter's description. Snippets and guidelines are empty for these nine today;
+// (naming text included) and every parameter's description. Snippets and guidelines are empty for these ten today;
 // the measure counts them if a door ever grows one.
 function composedText(tool) {
 	const params = Object.values((tool.parameters && tool.parameters.properties) || {});
@@ -42,9 +45,9 @@ function doors() {
 	return buildTools(makeDeps({}), makeWorkState(), "only");
 }
 
-// This unit's own bounds: the largest door today is openspec_work at 5135 characters, the total 21607.
+// This unit's own bounds: the largest door today is openspec_work at 5369 characters, the total 22987.
 const PER_DOOR_BOUND = 5400;
-const TOTAL_BOUND = 22500;
+const TOTAL_BOUND = 24400;
 
 function violations(texts, perBound, totalBound) {
 	const out = [];
@@ -58,7 +61,7 @@ function violations(texts, perBound, totalBound) {
 
 test("the composed door text of this unit's doors stands inside this unit's bound", () => {
 	const texts = new Map(doors().map((t) => [t.name, composedText(t)]));
-	assert.equal(texts.size, 9, "this unit registers nine doors today; the figure below is measured over them: " + [...texts.keys()].join(", "));
+	assert.equal(texts.size, 10, "this unit registers ten doors today; the figure below is measured over them: " + [...texts.keys()].join(", "));
 	const problems = violations(texts, PER_DOOR_BOUND, TOTAL_BOUND);
 	assert.deepEqual(problems, [], "the door text of this repository passed its own bound:\n" + problems.join("\n"));
 });

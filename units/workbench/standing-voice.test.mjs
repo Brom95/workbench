@@ -126,6 +126,10 @@ test("the standing rules stay under the character bound they are measured agains
 	// shape has to move the bound on purpose rather than by accident. Row 1.2 of a-readers-message-becomes-work-or-a-
 	// rule moved it from 4600 to 4950: the routing sentence costs 270 characters and the composition measures 4839
 	// (measured 2026-11-26 with bun -e over standingMachineRules()), folded into the workflow rule it belongs to
-	// rather than added as a new numbered block.
+	// rather than added as a new numbered block. Row 2.2 of a-python-door-shaped-like-bash folded a second sentence of
+	// 77 characters into the same rule - python reaches this machine through python_run, not a shell here-document -
+	// and the composition measures 4916 with it (measured 2026-11-26, same command), so the bound did not move: the
+	// alternative, a ninth numbered block, measured 5198 and would have cost 248 more characters on every request of
+	// every project for the same sentence.
 	assert(standing.length < 4950, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 4950 (the text measured 8546 before the rewrite, 4569 before the routing sentence)");
 });

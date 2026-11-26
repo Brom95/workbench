@@ -1,0 +1,68 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "Building the door the proposal describes: python in, stdout/stderr/exit back, no shell in between.",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T17:20:00Z",
+    "set_by": "agent",
+    "holder": "01a218aa-8344-773b-aa1a-b309df2e0693",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "~/.pi/agent/sessions"
+      ],
+      "notes": [
+        "The count must come from parsed toolCall entries (assistant entries whose content carries a toolCall block), not from raw text matches over the transcript: a raw match over one session file counted 1733 while the parsed reading over the same window answered 2016 scripts and 2138 runs.",
+        "A bash call inside a codemode script is not a transcript-level bash toolCall - in codemode-only mode bash runs inside the script, so the scan reads the script text of codemode calls."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/python-door.test.mjs"
+      ],
+      "notes": [
+        "The test builds the doors through buildTools(makeDeps({...}), makeWorkState(), \"only\") and fakes runProgram so the interpreter never has to exist; it also runs one real call against /usr/bin/python3 to prove the wiring, the way the surface tests read the live machine."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Registered in buildTools' doors list so the mode rule marks it deferred in a codemode-only session; reachable from inside a script as tools.python_run.",
+        "runProgram from unit-support-core.js takes (argv, timeoutMs, signal, cwd) and returns {code, stdout, stderr, killed, failedToStart}; the code is one argv entry after -c."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/door-text-budget.test.mjs",
+        "units/workbench/workbench.wiring.test.mjs"
+      ],
+      "notes": [
+        "TOOL_CATALOG needs a group for the door or mode-notice-catalog.test.mjs refuses an untagged tool. door-text-budget.test.mjs stands at 21607 characters over nine doors with a total bound of 22500 and a per-door bound of 5400 - the new door's composed text has to fit the headroom, and the file's header records the re-measured figures."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "MACHINE_RULES_BLOCKS is the array standingMachineRules() joins; RULE_HEADS_FOR_DUPLICATE_CHECK names one phrase the notice uses to notice the rules already arrived as a context file. Renumbering the blocks touches any test that quotes a block number - read the suite's failures rather than guessing."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "openspec/changes/a-python-door-shaped-like-bash/specs/machine-script-execution/spec.md"
+      ],
+      "notes": [
+        "New capability, so the delta is ADDED only; the proposal's Modified Capabilities says None until the door exists, which is what it will say after the door exists too."
+      ]
+    }
+  }
+}

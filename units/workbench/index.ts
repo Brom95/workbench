@@ -131,6 +131,11 @@ export type Deps = {
 	 * the loadout the mode rule states, and the journal line says which way this process went. */
 	keepModelSideFindingCall: boolean;
 	harnessInstall: () => { version: string; versionFile: string; binPath: string; packageDir: string } | null;
+	/** The python this machine runs, named by the door that runs it (row 1.3 of
+	 * a-python-door-shaped-like-bash): the program to start and the version it reports for itself, or null when
+	 * the machine answers neither python3 nor python. A door that guesses at an interpreter is a door that fails
+	 * with a message the run cannot act on. */
+	pythonInterpreter: () => { program: string; version: string } | null;
 };
 
 const DEFAULT_CALL_TIMEOUT_MS = 60000;
@@ -205,9 +210,24 @@ export function legacyStateFileMove(oldPath: string, newPath: string): string {
 	}
 }
 
+// The interpreter the python door runs, found the way this unit finds its other programs: ask the name for its
+// own version. python3 first, then python; a machine with neither answers null and the door refuses naming both.
+function defaultPythonInterpreter(): { program: string; version: string } | null {
+	for (const name of ["python3", "python"]) {
+		const path = which(name);
+		if (path === "") continue;
+		const r = spawnSync(path, ["--version"], { encoding: "utf8" });
+		if (r.status !== 0) continue;
+		const version = String((r.stdout || "") + (r.stderr || "")).trim();
+		return { program: path, version: version === "" ? name : version };
+	}
+	return null;
+}
+
 export function defaultDeps(): Deps {
 	return {
 		log: (line: string) => { console.error(line); },
+		pythonInterpreter: () => defaultPythonInterpreter(),
 		binary: process.env.WORKBENCH_OPENSPEC_BIN || "openspec",
 		runCli: runCli,
 		runProgram: runProgram,
@@ -2475,7 +2495,46 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 	// Row 2.1 of bridge-doors-and-session-handoff: restart_own_host and service_journal are registered by
 	// the bridge unit (pibot-integration.ts), which carries the same mode rule for them. A door listed at both units
 	// would be claimed twice; the wiring test for the workbench asserts that neither name is here.
-	const doors = [openspecQuery, openspecRowClose, openspecWrite, openspecWork, openspecChange, openspecInstallState, openspecInstallUpdate, openspecProject, agentSurfaceDoor];
+	// Rows 1.2-1.3 of a-python-door-shaped-like-bash: python reaches this machine through a door of its own rather than
+	// a here-document inside a shell command. Measured over 2026-11-18 to 2026-11-26 by
+	// measure/python-through-shell-count.mjs: 542 of 14381 codemode scripts ran python through a shell - 569 runs over
+	// 13 of 48 sessions - each paying for quoting, an escaping layer and a temp file this door has none of, because
+	// the source is one argument of the interpreter's own and no shell is started to hold it.
+	const PYTHON_HEAD_CHARS = 6000;
+	const pythonRunDoor = {
+		name: "python_run",
+		description:
+			`Run python the way the bash tool runs a command: the code travels as its own value, and the answer is stdout, stderr and the exit code, with the interpreter that ran named. One process per call - no kernel kept between calls - bounded by a timeout (default 30s, cap 300s); an answer over ${PYTHON_HEAD_CHARS} characters is kept whole in a file the answer names, with its head shown. It takes code (the source) and timeout (seconds). It does not install packages, does not keep a process alive between calls, and does not run anything in the background - a job that must outlive the turn that started it is not what this tool answers.`,
+		promptSnippet: "python in, stdout/stderr/exit back, no shell in between - the code is the interpreter's own argument, so there is no quoting layer to get wrong.",
+		parameters: {
+			type: "object",
+			properties: {
+				code: { type: "string", description: "The python source, handed to the interpreter as one argument." },
+				timeout: { type: "number", description: "Seconds before the process is cut off. Default 30, capped at 300." },
+			},
+			required: ["code"],
+		},
+		execute: async (_id: string, params: Record<string, unknown>) => {
+			const code = String((params && params.code) || "");
+			if (code.trim() === "") return textResult("python_run refuses an empty code - the door takes the source as its own value.", { refused: "no code" });
+			const interpreter = deps.pythonInterpreter();
+			if (!interpreter) return textResult("python_run refuses: this machine answers no version for python3 or python, so there is no interpreter to name.", { refused: "no interpreter" });
+			const seconds = Math.min(300, Math.max(1, Number(params && params.timeout) || 30));
+			const run = await deps.runProgram([interpreter.program, "-c", code], seconds * 1000);
+			const stdout = run.stdout || "";
+			const stderr = run.stderr || "";
+			const headLine = interpreter.program + " (" + interpreter.version + ") " + (run.killed ? "cut off at its " + seconds + "s timeout" : run.failedToStart ? "could not start: " + run.failedToStart : "exit " + run.code);
+			const full = stdout + (stderr === "" ? "" : "\n[stderr]\n" + stderr);
+			if (full.length > PYTHON_HEAD_CHARS) {
+				const file = join(mkdtempSync(join(tmpdir(), "python-door-")), "answer.txt");
+				deps.writeFile(file, full);
+				return textResult(headLine + "\nthe answer is " + full.length + " characters, kept whole in " + file + "\n\n" + stdout.slice(0, PYTHON_HEAD_CHARS) + (stderr === "" ? "" : "\n[stderr head]\n" + stderr.slice(0, 1000)));
+			}
+			return textResult(headLine + "\n\n" + full);
+		},
+		exposure: "deferred",
+	};
+	const doors = [openspecQuery, openspecRowClose, openspecWrite, openspecWork, openspecChange, openspecInstallState, openspecInstallUpdate, openspecProject, agentSurfaceDoor, pythonRunDoor];
 	if (mode !== "codemode-only") return doors;
 	return doors.map((door: Record<string, unknown>) => ({ ...door, exposure: "deferred" }));
 }
@@ -2979,6 +3038,9 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	// the reader carrying what this run left unfinished.
 	{ work: "the session this run orders for the work it did not finish", tools: ["start_next_session"], replaces: "starting the next session by hand, and the reader holding what this run left undone" },
 	{ work: "where this machine's extension, skills and rules file came from", tools: ["agent_surface"], replaces: "diffing the installed copies against the checkout by hand" },
+	// Rows 1.2-1.3 of a-python-door-shaped-like-bash: the work is its own kind, because the route it replaces is not a
+	// command of the shell - it is a here-document, with its quoting and its temp file.
+	{ work: "running python the way the bash tool runs a command", tools: ["python_run"], replaces: "a python here-document through bash, with its quoting, its escaping and its temp file" },
 	// Row 2.1 of the-mode-notice-names-the-web-doors: the web doors are a kind of work of their own. Reading the
 	// web is not reading the checkout - the run that goes for a fact this repository does not hold is a different
 	// thought from the run that searches its own tree, and the standing machine rules already send it out there
@@ -3396,7 +3458,7 @@ export const MACHINE_RULES_SECTION = "machine_rules";
 // be "preamble". tools/agent-extensions/tool-surface-budget.test.mjs measures what this text costs every request of
 // every project on this machine, and prints the number against its bound.
 const MACHINE_RULES_BLOCKS: string[] = [
-	"1. **Work that changes what the application does goes through the OpenSpec workflow.** Write the behaviour down before building it: proposal, spec delta, task rows with a Verify line, then archive. A comment is not that. A message the reader sends during work becomes one of three things before the run goes on: a row or a note in an open change, a rule written into a rules file the run names, or a new change proposal; the run's final message says which one it became and where it stands. Add a row with the tool that records the files it touches and the notes about it; a row carrying neither is refused, because context written later is written from memory. Write the artifacts with that tool, in the sections its instructions name.\n\nA session on this machine calls tools through codemode scripts, and tools this repository registers are deferred: the session is not shown them. searchTools ranks what a script can call, describeTool answers one tool's arguments, and ALL_TOOLS lists them all, so reaching for one of those calls comes before a shell. A tool missing from the list a session is shown is not missing from the machine.",
+	"1. **Work that changes what the application does goes through the OpenSpec workflow.** Write the behaviour down before building it: proposal, spec delta, task rows with a Verify line, then archive. A comment is not that. A message the reader sends during work becomes one of three things before the run goes on: a row or a note in an open change, a rule written into a rules file the run names, or a new change proposal; the run's final message says which one it became and where it stands. Add a row with the tool that records the files it touches and the notes about it; a row carrying neither is refused, because context written later is written from memory. Write the artifacts with that tool, in the sections its instructions name.\n\nA session on this machine calls tools through codemode scripts, and tools this repository registers are deferred: the session is not shown them. searchTools ranks what a script can call, describeTool answers one tool's arguments, and ALL_TOOLS lists them all, so reaching for one of those calls comes before a shell. A tool missing from the list a session is shown is not missing from the machine. Python reaches this machine through `python_run`, not a shell here-document.",
 	"2. **Documentation and code are written in English.**",
 	"3. **After a change is archived, offer the reader a session analysis.** An open change is unfinished work: while it is open, a run that stops reports the work record and what waits on whose decision. The analysis comes after the archive, when the whole change is visible. It offers the tool or skill that would speed the reader's work, saying what each improves and how that is checked, and it reviews what the session used, saying for each whether to keep, rework, narrow, widen or retire it. New tools alone are not an analysis; reworking what exists usually is. Describe the shape of the friction, not one project's names for it: a tool whose arguments are proper nouns of this repository is a script, not a tool. New tools go into the workbench extension. A check over the repository's work files must outlive that work: read a change with all rows closed as finished work, and fail naming the directory when its file is missing.",
 	"4. **A research step goes beyond the checkout.** When a fact is not in the repository, inside a change or on a plain request, search the internet. A guess about an outside fact costs more than a search. An empty search result says nothing about the internet: report which engine was searched and the status or error it returned.",

@@ -131,14 +131,16 @@ function tool(f, name) {
 	return found;
 }
 
-test("the workbench unit registers exactly the nine doors the project keeps here", () => {
+// Ten doors since a-python-door-shaped-like-bash added python_run; the list is the project's own inventory, and a
+// door that arrives here without being named in it is a door nobody reviewed.
+test("the workbench unit registers exactly the ten doors the project keeps here", () => {
 	const registered = [];
 	activate({ registerTool: (t) => registered.push(t.name) }, {
 		runCli: async () => ({ code: 0, stdout: "{}", stderr: "", killed: false, failedToStart: null }),
 		cwd: () => process.cwd(),
 		stateFile: join(tmpdir(), "openspec-activate-" + process.pid + ".json"),
 	});
-	assert.deepEqual(registered.sort(), ["agent_surface", "openspec_change", "openspec_project", "openspec_query", "openspec_row_close", "openspec_write", "openspec_work", "openspec_install_state", "openspec_install_update"].sort());
+	assert.deepEqual(registered.sort(), ["agent_surface", "openspec_change", "openspec_project", "openspec_query", "openspec_row_close", "openspec_write", "openspec_work", "openspec_install_state", "openspec_install_update", "python_run"].sort());
 });
 
 // Row 2.1 of bridge-doors-and-session-handoff: the three doors whose act is the bridge's or the process's own are
