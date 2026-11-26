@@ -1,0 +1,14 @@
+# Tasks
+
+## 1. The shape a capability spec owes its reader
+
+
+- [x] 1.1 A guard over this repository's capability specs names a placeholder Purpose and a requirement holding two behaviours
+  Verify: bun test --timeout 30000 units/workbench/spec-shape.test.mjs fails first naming the four specs whose Purpose is the sentence the archive writes and naming the requirement whose text passes the stated character bound; the failure is quoted from the run against the tree as it stands.
+  Measured 2026-11-26: Red first (bun test --timeout 30000 units/workbench/spec-shape.test.mjs, against the tree as it stood): 0 pass 2 fail - «a capability spec of this repository opens with a placeholder instead of a Purpose: agent-instruction-voice: its Purpose is the sentence the archive wrote in its place - "TBD - created by archiving change standing-rules-in-plain-english. Update Purpose after ar"» (same for openspec-subproject-roots, planning-doors, work-goal-lifecycle) and «work-goal-lifecycle: requirement "A rest whose reason names the reader's word is his to lift" states its behaviour in 508 characters, over the bound 500». Green after rows 1.2 and 1.3: 2 pass 0 fail, whole repository 369 pass 1 skip 0 fail over 30 files.
+- [x] 1.2 Each capability spec of this repository states the Purpose its requirements serve
+  Verify: the same guard answers 0 fail with no spec named, and the four Purpose paragraphs each say what the capability is for rather than repeating a requirement; the whole-tree strict check no longer reports a placeholder Purpose.
+  Measured 2026-11-26: The four ## Purpose sections now say what each capability is for, in two sentences each (agent-instruction-voice, openspec-subproject-roots, planning-doors, work-goal-lifecycle); the guard answers 2 pass 0 fail naming no spec, and openspec validate --all --strict --store pi-workbench reports 5 passed of 9 items with no placeholder-Purpose warning for any of the four - it reported one for each of them before this row.
+- [x] 1.3 The requirement about a rest that awaits the reader's word states one behaviour, and its exceptions become scenarios
+  Verify: openspec validate --strict over work-goal-lifecycle answers with no long-requirement warning, and the scenarios that stood before still stand, with the cases that are not refusals named by a scenario of their own.
+  Measured 2026-11-26: The requirement's text is now 372 characters and states the refusal alone; the two cases that are not refusals stand as their own scenarios - «His word moves the work on» and the new «A rest that names no claim on his word is no brake» - beside the two that were there. The guard's requirement case answers 0 fail, the whole-tree strict check no longer names work-goal-lifecycle at all (4 failed of 9 items, all four failures being queued proposals with no delta), and the change's own MODIFIED delta copies the requirement whole from openspec/specs/work-goal-lifecycle/spec.md.

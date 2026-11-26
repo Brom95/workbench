@@ -1,7 +1,7 @@
 # planning-doors Specification
 
 ## Purpose
-TBD - created by archiving change the-workbench-unit-stands-in-its-own-package. Update Purpose after archive.
+The doors a run uses over its own planning, and what they owe the repository that installs them. They name paths that open from their own repository, carry a door text measured against a bound of their own, and read their settings and their cached record under their own names.
 
 ## Requirements
 

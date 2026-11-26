@@ -1,7 +1,7 @@
 # agent-instruction-voice Specification
 
 ## Purpose
-TBD - created by archiving change standing-rules-in-plain-english. Update Purpose after archive.
+What the words this extension writes into a run are for. The standing rules, the tool descriptions and the message written at a run's start travel with every request of every project on this machine, so they are held to ordinary vocabulary, to the policies they carry, and to a bound on their length.
 
 ## Requirements
 

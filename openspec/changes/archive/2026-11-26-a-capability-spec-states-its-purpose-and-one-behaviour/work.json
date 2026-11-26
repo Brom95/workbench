@@ -1,0 +1,44 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the reader asked on 2026-11-26 to work every open workbench change to archive; the placeholder Purposes are what the last two archives left behind",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T12:42:42Z",
+    "set_by": "agent",
+    "holder": "01a2177e-1816-75ef-ae6e-2f1ef60018d3",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/spec-shape.test.mjs"
+      ],
+      "notes": [
+        "The bound is the CLI's own: its strict check warns above 500 characters of requirement text (measured 2026-11-26 on work-goal-lifecycle).",
+        "The guard reads openspec/specs/*/spec.md of this repository and nothing outside it."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "openspec/specs/agent-instruction-voice/spec.md",
+        "openspec/specs/openspec-subproject-roots/spec.md",
+        "openspec/specs/planning-doors/spec.md",
+        "openspec/specs/work-goal-lifecycle/spec.md"
+      ],
+      "notes": [
+        "The CLI answers that a delta's Purpose is read only when the capability is created, so the main spec is edited directly."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "openspec/changes/a-capability-spec-states-its-purpose-and-one-behaviour/specs/work-goal-lifecycle/spec.md"
+      ],
+      "notes": [
+        "The MODIFIED requirement is copied whole from openspec/specs/work-goal-lifecycle/spec.md, with only the sentences that belong to other behaviours taken out."
+      ]
+    }
+  }
+}

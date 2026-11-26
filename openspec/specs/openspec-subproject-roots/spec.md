@@ -1,7 +1,7 @@
 # openspec-subproject-roots Specification
 
 ## Purpose
-TBD - created by archiving change an-extension-writes-its-own-openspec-change. Update Purpose after archive.
+Which OpenSpec root a call works in, and how one machine holding several repositories answers about them. It covers the root a call names, the roots a directory above several of them reports, and the change a project opens for a capability it does not yet hold.
 
 ## Requirements
 
