@@ -1,0 +1,58 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-26",
+    "set_at": "2026-11-26T18:10:53Z",
+    "set_by": "agent",
+    "holder": "01a218aa-8344-773b-aa1a-b309df2e0693",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The offending sentence was folded into the workflow rule by row 2.2 of a-python-door-shaped-like-bash, archived in commit 248db66; the guard that caught it is pibot tools/agent-extensions/tool-surface-budget.test.mjs, which measures the installed surface rather than this checkout."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/standing-voice.test.mjs"
+      ],
+      "notes": [
+        "The plain sentence is 'Python here runs through a script tool this session lists, not a shell here-document.' - no tool name, and no invented word, which the vocabulary case of the same test also guards."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "pibot/tools/agent-extensions/pibot-integration.ts",
+        "pibot/tools/agent-extensions/tool-surface-budget.test.mjs"
+      ],
+      "notes": [
+        "The cut is the description's sentence about options[].preview markdown, which repeated what the preview parameter descriptions already state; the deferred bound move is recorded in a comment naming descriptions 16445, parameter descriptions 13603, guidelines 5179, snippets 1596."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "openspec/changes/the-standing-text-names-no-tool-a-run-cannot-see/specs/agent-instruction-voice/spec.md"
+      ],
+      "notes": [
+        "ADDED, not MODIFIED: none of the three existing requirements of agent-instruction-voice is about names the session is not shown, so no whole requirement is copied."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench"
+      ],
+      "notes": [
+        "pi-workbench: 24 test files run with node --test; pibot: node --test over tools/agent-extensions/*.test.mjs and *.test.js plus go test ./..."
+      ]
+    }
+  }
+}

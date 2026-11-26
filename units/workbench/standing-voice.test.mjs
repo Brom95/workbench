@@ -130,6 +130,10 @@ test("the standing rules stay under the character bound they are measured agains
 	// 77 characters into the same rule - python reaches this machine through python_run, not a shell here-document -
 	// and the composition measures 4916 with it (measured 2026-11-26, same command), so the bound did not move: the
 	// alternative, a ninth numbered block, measured 5198 and would have cost 248 more characters on every request of
-	// every project for the same sentence.
+	// every project for the same sentence. Row 3.4 of the same change took the tool name back out: the tool surface
+	// budget of the other repository refuses a hidden tool name inside composed standing text, and a run reaches the
+	// python tool through the catalog line the run-start message already carries. The sentence in plain words - python
+	// here runs through a script tool this session lists - measures 4925 (measured 2026-11-27, same command), still
+	// inside this bound.
 	assert(standing.length < 4950, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 4950 (the text measured 8546 before the rewrite, 4569 before the routing sentence)");
 });
