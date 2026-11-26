@@ -119,23 +119,15 @@ const FRAGMENT_DEBT = {
 	"agent-tool-review|Guidance a door gives in prose has a refusal where the rule bites": 5,
 	"agent-tool-review|The installed surface names the repository it comes from": 5,
 	"openspec-workflow-access|A list of OpenSpec questions answers in one call": 3,
-	"agent-tool-review|An archive refuses while a named capability has no delta": 3,
 	"openspec-workflow-access|One call returns what is linked to a change": 2,
 	"openspec-workflow-access|A shell run of a covered question meets the tool pointer first": 2,
-	"agent-tool-review|Every agent extension this repository ships is installed, checked and retired on its own": 2,
-	"agent-tool-review|One extension composes the surface a run is told about over the extensions that stand apart": 2,
 	"tool-surface-discovery|The model-side finding call stays withdrawn until a measurement prices the alternative": 2,
-	"agent-tool-review|A check that reads the project's own work files survives the work finishing": 1,
-	"agent-tool-review|Text meant for another program travels as its own value": 1,
-	"agent-tool-review|The installed agent surface is declared where the harness keeps its packages": 1,
-	"agent-tool-review|The way a run is pointed at ready tools is chosen by a reading": 1,
 	"openspec-workflow-access|A written row joins the shape of its checklist": 1,
 	"openspec-workflow-access|The generated skills stay the CLI's own files": 1,
 	"openspec-workflow-access|The wrapper answers in the CLI's own words": 1,
 };
 
 const CUT_BODY_DEBT = [
-	"agent-tool-review|One extension composes the surface a run is told about over the extensions that stand apart",
 	"agent-tool-review|The installed surface names the repository it comes from",
 	"openspec-workflow-access|A shell run of a covered question meets the tool pointer first",
 	"openspec-workflow-access|A written row joins the shape of its checklist",

@@ -237,12 +237,9 @@ NOT report the absence of an effect as a result.
 
 ### Requirement: Text meant for another program travels as its own value
 
-A measurement or a tool call that carries a longer text - an evidence note, a commit message, a line quoted from a log - SHALL pass that text as a value of its own, and SHALL NOT fold it into the source of the script that carries it, where the script's quoting can end it early. Text that would reach a file still carrying an unresolved substitution marker SHALL be refused before the file is written, and the refusal SHALL name the marker carry, runs, with one journal line for the event.
-
-#### Scenario: Text meant for another program travels as its own value - and where it stands in the text
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** and where it stands in the text; the same text sent again, with the marker replaced by the value it was meant to
+A measurement or a tool call that carries a longer text - an evidence note, a commit message, a line quoted from a log -
+SHALL pass that text as a value of its own, and SHALL NOT fold it into the source of the script that carries it, where
+the script's quoting can end it early.
 
 #### Scenario: The text is longer than the script that carries it
 
@@ -250,7 +247,13 @@ A measurement or a tool call that carries a longer text - an evidence note, a co
 - **THEN** the call is refused or the text is corrupted, and this is measured rather than assumed
 - **AND** the same text passed as one value of its own reaches the program unchanged
 
-#### Scenario: a marker reaches for a file
+### Requirement: Text carrying an unresolved marker is refused before the file is written
+
+Text that would reach a file still carrying an unresolved substitution marker SHALL be refused before the file is
+written, and the refusal SHALL name the marker and where it stands in the text; the same text sent again, with the
+marker replaced by the value it was meant to carry, runs, with one journal line for the event.
+
+#### Scenario: A marker reaches for a file
 
 - **WHEN** a write or an edit carries text with an unresolved substitution marker in it
 - **THEN** the first attempt is refused, naming the marker and the place it stands in the text
@@ -367,27 +370,25 @@ open until the reading is taken.
 ### Requirement: A check that reads the project's own work files survives the work finishing
 
 A check that reads the project's own work files - a task checklist, a work record - SHALL ask about the shape of those
-files, not about the state of the work in them, and SHALL NOT fail because the work it reads has finished. Where
-nothing is left open, the check SHALL read the finished artifact whole, or say the work is finished and pass. A change
-that carries a written proposal and no rows at all SHALL be read as a queued item and named as such, not as a failure.
+files, not about the state of the work in them, and SHALL NOT fail because the work it reads has finished. Where nothing
+is left open, the check SHALL read the finished artifact whole, or say the work is finished and pass.
 
-#### Scenario: A check that reads the project's own work files survives the work finishing - as a failure
-
-- **WHEN** the check meets a change directory that carries neither a proposal nor a checklist
-- **THEN** the check names that directory as a failure, while a change that carries a proposal and no rows is named as
-  a queued item and its exit does not call it a failure
-
-#### Scenario: the last row closed today
+#### Scenario: The last row closed today
 
 - **WHEN** such a check runs on the day its own change reached every row closed
 - **THEN** it answers from the finished checklist's rows, or states that the work is finished and passes
 - **AND** no test fails for want of open work
 
-#### Scenario: a wrong path is not mistaken for finished work
+#### Scenario: A wrong path is not mistaken for finished work
 
 - **WHEN** the check finds no work file at all where it looks
 - **THEN** it fails, naming the directory it read
 - **AND** finished work and a wrong path are told apart
+
+### Requirement: A change with a proposal and no rows is read as queued
+
+A change that carries a written proposal and no rows at all SHALL be read as a queued item and named as such, not as a
+failure, while a change that carries neither a proposal nor a checklist SHALL still fail by name.
 
 #### Scenario: A queued item is read as queued
 
@@ -649,32 +650,28 @@ The system SHALL offer a reading, over the session files the machine already wri
 
 ### Requirement: An archive refuses while a named capability has no delta
 
-The system SHALL refuse to archive a change whose proposal names a capability under New, Modified or Removed Capabilities while that change holds no delta file for it, and the refusal SHALL name each such capability, the delta path expected inside the change directory, and the tool action that writes it.
-
-#### Scenario: An archive refuses while a named capability has no delta - A capability the proposal never names must
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** A capability the proposal never names SHALL NOT be checked, and a change whose deltas agree with its promises SHALL archive exactly as before, in the same argv it used before the refusal existed.
-
-#### Scenario: An archive refuses while a named capability has no delta - A delta that no capability line names
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** A delta that no capability line names SHALL NOT be refused:
-
-#### Scenario: An archive refuses while a named capability has no delta - the answer must name it as a
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** the answer SHALL name it as a spec change the proposal did not promise.
+The system SHALL refuse to archive a change whose proposal names a capability under New, Modified or Removed
+Capabilities while that change holds no delta file for it, and the refusal SHALL name each such capability, the delta
+path expected inside the change directory, and the tool action that writes it.
 
 #### Scenario: A promised capability has no delta
 
-- **WHEN** a change names agent-tool-review under Modified Capabilities and the change directory holds no specs/agent-tool-review/spec.md
-- **THEN** the archive is refused before any command is built, the refusal names the capability and the path it looked for, and nothing is moved
+- **WHEN** a change names agent-tool-review under Modified Capabilities and the change directory holds no
+  specs/agent-tool-review/spec.md
+- **THEN** the archive is refused before any command is built, the refusal names the capability and the path it looked
+  for, and nothing is moved
 
 #### Scenario: Promise and delta agree
 
 - **WHEN** a change names a capability and holds a delta for it
-- **THEN** the archive runs with the same arguments it ran with before the refusal existed, and the answer says the change moved
+- **THEN** the archive runs with the same arguments it ran with before the refusal existed, and the answer says the
+  change moved
+
+### Requirement: A capability the proposal never named is not checked
+
+A capability the proposal never names SHALL NOT be checked, and a change whose deltas agree with its promises SHALL
+archive exactly as before, in the same argv it used before the refusal existed. A delta that no capability line names
+SHALL NOT be refused: the answer SHALL name it as a spec change the proposal did not promise.
 
 #### Scenario: A delta arrives that the proposal never promised
 
@@ -683,87 +680,103 @@ The system SHALL refuse to archive a change whose proposal names a capability un
 
 #### Scenario: A capability line promises nothing at all
 
-- **WHEN** a proposal carries a bullet under those headings that names no kebab-case capability, saying for instance that behaviour is unchanged
-- **THEN** the reading treats it as no promise, the archive runs, and the audit of archived changes does not report that change
+- **WHEN** a proposal carries a bullet under those headings that names no kebab-case capability, saying for instance
+  that behaviour is unchanged
+- **THEN** the reading treats it as no promise, the archive runs, and the audit of archived changes does not report
+  that change
 
 ### Requirement: The way a run is pointed at ready tools is chosen by a reading
 
-The way a run is pointed at the ready-made tools of a script-only session - the wording the session is handed, or declaring the tools to the model - SHALL be chosen by a reading that states what each candidate costs every request and what each changed in the runs, and the installed form SHALL be the one that reading shows effective at the lower cost.
-
-#### Scenario: The way a run is pointed at ready tools is chosen by a reading - This requirement was promised by the proposal
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** This requirement was promised by the proposal of make-a-run-choose-the-ready-tool-by-wording-or-by-declaring on 2026-11-19 and never written as a delta, so it reached neither the spec nor any later session; it is carried here in that proposal's own shape.
+The way a run is pointed at the ready-made tools of a script-only session - the wording the session is handed, or
+declaring the tools to the model - SHALL be chosen by a reading that states what each candidate costs every request and
+what each changed in the runs, and the installed form SHALL be the one that reading shows effective at the lower cost.
 
 #### Scenario: Both candidates are priced on the machine
 
 - **WHEN** the machine weighs adding wording to an always-delivered message against declaring tools to the model
-- **THEN** each candidate is quoted with what it costs per request and with what it changed in the runs, and the cheaper effective one is installed
+- **THEN** each candidate is quoted with what it costs per request and with what it changed in the runs, and the
+  cheaper effective one is installed
 
 #### Scenario: A candidate is left out
 
 - **WHEN** the machine installs one candidate and leaves the other
-- **THEN** the change records the number of the candidate not taken, so the next reading compares against a figure rather than against a memory
+- **THEN** the change records the number of the candidate not taken, so the next reading compares against a figure
+  rather than against a memory
 
-### Requirement: Every agent extension this repository ships is installed, checked and retired on its own
+### Requirement: Every agent extension this repository ships is installed as its own unit
 
-The installer of this repository SHALL treat each extension it ships as its own unit: its own directory inside the package it installs, its own entry point, its own module files, and its own lines in the record it leaves beside what it wrote. Its check SHALL answer per that unit. An extension directory this repository installed and no longer declares SHALL be removed by that installer; a directory it did not install SHALL be left where it stands and named. installer SHALL NOT write it.
+The installer of this repository SHALL treat each extension it ships as its own unit: its own directory inside the
+package it installs, its own entry point, its own module files, and its own lines in the record it leaves beside what it
+wrote. Its check SHALL answer per that unit.
 
-#### Scenario: Every agent extension this repository ships is installed, checked and retired on its own - An extension whose doors answer without the
+#### Scenario: Two extensions installed by one run
 
-- **WHEN** a run reaches the case the requirement names
-- **THEN** An extension whose doors answer without the bridge SHALL
+- **WHEN** the installer installs the extension of the run's own work and the extension of the bridge in one run
+- **THEN** each lands in its own directory with its own entry point inside the package the installer writes, and the
+  check answers a line for each file of each of them
 
-#### Scenario: Every agent extension this repository ships is installed, checked and retired on its own - reach the machine from a repository of
+### Requirement: An extension directory the installer wrote and no longer declares is retired
 
-- **WHEN** a run reaches the case the requirement names
-- **THEN** reach the machine from a repository of its own through the harness's own package command, and this
+An extension directory this repository installed and no longer declares SHALL be removed by that installer; a directory
+it did not install SHALL be left where it stands and named.
 
 #### Scenario: An extension the repository stopped shipping
-- **WHEN** the installer runs over a machine that carries an extension directory this repository installed in an earlier run and no longer declares
-- **THEN** that directory is removed, the record loses its lines, and the check of a later run answers that nothing is missing
+
+- **WHEN** the installer runs over a machine that carries an extension directory this repository installed in an
+  earlier run and no longer declares
+- **THEN** that directory is removed, the record loses its lines, and the check of a later run answers that nothing is
+  missing
 
 #### Scenario: A directory the installer did not write
+
 - **WHEN** the same installer meets an extension directory at the same place whose bytes are not the ones it wrote
 - **THEN** nothing is removed, and the answer names the directory and says it is not this installer's
 
-#### Scenario: Two extensions installed by one run
-- **WHEN** the installer installs the extension of the run's own work and the extension of the bridge in one run
-- **THEN** each lands in its own directory with its own entry point inside the package the installer writes, and the check answers a line for each file of each of them
+### Requirement: An extension that answers without the bridge ships from its own repository
 
-### Requirement: One extension composes the surface a run is told about over the extensions that stand apart
+An extension whose doors answer without the bridge SHALL reach the machine from a repository of its own through the
+harness's own package command, and this installer SHALL NOT write it.
 
-The repository SHALL carry one extension that composes what every session of the machine is told about its own tool surface: the mode the harness runs in, the doors this repository installs that a script can reach, and the shell work each of them takes over. That composition SHALL count the doors this repository installs wherever they are registered, and the wording of a door's description SHALL remain this layer's to rewrite wherever that wording stands. The extensions whose
+#### Scenario: A unit that answers without the bridge
 
-#### Scenario: One extension composes the surface a run is told about over the extensions that stand apart - doors count must be the units named
+- **WHEN** an extension this repository no longer needs for the bridge answers its doors from a repository of its own
+- **THEN** it is installed by the harness's own package command, and this installer writes no copy of it
 
-- **WHEN** a run reaches the case the requirement names
-- **THEN** doors count SHALL be the units named by the destinations recorded in the installers' own record files — a record file is
+### Requirement: One extension composes the surface a run is told about
 
-#### Scenario: One extension composes the surface a run is told about over the extensions that stand apart - never itself a unit
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** never itself a unit, and a recorded destination that is not code is never an extension unit.
+The repository SHALL carry one extension that composes what every session of the machine is told about its own tool
+surface: the mode the harness runs in, the doors this repository installs that a script can reach, and the shell work
+each of them takes over. That composition SHALL count the doors this repository installs wherever they are registered,
+and the wording of a door's description SHALL remain this layer's to rewrite wherever that wording stands.
 
 #### Scenario: A door registered by another extension of this repository
 
-- **WHEN** a door this repository installs is registered by an extension other than the one that composes the message, and the session runs wrapper-only
+- **WHEN** a door this repository installs is registered by an extension other than the one that composes the message,
+  and the session runs wrapper-only
 - **THEN** that door is counted among the doors of this repository and carries a line naming the work it takes over
 
 #### Scenario: The composition sees only its own directory
 
-- **WHEN** the composed message counts only the doors of the extension that composes it, while another extension of this repository registers doors the session can reach
+- **WHEN** the composed message counts only the doors of the extension that composes it, while another extension of
+  this repository registers doors the session can reach
 - **THEN** the check over the message fails, naming the doors of this repository it left out
+
+### Requirement: The extensions whose doors are counted come from what the installers recorded
+
+The extensions whose doors count SHALL be the units named by the destinations recorded in the installers' own record
+files - a record file is never itself a unit, and a recorded destination that is not code is never an extension unit.
 
 #### Scenario: The standing units are read from what the installers recorded
 
 - **WHEN** the composition needs to know which extensions of this repository stand installed on the machine
-- **THEN** it reads the recorded destination paths inside the installers' record files and counts the directory of each code destination, and a record file or a markdown destination names no unit
+- **THEN** it reads the recorded destination paths inside the installers' record files and counts the directory of each
+  code destination, and a record file or a markdown destination names no unit
 
 #### Scenario: A record that cannot be read leaves the composing unit counted
 
 - **WHEN** no record file is readable on a machine running this repository's extension without an install
-- **THEN** the doors of the extension that composes the message are still counted, and the composition is handed to the run
+- **THEN** the doors of the extension that composes the message are still counted, and the composition is handed to the
+  run
 
 ### Requirement: A pointer names only doors the session's own surface carries
 
@@ -787,26 +800,41 @@ it. A pointer that sends a run to a door shaped for a different question costs t
 - **WHEN** the catalog of the mode message names a tool whose arguments no line states
 - **THEN** the check over the catalog fails, naming the tool and the work its line was meant to answer
 
-### Requirement: The installed agent surface is declared where the harness keeps its packages
+### Requirement: The installer declares the package it writes by asking the harness
 
-The installer SHALL declare the package it writes in the machine's own package settings, by asking the harness that runs sessions to install it, and a later run over the same machine SHALL NOT add a second declaration of the same package. The harness's own package listing SHALL name that package, and no unit this installer wrote SHALL remain installed where the harness discovers extensions by directory, so no unit loads twice. listing, whatever repository it came from.
-
-#### Scenario: The installed agent surface is declared where the harness keeps its packages - Every extension unit a session of this
-
-- **WHEN** a run reaches the case the requirement names
-- **THEN** Every extension unit a session of this machine runs under SHALL be named by that
-
-#### Scenario: The machine's package listing names the surface
-- **WHEN** the harness is asked which packages the machine declares after this installer has run
-- **THEN** the answer names the package directory that holds both extension units, with the path it is declared at
+The installer SHALL declare the package it writes in the machine's own package settings, by asking the harness that runs
+sessions to install it, and a later run over the same machine SHALL NOT add a second declaration of the same package.
 
 #### Scenario: A second install run declares it once
+
 - **WHEN** the installer runs twice over the same machine without the package being removed between the runs
 - **THEN** the machine's package settings hold one entry for that package
 
+### Requirement: No unit the installer wrote is left where the harness discovers extensions
+
+The harness's own package listing SHALL name that package, and no unit this installer wrote SHALL remain installed where
+the harness discovers extensions by directory, so no unit loads twice.
+
+#### Scenario: The machine's package listing names the surface
+
+- **WHEN** the harness is asked which packages the machine declares after this installer has run
+- **THEN** the answer names the package directory that holds both extension units, with the path it is declared at
+
 #### Scenario: Nothing is installed in both places
-- **WHEN** the installer finishes over a machine that carried the units in the harness's extension directory in an earlier install
+
+- **WHEN** the installer finishes over a machine that carried the units in the harness's extension directory in an
+  earlier install
 - **THEN** that directory holds no unit this installer wrote, and each unit stands once inside the declared package
+
+### Requirement: Every extension unit the machine runs under is named by that listing
+
+Every extension unit a session of this machine runs under SHALL be named by the harness's package listing, whatever
+repository it came from.
+
+#### Scenario: A unit from another repository is named too
+
+- **WHEN** a session of this machine runs under extension units installed by more than one repository
+- **THEN** the harness's own listing names each unit the session stands under
 
 ### Requirement: The installer's check answers the declaration beside the files
 The check this repository runs over its own installed surface SHALL answer, in its own line, whether the
