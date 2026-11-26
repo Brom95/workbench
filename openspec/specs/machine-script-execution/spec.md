@@ -1,7 +1,7 @@
 # machine-script-execution Specification
 
 ## Purpose
-TBD - created by archiving change a-python-door-shaped-like-bash. Update Purpose after archive.
+Runs a script of the machine through a call shaped like the shell call, so the quoting, the escaping layer and the temporary file a here-document costs are not paid again by every run that wants python. It covers the shape of the answer - source in, stdout, stderr and an exit code back, the interpreter named rather than guessed, a timeout bounding the process, an oversized answer kept whole in a file the answer names - and what the call refuses when the machine has no interpreter.
 
 ## Requirements
 
