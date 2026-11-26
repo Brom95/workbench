@@ -64,7 +64,10 @@
       ],
       "notes": [
         "Measured 2026-11-26: the unit reads PIBOT_OPENSPEC_BIN, PIBOT_OPENSPEC_TTL_MS, PIBOT_OPENSPEC_TIMEOUT_MS, PIBOT_OPENSPEC_MAX_ANSWER, PIBOT_SURFACE_READING_TIMEOUT_MS, PIBOT_INSTALLER_CHECK_TIMEOUT_MS, PIBOT_SELF_RESTART_WINDOW_MS (7 in index.ts) and writes the tag [pibot].",
-        "The cache file <cache>/pibot/openspec-tool-state.json moves to <cache>/pi-workbench/, and the migration renames it when the old one stands there."
+        "The cache file <cache>/pibot/openspec-tool-state.json moves to <cache>/pi-workbench/, and the migration renames it when the old one stands there.",
+        "Part of this row landed early, with row 1.3 (pi-workbench da687a1): the settings the unit reads are WORKBENCH_OPENSPEC_BIN, WORKBENCH_OPENSPEC_TTL_MS, WORKBENCH_OPENSPEC_TIMEOUT_MS, WORKBENCH_OPENSPEC_MAX_ANSWER, WORKBENCH_SURFACE_READING_TIMEOUT_MS, WORKBENCH_INSTALLER_CHECK_TIMEOUT_MS and WORKBENCH_SELF_RESTART_WINDOW_MS; the cache directory is <cache>/pi-workbench; the tag on its own output is [workbench]; measure/lever-price.mjs takes --pi=<path> instead of reading the bridge's PIBOT_PI_BIN.",
+        "What this row still owes: a note in this repository naming each setting a running machine must carry to the new name, and a reading that reports a legacy PIBOT_* name still set in the environment instead of ignoring it. None of the workbench's old names is set on this machine - the systemd unit sets only the bridge's own (PIBOT_DRAIN_WINDOW_SECONDS, PIBOT_LEAVING_MARGIN_SECONDS, PIBOT_RESTART_PROJECT_DIR, PIBOT_SYSTEMD_UNIT, PIBOT_RESTART_CONTROL), which belong to pibot and stay.",
+        "The names guard already proves the sources carry none: 0 hits over 47 files (units/workbench, measure, skills)."
       ]
     }
   }
