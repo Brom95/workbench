@@ -167,3 +167,54 @@ test("an argument that belongs to one action is still refused at the top of the 
 	assert.equal(h.calls.cli.length, 0, "a refused call ran a command: " + JSON.stringify(h.calls.cli));
 });
 
+// Rows 1.1, 1.2 and 2.1 of the-read-door-reads-the-root-every-argument-level-names: the repository a call names is
+// read from every level that names it. Measured 2026-11-27 on the live door: { action: "changes", args: { project:
+// "<workspace>/pibot_project/pi-translator" } } was refused in words describing the
+// session's own directory, and the element-level refusal that tells a caller to write the argument under args
+// printed a shape the door then refused.
+
+test("a repository named inside the action's own arguments is read from that repository (1.1)", async () => {
+	const other = scratchRepo(mkdtempSync(join(tmpdir(), "args-project-")), "the-args-named-repos-change");
+	const h = host({});
+	scratchRepo(h.dir, "the-sessions-own-change");
+
+	const answer = textOf(await door(h, "openspec_query").execute("q7", { action: "changes", args: { project: other } }));
+	assert.ok(answer.includes("the-args-named-repos-change"), "the repository named under args was not read: " + answer.slice(0, 500));
+	assert.ok(!answer.includes("the-sessions-own-change"), "the answer came from the session's own directory: " + answer.slice(0, 500));
+	assert.ok(answer.includes(other), "the answer does not name the root it read: " + answer.slice(0, 500));
+});
+
+test("a question of a list names its own repository by path (1.2)", async () => {
+	const first = scratchRepo(mkdtempSync(join(tmpdir(), "list-project-a-")), "the-first-stores-change");
+	const second = scratchRepo(mkdtempSync(join(tmpdir(), "list-project-b-")), "the-path-named-repos-change");
+	const h = host({ stores: [{ id: "first", root: first }] });
+	scratchRepo(h.dir, "the-sessions-own-change");
+
+	const answer = textOf(await door(h, "openspec_query").execute("q8", {
+		store: "first",
+		calls: [{ action: "changes", args: {} }, { action: "changes", args: { project: second } }],
+	}));
+	assert.ok(answer.includes("the-first-stores-change"), "the call-level store did not reach the entry naming none: " + answer.slice(0, 800));
+	assert.ok(answer.includes("the-path-named-repos-change"), "the entry naming a repository path was not read there: " + answer.slice(0, 800));
+	assert.ok(answer.includes(second), "the entry naming a path does not say which root it read: " + answer.slice(0, 800));
+	assert.ok(!answer.includes("the-sessions-own-change"), "an entry was answered from the session's own directory: " + answer.slice(0, 800));
+});
+
+test("the call a stray-argument refusal prints is a call the door reads (2.1)", async () => {
+	const named = scratchRepo(mkdtempSync(join(tmpdir(), "printed-shape-")), "the-printed-shape-change");
+	const h = host({ stores: [{ id: "named", root: named }] });
+	scratchRepo(h.dir, "the-sessions-own-change");
+
+	const refused = textOf(await door(h, "openspec_query").execute("q9", { calls: [{ action: "changes", store: "named" }] }));
+	assert.match(refused, /arrived at the top level of batch element 1/, "the element-level stray key was not refused: " + refused.slice(0, 400));
+	assert.match(refused, /as \{ action: "changes", args: \{ store: \.\.\. \} \}/, "the refusal did not print the shape it wants: " + refused.slice(0, 400));
+
+	const rewritten = textOf(await door(h, "openspec_query").execute("q10", {
+		calls: [{ action: "changes", args: { store: "named" } }, { action: "changes", args: { project: named } }],
+	}));
+	assert.ok(rewritten.indexOf("does not take") === -1 && rewritten.indexOf("arrived at the top level") === -1,
+		"the shape the refusal printed was refused again: " + rewritten.slice(0, 600));
+	assert.ok(rewritten.includes("the-printed-shape-change"), "the rewritten call answered no repository: " + rewritten.slice(0, 600));
+	assert.ok(!rewritten.includes("the-sessions-own-change"), "the rewritten call was answered from the session's own directory: " + rewritten.slice(0, 600));
+});
+

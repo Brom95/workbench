@@ -578,10 +578,13 @@ function rootsAboveAnswer(roots: { id: string; changes: number; open: number; to
 
 async function rootNamed(deps: Deps, params: Record<string, unknown>): Promise<{ root: string; reason: string; store: string; subProject: boolean }> {
 	// The store argument may sit in args (the reading doors) or at the top of the call (the writing doors), which
-	// is how openspec_change already takes it.
+	// is how openspec_change already takes it. A repository named by path is read at either level too: measured
+	// 2026-11-27, a call carrying args.project was answered about the session's own directory (row 1.3 of
+	// the-read-door-reads-the-root-every-argument-level-names).
 	const storeId = String((((params.args as Record<string, unknown>) || {}).store) || params.store || "").trim();
+	const projectNamed = String((((params.args as Record<string, unknown>) || {}).project) || params.project || "").trim();
 	if (storeId === "") {
-		const where = locateRoot(deps, params.project as string | undefined);
+		const where = locateRoot(deps, projectNamed);
 		if (where.reason !== "") {
 			const roots = subProjectRoots(deps, deps.cwd());
 			if (roots.length > 0) return { root: "", reason: rootsAboveAnswer(roots), store: "", subProject: false };
@@ -822,7 +825,7 @@ function queryParameters() {
 				// door's question. It belongs to openspec_work, asked with { action: "next", change: "<change>" };
 				// the two doors answer different questions and each names the other's call.
 					description:
-						"What to ask: changes (every active change with its open/closed counts), rows (one change's open rows with their Verify lines), status, linked (one call, five parts: identity, artifact states, open rows with their Verify lines, the delta's capabilities, validation, and the counts), validate, show, spec, list, context, instructions, schemas, doctor. A write verb (new, archive, init) is refused here and belongs to openspec_change / openspec_project. Which row of a change is next to work, and what is attached to it, is not answered here: that is openspec_work, asked with { action: \"next\", change: \"<change>\" }.",
+						"What to ask: changes (every active change with its open/closed counts), rows (one change's open rows with their Verify lines), status, linked (one call, six parts: identity, artifact states, open rows with their Verify lines, the delta's capabilities, validation, and the counts), validate, show, spec, list, context, instructions, schemas, doctor. A write verb (new, archive, init) is refused here and belongs to openspec_change / openspec_project. Which row of a change is next to work, and what is attached to it, is not answered here: that is openspec_work, asked with { action: \"next\", change: \"<change>\" }.",
 			},
 			args: {
 				type: "object",
@@ -832,11 +835,11 @@ function queryParameters() {
 				// 2026-11-14: 2 of 14 openspec_query calls in one session were refused for giving validate the name
 				// every other action of this tool uses.
 				description:
-					"The action's own arguments, and what each one changes in the answer. change and item name the same thing - a change for rows/status/linked/instructions/validate, a change or a spec for show/spec - and either word is accepted where the action reads the other, as long as the two do not disagree. requirements (a flag, on show or spec) asks the CLI for the spec with its scenarios left out. requirement (a whole number above 0, on show or spec) reads one requirement by the number the list printed, scenarios and all; a number above the count is answered with the count. kind names which instructions to return (proposal, specs, design, tasks, apply) for action instructions. strict (on validate) asks the CLI's own strict check; leave it out and a named item is still validated strictly, and the answer stamps the command that ran. specs, changes and sort are the list action's own filters. archived: true on changes lists the archive instead of the active changes. store is a registered store id - the actions whose CLI takes --store accept it here, the rest refuse it, and it may sit inside args or at the top of the call.",
+					"The action's own arguments, and what each one changes in the answer. change and item name the same thing - a change for rows/status/linked/instructions/validate, a change or a spec for show/spec - and either word is accepted where the action reads the other, as long as the two do not disagree. requirements (a flag, on show or spec) asks the CLI for the spec with its scenarios left out. requirement (a whole number above 0, on show or spec) reads one requirement by the number the list printed, scenarios and all; a number above the count is answered with the count. kind names which instructions to return (proposal, specs, design, tasks, apply) for action instructions. strict (on validate) asks the CLI's own strict check; a named item is validated strictly either way, and the answer stamps the command that ran. specs, changes and sort are the list action's own filters. archived: true on changes lists the archive instead of the active changes. store is a registered store id - the actions whose CLI takes --store accept it, the rest refuse it - and project names a repository by path; either may sit in an action's own args or at the top of the call.",
 			},
-			project: { type: "string", description: "Which OpenSpec project this question is about: leave it out for the working directory's own, name another repository when the question is about it - it names a project, never a file inside one. The CLI is run in that project, not in this process's own directory." },
-			store: { type: "string", description: "Which OpenSpec root this call reads, named by its registered store id. It may sit here or inside args; both name the same root, and the two cannot disagree." },
-			calls: { type: "array", description: "Several questions in one call: a list of { action, args } objects, answered in the order they are given, each under its own heading, against the one root this call resolves. A call that carries this list and no action of its own is a complete call, answered from the list alone. When the call names an action as well, that question answers first, and a question the list already carries is answered once. Up to " + core.MAX_BATCH_CALLS + " at a time counting any question the call adds - a longer list is refused whole with the count it reached. A batch never writes." },
+			project: { type: "string", description: "Which OpenSpec project this question is about: leave it out for the working directory's own, name another repository when the question is about it - it names a project, never a file inside one. The command runs in that project. It is read here, in an action's own args, or in one question of the list." },
+			store: { type: "string", description: "Which OpenSpec root this call reads, named by its registered store id. It may sit here, in an action's own args, or in one question of the list; the levels it sits at cannot name different roots." },
+			calls: { type: "array", description: "Several questions in one call: a list of { action, args } objects, answered in the order they are given, each under its own heading, each read from the root its own arguments name (args.store or args.project) with the root the call names filling the questions that name none. A call that carries this list and no action of its own is a complete call, answered from the list alone. When the call names an action as well, that question answers first, and a question the list already carries is answered once. Up to " + core.MAX_BATCH_CALLS + " at a time counting any question the call adds - a longer list is refused whole with the count it reached. A batch never writes." },
 		},
 		// A list of questions is a whole call on its own. The schema asked for `action` beside `calls`, and the
 		// harness refused the call before this file ever saw it: measured 2026-11-15 at call #661 of one session,
@@ -1702,20 +1705,19 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			" what changes are active, how many rows each has open and what each one is" +
 			" about in its own words, which rows of one change are open and what their" +
 			" Verify lines demand, status, a spec, validate with strict, doctor, the" +
-			" linked set. Each action reads its own argument: rows, status, linked and" +
-			" instructions read args.change (args.item names the same value), validate" +
-			" reads args.item (args.change names the same value), show and spec read" +
-			" args.item and narrow it with args.requirements: true for the list without" +
-			" its scenarios or args.requirement: <n> for one requirement whole," +
-			" instructions also reads args.kind, and changes, list, context, schemas," +
-			" doctor and stores read no name at all. Several questions travel in one" +
+			" linked set. Each action reads its own argument: rows and status read" +
+			" args.change, linked and instructions too, validate reads args.item" +
+			" (args.change names the same value), show and spec read args.item" +
+			" narrowed by args.requirements or args.requirement, instructions also" +
+			" args.kind, and changes, list, context, schemas, doctor and stores read" +
+			" no name at all. Several questions travel in one" +
 			" call as a `calls` list: a call carrying that list without its own action" +
 			" is answered from the list alone. The `project` argument names the" +
-			" repository the CLI runs in, so a question about another repository is" +
-			" answered there, file reads and CLI part alike. A spec that overflows the" +
-			" bound comes back as the numbered list of its requirements with the count," +
-			" never as half a spec; the number printed there is the number to ask the" +
-			" requirement by. Ask { action: 'changes' } once, and every active change" +
+			" repository the command runs in, so a question about another repository is" +
+			" answered there. A spec too big for the" +
+			" bound comes back as the numbered list of its requirements, never as half" +
+			" a spec; that number reads one whole. Ask { action: 'changes' } once, and" +
+			" every active change" +
 			" comes back with its open and closed row counts and with the words it keeps" +
 			" about itself: the note in its README.md, else the opening of its" +
 			" proposal.md. A shell loop over each change's proposal.md to learn what" +
@@ -1724,8 +1726,8 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			" shell this is `openspec list`, `status`, `show`, `validate`, `doctor` and" +
 			" those two readings, plus finished work: a change that lives in openspec/changes/archive/ is" +
 			" answered by the row question read from that directory, and args.archived: true on changes lists" +
-			" each archived change with its counts. A full-text search of the archive is not asked here, and neither is" +
-			" a write, and a store may sit inside args or at the top of the call - either names the root the answer" +
+			" each archived change with its counts. A full-text search of the archive is not asked here, and a store" +
+			" may sit inside args or at the top of the call - either names the root the answer" +
 			" reads." +
 			" " + core.doorNote("openspec_query"),
 		promptSnippet: "Ask an OpenSpec project: active changes with row counts, a change's open rows with their Verify lines, status, validate, linked set.",
@@ -1780,10 +1782,18 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			// A call names its root, or works in the directory it stands in. When that directory sits above several
 			// OpenSpec roots, a batch is still answerable - every entry of one names its own root - so the refusal is
 			// held back and each entry is asked on its own (row 3.2 of an-extension-writes-its-own-openspec-change).
-			const storeTop = String(params.store || "").trim();
-			const storeArgs = String((((params.args as Record<string, unknown>) || {}).store) || "").trim();
-			if (storeTop !== "" && storeArgs !== "" && storeTop !== storeArgs) {
-				return textResult("openspec_query: the store arrived twice and the two names disagree - store=" + JSON.stringify(storeTop) + " at the top of the call, args.store=" + JSON.stringify(storeArgs) + ". Name one of them. No command ran.", { refused: true, cliRuns: 0 });
+			// A root-naming argument may sit at either level, so the two levels have to agree: store and project are
+			// two names of one decision, and a call that names two different roots is refused, not pointed at one.
+			const disagreeTwice = (name: string) => {
+				const top = String(((params as Record<string, unknown>)[name] || "") as string).trim();
+				const inner = String((((params.args as Record<string, unknown>) || {})[name] || "") as string).trim();
+				return top !== "" && inner !== "" && top !== inner
+					? name + "=" + JSON.stringify(top) + " at the top of the call, args." + name + "=" + JSON.stringify(inner)
+					: "";
+			};
+			const twice = ["store", "project"].map(disagreeTwice).filter((s) => s !== "");
+			if (twice.length > 0) {
+				return textResult("openspec_query: the root argument" + (twice.length > 1 ? "s" : "") + " arrived twice and the two names disagree - " + twice.join("; ") + ". Name one of them. No command ran.", { refused: true, cliRuns: 0 });
 			}
 			const named = await rootNamed(deps, params);
 			const aboveRoots = named.reason !== "" && params.calls !== undefined;
@@ -1845,11 +1855,12 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 					const elAction = String(element.action || "");
 					const elArgs = (element.args || {}) as Record<string, unknown>;
 					// Each entry carries its own root when it names one (row 3.2 of
-					// an-extension-writes-its-own-openspec-change): measured 2026-11-26, a batch whose every entry
-					// named args.store was answered whole from the calling project.
+					// an-extension-writes-its-own-openspec-change, carried over to a named path by row 1.2 of
+					// the-read-door-reads-the-root-every-argument-level-names): a batch whose entries name their own
+					// store or their own repository is answered entry by entry, each from the root it names.
 					let elRoot = root;
 					let elLabel = core.batchLabel(elAction || "(no action)", elArgs);
-					if (String(elArgs.store || "").trim() !== "" || elRoot === "") {
+					if (String(elArgs.store || "").trim() !== "" || String(elArgs.project || "").trim() !== "" || elRoot === "") {
 						const elWhere = await rootNamed(deps, { args: elArgs });
 						if (elWhere.reason !== "") {
 							refusedCount++;

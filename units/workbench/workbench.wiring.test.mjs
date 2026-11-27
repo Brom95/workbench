@@ -802,6 +802,20 @@ test("the read door's description says a list without its own action is answered
 	console.log("DESCRIPTION LENGTH openspec_query now: " + q.description.length + " characters; calls argument text: " + callsText.length);
 });
 
+// Row 2.2 of the-read-door-reads-the-root-every-argument-level-names: the door's account of a list has to say what
+// a list does. Measured 2026-11-27 in units/workbench/index.ts:839, the calls text claims the batch is answered
+// "against the one root this call resolves" while the batch loop resolves a root per entry.
+test("the account of a list says each question is answered from the root its own arguments name (2.2)", () => {
+	const q = tool(fakeDeps(), "openspec_query");
+	const callsText = q.parameters.properties.calls.description;
+	const storeText = String((q.parameters.properties.store || {}).description || "");
+	const projectText = String((q.parameters.properties.project || {}).description || "");
+	assert.doesNotMatch(callsText, /against the one root this call resolves/, "the account still claims one root for the whole list: " + callsText.slice(0, 400));
+	assert.match(callsText, /its own (store|project)|the root its own arguments name|names its own root/i, "the account never says a question may name its own root: " + callsText.slice(0, 400));
+	assert.match(storeText, /args/, "the store argument does not name the level it is read from: " + storeText.slice(0, 300));
+	assert.match(projectText, /args|element|question of the list/, "the project argument does not say it is read from an entry's own arguments too: " + projectText.slice(0, 300));
+});
+
 test("an action and a list come back as one answered batch", async () => {
 	const root = scratchProject(["one-change", "second-change"]);
 	const f = fakeDeps({ cliAnswer: (argv) => ({ code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null }) });

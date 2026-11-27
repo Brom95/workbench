@@ -232,7 +232,11 @@ function buildArgv(action, params) {
 	const reads = " - the arguments this action reads: " + Object.keys(spec.args).join(", ") + (tolerated.length ? " (or " + tolerated.join(", ") + " for the same value)" : "");
 	const missing = spec.want.filter((k) => !p[k]);
 	if (missing.length) return { error: "action \"" + action + "\" needs " + missing.join(", ") + reads };
-	const extra = Object.keys(p).filter((k) => !spec.args[k] && !readAsSynonym(spec, k));
+	// `project` names the root the command runs in - the wrapper's own decision, not an argument of the action -
+	// so it is accepted for every action and never rides the argv. Measured 2026-11-27: the door's own refusal
+	// tells the caller to write it under args, and this check refused it there (row 1.3 of
+	// the-read-door-reads-the-root-every-argument-level-names).
+	const extra = Object.keys(p).filter((k) => k !== "project" && !spec.args[k] && !readAsSynonym(spec, k));
 	if (extra.length) return { error: "action \"" + action + "\" does not take " + extra.join(", ") + reads };
 	if (spec.check) {
 		const said = spec.check(p);
