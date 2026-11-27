@@ -8,7 +8,7 @@ What a change's goal owes the reader. The record names the hand that set a goal 
 ### Requirement: A goal reason written in the reader's voice names the hand the record carries
 
 When a change's goal is taken as active with a reason that says the reader asked, said, granted or decided it, the
-work door SHALL record the hand the reason claims - or refuse the write and name both hands with the argument that
+work tool SHALL record the hand the reason claims - or refuse the write and name both hands with the argument that
 answers it. It SHALL NOT record such a reason under the agent's hand in silence.
 
 #### Scenario: The reason is his, the hand is left unnamed
@@ -29,7 +29,7 @@ answers it. It SHALL NOT record such a reason under the agent's hand in silence.
 
 ### Requirement: A rest whose reason names the reader's word is his to lift
 
-While a change of a project holds a goal at rest with a reason that names the reader's word, the work door SHALL
+While a change of a project holds a goal at rest with a reason that names the reader's word, the work tool SHALL
 refuse to take an active goal on another change of that project for the agent's own hand, and the refusal SHALL name
 the change holding the rest, the reason that makes it his, and the calls that end the rest.
 

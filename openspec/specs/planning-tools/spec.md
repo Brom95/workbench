@@ -1,13 +1,14 @@
-# planning-doors Specification
+# planning-tools Specification
 
 ## Purpose
-The doors a run uses over its own planning, and what they owe the repository that installs them. They name paths that open from their own repository, carry a door text measured against a bound of their own, and read their settings and their cached record under their own names.
+
+The tools a run uses over its own planning, and what they owe the repository that installs them. It covers where a tool text or a standing measure may point, the bound a repository states for its own tool text and the guard that names a tool or a total passing it, the settings and the cached record the unit reads under its own names, and the claim of a change name by the same act that fills it.
 
 ## Requirements
 
-### Requirement: A planning door or a standing measure names a path that opens from its own repository
+### Requirement: A planning tool or a standing measure names a path that opens from its own repository
 
-The door text this unit shows and the pointers its standing measures print SHALL name paths inside the repository
+The tool text this unit shows and the pointers its standing measures print SHALL name paths inside the repository
 that holds them - `measure/` for the readings, `units/workbench/` for the unit - and a guard SHALL fail when a
 script under `measure/` names a path its own repository does not hold.
 
@@ -21,22 +22,22 @@ script under `measure/` names a path its own repository does not hold.
 - **WHEN** a reading prints the path of another reading as the way to go deeper
 - **THEN** the named path opens from the repository root the report was run in
 
-### Requirement: The door-text budget is measured over the doors of the repository that registers them
+### Requirement: The tool-text budget is measured over the tools of the repository that registers them
 
-Each repository SHALL measure the composed door text - the registered description with the naming text it carries,
-plus every parameter description - of the doors it registers, state its own bound, and fail its own guard when a
-door or the total of them passes that bound. The figure of one repository is not the bound of the other.
+Each repository SHALL measure the composed tool text - the registered description with the naming text it carries,
+plus every parameter description - of the tools it registers, state its own bound, and fail its own guard when a
+tool or the total of them passes that bound. The figure of one repository is not the bound of the other.
 
-#### Scenario: A door's composed text passes this unit's bound
+#### Scenario: A tool's composed text passes this unit's bound
 
-- **WHEN** a door's composed text grows past the per-door bound this repository states, or the doors together pass
+- **WHEN** a tool's composed text grows past the per-tool bound this repository states, or the tools together pass
   the total bound
-- **THEN** the guard names the door by name and by figure, or names the total and the bound it passed
+- **THEN** the guard names the tool by name and by figure, or names the total and the bound it passed
 
-#### Scenario: The doors of two repositories are measured twice, each in its own suite
+#### Scenario: The tools of two repositories are measured twice, each in its own suite
 
 - **WHEN** a run asks what one repository's surface costs
-- **THEN** the answer counts that repository's doors only, and the other repository's doors are counted by that
+- **THEN** the answer counts that repository's tools only, and the other repository's tools are counted by that
   repository's own guard
 
 ### Requirement: The unit reads its own settings and says when a machine still carries the old name
@@ -63,18 +64,18 @@ old name instead of reading past it in silence.
 
 ### Requirement: A change name is claimed by the act that opens it
 
-The door over a new change MUST claim the name in the same act that fills it: it asks the OpenSpec command to create the named change and reads that command's own refusal of a name already held. It MUST NOT look for the name and then create it, and it MUST NOT create the change directory itself. The answer for a taken name names the change, names the path where the name is held, and says nothing was created.
+The tool over a new change MUST claim the name in the same act that fills it: it asks the OpenSpec command to create the named change and reads that command's own refusal of a name already held. It MUST NOT look for the name and then create it, and it MUST NOT create the change directory itself. The answer for a taken name names the change, names the path where the name is held, and says nothing was created.
 
 #### Scenario: A name already held
 
-- **WHEN** the door is asked to open a change whose change directory already stands
-- **THEN** the door attempted exactly one claim, through the OpenSpec command
+- **WHEN** the tool is asked to open a change whose change directory already stands
+- **THEN** the tool attempted exactly one claim, through the OpenSpec command
 - **AND** the answer says the name already exists and names the path it is held at
 - **AND** the answer reports that nothing was created
 - **AND** the directory that stood keeps what it held
 
 #### Scenario: A name nobody holds
 
-- **WHEN** the door is asked to open a clean kebab-case name
+- **WHEN** the tool is asked to open a clean kebab-case name
 - **THEN** the OpenSpec command is what creates it, in one call
 - **AND** the answer reports the change created
