@@ -1,0 +1,44 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-27",
+    "set_at": "2026-11-27T10:09:37Z",
+    "set_by": "agent",
+    "holder": "01a21b69-07fe-7636-8739-b95d209ceecc",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "pi-workbench/units/workbench/kernel.js",
+        "pi-workbench/units/workbench/index.ts",
+        "pi-workbench/units/workbench/kernel-boundary.test.mjs",
+        "pi-workbench/install-extension.sh"
+      ],
+      "notes": [
+        "The kernel module is plain JavaScript like openspec-core.js and unit-support-core.js, so the loaders that read this extension (bun, and the loader the bridge's tests use) resolve the same import. install-extension.sh ships it, and the installed copy is checked by loading it."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "pi-workbench/units/workbench/kernel-boundary.test.mjs"
+      ],
+      "notes": [
+        "Checked from outside the repository too: pibot's tools/agent-extensions suites load this extension through pi's own loader and answer 109 pass 0 fail."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "pi-workbench/openspec/changes/the-workbench-kernel-stands-apart-from-what-it-produced/specs/workbench-kernel/spec.md",
+        "pi-workbench/openspec/changes/the-workbench-kernel-stands-apart-from-what-it-produced/proposal.md"
+      ],
+      "notes": [
+        "The proposal no longer claims a modification of agent-tool-review: that rule was written there by the previous change, and this one adds only the workbench-kernel capability."
+      ]
+    }
+  }
+}

@@ -42,8 +42,9 @@ and the same commit, and the tree cannot tell a reader which is which.
 
 ### Modified Capabilities
 
-- `agent-tool-review` - the tools that are by-products are installed and measured as their own products, and the
-  kernel rewrites only its own text about itself.
+None. That the by-products are installed and measured as their own products was written into `agent-tool-review` by
+`the-standing-rules-come-from-a-file-the-extension-re-reads`, which the reader's word carried to a close on 2026-11-27;
+this change adds the boundary in code and the capability that names it, and changes no requirement of that capability.
 
 ## Impact
 
@@ -53,4 +54,4 @@ and the same commit, and the tree cannot tell a reader which is which.
   `install.sh` and an `installer.test.mjs`.
 - `~/.pi/agent/settings.json` - checkout paths replaced by installed packages.
 - The bridge's installer, which declares a package for the bridge unit only.
-- This proposal carries no task rows: it waits for the reader's word on the order.
+- The install half of this proposal - the translator installed as its own declared package, then the workbench - was worked under the reader's word of 2026-11-27 in `the-standing-rules-come-from-a-file-the-extension-re-reads`, whose row 3.1 carries the evidence. What is left is the boundary in code and in the specifications, and the rows below carry it.

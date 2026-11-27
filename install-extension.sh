@@ -56,7 +56,7 @@ fi
 # A file not named here is not this installer's to install, and a recorded destination not named here is a
 # leftover of an older run.
 collect_shipped() {
-  local out=(package.json units/workbench/index.ts units/workbench/openspec-core.js units/workbench/unit-support-core.js rules/machine-rules.md)
+  local out=(package.json units/workbench/index.ts units/workbench/kernel.js units/workbench/openspec-core.js units/workbench/unit-support-core.js rules/machine-rules.md)
   if [[ -d "${REPO_DIR}/skills" ]]; then
     while IFS= read -r rel; do out+=("skills/${rel#./}"); done < <(cd "${REPO_DIR}/skills" && find . -type f | sort)
   fi
