@@ -31,6 +31,24 @@
         "The offer is spent when handed (work.analysisOffers drained), so the continue ask cannot repeat and the next archive offers again - the spec's declining-costs-nothing scenario.",
         "kernel.js must stay free of OpenSpec verb names (units/workbench/kernel-boundary.test.mjs), so the archive event cannot be wired there."
       ]
+    },
+    "3": {
+      "files": [
+        "pi-workbench/units/workbench/kernel.js",
+        "pi-workbench/units/workbench/index.ts",
+        "pi-workbench/units/workbench/reader-rule-write.test.mjs"
+      ],
+      "notes": [
+        "Measured 2026-11-27: units/workbench/reader-rule-write.test.mjs guards only openspec_write action=rule writing a rule under the call's resolved project root (AGENTS.md, notes/RULES.md). It never asks for the machine's rules file, so row 3 has to extend this same file with the case its Verify line names - the write landing at liveRulesPathOf(deps) and the outgoing request rewritten - and the four cases it holds today already pass.",
+        "liveRulesPathOf(deps) (units/workbench/kernel.js) is the one rules file: agentHome()/RULES.md, which stands outside every project root, so a rule meant for the machine cannot be written by a project-relative file argument.",
+        "The rewrite half already stands in index.ts from the archived change the-standing-rules-are-watched-not-re-read-every-run: rulesOutOfDate plus the before_provider_request handler calling payloadWithRules, and the third agent_before_settle naming which numbered rules moved. Row 3 is the capture side, not a second rewrite path.",
+        "kernel.js must name no OpenSpec verb (units/workbench/kernel-boundary.test.mjs), so a capture written there cannot call openspec_write or name it; the seam is a kernel function the extension calls.",
+        "The open design question is how the kernel knows a comment is about how the agent should behave: pi hands before_agent_start the prompt and messageType, and index.ts already tells a harness-written prompt from the reader's (HARNESS_PROMPT_TAG), but recognising a rule-shaped comment needs a stated rule, and a guess that writes a line into the machine's rules file decides silently for every later run.",
+        "The reader's word of 2026-11-27 settles the open question in the note above it, in his own words: \"As an agent, you can understand that this is a rule that needs to be placed in the list. Usually, rules answer the question HOW, while work answers the question WHAT.\" The classification is therefore the agent's act, not a machine guess - the kernel's half of this row is that the write lands in the one rules file at the agent home and that the moved text reaches the request about to leave.",
+        "His comment was written into that file in the run he made it in, folded into the rule that says when a rule is written (its wording now carries the HOW/WHAT difference), and the running session was told the rule moved by the standing watch.",
+        "The reader's word of 2026-11-27, second half: \"Rules that fall under RULES.md must be universal for any project.\" A rule aimed at the machine's own rules file therefore owes a statement that it holds in every project a run works in; a rule that holds for one repository belongs to that repository's rules file. Written into that file in the run he made it in, folded into the rule that says when a rule is written.",
+        "Design decision taken from his two words (agent's decision, the classification being his stated domain): the tool does not judge whether a sentence is universal - the call names the scope it writes for, and a rule aimed at the machine's rules file without that statement is refused and writes nothing."
+      ]
     }
   }
 }

@@ -161,38 +161,36 @@ export function replaceSectionOfSystemText(text, name, fresh) {
 
 // The system text of a provider payload, wherever that payload keeps it. An OpenAI-shaped payload carries a system
 // message whose content is a string or an array of text blocks; an Anthropic-shaped payload carries `system`.
+// The answer also names the object the text stands in and the field of it: that is where the fresh rules
+// text has to be put, and it is why the payload handed back is the payload handed in.
 export function systemTextOfPayload(payload) {
-	if (!payload) return { found: false, text: "", where: "" };
-	if (typeof payload.system === "string") return { found: true, text: payload.system, where: "system" };
+	if (!payload) return { found: false, text: "", where: "", holder: null, field: "" };
+	if (typeof payload.system === "string") return { found: true, text: payload.system, where: "system", holder: payload, field: "system" };
 	const messages = Array.isArray(payload.messages) ? payload.messages : [];
 	for (const message of messages) {
 		if (!message || message.role !== "system") continue;
-		if (typeof message.content === "string") return { found: true, text: message.content, where: "message" };
+		if (typeof message.content === "string") return { found: true, text: message.content, where: "message", holder: message, field: "content" };
 		if (Array.isArray(message.content)) {
 			const block = message.content.find((part) => part && typeof part.text === "string" && part.text.includes("<machine_rules>")) || message.content.find((part) => part && typeof part.text === "string");
-			if (block) return { found: true, text: String(block.text), where: "message-block" };
+			if (block) return { found: true, text: String(block.text), where: "message-block", holder: block, field: "text" };
 		}
 	}
-	return { found: false, text: "", where: "" };
+	return { found: false, text: "", where: "", holder: null, field: "" };
 }
 
-// Rewrite the payload's system text with the fresh rules and keep every other field of the payload as it was.
+// Put the fresh rules text into the payload the run was handed, in the field that carries its system text, and
+// hand that same payload back. The rewrite does not build a request of its own: a copy carries only the fields
+// the original exposes as its own enumerable ones. Measured live on this machine on 2026-11-27 - three runs ended
+// with the provider answering "messages must be a non-empty list: send at least one message", each one immediately
+// after the journal line naming the rewrite, and the copy built here was the only thing between the rules file and
+// that answer.
 export function payloadWithRules(payload, fresh) {
 	const found = systemTextOfPayload(payload);
-	if (!found.found) return { patched: false, payload: payload };
+	if (!found.found) return { patched: false, payload: payload, where: "" };
 	const replaced = replaceSectionOfSystemText(found.text, "machine_rules", fresh);
-	if (!replaced.patched) return { patched: false, payload: payload };
-	if (found.where === "system") return { patched: true, payload: { ...payload, system: replaced.text } };
-	const messages = (Array.isArray(payload.messages) ? payload.messages : []).map((message) => {
-		if (!message || message.role !== "system") return message;
-		if (typeof message.content === "string") return { ...message, content: replaced.text };
-		if (Array.isArray(message.content)) {
-			let done = false;
-			return { ...message, content: message.content.map((part) => { if (done || !part || typeof part.text !== "string") return part; if (!part.text.includes("<machine_rules>")) return part; done = true; return { ...part, text: replaced.text }; }) };
-		}
-		return message;
-	});
-	return { patched: true, payload: { ...payload, messages: messages } };
+	if (!replaced.patched) return { patched: false, payload: payload, where: "" };
+	found.holder[found.field] = replaced.text;
+	return { patched: true, payload: payload, where: found.where };
 }
 
 // The compile of the machine's global rules texts into one file (row 1.2 of the-rules-file-is-one-file-in-the-agent-home):

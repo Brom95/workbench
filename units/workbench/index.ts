@@ -964,15 +964,21 @@ async function upstreamFacts(deps: Deps) {
  * branch of openspec_change writes one entry per change it moved, the settle boundary hands one offer for the
  * entries it finds there, and only the reader's word turns that offer into an analysis (row 2 of
  * the-analysis-run-and-the-readers-words-are-kernel-work).
+ *
+ * `rulesTextLast`, `rulesMoved` and `rulesOutOfDate` are the standing machine rules as this session last read
+ * them, which rules moved since, and whether the request about to leave has to be rewritten. The watch over the
+ * rules file sets them; so does a rule written into that file by this session's own tool call (row 3 of
+ * the-analysis-run-and-the-readers-words-are-kernel-work), because a write is a fact and a file watch noticing it
+ * in time is not.
  */
 // One change this session archived: the directory the archive moved it into, read back off the filesystem, and
 // the two files an analysis would start from there.
 export type SessionArchive = { change: string; root: string; dir: string; record: string; checklist: string };
 
-export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[] };
+export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[]; rulesTextLast: string; rulesMoved: string[] | null; rulesOutOfDate: boolean };
 
 export function makeWorkState(): WorkState {
-	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [] };
+	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [], rulesTextLast: "", rulesMoved: null, rulesOutOfDate: false };
 }
 
 /**
@@ -1005,6 +1011,23 @@ export function sessionAnalysisOffer(deps: Deps, work: WorkState): Record<string
 			details: { archives: archives.map((a) => ({ change: a.change, root: a.root, dir: a.dir })) },
 	};
 }
+/**
+ * A rule written into the machine's own rules file by this session's own call (row 3 of
+ * the-analysis-run-and-the-readers-words-are-kernel-work): the held text is dropped, the session is marked
+ * as carrying rules that moved, and the two boundaries that read that mark - the request about to leave and
+ * the settle notice - do the rest. The watch over the rules file sets the same mark; neither route needs
+ * the other one to notice in time, and a text that did not move marks nothing.
+ */
+export function rulesWrittenDuringRun(deps: Deps, work: WorkState, after: string) {
+	forgetRulesReading(deps);
+	if (after === work.rulesTextLast) return;
+	const moved = changedRuleNumbers(work.rulesTextLast, after);
+	work.rulesTextLast = after;
+	if (work.rulesMoved === null) work.rulesMoved = moved;
+	work.rulesOutOfDate = true;
+	deps.log("rules write: the machine's rules text at " + liveRulesPathOf(deps) + " gained a rule in this run" + (moved.length ? " (rules " + moved.join(", ") + ")" : " (a rule's wording)") + "; the request this run sends next is rewritten with it");
+}
+
 // What the settle boundary hands the decision, as plain data: where the run works, which change this session
 // took, whether the run was aborted, and the conversation - which is the only place a question to the reader
 // can be seen, and the only honest source for whether it has been answered.
@@ -2085,7 +2108,8 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			"Write an OpenSpec change's artifacts through the tool instead of by hand - its proposal.md, design.md and tasks.md, and a delta under specs/<capability>/spec.md - from content the call carries, written whole. The same tool adds a task row to that change's checklist together with the context it was created with: the files the row touches go in `files`, what the next session would otherwise rediscover go in `notes`, and a call that carries neither is refused. A refused call writes no byte, and the answer carries the checklist's counts as they stand after the write." + " " + core.toolNote("openspec_write"),
 		promptSnippet: "Write one OpenSpec artifact whole, or create one task row with the context it was created with; a refusal writes nothing.",
 		promptGuidelines: [
-			"Write artifacts with openspec_write, not by hand: first ask openspec_read for the shape the kind keeps - openspec_read { action: \"instructions\", args: { kind: \"proposal | specs | design | tasks | apply\" }, change: ... } - then write it whole in one call.",
+		"Write artifacts with openspec_write, not by hand: first ask openspec_read for the shape the kind keeps - openspec_read { action: \"instructions\", args: { kind: \"proposal | specs | design | tasks | apply\" }, change: ... } - then write it whole in one call.",
+		"A comment of the reader's about how the agent should behave is a rule (a rule answers HOW, work answers WHAT) and goes into the rules text in the same run: into the machine's own rules file, with scope: \"every project\", when it holds for every project, and into that repository's rules file when it holds for one.",
 		],
 		parameters: {
 			type: "object",
@@ -2105,7 +2129,8 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				files: { type: "array", items: { type: "string" }, description: "For action row: the paths this row touches." },
 				notes: { type: "array", items: { type: "string" }, description: "For action row: what the row needs that its Verify line does not say." },
 				store: { type: "string", description: "Which OpenSpec root this call works in: a registered store id, or the name of a sub-project of the working directory that holds an openspec/ directory of its own. Leave it out for the working directory's own root." },
-				file: { type: "string", description: "For action rule: the rules file to append to - AGENTS.md or another path relative to the directory the call resolves, or an absolute path." },
+				file: { type: "string", description: "For action rule: the rules file to append to - AGENTS.md or another path relative to the directory the call resolves, or a whole absolute path. The machine's own rules text is its absolute path (the refusal of a ~ path names it); a ~ form is accepted for no file but that one." },
+				scope: { type: "string", description: "For action rule aimed at the machine's own rules file: the words \"every project\", saying the rule holds for every project a run works in - the reader's rule for that file. A rule that holds for one repository goes into that repository's rules file and needs no scope. Without it, the machine's rules file is refused." },
 				rule: { type: "string", description: "For action rule: the standing sentence to write, one sentence, in the voice the rules file already uses. A rule the file already carries is refused." },
 				project: { type: "string", description: "Which OpenSpec project; leave it out for the working directory's own." },
 			},
@@ -2123,7 +2148,21 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				if (ruleFile === "") return textResult("openspec_write: action rule needs the rules file to append to - pass file (AGENTS.md, a path under the directory this call resolves, or an absolute path). Nothing was written.", { refused: true, wrote: false, missing: "file" });
 				if (ruleText === "") return textResult("openspec_write: action rule needs the sentence to write - pass rule. Nothing was written.", { refused: true, wrote: false, missing: "rule" });
 				const base = params.project ? String(params.project) : deps.cwd();
-				const path = ruleFile.startsWith("/") || ruleFile.startsWith("~") ? ruleFile : join(base, ruleFile);
+				// Row 3 of the-analysis-run-and-the-readers-words-are-kernel-work: the machine's own rules file is one path
+				// (the kernel names it), and the ~/ form the reader writes it in is honoured only when it points at exactly
+				// that file. Handed on as it stands, a ~ path is a directory literally named ~ under whatever directory
+				// the call resolves - measured 2026-11-27, when the guard written first for this row printed
+				// «openspec_write: created ~/.pi/agent/RULES.md» and left a ~ directory in the repository.
+				const machineRules = liveRulesPathOf(deps);
+				const home = homedir();
+				const machineRulesTilde = home !== "" && machineRules.startsWith(home + "/") ? "~/" + relative(home, machineRules) : "";
+				if (ruleFile.startsWith("~") && ruleFile !== machineRulesTilde) {
+					return textResult("openspec_write: a path starting with ~ is not expanded here - it is written as a directory literally named ~ under " + base + ". Name the rules file by its whole path; the machine's own rules text stands at " + machineRules + ". Nothing was written.", { refused: true, wrote: false, path: ruleFile, liveRules: machineRules });
+				}
+				let path = join(base, ruleFile);
+				if (ruleFile === machineRulesTilde) path = machineRules;
+				else if (ruleFile.startsWith("/")) path = ruleFile;
+				const forMachine = path === machineRules;
 				// Row 1.4 of the-standing-rules-come-from-a-file-the-extension-re-reads and row 2.1 of
 				// the-rules-file-is-one-file-in-the-agent-home: the extension ships no rules text at all, so a rules write aimed
 				// at its own source tree is refused and names the one file the machine's rules stand in.
@@ -2134,6 +2173,16 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 						{ refused: true, wrote: false, path: path, liveRules: liveRulesPathOf(deps) },
 					);
 				}
+				// The reader's word of 2026-11-27: "Rules that fall under RULES.md must be universal for any project."
+				// The tool does not judge whether a sentence holds everywhere - the call names the scope it writes for,
+				// and the one rules text every project's runs are greeted with is written only by a call that says so.
+				const scope = String(params.scope || "").trim();
+				if (forMachine && scope !== "every project") {
+					return textResult(
+						"openspec_write: " + path + " is the one rules text every project's runs are greeted with, so a rule written into it must hold for every project a run works in - the reader's word of 2026-11-27. Say that in the call too, with scope: \"every project\", or write the rule into the rules file of the repository it belongs to. Nothing was written.",
+						{ refused: true, wrote: false, path: path, missing: "scope", scope: scope, liveRules: machineRules },
+					);
+				}
 				let held: string | null = null;
 				try { held = deps.readFile(path); } catch { held = null; }
 				if (held !== null && core.ruleAlreadyPresent(held, ruleText)) {
@@ -2142,10 +2191,15 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				const written = core.appendRule(held, ruleText);
 				deps.mkdir(dirname(path));
 				deps.writeFile(path, written.text);
+				// Row 3: the write is the fact, not a file watch that happens to notice it. When the machine's own rules
+				// text moved, this session is marked, and the boundaries that read the mark rewrite the request about to
+				// leave and tell the run which rules moved.
+				if (forMachine) rulesWrittenDuringRun(deps, work, written.text);
 				return textResult(
 					"openspec_write: " + (written.created ? "created " : "appended to ") + path + (written.created ? " and wrote the rule into it" : " with the rule") + ". " + core.ruleLine(ruleText) +
-					(written.created ? "\n\nThe file had no rules of its own before this call, so it starts with a Rules heading." : ""),
-					{ wrote: true, created: written.created, path: path },
+					(written.created ? "\n\nThe file had no rules of its own before this call, so it starts with a Rules heading." : "") +
+					(forMachine ? "\n\nThis is the one rules text every project's runs are greeted with: the request this run sends next is rewritten with the rule, and the run is told the rule moved. It carries rules that hold for every project, not for one repository." : ""),
+					{ wrote: true, created: written.created, path: path, machineRulesFile: forMachine, scope: forMachine ? "every project" : "" },
 				);
 			}
 			// The root the call names - a store, a sub-project, a path - the way the reading tools read it.
@@ -4187,26 +4241,29 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// watch stands on the home of the file rather than the file itself, because a rules file is written by replacing
 		// it and pi's own footer provider carries that lesson (dist/core/footer-data-provider.js:288).
 		let rulesWatchHandle: { close: () => void } | null = null;
-		let rulesTextLast = "";
-		let rulesMoved: string[] | null = null;
-		// Row 1.5, on the reader's word of 2026-11-27: he wants to change the operating rules and see them working in the
-		// same run. The notice names the change to the agent; this flag is what puts it to work - the next request the
-		// run sends is rewritten with the live rules text before it leaves.
-		let rulesOutOfDate = false;
+		// Row 1.5, on the reader's word of 2026-11-27: he wants to change the operating rules and see them working in
+		// the same run. The notice names the change to the agent; the flag is what puts it to work - the next request
+		// the run sends is rewritten with the live rules text before it leaves. Row 3 of
+		// the-analysis-run-and-the-readers-words-are-kernel-work moved these three facts onto the session's work state:
+		// the rule a session writes with its own tool call is a fact of its own, and the rewrite must not wait on a
+		// file watcher noticing it in time.
 		const rulesFileName = () => basename(liveRulesPathOf(deps));
 		const openRulesWatch = async () => {
 			if (rulesWatchHandle !== null) return;
 			const home = dirname(liveRulesPathOf(deps));
-			try { rulesTextLast = rulesReading(deps).text; } catch { rulesTextLast = ""; }
+			try { work.rulesTextLast = rulesReading(deps).text; } catch { work.rulesTextLast = ""; }
 			rulesWatchHandle = deps.watchHome(home, (file: string) => {
 				if (file !== "" && file !== rulesFileName()) return;
 				forgetRulesReading(deps);
 				let after = "";
-				try { after = rulesReading(deps).text; } catch { after = rulesTextLast; }
-				const moved = changedRuleNumbers(rulesTextLast, after);
-				rulesTextLast = after;
-				rulesMoved = moved;
-				rulesOutOfDate = true;
+				try { after = rulesReading(deps).text; } catch { after = work.rulesTextLast; }
+				// A write this session made already marked itself (rulesWrittenDuringRun); the watch that notices the same
+				// bytes afterwards tells the run once, not twice.
+				if (after === work.rulesTextLast) return;
+				const moved = changedRuleNumbers(work.rulesTextLast, after);
+				work.rulesTextLast = after;
+				if (work.rulesMoved === null) work.rulesMoved = moved;
+				work.rulesOutOfDate = true;
 				deps.log("rules watch: the live rules text at " + liveRulesPathOf(deps) + " moved" + (moved.length ? " (rules " + moved.join(", ") + ")" : "") + "; the next composition carries it");
 			});
 			deps.log("rules watch: watching " + home + " for " + rulesFileName() + " for the life of this session");
@@ -4223,14 +4280,18 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// change: the flag is cleared when the rewrite is done, and a run whose rules never moved sends the payload it was
 		// given, untouched.
 		pi.on("before_provider_request", async (event: any) => {
-			if (!rulesOutOfDate) return undefined;
+			if (!work.rulesOutOfDate) return undefined;
 			let fresh = "";
 			try { fresh = rulesReading(deps).text; } catch { fresh = ""; }
 			if (fresh === "") return undefined;
 			const rewritten = payloadWithRules(event && event.payload, fresh);
 			if (!rewritten.patched) return undefined;
-			rulesOutOfDate = false;
-			deps.log("rules watch: the request this run is sending was rewritten with the live rules text (" + fresh.length + " characters)");
+			work.rulesOutOfDate = false;
+			// What was rewritten is worth one line. On 2026-11-27 the rewrite was followed three times in a row by the
+			// provider answering that the request carried no messages, and the line written then named only how long the
+			// rules text was - it could not say which part of the payload it had touched or what the payload still held.
+			const carried = event && event.payload && Array.isArray(event.payload.messages) ? event.payload.messages.length + " message(s)" : "no messages field of its own";
+			deps.log("rules watch: the request this run is sending was rewritten with the live rules text (" + fresh.length + " characters, in its " + rewritten.where + " part; the payload carries " + carried + ")");
 			return { payload: rewritten.payload };
 		});
 		pi.on("session_start", async () => { await openRulesWatch(); });
@@ -4239,9 +4300,9 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// only at a run boundary, so the notice rides the settle boundary as one custom message naming the rules that
 		// moved - once per change, and nothing at all when nothing moved.
 		pi.on("agent_before_settle", async (_event: any) => {
-			if (rulesMoved === null) return undefined;
-			const moved = rulesMoved;
-			rulesMoved = null;
+			if (work.rulesMoved === null) return undefined;
+			const moved = work.rulesMoved;
+			work.rulesMoved = null;
 			const named = moved.length ? "rules " + moved.join(", ") : "a rule's wording";
 			return {
 				entries: [{
