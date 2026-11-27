@@ -1,9 +1,9 @@
 {
   "goal": {
-    "state": "interrupted",
-    "reason": "rows closed and the archive waits on the reader's word; the active goal moves to the change being worked",
-    "at": "2026-11-26",
-    "set_at": "2026-11-26T18:46:26Z",
+    "state": "paused",
+    "reason": "every row is closed with its evidence written; what remains is the archive, which is the reader's word, not work left open",
+    "at": "2026-11-27",
+    "set_at": "2026-11-27T02:31:47Z",
     "set_by": "agent",
     "left_row": "",
     "holder": "01a218aa-8344-773b-aa1a-b309df2e0693",
@@ -22,6 +22,15 @@
         "reason": "every row closed and the change validates; the archive waits on the reader's named word",
         "at": "2026-11-26",
         "set_at": "2026-11-26T18:27:34Z",
+        "set_by": "agent",
+        "left_row": "",
+        "holder": "01a218aa-8344-773b-aa1a-b309df2e0693"
+      },
+      {
+        "state": "interrupted",
+        "reason": "rows closed and the archive waits on the reader's word; the active goal moves to the change being worked",
+        "at": "2026-11-26",
+        "set_at": "2026-11-26T18:46:26Z",
         "set_by": "agent",
         "left_row": "",
         "holder": "01a218aa-8344-773b-aa1a-b309df2e0693"

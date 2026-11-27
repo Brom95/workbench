@@ -1,15 +1,23 @@
 {
   "goal": {
-    "state": "active",
-    "reason": "the work is carried on: the closing of row 1.1",
-    "at": "2026-11-26",
-    "set_at": "2026-11-26T18:21:15Z",
+    "state": "paused",
+    "reason": "every row is closed with its evidence written; what remains is the archive, which is the reader's word, not work left open",
+    "at": "2026-11-27",
+    "set_at": "2026-11-27T02:31:45Z",
     "set_by": "agent",
-    "holder": "01a218aa-8344-773b-aa1a-b309df2e0693",
     "left_row": "",
-    "unfinished_at": "",
-    "unfinished_row": "",
-    "history": []
+    "holder": "01a218aa-8344-773b-aa1a-b309df2e0693",
+    "history": [
+      {
+        "state": "active",
+        "reason": "the work is carried on: the closing of row 1.1",
+        "at": "2026-11-26",
+        "set_at": "2026-11-26T18:21:15Z",
+        "set_by": "agent",
+        "left_row": "",
+        "holder": "01a218aa-8344-773b-aa1a-b309df2e0693"
+      }
+    ]
   },
   "tasks": {
     "1.1": {
