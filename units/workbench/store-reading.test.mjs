@@ -127,3 +127,43 @@ test("the store registry answers which stores a call may name (1.3)", async () =
 	const answer = textOf(await door(h, "openspec_project").execute("p1", { action: "stores" }));
 	assert.ok(answer.includes("pi-workbench") && answer.includes("pi-translator"), "both new stores are named: " + answer.slice(0, 600));
 });
+
+// Rows 1.2 and 1.3 of the-read-door-answers-finished-work-and-takes-store-either-way: the store names the root a
+// call works in, which is the same decision the `project` argument makes and which the door already takes at the
+// top of a call. An argument that belongs to one action is a different thing and stays refused.
+
+test("a store written beside the action reads the store's own repository (1.2)", async () => {
+	const stored = scratchRepo(mkdtempSync(join(tmpdir(), "store-repo-")), "the-stored-repos-change");
+	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
+	scratchRepo(h.dir, "the-sessions-own-change");
+
+	const answer = textOf(await door(h, "openspec_query").execute("q4", { action: "changes", store: "pi-workbench" }));
+	assert.ok(answer.includes("the-stored-repos-change"), "the store named at the top of the call was not used: " + answer.slice(0, 500));
+	assert.ok(!answer.includes("the-sessions-own-change"), "the session's own directory answered instead: " + answer.slice(0, 500));
+});
+
+test("a batch entry keeps its own store and the call-level store fills the entries that name none (1.3)", async () => {
+	const first = scratchRepo(mkdtempSync(join(tmpdir(), "store-batch-a-")), "the-first-stores-change");
+	const second = scratchRepo(mkdtempSync(join(tmpdir(), "store-batch-b-")), "the-second-stores-change");
+	const h = host({ stores: [{ id: "first", root: first }, { id: "second", root: second }] });
+	scratchRepo(h.dir, "the-sessions-own-change");
+
+	const answer = textOf(await door(h, "openspec_query").execute("q5", {
+		store: "first",
+		calls: [{ action: "changes", args: {} }, { action: "changes", args: { store: "second" } }],
+	}));
+	assert.ok(answer.includes("the-first-stores-change"), "the call-level store did not reach the entry naming none: " + answer.slice(0, 700));
+	assert.ok(answer.includes("the-second-stores-change"), "the entry's own store was overridden: " + answer.slice(0, 700));
+	assert.ok(!answer.includes("the-sessions-own-change"), "an entry was answered from the session's own directory: " + answer.slice(0, 700));
+});
+
+test("an argument that belongs to one action is still refused at the top of the call (1.3)", async () => {
+	const stored = scratchRepo(mkdtempSync(join(tmpdir(), "store-refuse-")), "the-stored-repos-change");
+	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
+
+	const answer = textOf(await door(h, "openspec_query").execute("q6", { action: "validate", item: "the-stored-repos-change", store: "pi-workbench" }));
+	assert.match(answer, /arrived at the top level of the call/, "the refusal did not fire for a top-level item: " + answer.slice(0, 400));
+	assert.match(answer, /the arguments this action reads|as \{ action: "validate"/, "the refusal does not name the action's own arguments: " + answer.slice(0, 400));
+	assert.equal(h.calls.cli.length, 0, "a refused call ran a command: " + JSON.stringify(h.calls.cli));
+});
+

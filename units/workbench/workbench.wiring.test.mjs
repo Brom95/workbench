@@ -1240,56 +1240,14 @@ test("an item that names no requirements says so instead of pretending to be a s
 	rmSync(f.dir, { recursive: true, force: true });
 });
 
-// The reading this change claims, taken live: the installed CLI and this repository's own specs, no fake
-// between them. It is the question one session asked on 2026-11-14 by reading the file, because the answer
-// it was given stopped short of the requirement it was looking for.
-//
-// The timeout is named because this test talks to the real CLI twice, and the biggest spec of this
-// repository is not small: measured 2026-11-25, the requirement list of telegram-bridge (154 requirements,
-// 205829 characters of raw answer narrowed to the list) took 3486 ms through the door on this machine, and
-// the test then asks one requirement whole. The bun default of 5000 ms was being spent on the reading, not
-// on a hang.
-test("live: the biggest spec of this repository answers with its requirements, numbered (6.1)", { timeout: 30000 }, async (t) => {
-	const specId = "telegram-bridge";
-	const file = join(REPO, "openspec", "specs", specId, "spec.md");
-	if (!existsSync(file)) {
-		t.skip("no live spec at " + file);
-		return;
-	}
-	const counted = readFileSync(file, "utf8").split("\n").filter((l) => /^### Requirement:/.test(l)).length;
-	const q = buildTools(makeDeps()).find((x) => x.name === "openspec_query");
-	const res = await q.execute("live-1", { action: "spec", args: { item: specId }, project: REPO });
-	const body = text(res);
-	assert.equal(body.indexOf("cut at"), -1, "the answer does not stop short of what it was asked: " + body.slice(-120));
-	assert.equal(body.indexOf("too many arguments"), -1, "and it is not the CLI refusing an argv the wrapper invented");
-	const header = /^telegram-bridge: (\d+) requirements\./.exec(body);
-	assert.ok(header, "the answer counts the requirements the spec holds: " + body.split("\n")[0]);
-	assert.equal(Number(header[1]), counted, "and its count is the number in the file the tool did not send anyone to");
-	const shown = body.split("\n").filter((l) => /^\s+\d+\. /.test(l)).length;
-	assert.equal(shown, counted, "every requirement of the spec is listed, not the first 88 of them");
-	const wanted = /^### Requirement: (.*redrawn.*)$/m.exec(readFileSync(file, "utf8"));
-	assert.ok(wanted, "the live spec holds a requirement about a thing redrawn in its message");
-	assert.ok(body.indexOf(wanted[1].trim()) >= 0, "and the requirement the clipped answer lost arrives in this one: " + wanted[1].trim());
-	// The number the list printed reads that requirement whole - the mapping the change promises, taken
-	// against the CLI rather than asserted about it.
-	const line = body.split("\n").find((l) => l.indexOf(wanted[1].trim()) >= 0);
-	const num = Number(/^\s*(\d+)\./.exec(line)[1]);
-	const one = await q.execute("live-2", { action: "spec", args: { item: specId, requirement: num }, project: REPO });
-	const oneBody = text(one);
-	assert.match(oneBody, new RegExp('"name": "' + wanted[1].trim() + '"'), "the number names that requirement, not its neighbour");
-	assert.ok(oneBody.indexOf("scenarios") >= 0, "whole, with its scenarios, which --requirements leaves out");
-	assert.ok(oneBody.length < 6000, "and one requirement is small: " + oneBody.length + " characters against " + counted + " requirements in the spec");
-	assert.equal(one.details.cliRuns, 1, "one command for one requirement");
-	// And the number above the count comes back as the count, in one more call rather than in a code.
-	const far = await q.execute("live-3", { action: "spec", args: { item: specId, requirement: 999 }, project: REPO });
-	assert.match(text(far), new RegExp(specId + " holds " + counted + " requirements, so the numbers that read one run 1 to " + counted), "a number above the count is answered with the count: " + text(far).slice(0, 200));
-	assert.ok(text(far).length < 700, "and that answer is short: " + text(far).length + " characters");
-	// One requirement read by number is small: 1,148 characters is what the CLI itself answers for the
-	// first requirement of telegram-bridge, and this tool adds one sentence to it.
-	const first = await q.execute("live-4", { action: "spec", args: { item: specId, requirement: 1 }, project: REPO });
-	assert.ok(text(first).length < 2000, "one requirement, asked by number, inside 2,000 characters: " + text(first).length);
-	assert.match(text(first), /"name": "Relay agent responses to Telegram"/, "and it is the first requirement of the spec, which is number 1 in the list too");
-});
+// The narrowed-spec answer this file used to take live against openspec/specs/telegram-bridge/spec.md is
+// guarded by the unit cases above - "a spec too big for the bound is asked again in the CLI's narrowed
+// shape (2.1)", "a bound small enough to cut the list says how many titles it left out (2.3)" and "one
+// requirement by number comes back as the CLI's own answer of it, scenarios and all (1.3)" - which build
+// the CLI's own narrowed envelope as a fixture. The live version was deleted 2026-11-27 (row 3.4 of
+// the-read-door-answers-finished-work-and-takes-store-either-way): it skipped on every run here because
+// telegram-bridge moved to the pibot root in 2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them,
+// so this repository holds no such spec to read, and an end-to-end test needs a scenario it can reach.
 
 // The same reading for the other question this change widens: the active changes of this repository, asked
 // through the tool against the CLI and the files on this machine. It replaces the shell loop this session ran

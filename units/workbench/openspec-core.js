@@ -33,7 +33,9 @@ const ACTIONS = {
 	// `openspec <verb> --help` for all of them: status, list, show, context, instructions, schemas, doctor,
 	// validate, archive, new change all take the flag; store list, templates and init do not). buildArgv
 	// appends it, so the argv builders below stay about the question.
-	changes: { argv: () => ["list", "--json"], args: { store: "value" }, want: [] },
+	// `archived` is the glue's own flag: it asks the same change question of openspec/changes/archive/,
+	// which the command-line program does not answer, so it is declared local and never rides the argv.
+	changes: { argv: () => ["list", "--json"], args: { store: "value", archived: "local" }, want: [] },
 	rows: { argv: (p) => ["instructions", "apply", "--change", p.change, "--json"], args: { change: "value", store: "value", limit: "local" }, want: ["change"], check: checkRowLimit },
 	status: { argv: (p) => (p.change ? ["status", "--change", p.change, "--json"] : ["status", "--all", "--json"]), args: { change: "value", store: "value" }, want: [] },
 	// One item validates alone and strictly (measured 2026-11-09: "--all" walks every change and spec in

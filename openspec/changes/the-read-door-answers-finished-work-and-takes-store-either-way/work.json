@@ -1,0 +1,122 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-27",
+    "set_at": "2026-11-27T04:37:58Z",
+    "set_by": "agent",
+    "holder": "01a21b38-4d16-744b-9b17-ff220cab95a5",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The refusal is the argument check near the top of openspec_query.execute in units/workbench/index.ts: declaredShape is [action, args, project, calls] and any other top-level key is refused.",
+        "rootNamed already reads args.store or params.store, so only that check stands between a top-level store and the root it names.",
+        "The refused questions were {action: status}, {action: validate}, {action: rows} each carrying store at the top; the same three answered once store moved under args."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/store-reading.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The test host is the one already in store-reading.test.mjs: the store registry is faked through runCli, the OpenSpec readings run against real scratch files.",
+        "Fold the store before the stray-key check, so the fold cannot hide a genuinely unknown top-level key."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/store-reading.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The measured harm that keeps `item` refused: 2026-11-09, a top-level item on validate ran `validate --all` and returned the whole tree as the answer about one change.",
+        "A batch entry that names its own store keeps it; the call-level store fills only the entries that name none."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/finished-work-reading.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "A bare name matching two archived directories is answered with both names, never with a guess (design decision 2).",
+        "The answer names the file it counted and says no CLI command ran for an archived change, because the CLI answers active changes only."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/finished-work-reading.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The states are the words measure/openspec-work-check.mjs already uses for a change directory, so the door's answer and that standing check say the same thing."
+      ]
+    },
+    "2.3": {
+      "files": [
+        "units/workbench/finished-work-reading.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Artifact state is the CLI's own answer; re-deriving it from a file listing would invent what the CLI never said (design decision 3)."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/door-text-budget.test.mjs"
+      ],
+      "notes": [
+        "The description and promptGuidelines are what a model reads before its first call, so the archive reading and the store level have to be there rather than only in the refusal."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js",
+        "units/workbench/finished-work-reading.test.mjs",
+        "units/workbench/store-reading.test.mjs"
+      ],
+      "notes": [
+        "The shape guard is the repository's own over requirement bodies, scenario headings and cut sentences; the new delta text has to pass it, not be registered as debt."
+      ]
+    },
+    "3.3": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The reader's word of 2026-11-27 asked for install and restart; the live re-ask of the door in a session started after the restart is the step that follows, named in the record rather than made a row's proof.",
+        "A pi process keeps the tools it loaded at start, so the changed door reaches the running bridge only after the restart."
+      ]
+    },
+    "3.4": {
+      "files": [
+        "units/workbench/workbench.wiring.test.mjs"
+      ],
+      "notes": [
+        "The skipped test is \"live: the biggest spec of this repository answers with its requirements, numbered (6.1)\" and it skips when openspec/specs/telegram-bridge/spec.md is absent - that capability moved to the pibot root in 2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them, so this checkout has no such scenario.",
+        "The same behaviour is guarded by the three unit cases named in the Verify line, which build the CLI's own narrowed envelope as a fixture; deleting the live test removes no coverage."
+      ]
+    },
+    "2.4": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/finished-work-reading.test.mjs"
+      ],
+      "notes": [
+        "Found by measurement on the machine, not by the fixture: the archived list over the pibot root (177 archived changes) answered 178 lines and ended \"[ ] 8.2 Row 1.1 places goal names in the sh\" with \"the answer is cut at 24000 characters\" - the same mid-document stop the spec-too-big requirement refuses for a spec.",
+        "Keep the rule the spec already states for the same shape: counts whole regardless of the bound, the omission named with the call that lists the rest."
+      ]
+    }
+  }
+}

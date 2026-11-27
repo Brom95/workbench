@@ -644,6 +644,144 @@ function activeChanges(deps: Deps, root: string): string[] {
 		.filter((n) => n !== "archive" && !n.startsWith(".") && deps.existsDir(join(changesDir(deps, root), n)));
 }
 
+// The archive is where finished changes move, and its directories carry the date the archive prefixed. The
+// command-line program answers active changes only (measured 2026-11-27: a question asked of an archived change
+// answered "change_error ... not found"), so finished work is read here from the files that moved.
+function archiveDir(deps: Deps, root: string): string {
+	return join(changesDir(deps, root), "archive");
+}
+
+function archivedChanges(deps: Deps, root: string): string[] {
+	const dir = archiveDir(deps, root);
+	return deps.listDir(dir).filter((n) => !n.startsWith(".") && deps.existsDir(join(dir, n))).sort();
+}
+
+// The archived directory a name reaches: the directory the caller named, or the one a bare name moved into when
+// exactly one archived directory ends with it. Two matches are answered as two candidates rather than as a guess
+// about which finished change a run meant.
+function archivedChangeDir(deps: Deps, root: string, name: string): { dir: string; candidates: string[] } {
+	if (name === "" || name === "." || name === ".." || name.indexOf("/") !== -1) return { dir: "", candidates: [] };
+	const dir = archiveDir(deps, root);
+	if (deps.existsDir(join(dir, name))) return { dir: join(dir, name), candidates: [name] };
+	const hits = archivedChanges(deps, root).filter((n) => n.endsWith("-" + name));
+	if (hits.length === 1) return { dir: join(dir, hits[0]), candidates: hits };
+	return { dir: "", candidates: hits };
+}
+
+// The open rows of one checklist, listed with the criterion each demands. A bound cuts the list and never the
+// counts, and what the bound leaves out is named with the call that lists the rest. Shared by the active row
+// answer and the archived one, so finished work is not answered in a second shape.
+function rowListLines(core: any, summary: { rows: { id: string; title: string; verify: string; done: boolean }[] }, limit: unknown, change: string) {
+	const cut = core.cutRowList(summary.rows.filter((r) => !r.done), Number(limit || 0));
+	const lines: string[] = [];
+	for (const r of cut.listed) {
+		const label = r.title.indexOf(r.id + " ") === 0 ? r.title : r.id + " " + r.title;
+		lines.push("  [ ] " + label);
+		if (r.verify) lines.push("      Verify: " + r.verify);
+	}
+	if (cut.open === 0) lines.push("  (every row is closed)");
+	const left = core.rowListOmission({ change: change, open: cut.open, shown: cut.shown });
+	if (left !== "") lines.push("  " + left);
+	return { cut: cut, lines: lines };
+}
+
+// Finished work, answered from the directory it moved into. The row question counts the archived checklist; the
+// active-change question asked with the archived flag lists the archive; a question whose answer is the CLI's own
+// artifact state is refused, naming the directory and the question this door can answer there. Anything else is
+// not an archive question and answers null.
+function archiveAnswer(deps: Deps, core: any, root: string, action: string, args: Record<string, unknown>) {
+	const said = (msg: string, details: Record<string, unknown>) => ({
+		text: "openspec_query: " + msg,
+		details: Object.assign({ refused: true }, details),
+		refused: true,
+	});
+	if (action === "changes" && args.archived) {
+		const dir = archiveDir(deps, root);
+		const names = archivedChanges(deps, root);
+		// Every archived change is counted first: the totals belong to the answer, and a bound cuts the list and
+			// never the numbers - the rule the same door keeps for a spec too big to fit (row 2.4).
+			const counted = names.map((name) => ({ name: name, s: rowSummary(deps, join(dir, name, "tasks.md")) }));
+			let finished = 0;
+			let leftOpen = 0;
+			let noChecklist = 0;
+			for (const c of counted) {
+				if (!c.s.present) noChecklist++;
+				else if (c.s.open === 0) finished++;
+				else leftOpen++;
+			}
+			const head = "Archived changes in " + root;
+			const tailLine = "counts are read from every archived tasks.md: " + finished + " finished work, " + leftOpen + " with rows left open, "
+				+ noChecklist + " holding no checklist, over " + names.length + " archived changes. The command-line program answers"
+				+ " active changes only, so no command ran for this list.";
+			const budget = Math.max(600, deps.maxAnswerChars - tailLine.length - head.length - 260);
+			const lines: string[] = [head];
+			let used = head.length;
+			let listed = 0;
+			let omitted = 0;
+			for (const c of counted) {
+				const entry: string[] = [];
+				if (!c.s.present) entry.push("  " + c.name + ": an archive holding no checklist - moved without a tasks.md, so no rows are counted");
+				else if (c.s.open === 0) entry.push("  " + c.name + ": finished work - " + c.s.done + " of " + c.s.total + " rows closed");
+				else {
+					entry.push("  " + c.name + ": rows left open - " + c.s.open + " open of " + c.s.total + " tasks (" + c.s.done + " closed)");
+					for (const line of rowListLines(core, c.s, args.limit, c.name).lines) entry.push("  " + line);
+				}
+				const cost = entry.reduce((n, l) => n + l.length + 1, 0);
+				if (used + cost > budget) { omitted++; continue; }
+				used += cost;
+				listed++;
+				for (const line of entry) lines.push(line);
+			}
+			if (names.length === 0) lines.push("  (no archived changes)");
+			if (omitted > 0) lines.push(omitted + " of " + names.length + " archived changes left out to keep the bound; ask one by name with { action: \"rows\", args: { change: \"<name>\" } }.");
+			lines.push(tailLine);
+			return { text: lines.join("\n"), details: { root: root, archived: names.length, finished: finished, leftOpen: leftOpen, noChecklist: noChecklist, listed: listed, omitted: omitted, cliRuns: 0 }, refused: false };
+		}
+	const ARCHIVED_ACTIONS = ["rows", "status", "linked", "validate", "instructions"];
+	if (ARCHIVED_ACTIONS.indexOf(action) === -1) return null;
+	const name = String(args.change !== undefined ? args.change : args.item !== undefined ? args.item : "");
+	const active = activeChanges(deps, root);
+	if (name === "" || active.indexOf(name) !== -1) return null;
+	const arch = archivedChangeDir(deps, root, name);
+	if (arch.candidates.length > 1) {
+		return said(
+			"\"" + name + "\" reaches " + arch.candidates.length + " archived directories: " + arch.candidates.join(", ")
+			+ ". Name the one you mean. No command ran.",
+			{ candidates: arch.candidates, cliRuns: 0 },
+		);
+	}
+	if (arch.dir === "") return null;
+	const archivedName = arch.dir.split("/").pop() || name;
+	if (action === "rows") {
+		const file = join(arch.dir, "tasks.md");
+		const s = rowSummary(deps, file);
+		if (!s.present) {
+			return said(
+				"the change lives in the archive at " + arch.dir + " and holds no tasks.md, so its rows cannot be counted. Finished work is a checklist that moved.",
+				{ file: file, cliRuns: 0 },
+			);
+		}
+		const listed = rowListLines(core, s, args.limit, archivedName);
+		const lines: string[] = [
+			"Archived change " + archivedName + ": " + listed.cut.open + " open of " + s.total + " tasks (" + s.done + " closed) - " + file,
+			...listed.lines,
+			"finished work, read from " + relative(root, file) + " under " + root + ". The command-line program answers active changes only, so no command ran for this answer.",
+		];
+		return {
+			text: clip(lines.join("\n"), deps.maxAnswerChars),
+			details: { root: root, change: archivedName, archived: true, open: listed.cut.open, shown: listed.cut.shown, omitted: listed.cut.omitted, done: s.done, total: s.total, file: file, cliRuns: 0 },
+			refused: false,
+		};
+	}
+	return said(
+		action + " answers a change the command-line program knows, and it answers active changes only. \"" + name + "\" lives in the archive at "
+		+ arch.dir + ". Ask the row question there: openspec_query { action: \"rows\", args: { change: \"" + archivedName + "\" } }; its answer counts the archived checklist and names the file it read."
+		+ " Its artifacts are the files in that directory. 0 commands ran.",
+		{ archived: arch.dir, cliRuns: 0 },
+	);
+}
+
+
 function tasksPath(deps: Deps, root: string, change: string): string {
 	return change === "" || change === "." ? join(root, "openspec", "tasks.md") : join(changesDir(deps, root), change, "tasks.md");
 }
@@ -694,9 +832,10 @@ function queryParameters() {
 				// 2026-11-14: 2 of 14 openspec_query calls in one session were refused for giving validate the name
 				// every other action of this tool uses.
 				description:
-					"The action's own arguments, and what each one changes in the answer. change and item name the same thing - a change for rows/status/linked/instructions/validate, a change or a spec for show/spec - and either word is accepted where the action reads the other, as long as the two do not disagree. requirements (a flag, on show or spec) asks the CLI for the spec with its scenarios left out, which is what a big spec's list is built from. requirement (a whole number above 0, on show or spec) reads one requirement by the number the list printed, scenarios and all; a number above the count is answered with the count. kind names which instructions to return (proposal, specs, design, tasks, apply) for action instructions. strict (on validate) is the CLI's own strict check: set it and `--strict` rides the command, set it false and the CLI's default verdict comes back, leave it out and a named item is still validated strictly as it has been since 2026-11-09 - the answer stamps the command that ran under its JSON. specs, changes and sort are the list action's own filters. store is a registered store id - the actions whose CLI takes --store accept it here, and the rest refuse it.",
+					"The action's own arguments, and what each one changes in the answer. change and item name the same thing - a change for rows/status/linked/instructions/validate, a change or a spec for show/spec - and either word is accepted where the action reads the other, as long as the two do not disagree. requirements (a flag, on show or spec) asks the CLI for the spec with its scenarios left out. requirement (a whole number above 0, on show or spec) reads one requirement by the number the list printed, scenarios and all; a number above the count is answered with the count. kind names which instructions to return (proposal, specs, design, tasks, apply) for action instructions. strict (on validate) asks the CLI's own strict check; leave it out and a named item is still validated strictly, and the answer stamps the command that ran. specs, changes and sort are the list action's own filters. archived: true on changes lists the archive instead of the active changes. store is a registered store id - the actions whose CLI takes --store accept it here, the rest refuse it, and it may sit inside args or at the top of the call.",
 			},
 			project: { type: "string", description: "Which OpenSpec project this question is about: leave it out for the working directory's own, name another repository when the question is about it - it names a project, never a file inside one. The CLI is run in that project, not in this process's own directory." },
+			store: { type: "string", description: "Which OpenSpec root this call reads, named by its registered store id. It may sit here or inside args; both name the same root, and the two cannot disagree." },
 			calls: { type: "array", description: "Several questions in one call: a list of { action, args } objects, answered in the order they are given, each under its own heading, against the one root this call resolves. A call that carries this list and no action of its own is a complete call, answered from the list alone. When the call names an action as well, that question answers first, and a question the list already carries is answered once. Up to " + core.MAX_BATCH_CALLS + " at a time counting any question the call adds - a longer list is refused whole with the count it reached. A batch never writes." },
 		},
 		// A list of questions is a whole call on its own. The schema asked for `action` beside `calls`, and the
@@ -1287,6 +1426,12 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		}
 		const built = core.buildArgv(action, args);
 		if (built.error) return refuse(built.error, { actions: Object.keys(core.ACTIONS) });
+		// Finished work is readable through this door (design decision 1 of
+		// the-read-door-answers-finished-work-and-takes-store-either-way): the command-line program answers active
+		// changes only, so a change standing in openspec/changes/archive/ is answered from the files that moved
+		// there, and a question whose answer is the CLI's own artifact state is refused naming what can be answered.
+		const archived = archiveAnswer(deps, core, root, action, args);
+		if (archived) return archived;
 		// An instruction belongs to one change (measured 2026-11-09: the CLI answers "Missing required
 		// option --change" whenever a second change is active). One active change is filled in; several are
 		// listed and the caller picks; none is the CLI's own answer to give.
@@ -1439,19 +1584,11 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			const file = tasksPath(deps, root, change);
 			const s = rowSummary(deps, file);
 			if (!s.present) return refuse("no tasks.md for change " + JSON.stringify(change) + " under " + changesDir(deps, root), { file: file });
-			const open = s.rows.filter((r: any) => !r.done);
 			// A limit cuts the list and never the counts: the answer says 23 open whether it lists 5 or 23, and
 			// what it left out is named with the call that lists the rest (row 6.1 of the change).
-			const cut = core.cutRowList(open, Number(args.limit || 0));
-			const lines: string[] = ["Change " + change + ": " + cut.open + " open of " + s.total + " tasks (" + s.done + " closed) - " + file];
-			for (const r of cut.listed) {
-				const label = r.title.indexOf(r.id + " ") === 0 ? r.title : r.id + " " + r.title;
-				lines.push("  [ ] " + label);
-				if (r.verify) lines.push("      Verify: " + r.verify);
-			}
-			if (cut.open === 0) lines.push("  (every row is closed)");
-			const left = core.rowListOmission({ change: change, open: cut.open, shown: cut.shown });
-			if (left !== "") lines.push("  " + left);
+			const listed = rowListLines(core, s, args.limit, change);
+			const cut = listed.cut;
+			const lines: string[] = ["Change " + change + ": " + cut.open + " open of " + s.total + " tasks (" + s.done + " closed) - " + file, ...listed.lines];
 			return { text: clip(lines.join("\n"), deps.maxAnswerChars), details: { root: root, change: change, open: cut.open, shown: cut.shown, omitted: cut.omitted, done: s.done, total: s.total, file: file, argv: built.argv, cliRuns: 1 }, refused: false };
 		}
 		if (action === "linked") {
@@ -1585,8 +1722,11 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			" each is about, and a read of a change's tasks.md with grep, cat or a" +
 			" program counting lines, are the same question this call answers. In the" +
 			" shell this is `openspec list`, `status`, `show`, `validate`, `doctor` and" +
-			" those two readings; a full-text search of the archive is not asked here," +
-			" and neither is a write." +
+			" those two readings, plus finished work: a change that lives in openspec/changes/archive/ is" +
+			" answered by the row question read from that directory, and args.archived: true on changes lists" +
+			" each archived change with its counts. A full-text search of the archive is not asked here, and neither is" +
+			" a write, and a store may sit inside args or at the top of the call - either names the root the answer" +
+			" reads." +
 			" " + core.doorNote("openspec_query"),
 		promptSnippet: "Ask an OpenSpec project: active changes with row counts, a change's open rows with their Verify lines, status, validate, linked set.",
 		promptGuidelines: [
@@ -1596,7 +1736,8 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			"To open a change or archive one, use openspec_change, not the shell: it checks the name before anything runs.",
 			"The pipeline is propose (openspec_change new, then write proposal, spec delta, design, tasks), apply (work the rows, close each with openspec_row_close and its measured evidence), archive (openspec_change, on the reader's named word). Implementation belongs to the apply step, never to the propose step.",
 			"Where an artifact's own guidance is wanted, ask for it: action=instructions with kind proposal|specs|design|tasks|apply and the change name. The CLI writes it, the tool passes it through; no skill restates it.",
-			"A store is an argument (args.store), never a flag copied through prose. Which stores exist is openspec_project action=stores.",
+			"A store is an argument of the call - args.store or store at the top of the call - never a flag copied through prose. Which stores exist is openspec_project action=stores.",
+			"Finished work is readable: action=rows on a change under openspec/changes/archive/ counts the checklist that moved there, and action=changes with args.archived: true lists the archive; status, linked, validate and instructions about an archived change are refused naming that directory.",
 			"A call that carries both an action and a list answers the action first, then the list; the same question in both places runs once. A list over the cap is refused whole with the count it reached.",
 		],
 		parameters: queryParameters(),
@@ -1606,7 +1747,12 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			// dropped without a word, the call ran `validate --all`, and the whole tree came back as the answer to a
 			// question about one change. This is the one mistake in the file that costs a wrong answer instead of a
 			// refusal, so it is refused and nothing runs.
-			const declaredShape = ["action", "args", "project", "calls"];
+			// The store names the root a call works in - the same decision `project` makes, which this shape already
+			// takes at the top of a call - so it is accepted at either level (row 1.2 of
+			// the-read-door-answers-finished-work-and-takes-store-either-way). An argument that belongs to one action,
+			// like `item`, is a different thing and stays refused: measured 2026-11-09, a top-level item on validate
+			// ran `validate --all` and returned the whole tree as the answer about one change.
+			const declaredShape = ["action", "args", "project", "store", "calls"];
 			const stray = Object.keys(params || {}).filter((k) => declaredShape.indexOf(k) === -1);
 			if (stray.length > 0) {
 				// Row 1.1 of a-refused-read-question-names-the-call-and-where-it-stopped: the corrected shape has to name
@@ -1634,6 +1780,11 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			// A call names its root, or works in the directory it stands in. When that directory sits above several
 			// OpenSpec roots, a batch is still answerable - every entry of one names its own root - so the refusal is
 			// held back and each entry is asked on its own (row 3.2 of an-extension-writes-its-own-openspec-change).
+			const storeTop = String(params.store || "").trim();
+			const storeArgs = String((((params.args as Record<string, unknown>) || {}).store) || "").trim();
+			if (storeTop !== "" && storeArgs !== "" && storeTop !== storeArgs) {
+				return textResult("openspec_query: the store arrived twice and the two names disagree - store=" + JSON.stringify(storeTop) + " at the top of the call, args.store=" + JSON.stringify(storeArgs) + ". Name one of them. No command ran.", { refused: true, cliRuns: 0 });
+			}
 			const named = await rootNamed(deps, params);
 			const aboveRoots = named.reason !== "" && params.calls !== undefined;
 			if (named.reason !== "" && !aboveRoots) return textResult("openspec_query: " + named.reason, { refused: true, created: false, store: named.store });
