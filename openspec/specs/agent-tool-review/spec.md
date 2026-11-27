@@ -9,8 +9,8 @@ Keeps the standards by which a tool the repository adds to an agent's own sessio
 
 The system SHALL install, machine-wide and for every project a session runs in, the checklist a review of the tools a
 repository adds to an agent's own session works through. The checklist SHALL be found by the moment it applies - a tool
-added, a tool changed, a review of the tool surface written - and SHALL NOT be a standing rule repeated into every
-request.
+added, a tool changed, a review written - and SHALL NOT be a standing rule repeated into every request. The same
+review SHALL also be run standing, on this machine's own session records, without the reader asking for it.
 
 #### Scenario: The checklist is complete enough to review against
 
@@ -27,8 +27,16 @@ request.
 
 #### Scenario: A review of the tool surface is written
 
-- **WHEN** the reader asks what to improve about the agent's tools, or a review of them is being written
+- **WHEN** the reader asks what to improve about the agent's tools, a review of them is being written, or the standing
+  reading of the machine's own records finds a mistake that repeats
 - **THEN** the review works through the checklist and names the number each of its claims rests on
+
+#### Scenario: The standing review stops at the proposal
+
+- **WHEN** the standing reading of the machine's own session records finds a mistake that repeats and no change
+  guards it
+- **THEN** the change that mistake deserves is stated with its count and the reading that counted it, and no code is
+  written, no rules text is edited, and no change is closed or archived
 
 ### Requirement: The checklist reaches the text of a tool as well as its shape
 
