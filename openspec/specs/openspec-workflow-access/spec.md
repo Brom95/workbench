@@ -402,7 +402,8 @@ where that belongs instead.
 
 When a call reaches these tools with an argument the chosen action does not use, or without one it requires, the
 answer SHALL name the arguments that this action takes, in the answer the agent reads, and SHALL NOT answer by
-describing the whole tool again.
+describing the whole tool again. Where the refusal prints the corrected shape of the call, that shape SHALL be one
+this tool accepts for that argument, so that a caller writing it as told is answered rather than refused again.
 
 #### Scenario: An action asked without its change
 
@@ -423,6 +424,13 @@ describing the whole tool again.
 
 - **WHEN** a call carrying a list of questions puts one question's argument at the top of the call
 - **THEN** the answer names the actions the list carries rather than an empty one, and 0 commands run
+
+#### Scenario: The shape a refusal prints is a shape the door reads
+
+- **WHEN** a refusal over an argument that names a repository prints the call it wants, with that argument moved under
+  the action's own arguments
+- **THEN** a call written exactly as printed is answered from the repository it names, and no further refusal is needed
+  to learn the shape
 
 ### Requirement: A tool name says what the tool is about
 
@@ -914,3 +922,28 @@ the refused question.
 
 - **WHEN** the status question names a change the project has archived
 - **THEN** the refusal quotes that directory and the row question the door answers there, and 0 commands run
+
+### Requirement: A repository a call names is read from every level that names it
+
+The system SHALL read the repository a call names from whichever level of the call names it - the top of the call, the
+action's own arguments, or one question of a list - and SHALL NOT answer a question that names a repository from the
+directory the session happens to work in.
+
+#### Scenario: A repository named inside the action's own arguments
+
+- **WHEN** a question carries the repository it is about inside its own arguments
+- **THEN** the answer is read from that repository and names the root it read, and no count or change name of the
+  session's own directory appears in it
+
+#### Scenario: A question of a list names its own repository
+
+- **WHEN** one call carries questions that name different repositories - one by a store, one by a repository path in
+  its own arguments
+- **THEN** each answer is read from the repository that question names, the repository named at the top of the call
+  fills the questions that name none, and each answer says which root it came from
+
+#### Scenario: The door's own account names the levels it reads
+
+- **WHEN** a run reads what the door says about a list of questions and about the arguments that name a repository
+- **THEN** that account says a question is answered from the repository its own arguments name, and it claims nothing
+  the door does not do

@@ -1,15 +1,23 @@
 {
   "goal": {
-    "state": "active",
-    "reason": "the reader's instruction of 2026-11-27: if a door misbehaves open it as a new change in pi-workbench rather than patching it in the shell.",
+    "state": "paused",
+    "reason": "6 of 6 rows closed and committed; the archive is the reader's named word.",
     "at": "2026-11-27",
-    "set_at": "2026-11-27T05:23:37Z",
+    "set_at": "2026-11-27T05:38:09Z",
     "set_by": "agent",
-    "holder": "01a21b69-07fe-7636-8739-b95d209ceecc",
     "left_row": "",
-    "unfinished_at": "",
-    "unfinished_row": "",
-    "history": []
+    "holder": "01a21b69-07fe-7636-8739-b95d209ceecc",
+    "history": [
+      {
+        "state": "active",
+        "reason": "the reader's instruction of 2026-11-27: if a door misbehaves open it as a new change in pi-workbench rather than patching it in the shell.",
+        "at": "2026-11-27",
+        "set_at": "2026-11-27T05:23:37Z",
+        "set_by": "agent",
+        "left_row": "",
+        "holder": "01a21b69-07fe-7636-8739-b95d209ceecc"
+      }
+    ]
   },
   "tasks": {
     "1.1": {
