@@ -1,7 +1,7 @@
 # openspec-workflow-access Specification
 
 ## Purpose
-The OpenSpec questions a run asks through doors this machine registers instead of typing a command line: what a change holds, which row is next, what an artifact says, whether a tree validates, and what a refusal means. A refusal is answered in the CLI's own words with the arguments that action takes, so a run corrects a call instead of guessing its shape.
+The OpenSpec questions a run asks through tools this machine registers instead of typing a command line: what a change holds, which row is next, what an artifact says, whether a tree validates, and what a refusal means. A refusal is answered in the CLI's own words with the arguments that action takes, so a run corrects a call instead of guessing its shape.
 
 ## Requirements
 
