@@ -146,7 +146,11 @@ test("the standing rules stay under the character bound they are measured agains
 	// The bound moved from 5150 to 7400 because the text the agent home carried separately - its own two rules and
 	// the report rule, 2653 characters in ~/.pi/agent/AGENTS.md - now stands inside the one text the extension
 	// reads from its own home, so a run is greeted with 7166 characters instead of 5110 composed plus 2653 greeted.
-	assert(standing.length < 7400, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 7400 (the text measured 8546 before the rewrite, 4569 before the routing sentence, 4925 before the two habits the session review named, 7166 once the agent home's own rules moved into the text the extension reads from its own home)");
+	// The reader's word of 2026-11-27 - a run answers him when he asks what it is doing, and only then takes the
+	// work back up - is a rule every project has to be handed, so its carrier is this text. Added as its own
+	// numbered rule it measures 302 characters (measured with bun -e over standingMachineRules()) and the
+	// composition measures 7468 with it, so this bound moves 7400 -> 7500 on purpose rather than by accident.
+	assert(standing.length < 7500, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 7500 (the text measured 8546 before the rewrite, 4925 before the two habits the session review named, 7166 once the agent home's own rules moved into the text the extension reads from its own home, 7468 with the rule about answering the reader before the work goes on)");
 });
 
 // Row 2.5 of the-session-analysis-names-what-keeps-repeating, and the reader's word of 2026-11-27 that a plugin
