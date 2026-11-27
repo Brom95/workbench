@@ -19,6 +19,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import { get } from "node:https";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 // One source, installed as a byte-identical copy into each extension unit (decision 2 of
 // bridge-tools-and-session-handoff): the child process that answers a machine question, the key of the marker an
@@ -36,6 +37,12 @@ export type RunResult = {
 
 export type Upstream = { tag: string | null; date: string | null };
 
+// The repository that holds this extension's source, and the data home the installed extension keeps its own
+// material in (its live rules text among it). Keeping the two named apart is what stops a run's own artifacts from
+// landing in the checkout (row 1.4 of the-standing-rules-come-from-a-file-the-extension-re-reads).
+// The unit stands at <repository>/units/workbench, so the repository is two levels above this file.
+const WORKBENCH_SOURCE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+
 export type Deps = {
 	/** The openspec binary: a path or a name on PATH. */
 	binary: string;
@@ -49,6 +56,10 @@ export type Deps = {
 	runProgram: (argv: string[], timeoutMs: number, signal?: AbortSignal, cwd?: string) => Promise<RunResult>;
 	/** The directory the calling process works in, when it has one. */
 	cwd: () => string;
+	/** The data home the installed extension keeps what it produces for itself in - its live rules text among it. */
+	dataHome: () => string;
+	/** The repository that holds this extension's source. */
+	sourceRoot: () => string;
 	readFile: (p: string) => string;
 	writeFile: (p: string, text: string) => void;
 	existsDir: (p: string) => boolean;
@@ -232,6 +243,8 @@ export function defaultDeps(): Deps {
 		runCli: runCli,
 		runProgram: runProgram,
 		cwd: () => process.cwd(),
+		dataHome: () => process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
+		sourceRoot: () => WORKBENCH_SOURCE_ROOT,
 		readFile: (p) => readFileSync(p, "utf8"),
 		writeFile: (p, text) => writeFileSync(p, text),
 		existsDir: (p) => {
@@ -2040,6 +2053,15 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				if (ruleText === "") return textResult("openspec_write: action rule needs the sentence to write - pass rule. Nothing was written.", { refused: true, wrote: false, missing: "rule" });
 				const base = params.project ? String(params.project) : deps.cwd();
 				const path = ruleFile.startsWith("/") || ruleFile.startsWith("~") ? ruleFile : join(base, ruleFile);
+				// Row 1.4: the rules default this extension ships is source, and a run rewrites its rules in the live text the
+				// extension reads instead. A write aimed at the shipped default names where the write belongs.
+				const shippedRules = shippedRulesPathOf(deps);
+				if (path === shippedRules || path.startsWith(dirname(shippedRules) + "/")) {
+					return textResult(
+						"openspec_write: " + path + " is the rules default this extension ships as source, and the rules a run rewrites are the live text the extension reads at " + liveRulesPathOf(deps) + ". Nothing was written.",
+						{ refused: true, wrote: false, path: path, liveRules: liveRulesPathOf(deps) },
+					);
+				}
 				let held: string | null = null;
 				try { held = deps.readFile(path); } catch { held = null; }
 				if (held !== null && core.ruleAlreadyPresent(held, ruleText)) {
@@ -3641,17 +3663,69 @@ export const MACHINE_RULES_SECTION = "machine_rules";
 // (dist/core/system-prompt.js lines 106-136); a section name must match the pattern in that file's line 7 and cannot
 // be "preamble". tools/agent-extensions/tool-surface-budget.test.mjs measures what this text costs every request of
 // every project on this machine, and prints the number against its bound.
-const MACHINE_RULES_BLOCKS: string[] = [
-	"1. **Work that changes what the application does goes through the OpenSpec workflow.** Write the behaviour down before building it: proposal, spec delta, task rows with a Verify line, then archive. A comment is not that. A message the reader sends during work becomes one of three things before the run goes on: a row or a note in an open change, a rule written into a rules file the run names, or a new change proposal; the run's final message says which one it became and where it stands. Add a row with the tool that records the files it touches and the notes about it; a row carrying neither is refused, because context written later is written from memory. Write the artifacts with that tool, in the sections its instructions name.\n\nA session on this machine calls tools through codemode scripts, and tools this repository registers are deferred: the session is not shown them. searchTools ranks what a script can call, describeTool answers one tool's arguments, and ALL_TOOLS lists them all, so reaching for one of those calls comes before a shell. A tool missing from the list a session is shown is not missing from the machine. Python here runs through a script tool this session lists, not a shell here-document.",
-	"2. **Documentation and code are written in English.**",
-	"3. **After a change is archived, offer the reader a session analysis.** An open change is unfinished work: while it is open, a run that stops reports the work record and what waits on whose decision. The analysis comes after the archive, when the whole change is visible. It offers the tool or skill that would speed the reader's work, saying what each improves and how that is checked, and it reviews what the session used, saying for each whether to keep, rework, narrow, widen or retire it. New tools alone are not an analysis; reworking what exists usually is. Describe the shape of the friction, not one project's names for it: a tool whose arguments are proper nouns of this repository is a script, not a tool. New tools go into the workbench extension. A check over the repository's work files must outlive that work: read a change with all rows closed as finished work, and fail naming the directory when its file is missing.",
-	"4. **A research step goes beyond the checkout.** When a fact is not in the repository, inside a change or on a plain request, search the internet. A guess about an outside fact costs more than a search. An empty search result says nothing about the internet: report which engine was searched and the status or error it returned.",
-	"5. **A test goes red before the code that turns it green.** Write the test that names the behaviour the row asks for, run it, and read the failure its Verify line expects. Then write the implementation. A test written after the code agrees with whatever the code does and cannot say what it would have caught. A measurement that is not a test - a count, a log line, a document - says so in its Verify line and quotes the number it measured. Evidence for a closed row quotes the first failure the test printed, in the words it printed. When the code already sits in the tree, run the test again against the commit the change starts from (a worktree is enough) and name that commit, the file, and what the run printed. Never quote a failure from memory.",
-	"6. **A script handed to a tool is passed as written, an edit follows a read, and the quoting belongs to the writer.** JavaScript given to codemode is source, not a string: a template literal ends at the first backtick, a here-document at the first line matching its name. Text meant for another program - a commit message, a quoted sentence, a file's contents - is a separate value, never folded into the script; when it is long, write it into a file and pass the path. A measurement that changes code follows the same rule: read the text you mean to replace from the file it will change, and when it is absent, say what you looked for instead of printing a conclusion. The writing tools refuse text carrying an escape left over from a template literal, naming where it stands. A file the run is about to edit is read with the read tool first; a look at it through the shell does not count.",
-	"7. **Knowledge has two homes, a test sits with the code it guards, and queued work is a change.** Knowledge about the project lives in its OpenSpec: the spec, the change that introduced a behaviour, the evidence under its rows. Knowledge about how a run behaves lives in the project's AGENTS.md or in the workbench rules composed here, never in a third file. A test belongs to the unit whose code it guards: an extension's tests stand beside that extension and name nothing outside it; a bridge's tests are Go tests in the packages they guard. Merge tests that can be merged - one suite per behaviour group rather than one file per case - and do not write a guard whose subject is the shape of a checklist rather than a behaviour the reader can feel. Queued work is a change carrying a proposal and no rows, listed by the reading that lists worked business; a repository keeps no work list in a file its tools do not read."
-];
+// The machine rules text is data the extension reads, not constants in its source (rows 1.1 to 1.4 of
+// the-standing-rules-come-from-a-file-the-extension-re-reads). The repository ships a default under rules/ as
+// source, reviewed like source; the live text every run is greeted with stands in the home the installed extension
+// owns - under the machine's data home - and is read afresh at every run start with nothing cached between runs.
+// A rule a run rewrites goes into the live text, and the shipped default is what a fresh install seeds from.
+const RULES_FILE_NAME = "machine-rules.md";
 
-export function standingMachineRules(): string { return MACHINE_RULES_BLOCKS.join("\n\n"); }
+export function shippedRulesPathOf(deps: Deps): string {
+	return join(deps.sourceRoot(), "rules", RULES_FILE_NAME);
+}
+
+export function liveRulesPathOf(deps: Deps): string {
+	return join(deps.dataHome(), "pi-workbench", "rules", RULES_FILE_NAME);
+}
+
+export type RulesReading = {
+	livePath: string;
+	shippedPath: string;
+	liveChars: number;
+	shippedChars: number;
+	seeded: boolean;
+	problem: string;
+	text: string;
+};
+
+// Read afresh at every composition: a rule written since the last run is in this run's text, and a state home with
+// no text yet is written from the default the repository ships, naming both paths in the log.
+export function rulesReading(deps: Deps): RulesReading {
+	const livePath = liveRulesPathOf(deps);
+	const shippedPath = shippedRulesPathOf(deps);
+	let seeded = false;
+	let problem = "";
+	let held = "";
+	try {
+		held = deps.readFile(livePath);
+	} catch {
+		let shipped = "";
+		try { shipped = deps.readFile(shippedPath); } catch { shipped = ""; }
+		if (shipped === "") {
+			problem = "no rules text at " + livePath + " and no shipped default at " + shippedPath;
+			deps.log("[workbench] " + problem);
+			return { livePath: livePath, shippedPath: shippedPath, liveChars: 0, shippedChars: 0, seeded: false, problem: problem, text: "" };
+		}
+		try {
+			deps.mkdir(join(deps.dataHome(), "pi-workbench", "rules"));
+			deps.writeFile(livePath, shipped);
+			deps.log("[workbench] standing rules seeded from " + shippedPath + " into " + livePath);
+		} catch (e) {
+			problem = "the state rules text could not be written at " + livePath + ": " + String(e);
+			deps.log("[workbench] " + problem);
+		}
+		held = shipped;
+		seeded = true;
+	}
+	const text = String(held).replace(/\s+$/, "");
+	let shippedChars = 0;
+	try { shippedChars = String(deps.readFile(shippedPath)).replace(/\s+$/, "").length; } catch { shippedChars = 0; }
+	return { livePath: livePath, shippedPath: shippedPath, liveChars: text.length, shippedChars: shippedChars, seeded: seeded, problem: problem, text: text };
+}
+
+export function standingMachineRules(deps?: Deps): string {
+	return rulesReading(deps || depsRef()).text;
+}
 
 // One phrase that only the standing rules carry, used to notice that a run was already handed them as a context file.
 const RULE_HEADS_FOR_DUPLICATE_CHECK = "Documentation and code are written in English";

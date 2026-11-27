@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildTools, makeDeps, default as activate } from "./index.ts";
+import { buildTools, makeDeps, rulesReading, default as activate } from "./index.ts";
 import { standingMachineRules } from "./index.ts";
 
 // Words the standing text invents for things the harness already names: a tool, an action, a decision,
@@ -26,11 +26,14 @@ const FIGURATIVE = [
 ];
 
 // Row 1.2: the same voice reaches a run through the repository instruction files too, so the guard reads
-// them with the standing rules. They are named absolutely because one of them is not in any repository.
+// them with the standing rules. The machine-wide text named here is the live rules text the extension reads from
+// its own home (row 2.1 of the-standing-rules-come-from-a-file-the-extension-re-reads); the copy this change
+// retired at ~/.pi/agent/AGENTS.md stood in that slot before it, and nothing unique moved out of it.
+const MACHINE_RULES = rulesReading(makeDeps());
 const INSTRUCTION_FILES = [
 	"<workspace>/pibot_project/pibot/AGENTS.md",
 	"<workspace>/pibot_project/pi-workbench/AGENTS.md",
-	"~/.pi/agent/AGENTS.md",
+	MACHINE_RULES.livePath,
 ];
 
 test("the instruction files carry the routing rule beside the standing rules (1.2)", () => {
@@ -140,7 +143,10 @@ test("the standing rules stay under the character bound they are measured agains
 	// calls, 25 of them a script dying on its own quoting and 10 an edit refused for want of a read) had to reach
 	// every project, and the carrier that reaches every project is this composed text. Folded into rule 6 rather than
 	// added as an eighth block, the pair measures 185 characters (measured with bun -e over standingMachineRules()).
-	assert(standing.length < 5150, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 5150 (the text measured 8546 before the rewrite, 4569 before the routing sentence, 4925 before the two habits the session review named)");
+	// The bound moved from 5150 to 7400 because the text the agent home carried separately - its own two rules and
+	// the report rule, 2653 characters in ~/.pi/agent/AGENTS.md - now stands inside the one text the extension
+	// reads from its own home, so a run is greeted with 7166 characters instead of 5110 composed plus 2653 greeted.
+	assert(standing.length < 7400, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 7400 (the text measured 8546 before the rewrite, 4569 before the routing sentence, 4925 before the two habits the session review named, 7166 once the agent home's own rules moved into the text the extension reads from its own home)");
 });
 
 // Row 2.5 of the-session-analysis-names-what-keeps-repeating, and the reader's word of 2026-11-27 that a plugin

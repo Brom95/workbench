@@ -1,0 +1,69 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "rules/machine-rules.md",
+        "units/workbench/standing-voice.test.mjs"
+      ],
+      "notes": [
+        "standingMachineRules() is the seam: the before_agent_start handler calls it per run, so reading the files there is what makes the rules dynamic.",
+        "standingMachineRules() is the seam: the before_agent_start handler calls it per run.",
+        "The state home is under $XDG_DATA_HOME or ~/.local/share, named apart from the settings cache the readings already use."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/standing-voice.test.mjs"
+      ],
+      "notes": [
+        "The bound over the composed text sits at 5150 with its figure quoted in the message; per-file figures replace the single number.",
+        "No cache between runs: a read per composition, or the change is only apparent in a restarted process."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "rules/machine-rules.md",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Take the agent-home text from ~/.pi/agent/AGENTS.md itself and keep it in the repository file, so the retirement loses nothing.",
+        "Take the agent-home text from ~/.pi/agent/AGENTS.md itself; keep it in the shipped default so the retirement loses nothing."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/standing-voice.test.mjs",
+        "tools/agent-extensions/tool-surface-budget.test.mjs"
+      ],
+      "notes": [
+        "The composed bound sits at 5150 with its figure quoted; per-file figures replace the single number."
+      ]
+    },
+    "1.4": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/self-produced-paths.test.mjs"
+      ],
+      "notes": [
+        "The guard reads the paths the extension writes and fails on one that resolves inside the repository."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "This row reaches the bridge installer and the harness declaration; it is blocked, not open, until the reader names the order.",
+        "Today the harness settings name the checkout path as the workbench extension, while the bridge installs its own package under the agent home.",
+        "The reader's words of 2026-11-27 name an order: \"Add the translator extension, then also inside workbench\", and \"Neither the translator nor openspec are part of the workbench kernel, but are by-products of self-improvement.\" Taken as the order of the install-side work: the translator's extension first, the workbench's own second. Held blocked until he confirms that reading, because it changes how the harness is asked to declare each extension."
+      ],
+      "block": {
+        "reason": "The order of the install-side work is the reader's to name: it changes how the harness is asked to declare the workbench extension and reaches the bridge's installer.",
+        "whose": "reader"
+      }
+    }
+  }
+}
