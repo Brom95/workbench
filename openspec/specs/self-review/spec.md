@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Keeps the reading of this machine's own runs in the machine rather than in one conversation: the failures a script run made are grouped by family, a mistake a finished change already guards is named as guarded, and a mistake that repeats with no guard over it is stated as the change it deserves - without code being written, rules text edited, or a change closed on the reader's behalf.
+Keeps the reading of this machine's own runs in the machine rather than in one conversation. The failures a script run made are grouped by family, a mistake a finished change already guards is named as guarded, and a mistake that repeats with no guard over it is stated as the change it deserves. Writing that change, working it and archiving it stay the reader's act: the reading opens nothing and edits nothing.
 
 ## Requirements
 
