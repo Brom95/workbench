@@ -14,8 +14,9 @@ name.
 
 #### Scenario: A WHEN line stands in for the case
 
-- **WHEN** a scenario's WHEN line says that a run reaches the case the requirement names, instead of naming a case
-- **THEN** the guard fails naming the scenario, because nothing an implementation could get wrong would fail it
+- **WHEN** a scenario's WHEN line points back at its own requirement instead of naming a case an implementation
+  could get wrong
+- **THEN** the guard fails naming the scenario, because no behaviour the reader can name would fail it
 
 #### Scenario: Known damage is carried in a dated register
 

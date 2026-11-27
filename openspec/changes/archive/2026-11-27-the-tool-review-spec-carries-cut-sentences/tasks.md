@@ -64,7 +64,14 @@
   line prints zero debt, and `openspec_query { action: "validate", args: { store: "pi-workbench" } }` answers every
   item valid with the delta of this change included.
   Measured 2026-11-26: node --test 'units/workbench/*.test.mjs' -> tests 252, pass 251, fail 0, skipped 1. node --test units/workbench/spec-shape.test.mjs -> tests 4, pass 4, fail 0, printing "SPEC SHAPE DEBT: 0 fragment scenarios over 0 requirements, 0 cut requirement bodies" - the register in units/workbench/spec-shape.test.mjs is empty and the guard is the strict rule it was written as. openspec validate --all --strict -> 13 items, 0 failed (every change and capability spec of pi-workbench, including this change and the three repaired specs). Requirement counts after the split: agent-tool-review 59 (was 31); openspec-workflow-access and tool-surface-discovery each gained the requirements their cut bodies were split into.
+  Amended 2026-11-27 at the archive: the ADDED requirement the archive synced into openspec/specs/spec-shape/spec.md «A WHEN line stands in for the case», whose WHEN line quoted the placeholder phrase the guard searches for, so after the archive synced it the
+  guard printed "spec-shape: scenario \"A WHEN line stands in for the case\" names no case, its WHEN says \"a run reaches the case the requirement
+  names\"" and the suite answered 1 fail over 252. The WHEN line was rewritten to name the case it means - "a scenario's WHEN line points back at
+  its own requirement instead of naming a case an implementation could get wrong" - in openspec/specs/spec-shape/spec.md and in this change's
+  archived delta together; the suite then answered 251 pass, 0 fail and the guard printed "SPEC SHAPE DEBT: 0 fragment scenarios over 0
+  requirements, 0 cut requirement bodies".
 
 ## Workflow follow-up
 
-- Archive the change on the reader's named word.
+- Archive the change on the reader's named word. - done 2026-11-27 on the reader's named word, archived as
+  `2026-11-27-the-tool-review-spec-carries-cut-sentences` (1 ADDED synced into openspec/specs/spec-shape/spec.md).

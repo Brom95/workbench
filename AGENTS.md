@@ -69,3 +69,5 @@ tool and the tools of three declared units. Quote both figures when the size of 
 ## Where a reader message goes
 
 A message the reader sends during work becomes one of three things before the run goes on: a row or a note in an open change, a rule written into a rules file the run names, or a new change proposal; the run's final message says which one it became and where it stands. A rule written into a rules file is one sentence, in the voice that file already uses; the writing tool appends it to the file the run names and creates the file when the project holds none, and it refuses a rule the file already carries.
+
+- A task row that asks for a live or end-to-end run of the whole system is added to a checklist only on the reader's named word.

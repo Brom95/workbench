@@ -41,9 +41,15 @@ requirement; the skills-selection change already dropped a planned modification 
 
 ### Modified Capabilities
 
-- `agent-tool-review` - the damaged checklist and measurement requirements are restated whole.
-- `openspec-workflow-access` - the three cut bodies and their fragmented scenarios, in the rows that reach them.
-- `spec-shape` - the guard gains the cut-sentence and cut-scenario checks.
+- `spec-shape` - the guard gains the cut-sentence and cut-scenario checks; the delta under `specs/spec-shape/` carries it.
+
+### Restored, not modified
+
+`agent-tool-review`, `openspec-workflow-access` and `tool-surface-discovery` hold the text rows 2.1, 2.2, 3.1 and 3.2 put
+back, read line by line from the archived change that promised it
+(`openspec/changes/archive/2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them/specs/`). This change carries no
+delta for them: a delta would claim authorship of text this change only restored where an earlier archive left it cut, and the
+archive gate refuses a named capability whose delta is missing.
 
 ## Impact
 

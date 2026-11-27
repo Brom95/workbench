@@ -38,4 +38,5 @@
 
 ## Workflow follow-up
 
-- Archive the change on the reader's named word.
+- Archive the change on the reader's named word. - done 2026-11-27 on the reader's named word, archived as
+  `2026-11-27-the-standing-text-names-no-tool-a-run-cannot-see` (1 ADDED synced into openspec/specs/agent-instruction-voice/spec.md).
