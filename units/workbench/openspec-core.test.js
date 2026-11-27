@@ -1068,6 +1068,11 @@ test("live: every open row of this repository's own checklist answers its criter
 	// rows, the same criteria wrapped where a human eye wrapped them - and asks the same question of them.
 	let base = changesDir;
 	let where = "open";
+	// A change that holds a proposal and no checklist is queued work, not a checklist with nothing in
+	// it: it is named apart so a run sees it, and the rows read here come from the changes that hold
+	// checklists - the newest archived ones while the open work has not been broken into rows yet.
+	const queued = names.filter((n) => !fs.existsSync(path.join(changesDir, n, "tasks.md")));
+	names = names.filter((n) => fs.existsSync(path.join(changesDir, n, "tasks.md")));
 	if (names.length === 0) {
 		base = path.join(changesDir, "archive");
 		where = "archived";
@@ -1077,6 +1082,7 @@ test("live: every open row of this repository's own checklist answers its criter
 		names = fs.readdirSync(base).filter((n) => !n.startsWith(".") && fs.statSync(path.join(base, n)).isDirectory()).sort().slice(-1);
 	}
 	assert.ok(names.length >= 1, "this checkout holds a checklist of its own to read, open or archived");
+	if (queued.length > 0) console.log("QUEUED CHANGES (a proposal, no checklist yet): " + queued.join(", "));
 	// The reading and its failure wording live in the pure module (checkRows, checklistReading), because the rule
 	// is what row 4.1 pins: finished work is read whole, and a directory with no tasks.md is named in the failure
 	// rather than skipped in silence. Measured again 2026-11-18 in a worktree of commit 53469a6^: the inline

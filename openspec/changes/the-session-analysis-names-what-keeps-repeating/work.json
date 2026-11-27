@@ -1,0 +1,21 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-27",
+    "set_at": "2026-11-27T07:47:30Z",
+    "set_by": "agent",
+    "holder": "01a21b69-07fe-7636-8739-b95d209ceecc",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/openspec-core.test.js"
+      ],
+      "notes": [
+        "Taken from the failure this run hit when the change was opened: the live guard read every open change directory as a checklist and died on the queued one."
+      ]
+    }
+  }
+}
