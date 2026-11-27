@@ -35,13 +35,14 @@ test("no extension of this machine is declared as a checkout path (3.1)", () => 
 	assert.deepEqual(fromCheckout, [], "the harness still loads an extension straight from a checkout: " + fromCheckout.join(", "));
 });
 
-test("the installed workbench package carries the shipped rules default and the unit that reads it (3.1)", () => {
+test("the installed workbench package carries the unit that reads the machine's one rules file, and no rules text (3.1)", () => {
 	const pkg = join(AGENT_DIR, "packages", "pi-workbench");
 	const manifest = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8"));
 	const extensions = (manifest.pi && manifest.pi.extensions) || [];
 	assert(extensions.some((p) => String(p).includes("units/workbench/index.ts")), "the installed manifest names no workbench entry point: " + JSON.stringify(extensions));
 	assert(existsSync(join(pkg, "units", "workbench", "index.ts")), "the installed package holds no unit to load");
-	assert(existsSync(join(pkg, "rules", "machine-rules.md")), "the installed package holds no shipped rules default to seed from");
-	const shipped = readFileSync(join(pkg, "rules", "machine-rules.md"), "utf8");
-	assert(shipped.includes("A report to the reader carries"), "the shipped default in the installed package lost a rule the machine runs on");
+	const shippedRules = existsSync(join(pkg, "rules")) ? readdirSync(join(pkg, "rules")) : [];
+	assert(shippedRules.length === 0, "the installed package still ships a rules text: " + shippedRules.map((name) => join(pkg, "rules", name)).join(", ") + " - the machine's rules live in RULES.md at the agent home");
+	const kernel = readFileSync(join(pkg, "units", "workbench", "kernel.js"), "utf8");
+	assert(kernel.includes("RULES.md"), "the installed kernel names no RULES.md, so a refreshed machine would read rules from somewhere else");
 });

@@ -99,7 +99,8 @@ const NAMED_RULES = [
 	[/openspec/i, "work goes through the OpenSpec workflow"],
 	[/codemode|searchTools|ALL_TOOLS/, "a deferred tool is reached from the script, and a ready-made tool comes before a shell"],
 	[/written in English/, "documentation and code are written in English"],
-	[/session analysis/i, "a finished change is followed by an offer of a session analysis"],
+	// the session-analysis policy left the standing rules on 2026-12-03 at the reader's word: the analysis run is kernel work the reader chooses to start, not a rule every run is greeted with. It stays a requirement of the agent-tool-review spec.
+
 	[/search the internet|internet search/i, "a research step searches beyond the checkout"],
 	[/red/, "a test fails before the code that turns it green"],
 	[/backtick|template literal|here-?document/i, "a script is passed as written, so its quoting belongs to the writer"],
@@ -150,7 +151,14 @@ test("the standing rules stay under the character bound they are measured agains
 	// work back up - is a rule every project has to be handed, so its carrier is this text. Added as its own
 	// numbered rule it measures 322 characters (measured with bun -e over standingMachineRules()) and the
 	// composition measures 7490 with it, so this bound moves 7400 -> 7500 on purpose rather than by accident.
-	assert(standing.length < 7500, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 7500 (the text measured 8546 before the rewrite, 4925 before the two habits the session review named, 7166 once the agent home's own rules moved into the text the extension reads from its own home, 7468 with the rule about answering the reader before the work goes on)");
+	// Row 1.2 of the-rules-file-is-one-file-in-the-agent-home moved the machine's appended text into the one rules text the
+	// extension reads: the appended block measured 576 characters and the composed rules 7490 - 8066 characters paid
+	// across two texts - and the compiled file measures 8032 (measured 2026-11-27 with bun -e over
+	// standingMachineRules(), and by units/workbench/compile-agent-rules.mjs on the machine itself: 7491 base characters,
+	// 14 lines folded into the rules that already carried them, 8 kept as new numbered rules). The bound moves
+	// 7500 -> 8100 naming those figures: the text is one file now, and what was removed is a duplicate rules text under
+	// the state home and a second block every request paid for, not a rule.
+	assert(standing.length < 8100, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 8100 (the text measured 8546 before the rewrite, 4925 before the two habits the session review named, 7166 once the agent home's own rules moved into the text the extension reads from its own home, 7468 with the rule about answering the reader before the work goes on)");
 });
 
 // Row 2.5 of the-session-analysis-names-what-keeps-repeating, and the reader's word of 2026-11-27 that a plugin

@@ -1,0 +1,32 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-27",
+    "set_at": "2026-11-27T14:22:51Z",
+    "set_by": "agent",
+    "holder": "01a21b69-07fe-7636-8739-b95d209ceecc",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.3": {
+      "files": [
+        "units/workbench/compile-agent-rules.mjs",
+        "units/workbench/rules-compiled-into-one-file.test.mjs",
+        "units/workbench/standing-voice.test.mjs",
+        "units/workbench/rules-cost-measured.mjs",
+        "AGENTS.md"
+      ],
+      "notes": [
+        "A fresh pi process started after the compile was greeted with 7523 characters of machine rules - the shipped default carried inside the INSTALLED copy at ~/.pi/agent/packages/pi-workbench, whose kernel.js predates this change - not the compiled ~/.pi/agent/RULES.md.",
+        "bash install-extension.sh --check reports index.ts and kernel.js differ from the checkout and writes nothing; the copy is refreshed only with --force, which is the reader's word to give on his machine.",
+        "A refreshed copy reaches a daemon only when its pi process restarts, because pi loads extension code at process start.",
+        "The character bound in standing-voice.test.mjs moved 7500 -> 8100 naming the figures: 7490 composed rules plus a 576-character appended block (8066 paid across two texts) before, 8032 in one file now.",
+        "The one-time compile wrote ~/.pi/agent/RULES.md (8032 characters, 19 numbered rules) and removed ~/.pi/agent/APPEND_SYSTEM.md and ~/.local/share/pi-workbench/rules/machine-rules.md; the guard test prints 'others still standing: none'."
+      ]
+    }
+  }
+}

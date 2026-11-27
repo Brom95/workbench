@@ -13,7 +13,7 @@ const KERNEL = join(HERE, "kernel.js");
 const INDEX = join(HERE, "index.ts");
 const CORE = join(HERE, "openspec-core.js");
 const VERBS = ["openspec_read", "openspec_write", "openspec_work", "openspec_close", "openspec_change", "openspec_project", "openspec_installed", "openspec_update"];
-const KERNEL_HELD = ["shippedRulesPathOf", "liveRulesPathOf", "rulesReading", "standingMachineRules", "machineRulesSection"];
+const KERNEL_HELD = ["liveRulesPathOf", "rulesReading", "standingMachineRules", "machineRulesSection"];
 
 test("the rules kernel stands in a module of its own and the extension reads it from there (1.1)", () => {
 	assert(existsSync(KERNEL), "there is no units/workbench/kernel.js: the kernel has no module of its own");

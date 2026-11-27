@@ -21,17 +21,17 @@ const SPEECH_GUIDANCE = [
 
 test("the standing rules say nothing about how to write to the reader", () => {
 	const standing = standingMachineRules();
-	// Rule 2 is the block that spoke about speech at all. The phrases that name a reader's prose are checked over
+	// The English rule is the block that spoke about speech at all. The standing text is a plain list since 2026-12-03 at the reader's word, so the block is found by its heading. The phrases that name a reader's prose are checked over
 	// every block, since a second block could pick the guidance up again.
-	const rule2 = standing.split("\n\n").find((block) => block.startsWith("2. **")) ?? "";
-	assert(rule2.length > 0, "no block of the standing text opens with 2. ** any more, so this test has nothing to read: " + standing.slice(0, 200));
+	const rule2 = standing.split("\n\n").find((block) => block.startsWith("- **Documentation and code are written in English")) ?? "";
+	assert(rule2.length > 0, "no block of the standing text carries the English rule any more, so this test has nothing to read: " + standing.slice(0, 200));
 	const found = SPEECH_GUIDANCE.filter((p) => p.test(rule2)).map((p) => String(p));
 	const elsewhere = [/question to the reader/i, /term of art/i, /stumbles the ear/i, /proofread/i].filter((p) => standing.split("\n\n").filter((b) => b !== rule2).some((b) => p.test(b)));
-	if (elsewhere.length) found.push("outside rule 2: " + elsewhere.map(String).join(", "));
+	if (elsewhere.length) found.push("outside the English rule: " + elsewhere.map(String).join(", "));
 	assert(found.length === 0, "the standing text still carries guidance about writing to the reader: " + found.join(", ") + ". Read back: " + (standing.match(/.{0,120}(?:proofread|Spelling:|Register:|question to the reader|term of art|stumbles the ear).{0,120}/i)?.[0] ?? "(nothing read back)"));
 	assert(/Documentation and code are written in English/.test(standing), "the rule about documentation and code went too, and that one is about artefacts, not speech.");
 	const at = standing.indexOf("Documentation and code");
-	assert(/\n3\. \*\*/.test(standing.slice(at)), "rule 2 no longer ends where a rule about artefacts would end; the text after it is: " + standing.slice(at, at + 240));
+	assert(/\n- \*\*/.test(standing.slice(at)), "the English rule no longer ends where the next list item begins; the text after it is: " + standing.slice(at, at + 240));
 });
 // Row 2.2 of the-backlog-travels-into-openspec-changes (the reader's word of 2026-11-26): the standing text is also
 // where a run is told what it may write knowledge into, where a test belongs, and that a queued item of work is a

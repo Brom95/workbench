@@ -7,7 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync, appendFileSync, existsSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, appendFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -51,9 +51,10 @@ test("the installer writes the extension into the agent home as a package and re
 	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
 	const manifest = JSON.parse(readFileSync(join(s.pkg, "package.json"), "utf8"));
 	assert((manifest.pi.extensions || []).some((p) => String(p).includes("units/workbench/index.ts")), "the installed manifest names no entry point: " + JSON.stringify(manifest.pi));
-	for (const rel of ["units/workbench/index.ts", "units/workbench/openspec-core.js", "rules/machine-rules.md"]) {
+	for (const rel of ["units/workbench/index.ts", "units/workbench/openspec-core.js"]) {
 		assert(existsSync(join(s.pkg, rel)), "the installed package holds no " + rel + ": " + ran.stdout);
 	}
+	assert(!existsSync(join(s.pkg, "rules", "machine-rules.md")), "the installed package ships a rules text of its own while the machine's rules stand in one file at the agent home: " + join(s.pkg, "rules", "machine-rules.md"));
 	assert(existsSync(join(s.pkg, "skills", "openspec-pipeline", "SKILL.md")), "the installed package holds none of the skills its manifest declares: " + ran.stdout);
 	const lines = readFileSync(s.record, "utf8").trim().split("\n");
 	assert(lines.length >= 7, "the record names too few of the files this installer wrote: " + lines.length);
@@ -70,8 +71,18 @@ test("the installed copy loads and registers the tools this repository ships (3.
 	for (const want of ["openspec_read", "openspec_write", "openspec_close", "agent_files"]) {
 		assert(names.includes(want), "the installed copy answers no " + want + "; it answers: " + names.join(", "));
 	}
-	const rules = mod.rulesReading(mod.makeDeps({ dataHome: () => join(s.dir, "data") }));
-	assert(rules.shippedPath === join(s.pkg, "rules", "machine-rules.md"), "the installed copy reads its shipped default from somewhere else: " + rules.shippedPath);
+	// The installed copy reads the one rules file the machine owns. Nothing is shipped to seed it: the rules a machine
+	// runs on are written by that machine.
+	const rulesHome = join(s.dir, "rules-home");
+	mkdirSync(rulesHome, { recursive: true });
+	const ruleLines = [];
+	for (let index = 0; index < 8; index += 1) {
+		const head = String(index + 1) + ". **Rule " + String(index + 1) + " states something a run checks.** ";
+		ruleLines.push(head + "How a run behaves when it meets this case, in words a later run can verify. ".repeat(11));
+	}
+	writeFileSync(join(rulesHome, "RULES.md"), ruleLines.join("\n\n") + "\n");
+	const rules = mod.rulesReading(mod.makeDeps({ agentHome: () => rulesHome, dataHome: () => join(s.dir, "data") }));
+	assert(rules.livePath === join(rulesHome, "RULES.md"), "the installed copy reads its rules from somewhere besides the one file: " + rules.livePath);
 	assert(rules.liveChars > 3000, "the installed copy brings no rules text with it: " + rules.liveChars);
 });
 

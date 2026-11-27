@@ -17,8 +17,18 @@ project's bridge, so it names no project's daemon, socket or bridge in its sourc
   both files. Work on the rules text lands there, not in the glue.
 - The running copy is an installed package: `bash install-extension.sh` writes
   `~/.pi/agent/packages/pi-workbench` with a per-file record, `--check` answers what differs from this checkout, and
-  the checkout declaration is taken out of the harness's package list. What the extension writes for itself - the live
-  rules text under `XDG_DATA_HOME/pi-workbench/rules/`, the surface records - stays out of this checkout.
+  the checkout declaration is taken out of the harness's package list. A new pi process is what picks up a refreshed
+  copy, so a change to `kernel.js` or `index.ts` reaches a daemon only after its process restarts.
+- The live rules text every run is greeted with is one file the reader edits: `~/.pi/agent/RULES.md` (row 1.1 of
+  the-rules-file-is-one-file-in-the-agent-home). It is the source of all machine rules: this checkout ships no rules
+  text (row 2.1 - `rules/machine-rules.md` was removed on 2026-11-27), `install-extension.sh` installs none, and a
+  machine whose rules file is missing is told which file is missing instead of being handed rules the extension
+  composed. A rule the reader asks for is written into that file - `openspec_write` with `action: rule` and the file
+  path - and reaches the run that is already going: the watch notices the write, the next composition carries it, the
+  request the running agent is about to send is rewritten with it, and the run is told once which rules moved.
+  `~/.pi/agent/APPEND_SYSTEM.md` and the rules text formerly under `XDG_DATA_HOME/pi-workbench/rules/` were compiled
+  into the one file on 2026-11-27 and removed; `units/workbench/rules-compiled-into-one-file.test.mjs` refuses a
+  machine that grows a second global rules text back.
 - `bun units/self-review/review.mjs --store=<root>...` reads this machine's own session records, groups the failures
   a script run made by family, says which families a finished change guards, and states the change a repeating family
   deserves. It opens nothing and writes nothing: whether a proposal is worked is the reader's decision.

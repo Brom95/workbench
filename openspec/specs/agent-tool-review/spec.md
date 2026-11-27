@@ -1073,45 +1073,40 @@ composed rules already carry.
 
 ### Requirement: The rules a run is greeted with are read from the home the installed extension owns
 
-The extension SHALL read the machine-wide rules text at every run start from a file under the state home the
-installed extension owns, and SHALL NOT keep that text as constants in its source or cache it from one run to the
-next.
+The extension SHALL read the machine-wide rules text from one file in the agent home the machine already keeps its
+settings, packages and skills in, SHALL re-read that file whenever it has changed since the text was last read, and
+SHALL NOT keep the rules as constants in its source or carry into a run a rule older than the last change to that
+text.
 
 #### Scenario: A rule written since the last run reaches this run
 
-- **WHEN** a rule is written into the state rules text and a new run starts
+- **WHEN** a rule is written into the rules text at the agent home and a new run starts
 - **THEN** the text handed to that run carries the rule, and nothing about the extension's source changed
 
-### Requirement: The shipped default seeds the live rules text
+#### Scenario: Nothing was written between two compositions
 
-The repository SHALL ship the default the live rules text is seeded from, and a seeding SHALL name the shipped path
-and the state path it wrote.
-
-#### Scenario: The state text does not exist yet
-
-- **WHEN** the extension needs the rules text and the state home holds none
-- **THEN** the state file is written from the default the repository ships, and the answer names both paths
-
-### Requirement: A rule a run rewrites goes into the live rules text, not into the shipped default
-
-A run SHALL be able to write a rule into the live rules text, and a rule write aimed at a path inside the
-extension's own source tree SHALL be refused, naming the source tree and the live path the write belongs to.
-
-#### Scenario: A write aims at the extension's own source
-
-- **WHEN** a rule write names a path inside the repository that holds the extension's source
-- **THEN** nothing is written, and the refusal names the source tree and the state path the write belongs to
+- **WHEN** the rules text is composed twice and that file was not written between them
+- **THEN** the file is read once, the second composition carries the same text, and the answer still names the file
+  it came from and the number of characters it brought
 
 ### Requirement: The cost of the rules text is stated where it is paid
 
 The answer that composes the rules SHALL name the file each rules text came from and the number of characters it
-brought from it, and a bound moved SHALL name the figure it was moved for.
+brought from it, and a bound moved SHALL name the figure it was moved for. For a run that is actually going the
+answer SHALL also name the characters its own record holds for the standing rules section beside the characters the
+live file composes now, and the record those figures were read from.
 
 #### Scenario: The cost of the rules text is measured
 
 - **WHEN** the composed rules are measured
 - **THEN** the answer gives the figure per rules file with the path it came from, and a bound is moved by naming
   the figure it was moved for
+
+#### Scenario: The standing rules text is measured against the run that pays for it
+
+- **WHEN** the standing rules text is measured for a run that is actually going
+- **THEN** the answer gives the characters of the standing section held in that run's own record, the characters the
+  live rules file composes now, and the path of the record the figures were read from
 
 ### Requirement: A machine-wide rule is handed to a run once
 
@@ -1173,3 +1168,49 @@ composes the reading, and SHALL name the tools of every other declared package a
 - **WHEN** the machine declares a second extension package with its own unit directory and its own install record
 - **THEN** the counts name only this extension's unit directory, and the text a run is greeted with names no
   directory of the other package
+
+### Requirement: A change to the rules text is noticed while a session runs
+
+The extension SHALL watch the home of the live rules text for the life of a session - opened when that session
+starts and closed when it ends - and a factory run that starts no session SHALL open no watch. When the rules text
+changes while a run is in flight, the session SHALL be told once which numbered rules changed, and SHALL be told
+nothing when the text did not change.
+
+#### Scenario: A rule is written while the agent is working
+
+- **WHEN** a rule is written into the live rules text while a run is in flight
+- **THEN** the change is noticed without waiting for the next run, and the session receives one message naming the
+  numbered rules that changed
+
+#### Scenario: The session ends
+
+- **WHEN** a session shuts down
+- **THEN** the watch over the rules text is closed with it, and no watch is left standing between sessions
+
+#### Scenario: Nothing changed
+
+- **WHEN** a run finishes and the rules text was not written during it
+- **THEN** no message about the rules arrives in that session
+
+### Requirement: The machine's global rules text is one file, and nothing stands beside it
+
+The machine SHALL carry its global rules text in one file the reader can open and edit at the agent home, SHALL keep
+no copy of that text in a source file or in what the extension ships, and a compile into that file SHALL fold a line
+that a numbered rule already carries rather than pay for it twice. A machine with no rules file yet SHALL be told
+which file is missing rather than be handed rules the extension composed.
+
+#### Scenario: A second global rules text is left standing
+
+- **WHEN** a run is greeted by the compiled rules file and another global rules text the harness appends
+- **THEN** the guard names both paths and the compile that was to remove one of them
+
+#### Scenario: A line duplicated by a numbered rule is compiled
+
+- **WHEN** text being compiled into the rules file repeats what a numbered rule already says
+- **THEN** the compile names the line, the rule that carries it, and leaves the line out of the compiled text
+
+#### Scenario: A rules text stands in a source file
+
+- **WHEN** the extension's checkout or its installed package holds a rules text of its own
+- **THEN** the guard names the path and the one file the machine's rules stand in, and the suite is red until the
+  copy is removed

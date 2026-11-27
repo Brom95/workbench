@@ -1,0 +1,140 @@
+// Rows 1 and 2 of the-analysis-run-and-the-readers-words-are-kernel-work: the reader's word of 2026-12-03 is that
+// the session analysis is kernel work and not a line in the standing rules. The kernel notices a change being
+// archived and puts the offer into the session that archived it; whether an analysis runs is his alone. The standing
+// rules no longer carry the obligation, so nothing but the kernel can make the offer.
+//
+// Run: bun test units/workbench/archive-offers-analysis.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { makeDeps, default as activate } from "./index.ts";
+
+const CAP = "planning-tools";
+const CHANGE = "a-change-whose-rows-are-closed";
+const SECOND = "a-second-archived-change";
+
+// One change planted in a scratch root: a live spec, a proposal that promises the capability, a delta that holds it,
+// and a checklist whose single row is closed - the shape an archive is allowed to move.
+function plantChange(root, name) {
+	mkdirSync(join(root, "openspec", "specs", CAP), { recursive: true });
+	writeFileSync(join(root, "openspec", "specs", CAP, "spec.md"), "# " + CAP + " Specification\n\n## Purpose\n\nWhat this capability is for, in two sentences. It holds the requirements a run can rely on.\n\n### Requirement: A rule that stands\n\nThe rule, as it stands in the live spec.\n");
+	const change = join(root, "openspec", "changes", name);
+	mkdirSync(join(change, "specs", CAP), { recursive: true });
+	writeFileSync(join(change, "proposal.md"), "# Proposal\n\n## Why\n\nA reason that stands on its own.\n\n## What Changes\n\n- One requirement is added to " + CAP + ".\n\n## Capabilities\n\n### Modified Capabilities\n\n- " + CAP + ": a requirement is added.\n\n## Impact\n\n- The tools.\n");
+	writeFileSync(join(change, "tasks.md"), "# Tasks\n\n- [x] 1. The one row, closed.\n  Verify: it was measured, and the line says so.\n");
+	writeFileSync(join(change, "work.json"), JSON.stringify({ change: name, rows: [] }));
+	writeFileSync(join(change, "specs", CAP, "spec.md"), "## MODIFIED Requirements\n\n### Requirement: A rule that stands\n\nThe rule, restated as a delta.\n");
+	return change;
+}
+
+function fixture() {
+	const root = mkdtempSync(join(tmpdir(), "archive-offers-analysis-"));
+	plantChange(root, CHANGE);
+	return root;
+}
+
+// The CLI the fixture answers with: a validation that passes and an archive that moves the change the way the real
+// one moves it - by the name the command carries, into a date-prefixed directory - so the kernel sees an archive
+// that happened rather than one asked for.
+function recorder(root, runs) {
+	let moved = 0;
+	return (argv) => {
+		runs.push(argv);
+		if (argv[0] === "validate") {
+			return Promise.resolve({ code: 0, stdout: JSON.stringify({ summary: { totals: { items: 1, passed: 1, failed: 0 } }, items: [{ valid: true }] }), stderr: "", killed: false });
+		}
+		if (argv[0] === "archive") {
+			const name = String(argv[1] || CHANGE);
+			moved += 1;
+			const where = join(root, "openspec", "changes", "archive", "2026-12-0" + moved + "-" + name);
+			mkdirSync(join(root, "openspec", "changes", "archive"), { recursive: true });
+			renameSync(join(root, "openspec", "changes", name), where);
+			return Promise.resolve({ code: 0, stdout: JSON.stringify({ archived: name, moved_to: where }), stderr: "", killed: false });
+		}
+		return Promise.resolve({ code: 0, stdout: "{}", stderr: "", killed: false });
+	};
+}
+
+function session(root, logs) {
+	const handlers = {};
+	const tools = [];
+	const pi = {
+		registerTool: (tool) => { tools.push(tool); },
+		on: (name, handler) => { (handlers[name] = handlers[name] || []).push(handler); },
+		getSettings: () => ({ codemode: { mode: "only" } }),
+		getAllTools: () => [{ name: "codemode", exposure: "model-only" }],
+		getActiveTools: () => ["codemode"],
+		setActiveTools: () => undefined,
+	};
+	const home = mkdtempSync(join(tmpdir(), "archive-offer-home-"));
+	const runs = [];
+	const deps = makeDeps({
+		cwd: () => root,
+		log: (line) => { logs.push(String(line)); },
+		dataHome: () => home,
+		agentHome: () => home,
+		runCli: recorder(root, runs),
+	});
+	activate(pi, deps);
+	return { logs, runs, tools, fire: async (name, event, ctx) => { const handed = []; for (const h of handlers[name] || []) { const out = await h(event || {}, ctx || {}); if (out && out.entries) handed.push(...out.entries); } return handed; } };
+}
+
+function changeTool(run) {
+	const tool = run.tools.filter((t) => t.name === "openspec_change")[0];
+	assert(tool !== undefined, "the extension registered no openspec_change tool: " + run.tools.map((t) => t.name).join(", "));
+	return tool;
+}
+
+test("a change archived during a run leaves an analysis offer in the session that archived it", async () => {
+	const root = fixture();
+	const logs = [];
+	const run = session(root, logs);
+	await run.fire("session_start", { reason: "startup" }, { cwd: root });
+	const tool = changeTool(run);
+	const answer = await tool.execute("call-1", { action: "archive", change: CHANGE, confirm: CHANGE });
+	const said = String((answer && answer.content && answer.content[0] && answer.content[0].text) || "");
+	assert(/archiv/i.test(said) && !/refus/i.test(said), "the fixture archive never happened: " + said.slice(0, 300));
+	const handed = await run.fire("agent_before_settle", {}, { cwd: root });
+	const offer = handed.filter((entry) => /analysis/i.test(String((entry && entry.content) || "")))[0];
+	assert(offer !== undefined, "the archive was reported as done and no analysis offer reached the session; the settle boundary handed " + handed.length + " entries: " + JSON.stringify(handed).slice(0, 400));
+	const body = String(offer.content);
+	assert(/reader/i.test(body), "the offer does not say the analysis runs on the reader's word: " + body.slice(0, 400));
+	assert(/extension/i.test(body) && /rule/i.test(body), "the offer does not name what an analysis may change: " + body.slice(0, 400));
+});
+
+test("the offer names the record and the checklist the analysis would read, and the kernel starts nothing itself", async () => {
+	const root = fixture();
+	const logs = [];
+	const run = session(root, logs);
+	await run.fire("session_start", { reason: "startup" }, { cwd: root });
+	const tool = changeTool(run);
+
+	// The offer belongs to an archive and to nothing else: a settle with no archive behind it hands no message.
+	const quiet = await run.fire("agent_before_settle", {}, { cwd: root });
+	assert.equal(quiet.length, 0, "a settle with no archive behind it hands no offer: " + JSON.stringify(quiet).slice(0, 300));
+
+	await tool.execute("call-2", { action: "archive", change: CHANGE, confirm: CHANGE });
+	const handed = await run.fire("agent_before_settle", {}, { cwd: root });
+	assert.equal(handed.length, 1, "the archive hands one message and nothing beside it: " + JSON.stringify(handed.map((e) => e && e.customType)).slice(0, 300));
+	const body = String(handed[0].content);
+	assert(body.indexOf("tasks.md") !== -1 && body.indexOf("work.json") !== -1, "the offer names the checklist and the record an analysis would read: " + body.slice(0, 400));
+	assert(/only on the reader|reader's word/.test(body), "the offer says the analysis starts only on the reader's word: " + body.slice(0, 400));
+
+	// Declining it costs nothing, and the kernel started nothing while waiting for his word: no new change, no
+	// analysis of its own, and no second ask at the next settle.
+	const left = readdirSync(join(root, "openspec", "changes")).filter((n) => n !== "archive").sort();
+	assert.deepEqual(left, [], "the session that was handed the offer opened no change and started no analysis of its own: " + left.join(", "));
+	const second = await run.fire("agent_before_settle", {}, { cwd: root });
+	assert.equal(second.length, 0, "the offer is handed once, so the boundary asks for no further turn after it: " + JSON.stringify(second.map((e) => e && e.customType)).slice(0, 300));
+	const lines = logs.filter((line) => /session-analysis/.test(line));
+	assert(lines.length > 0, "the hand is nameable in the journal after the fact: " + logs.slice(0, 6).join(" | "));
+
+	// And a later archive offers again: the offer is not a once-per-session favour.
+	plantChange(root, SECOND);
+	await tool.execute("call-3", { action: "archive", change: SECOND, confirm: SECOND });
+	const later = await run.fire("agent_before_settle", {}, { cwd: root });
+	const named = later.filter((e) => /analysis/i.test(String((e && e.content) || "")) && String((e && e.content) || "").indexOf(SECOND) !== -1)[0];
+	assert(named !== undefined, "the next archive offers again, naming its own change: " + JSON.stringify(later.map((e) => e && e.customType)).slice(0, 300));
+});

@@ -5,7 +5,7 @@
 #
 # What it promises:
 #   * the package directory it writes is <agent-dir>/packages/pi-workbench, holding the manifest, the unit's
-#     source files, the shipped rules default and the skills the manifest declares - the same bytes this
+#     source files and the skills the manifest declares - the same bytes this
 #     checkout ships, so an installed copy can be checked against its source and loaded on its own;
 #   * .installed-record holds `installedPath<TAB>sha256<TAB>sourcePath` for every file this installer wrote, so
 #     a session that finds a defect in an installed copy knows the checkout the fix belongs to;
@@ -51,12 +51,15 @@ if [[ "${MANIFEST_NAME}" != "${PACKAGE_NAME}" ]]; then
   exit 1
 fi
 
-# What this checkout ships into the package: the manifest, the source files the entry point loads, the rules
-# default the extension seeds its live text from, and every file under the skills directory the manifest declares.
+# What this checkout ships into the package: the manifest, the source files the entry point loads, and every file
+# under the skills directory the manifest declares. No rules text is shipped - the machine's rules stand in one file
+# at the agent home - and a copy an older install left behind is retired by name.
 # A file not named here is not this installer's to install, and a recorded destination not named here is a
 # leftover of an older run.
 collect_shipped() {
-  local out=(package.json units/workbench/index.ts units/workbench/kernel.js units/workbench/openspec-core.js units/workbench/unit-support-core.js rules/machine-rules.md)
+  # No rules text is shipped: the machine's rules stand in one file at the agent home (row 2.1 of
+  # the-rules-file-is-one-file-in-the-agent-home), and an installed package that carried a copy of them has that copy retired by name.
+  local out=(package.json units/workbench/index.ts units/workbench/kernel.js units/workbench/openspec-core.js units/workbench/unit-support-core.js)
   if [[ -d "${REPO_DIR}/skills" ]]; then
     while IFS= read -r rel; do out+=("skills/${rel#./}"); done < <(cd "${REPO_DIR}/skills" && find . -type f | sort)
   fi

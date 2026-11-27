@@ -174,6 +174,7 @@ test("and it subscribes to the events its guards and its settle probe need", () 
 		[
 			"agent_before_settle",
 			"agent_before_settle",
+			"agent_before_settle",
 			"agent_end",
 			"agent_settled",
 			"agent_start",
@@ -182,13 +183,16 @@ test("and it subscribes to the events its guards and its settle probe need", () 
 			"before_agent_start",
 			"before_agent_start",
 			"before_agent_start",
+			"before_provider_request",
 			"message_end",
 			"session_compact",
+			"session_shutdown",
+			"session_start",
 			"tool_call",
 			"tool_result",
 			"turn_end",
 		],
-		"tool_call for the two pointers and tool_result for the source-search pointer of row 1.2 of guards-declare-instead-of-refusing, which travels with the result of a search that ran rather than in front of a call it would have stopped; before_agent_start five times - the mode notice of row 3.1 and the work briefing, because one run-start handler injects one message, the standing machine rules of row 1.1 of the-machine-rules-come-from-the-extension, which mutates systemPromptOptions.sections in place instead of injecting a message, the code-pattern declaration of row 3.1 of enforced-drafts-and-mechanical-tool-choice, which widens the declared set and hands no message, and the skill selection of rows 1.2-1.3 of a-run-is-told-the-skills-it-chose, which restates the skills section in place for the same reason the standing rules do; session_compact once for the recall pointer of row 4.1 of that change, which appends one entry to the agent's own record and writes nothing into the prompt; agent_end, agent_before_settle and agent_settled for the settle events whose arrival the loop and the probe write down; and for rows 1.1-1.4 of unexecuted-calls-are-carried-back-in-the-run a second agent_before_settle, plus message_end, turn_end and agent_start - the written-call correction reads the closing assistant message at message_end, asks at both boundaries because pi dispatches turn_end only when the loop continues, and clears its own bound at agent_start"
+		"tool_call for the two pointers and tool_result for the source-search pointer of row 1.2 of guards-declare-instead-of-refusing, which travels with the result of a search that ran rather than in front of a call it would have stopped; before_agent_start five times - the mode notice of row 3.1 and the work briefing, because one run-start handler injects one message, the standing machine rules of row 1.1 of the-machine-rules-come-from-the-extension, which mutates systemPromptOptions.sections in place instead of injecting a message, the code-pattern declaration of row 3.1 of enforced-drafts-and-mechanical-tool-choice, which widens the declared set and hands no message, and the skill selection of rows 1.2-1.3 of a-run-is-told-the-skills-it-chose, which restates the skills section in place for the same reason the standing rules do; session_compact once for the recall pointer of row 4.1 of that change, which appends one entry to the agent's own record and writes nothing into the prompt; agent_end, agent_before_settle and agent_settled for the settle events whose arrival the loop and the probe write down; and for rows 1.1-1.4 of unexecuted-calls-are-carried-back-in-the-run a second agent_before_settle, plus message_end, turn_end and agent_start - the written-call correction reads the closing assistant message at message_end, asks at both boundaries because pi dispatches turn_end only when the loop continues, and clears its own bound at agent_start; and for rows 1.2-1.3 of the-standing-rules-are-watched-not-re-read-every-run a third agent_before_settle, which names the numbered rules that moved while that run was going, together with session_start and session_shutdown - the watch over the live rules text lives exactly as long as a session does and not one moment from the factory; and before_provider_request for row 1.5, which rewrites the machine_rules block of a request the run is about to send when the watched rules text moved - once per change, and a run whose rules never moved is sent the payload it was given" 
 	);
 });
 

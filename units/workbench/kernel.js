@@ -3,7 +3,7 @@
 // and the translator - so that a change to what the machine watches and a change to a verb do not land in one file
 // (row 1.1 of the-workbench-kernel-stands-apart-from-what-it-produced). It names no verb and imports no verb code.
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,9 +19,11 @@ export function defaultRulesSource() {
 	const dataHome = process.env.XDG_DATA_HOME || join(homedir(), ".local", "share");
 	return {
 		dataHome: () => dataHome,
+		agentHome: () => process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"),
 		sourceRoot: () => sourceRoot,
 		readFile: (p) => readFileSync(p, "utf8"),
 		writeFile: (p, content) => writeFileSync(p, content),
+		stat: (p) => { try { const s = statSync(p); return { size: s.size, mtimeMs: s.mtimeMs }; } catch { return null; } },
 		mkdir: (p) => mkdirSync(p, { recursive: true }),
 		log: (line) => console.error(line),
 	};
@@ -46,53 +48,223 @@ export const MACHINE_RULES_SECTION = "machine_rules";
 // source, reviewed like source; the live text every run is greeted with stands in the home the installed extension
 // owns - under the machine's data home - and is read afresh at every run start with nothing cached between runs.
 // A rule a run rewrites goes into the live text, and the shipped default is what a fresh install seeds from.
-const RULES_FILE_NAME = "machine-rules.md";
+// Two names, because the default and the live text are different things: the default is reviewed like source and
+// lives in the repository, the live text is what the reader edits and lives in the agent home.
+const LIVE_RULES_FILE_NAME = "RULES.md";
 
-export function shippedRulesPathOf(deps) {
-	return join(deps.sourceRoot(), "rules", RULES_FILE_NAME);
+// Row 1.1 of the-rules-file-is-one-file-in-the-agent-home, on the reader's word of 2026-11-27: the file with the
+// rules stands in the agent home - the directory the machine already keeps its settings, packages and skills in
+// (PI_CODING_AGENT_DIR, default ~/.pi/agent) - so the reader opens one file where the machine's own things are,
+// instead of a file named for the extension under a state home.
+export function agentHomeOf(deps) {
+	if (typeof deps.agentHome === "function") return String(deps.agentHome());
+	// A machine that hands no agent home still has one: the same order pi itself resolves it in.
+	const readEnv = deps.envValue || ((name) => (typeof process === "undefined" || !process.env ? "" : String(process.env[name] || "")));
+	const named = String(readEnv("PI_CONFIG_DIR") || readEnv("PI_CODING_AGENT_DIR") || "");
+	if (named !== "") return named;
+	const home = String(readEnv("HOME") || "");
+	return home === "" ? join(".pi", "agent") : join(home, ".pi", "agent");
 }
 
 export function liveRulesPathOf(deps) {
-	return join(deps.dataHome(), "pi-workbench", "rules", RULES_FILE_NAME);
+	return join(agentHomeOf(deps), LIVE_RULES_FILE_NAME);
 }
 
-// Read afresh at every composition: a rule written since the last run is in this run's text, and a state home with
-// no text yet is written from the default the repository ships, naming both paths in the log.
+// Row 1.1 of the-standing-rules-are-watched-not-re-read-every-run: the reading holds what it already read and
+// re-reads the live rules text only when that file actually changed - its size and modification time decide, so a
+// machine whose rules were not written pays one stat per composition instead of two file opens. What must never
+// survive is a rule older than the last change, not a read. The held text is keyed by the caller's own machine
+// (its deps value), so a test that names a temporary data home never reads another test's rules.
+const heldReadings = new WeakMap();
+
+// The file's own answer to "did I change": its size and modification time, or a named absence. A source that
+// hands no stat gets the stat this module would use, so the reading works for a caller that has not been updated.
+export function rulesStampOf(deps, path) {
+	try {
+		const stat = typeof deps.stat === "function" ? deps.stat(path) : statSync(path);
+		if (!stat) return "absent";
+		return String(stat.size) + ":" + String(Math.round(stat.mtimeMs));
+	} catch {
+		return "unreadable";
+	}
+}
+
+// A rule written since the last composition is in the next composition's text. There is one rules text and it is the
+// machine's own: the extension ships no rules of its own and writes none for a machine that has none yet, so a missing
+// file is an answer that names the file rather than a composition invented on the spot (row 2.1 of
+// the-rules-file-is-one-file-in-the-agent-home, the reader's word of 2026-11-27: the one file is the source of all rules).
 export function rulesReading(deps) {
 	const livePath = liveRulesPathOf(deps);
-	const shippedPath = shippedRulesPathOf(deps);
-	let seeded = false;
-	let problem = "";
-	let held = "";
-	try {
-		held = deps.readFile(livePath);
-	} catch {
-		let shipped = "";
-		try { shipped = deps.readFile(shippedPath); } catch { shipped = ""; }
-		if (shipped === "") {
-			problem = "no rules text at " + livePath + " and no shipped default at " + shippedPath;
-			deps.log("[workbench] " + problem);
-			return { livePath: livePath, shippedPath: shippedPath, liveChars: 0, shippedChars: 0, seeded: false, problem: problem, text: "" };
-		}
-		try {
-			deps.mkdir(join(deps.dataHome(), "pi-workbench", "rules"));
-			deps.writeFile(livePath, shipped);
-			deps.log("[workbench] standing rules seeded from " + shippedPath + " into " + livePath);
-		} catch (e) {
-			problem = "the state rules text could not be written at " + livePath + ": " + String(e);
-			deps.log("[workbench] " + problem);
-		}
-		held = shipped;
-		seeded = true;
+	const stamp = rulesStampOf(deps, livePath);
+	const heldEntry = heldReadings.get(deps);
+	if (heldEntry && heldEntry.livePath === livePath && heldEntry.stamp === stamp) {
+		const kept = heldEntry.answer;
+		return { livePath: kept.livePath, liveChars: kept.liveChars, seeded: false, reRead: false, problem: kept.problem, text: kept.text };
 	}
-	const text = String(held).replace(/\s+$/, "");
-	let shippedChars = 0;
-	try { shippedChars = String(deps.readFile(shippedPath)).replace(/\s+$/, "").length; } catch { shippedChars = 0; }
-	return { livePath: livePath, shippedPath: shippedPath, liveChars: text.length, shippedChars: shippedChars, seeded: seeded, problem: problem, text: text };
+	let text = "";
+	try {
+		text = String(deps.readFile(livePath)).replace(/\s+$/, "");
+	} catch {
+		const problem = "no rules text at " + livePath + ": the machine's rules live in this one file, written by the reader or by a run at his word";
+		deps.log("[workbench] " + problem);
+		return { livePath: livePath, liveChars: 0, seeded: false, reRead: true, problem: problem, text: "" };
+	}
+	const answer = { livePath: livePath, liveChars: text.length, problem: "", text: text };
+	// A reading that could not read anything is not held: the next composition has to try the file again rather
+	// than answer from an empty text it failed to read.
+	// The stamp is taken again after the reading: a composition that had to seed the file wrote it on the way
+	// in, and holding the stamp of a file that was not there yet would make the very next composition read it twice.
+	heldReadings.set(deps, { livePath: livePath, stamp: rulesStampOf(deps, livePath), answer: answer });
+	return { seeded: false, reRead: true, livePath: answer.livePath, liveChars: answer.liveChars, problem: answer.problem, text: answer.text };
 }
 
 export function standingMachineRules(deps) {
 	return rulesReading(deps || defaultRulesSource()).text;
+}
+
+// A watcher noticed the file. The stamp usually catches a write on its own, but a rule replaced by text of the same
+// length in the same millisecond does not move it, so the notice from a watch drops the held text and the next
+// composition reads the file again.
+export function forgetRulesReading(deps) {
+	heldReadings.delete(deps);
+}
+
+// The numbered rules of a composed text, as number and body. The standing-voice guard splits the text the same way,
+// and this is the split a notice about changed rules is built from.
+export function numberedRulesOf(text) {
+	const body = String(text);
+	const starts = [...body.matchAll(/^\d+\. \*\*/gm)];
+	const rules = new Map();
+	starts.forEach((start, i) => {
+		const end = i + 1 < starts.length ? starts[i + 1].index : body.length;
+		rules.set(String(start[0]).replace(/[^0-9]/g, ""), body.slice(start.index, end).replace(/\s+/g, " ").trim());
+	});
+	return rules;
+}
+
+// Which numbered rules moved between two composed texts: new numbers, gone numbers, and numbers whose rule was
+// reworded. A wording change inside one rule is reported by its number, which is what a run has to re-read.
+// One named section of a composed system text, replaced with fresh text and nothing else touched. A request's
+// system text is one string built from named sections (dist/core/messages.js buildSystemPrompt), so this is how a
+// rule reaches a run that is already going: the machine_rules block of the payload about to be sent.
+export function replaceSectionOfSystemText(text, name, fresh) {
+	const body = String(text);
+	const open = "<" + name + ">";
+	const close = "</" + name + ">";
+	const start = body.indexOf(open);
+	if (start < 0) return { patched: false, text: body };
+	const end = body.indexOf(close, start);
+	if (end < 0) return { patched: false, text: body };
+	const next = body.slice(0, start) + open + "\n" + String(fresh).replace(/^\n+|\n+$/g, "") + "\n" + close + body.slice(end + close.length);
+	return { patched: true, text: next };
+}
+
+// The system text of a provider payload, wherever that payload keeps it. An OpenAI-shaped payload carries a system
+// message whose content is a string or an array of text blocks; an Anthropic-shaped payload carries `system`.
+export function systemTextOfPayload(payload) {
+	if (!payload) return { found: false, text: "", where: "" };
+	if (typeof payload.system === "string") return { found: true, text: payload.system, where: "system" };
+	const messages = Array.isArray(payload.messages) ? payload.messages : [];
+	for (const message of messages) {
+		if (!message || message.role !== "system") continue;
+		if (typeof message.content === "string") return { found: true, text: message.content, where: "message" };
+		if (Array.isArray(message.content)) {
+			const block = message.content.find((part) => part && typeof part.text === "string" && part.text.includes("<machine_rules>")) || message.content.find((part) => part && typeof part.text === "string");
+			if (block) return { found: true, text: String(block.text), where: "message-block" };
+		}
+	}
+	return { found: false, text: "", where: "" };
+}
+
+// Rewrite the payload's system text with the fresh rules and keep every other field of the payload as it was.
+export function payloadWithRules(payload, fresh) {
+	const found = systemTextOfPayload(payload);
+	if (!found.found) return { patched: false, payload: payload };
+	const replaced = replaceSectionOfSystemText(found.text, "machine_rules", fresh);
+	if (!replaced.patched) return { patched: false, payload: payload };
+	if (found.where === "system") return { patched: true, payload: { ...payload, system: replaced.text } };
+	const messages = (Array.isArray(payload.messages) ? payload.messages : []).map((message) => {
+		if (!message || message.role !== "system") return message;
+		if (typeof message.content === "string") return { ...message, content: replaced.text };
+		if (Array.isArray(message.content)) {
+			let done = false;
+			return { ...message, content: message.content.map((part) => { if (done || !part || typeof part.text !== "string") return part; if (!part.text.includes("<machine_rules>")) return part; done = true; return { ...part, text: replaced.text }; }) };
+		}
+		return message;
+	});
+	return { patched: true, payload: { ...payload, messages: messages } };
+}
+
+// The compile of the machine's global rules texts into one file (row 1.2 of the-rules-file-is-one-file-in-the-agent-home):
+// every numbered rule of the rules text is kept, a line of the appended text that a numbered rule already states is
+// folded away and named with the rule that carries it, and a line nothing carries becomes a new numbered rule. Carrying
+// is measured by distinctive words: a line is carried when at least 60% of the words it says (stopwords dropped) stand
+// in that rule's body - a stated rule, not a guess, and the compile prints what it folded and what it kept.
+const COMPILE_STOP_WORDS = new Set(["a", "an", "and", "are", "as", "at", "be", "because", "but", "by", "do", "for", "from", "in", "into", "is", "it", "its", "not", "of", "on", "or", "should", "that", "the", "their", "them", "this", "to", "unnecessary", "up", "we", "with", "you", "your"]);
+
+function distinctiveWordsOf(text) {
+	return new Set(String(text).toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((word) => word !== "" && word.length > 2 && !COMPILE_STOP_WORDS.has(word)));
+}
+
+export function ruleCarriesLine(body, line) {
+	const wanted = distinctiveWordsOf(line);
+	if (wanted.size === 0) return true;
+	const held = distinctiveWordsOf(body);
+	let shared = 0;
+	for (const word of wanted) if (held.has(word)) shared += 1;
+	return shared / wanted.size >= 0.6;
+}
+
+export function compileRulesText(baseText, extraText) {
+	const rules = numberedRulesOf(baseText);
+	// A heading says what a block is called, not what a run must do; only the lines under it are rules.
+	const lines = String(extraText).split("\n").filter((line) => !/^\s*#/.test(line)).map((line) => String(line).replace(/^\s*[-*]\s+/, "").trim()).filter((line) => line !== "");
+	const folded = [];
+	const carried = [];
+	for (const line of lines) {
+		let holder = null;
+		for (const [number, body] of rules) {
+			if (ruleCarriesLine(body, line)) { holder = number; break; }
+		}
+		if (holder !== null) { folded.push({ line: line, rule: holder }); continue; }
+		// A numbered rule arriving from another text is kept as a rule, with its body intact, rather than flattened
+		// into a heading: what nothing carries still has to say what it says.
+		carried.push(line);
+	}
+	let text = String(baseText).replace(/\s+$/, "");
+	let next = 0;
+	for (const number of rules.keys()) next = Math.max(next, Number(number));
+	for (const line of carried) {
+		next += 1;
+		// A numbered rule arriving from another text keeps its body; a bare line becomes a rule heading.
+		const body = /^\d+\.\s/.test(line) ? String(line).replace(/^\d+\.\s*/, "") : String(line).replace(/\s*\.\s*$/, "");
+		text = text + "\n\n" + String(next) + ". **" + body.replace(/\*\*/g, "").trim() + "**";
+		rules.set(String(next), line);
+	}
+	return { text: text, folded: folded, carried: carried };
+}
+
+// The global rules texts the one file replaces. They are named so a guard can refuse a machine that keeps one of them
+// standing beside RULES.md and pays for the same rule twice.
+export function otherGlobalRulesTextsOf(deps) {
+	const home = agentHomeOf(deps);
+	return [
+		{ path: join(home, "APPEND_SYSTEM.md"), kind: "text the harness appends to every run" },
+		{ path: join(home, "AGENTS.md"), kind: "rules text the harness reads as a machine-wide context file" },
+		{ path: join(deps.dataHome(), "pi-workbench", "rules", "machine-rules.md"), kind: "rules text under the state home the one file replaced" },
+	];
+}
+
+export function changedRuleNumbers(before, after) {
+	const was = numberedRulesOf(before);
+	const now = numberedRulesOf(after);
+	const moved = [];
+	for (const [number, body] of now) {
+		if (!was.has(number)) moved.push(number + " (new)");
+		else if (was.get(number) !== body) moved.push(number);
+	}
+	for (const number of was.keys()) if (!now.has(number)) moved.push(number + " (gone)");
+	return moved;
 }
 
 // One phrase that only the standing rules carry, used to notice that a run was already handed them as a context file.

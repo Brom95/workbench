@@ -14,8 +14,9 @@ test("the standing rules say a question from the reader is answered before the w
 	// Read the text rule by rule: the numbered headings are the rules, and one of them has to carry the whole
 	// shape - the stop, the stated goal of the pause, the answer, and the work taken back up - rather than the
 	// shape being scattered over three rules that no single run joins.
-	const starts = [...standing.matchAll(/^\d+\. \*\*/gm)];
-	assert(starts.length >= 11, "the standing text reads as " + starts.length + " numbered rules, which is fewer than the rules it ships with");
+	// the standing text is a plain list since 2026-12-03 at the reader's word, so a rule starts at "- **" rather than at a number
+	const starts = [...standing.matchAll(/^- \*\*/gm)];
+	assert(starts.length >= 11, "the standing text reads as " + starts.length + " rules, which is fewer than the rules it ships with");
 	const ruleTextAt = (i) => {
 		const next = starts.find((later) => later.index > starts[i].index);
 		return standing.slice(starts[i].index, next ? next.index : standing.length);
@@ -23,7 +24,7 @@ test("the standing rules say a question from the reader is answered before the w
 	const bodies = starts.map((_, i) => ({ number: i + 1, body: ruleTextAt(i) }));
 	const hasShape = ({ body }) => /reader/i.test(body.slice(0, 220)) && /stops|pauses/i.test(body) && /goal/i.test(body) && /resume|takes the work back|goes on|continues/i.test(body);
 	const pause = bodies.find(hasShape);
-	assert(pause !== undefined, "no numbered rule in the standing text opens by naming the reader's question or report. Headings read: " + bodies.map((b) => b.body.slice(0, 60)).join(" | "));
+	assert(pause !== undefined, "no rule in the standing list opens by naming the reader's question or report. Headings read: " + bodies.map((b) => b.body.slice(0, 60)).join(" | "));
 	const window = pause.body;
 	assert(/stops|pauses/i.test(window), "the rule names no stop in the tool work, so a run can keep digging and still satisfy it: " + window.slice(0, 300));
 	assert(/goal/i.test(window), "the rule names no goal for the pause, which is what the reader asked to be stated: " + window.slice(0, 300));

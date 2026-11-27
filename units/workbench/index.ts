@@ -15,14 +15,14 @@
 
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, realpathSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { get } from "node:https";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
-import { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, rulesReading, shippedRulesPathOf, standingMachineRules, defaultRulesSource } from "./kernel.js";
-export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, rulesReading, shippedRulesPathOf, standingMachineRules, defaultRulesSource };
+import { MACHINE_RULES_SECTION, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, payloadWithRules, rulesReading, standingMachineRules, defaultRulesSource } from "./kernel.js";
+export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, rulesReading, standingMachineRules, defaultRulesSource };
 // One source, installed as a byte-identical copy into each extension unit (decision 2 of
 // bridge-tools-and-session-handoff): the child process that answers a machine question, the key of the marker an
 // accepted host restart leaves behind, the mode word the exposure rule answers for, and the reading of which copy
@@ -60,10 +60,16 @@ export type Deps = {
 	cwd: () => string;
 	/** The data home the installed extension keeps what it produces for itself in - its live rules text among it. */
 	dataHome: () => string;
+	/** The home the machine keeps its settings, packages and skills in - where the live rules text stands (row 1.1 of the-rules-file-is-one-file-in-the-agent-home). */
+	agentHome: () => string;
 	/** The repository that holds this extension's source. */
 	sourceRoot: () => string;
 	readFile: (p: string) => string;
 	writeFile: (p: string, text: string) => void;
+	/** Whether a file changed since it was last looked at: its size and modification time, or null when it is not there. */
+	stat: (p: string) => { size: number; mtimeMs: number } | null;
+	/** Watch one directory for as long as the handle is open, naming the file that moved. The returned handle closes it. */
+	watchHome: (dir: string, onChange: (file: string) => void) => { close: () => void };
 	existsDir: (p: string) => boolean;
 	listDir: (p: string) => string[];
 	mkdir: (p: string) => void;
@@ -246,9 +252,33 @@ export function defaultDeps(): Deps {
 		runProgram: runProgram,
 		cwd: () => process.cwd(),
 		dataHome: () => process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
+		agentHome: () => process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"),
 		sourceRoot: () => WORKBENCH_SOURCE_ROOT,
 		readFile: (p) => readFileSync(p, "utf8"),
 		writeFile: (p, text) => writeFileSync(p, text),
+		stat: (p) => {
+			try {
+				const s = statSync(p);
+				return { size: s.size, mtimeMs: s.mtimeMs };
+			} catch {
+				return null;
+			}
+		},
+		// Watching the home rather than the file: pi's own footer provider carries the comment that a watch on a
+		// file stops working after the inode changes (dist/core/footer-data-provider.js:288), and an editor writes a
+		// rules file by replacing it.
+		watchHome: (dir, onChange) => {
+			try {
+				const watcher = watch(dir, (_type, file) => { onChange(file ? String(file) : ""); });
+				watcher.on("error", () => { /* the home moved; the next session start opens the watch again */ });
+				// A watch must not be the reason a process stays alive after its session is gone.
+				const releasable = watcher as { unref?: () => void };
+				if (releasable.unref) releasable.unref();
+				return { close: () => { try { watcher.close(); } catch { /* already gone */ } } };
+			} catch {
+				return { close: () => {} };
+			}
+		},
 		existsDir: (p) => {
 			try {
 				return statSync(p).isDirectory();
@@ -929,13 +959,52 @@ async function upstreamFacts(deps: Deps) {
  * `heldChange` is the change this session last asked about or wrote to. The settle-boundary continuation
  * (change-work-continuity) reads the same value, so the tool that hands the next task and the loop that
  * hands it again cannot disagree about which change a run is working in.
+ *
+ * `archives` is what this session archived and has not been offered an analysis for yet: the archive
+ * branch of openspec_change writes one entry per change it moved, the settle boundary hands one offer for the
+ * entries it finds there, and only the reader's word turns that offer into an analysis (row 2 of
+ * the-analysis-run-and-the-readers-words-are-kernel-work).
  */
-export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean };
+// One change this session archived: the directory the archive moved it into, read back off the filesystem, and
+// the two files an analysis would start from there.
+export type SessionArchive = { change: string; root: string; dir: string; record: string; checklist: string };
+
+export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[] };
 
 export function makeWorkState(): WorkState {
-	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false };
+	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [] };
 }
 
+/**
+ * The offer an archive earns (row 2 of the-analysis-run-and-the-readers-words-are-kernel-work): one message for
+ * this session, naming what an analysis would read and what it may propose, with starting it left to the reader.
+ * The marks are spent here - one archive buys one offer, the boundary asks for no further turn after it, and a
+ * later archive offers again.
+ */
+export function sessionAnalysisOffer(deps: Deps, work: WorkState): Record<string, unknown> | null {
+	if (work.archives.length === 0) return null;
+	const archives = work.archives;
+	work.archives = [];
+	const lines: string[] = ["The session analysis offer, from the workbench kernel."];
+	for (const a of archives) {
+		if (a.dir === "") {
+			lines.push("- " + a.change + " was archived in " + a.root + ", and this reading found no single archive directory ending with that name; ask openspec_read { action: \"changes\", args: { archived: true } } for the directory it moved into.");
+			continue;
+		}
+		lines.push("- " + a.change + " moved to " + relative(a.root, a.dir) + " in " + a.root + ". What an analysis would read there: the checklist " + relative(a.root, a.checklist) + ", with the evidence each closed row of it carries, and the work record " + relative(a.root, a.record) + ".");
+	}
+	lines.push("What an analysis may propose, in one of those shapes or in none of them: an extension, a change to an extension, a rule, a change to a rule, or nothing.");
+	lines.push("Starting it is the reader's word alone. This session started nothing while it waited for that word: it opened no change and wrote no rules text, and it will not until he names the analysis.");
+	lines.push("Say the offer to the reader in the closing words of this run and take no further step on it.");
+	deps.log("session-analysis: the analysis offer for " + archives.map((a) => a.change).join(", ") + " was handed at this session's settle boundary; the analysis starts only on the reader's word");
+	return {
+			type: "custom_message",
+			customType: "workbench-analysis-offer",
+			content: lines.join("\n"),
+			display: false,
+			details: { archives: archives.map((a) => ({ change: a.change, root: a.root, dir: a.dir })) },
+	};
+}
 // What the settle boundary hands the decision, as plain data: where the run works, which change this session
 // took, whether the run was aborted, and the conversation - which is the only place a question to the reader
 // can be seen, and the only honest source for whether it has been answered.
@@ -2055,12 +2124,13 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				if (ruleText === "") return textResult("openspec_write: action rule needs the sentence to write - pass rule. Nothing was written.", { refused: true, wrote: false, missing: "rule" });
 				const base = params.project ? String(params.project) : deps.cwd();
 				const path = ruleFile.startsWith("/") || ruleFile.startsWith("~") ? ruleFile : join(base, ruleFile);
-				// Row 1.4: the rules default this extension ships is source, and a run rewrites its rules in the live text the
-				// extension reads instead. A write aimed at the shipped default names where the write belongs.
-				const shippedRules = shippedRulesPathOf(deps);
-				if (path === shippedRules || path.startsWith(dirname(shippedRules) + "/")) {
+				// Row 1.4 of the-standing-rules-come-from-a-file-the-extension-re-reads and row 2.1 of
+				// the-rules-file-is-one-file-in-the-agent-home: the extension ships no rules text at all, so a rules write aimed
+				// at its own source tree is refused and names the one file the machine's rules stand in.
+				const sourceTree = deps.sourceRoot();
+				if (path === sourceTree || path.startsWith(sourceTree + "/")) {
 					return textResult(
-						"openspec_write: " + path + " is the rules default this extension ships as source, and the rules a run rewrites are the live text the extension reads at " + liveRulesPathOf(deps) + ". Nothing was written.",
+						"openspec_write: " + path + " stands inside the source tree of the extension, which ships no rules text; the rules a run rewrites are the one file the extension reads at " + liveRulesPathOf(deps) + ". Nothing was written.",
 						{ refused: true, wrote: false, path: path, liveRules: liveRulesPathOf(deps) },
 					);
 				}
@@ -2227,7 +2297,22 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				const purposeNote = placeholderSpecs.length
 					? "\n\nthe archive left a placeholder Purpose in " + placeholderSpecs.map((p: { cap: string; at: string; line: string }) => relative(where.root, p.at) + ": " + JSON.stringify(p.line)).join("; ") + ". Write a Purpose of at least two sentences there - the guard over this repository's own specs fails its suite while the placeholder stands."
 					: "";
-				return textResult(clip(answer.stdout, deps.maxAnswerChars) + unpromisedNote + purposeNote, { moved: true, change: name, argv: built.argv, unpromised: promised.unpromised, placeholderPurposes: placeholderSpecs.map((p: { cap: string; at: string }) => p.cap) });
+				// Row 2 of the-analysis-run-and-the-readers-words-are-kernel-work: the archive is marked on this session's
+				// memory, and the settle boundary turns the mark into one offer. What is marked is what the archive did - the
+				// directory it moved the change into, read back with the same helper the read tools use - and nothing else:
+				// no row is re-read here, no change is opened, no rules text is written, because starting the analysis is the
+				// reader's word alone.
+				const moved = archivedChangeDir(deps, where.root, name);
+				work.archives.push({
+						change: name,
+						root: where.root,
+						dir: moved.dir,
+						record: moved.dir === "" ? "" : join(moved.dir, core.WORK_FILE),
+						checklist: moved.dir === "" ? "" : join(moved.dir, "tasks.md"),
+				});
+				deps.log("session-analysis: the archive of " + name + " in " + where.root + " is marked for this session's settle boundary; the analysis starts only on the reader's word");
+				const analysisNote = "\n\nthe analysis offer for this archive stands at the end of this run, naming " + (moved.dir === "" ? archiveDir(deps, where.root) : relative(where.root, moved.dir)) + " as the directory an analysis would read; the analysis itself starts only on the reader's word.";
+				return textResult(clip(answer.stdout, deps.maxAnswerChars) + unpromisedNote + purposeNote + analysisNote, { moved: true, change: name, argv: built.argv, unpromised: promised.unpromised, placeholderPurposes: placeholderSpecs.map((p: { cap: string; at: string }) => p.cap), archivedDir: moved.dir, analysisOffered: true });
 			}
 			return textResult("openspec_change: action is new or archive, not " + JSON.stringify(action), { refused: true, ran: false });
 		},
@@ -4095,6 +4180,79 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// before_agent_start: collections are mutable, and later handlers see the change).
 		const rulesSection = machineRulesSection(deps);
 		pi.on("before_agent_start", async (event: any, ctx: any) => { await rulesSection(event, ctx); });
+		// Row 1.2 of the-standing-rules-are-watched-not-re-read-every-run: the live rules text is watched for the life of
+		// a session and not before it. pi forbids starting a watcher from the factory (docs/extensions.md: "Do not start
+		// background resources such as processes, sockets, file watchers, or timers from the factory"), so the watch is
+		// opened by session_start and closed by session_shutdown; a factory run that starts no session opens none. The
+		// watch stands on the home of the file rather than the file itself, because a rules file is written by replacing
+		// it and pi's own footer provider carries that lesson (dist/core/footer-data-provider.js:288).
+		let rulesWatchHandle: { close: () => void } | null = null;
+		let rulesTextLast = "";
+		let rulesMoved: string[] | null = null;
+		// Row 1.5, on the reader's word of 2026-11-27: he wants to change the operating rules and see them working in the
+		// same run. The notice names the change to the agent; this flag is what puts it to work - the next request the
+		// run sends is rewritten with the live rules text before it leaves.
+		let rulesOutOfDate = false;
+		const rulesFileName = () => basename(liveRulesPathOf(deps));
+		const openRulesWatch = async () => {
+			if (rulesWatchHandle !== null) return;
+			const home = dirname(liveRulesPathOf(deps));
+			try { rulesTextLast = rulesReading(deps).text; } catch { rulesTextLast = ""; }
+			rulesWatchHandle = deps.watchHome(home, (file: string) => {
+				if (file !== "" && file !== rulesFileName()) return;
+				forgetRulesReading(deps);
+				let after = "";
+				try { after = rulesReading(deps).text; } catch { after = rulesTextLast; }
+				const moved = changedRuleNumbers(rulesTextLast, after);
+				rulesTextLast = after;
+				rulesMoved = moved;
+				rulesOutOfDate = true;
+				deps.log("rules watch: the live rules text at " + liveRulesPathOf(deps) + " moved" + (moved.length ? " (rules " + moved.join(", ") + ")" : "") + "; the next composition carries it");
+			});
+			deps.log("rules watch: watching " + home + " for " + rulesFileName() + " for the life of this session");
+		};
+		const closeRulesWatch = async () => {
+			if (rulesWatchHandle === null) return;
+			rulesWatchHandle.close();
+			rulesWatchHandle = null;
+			deps.log("rules watch: closed with this session");
+		};
+		// Row 1.5: pi lets a handler inspect or replace the payload of a request that is about to be sent
+		// (docs/extensions.md, before_provider_request), and a payload's system text is one text built from named sections,
+		// so only the machine_rules block is rewritten and the sections standing beside it are left alone. Once per
+		// change: the flag is cleared when the rewrite is done, and a run whose rules never moved sends the payload it was
+		// given, untouched.
+		pi.on("before_provider_request", async (event: any) => {
+			if (!rulesOutOfDate) return undefined;
+			let fresh = "";
+			try { fresh = rulesReading(deps).text; } catch { fresh = ""; }
+			if (fresh === "") return undefined;
+			const rewritten = payloadWithRules(event && event.payload, fresh);
+			if (!rewritten.patched) return undefined;
+			rulesOutOfDate = false;
+			deps.log("rules watch: the request this run is sending was rewritten with the live rules text (" + fresh.length + " characters)");
+			return { payload: rewritten.payload };
+		});
+		pi.on("session_start", async () => { await openRulesWatch(); });
+		pi.on("session_shutdown", async () => { await closeRulesWatch(); });
+		// Row 1.3: a rule that moved while the agent was working has to reach that run. pi answers a changed section
+		// only at a run boundary, so the notice rides the settle boundary as one custom message naming the rules that
+		// moved - once per change, and nothing at all when nothing moved.
+		pi.on("agent_before_settle", async (_event: any) => {
+			if (rulesMoved === null) return undefined;
+			const moved = rulesMoved;
+			rulesMoved = null;
+			const named = moved.length ? "rules " + moved.join(", ") : "a rule's wording";
+			return {
+				entries: [{
+					type: "custom_message",
+					customType: "workbench-rules-changed",
+					content: "The standing machine rules changed during this run: " + named + ". They are in the machine rules text from here on; re-read that rule before acting on it.",
+					display: false,
+				}],
+				continue: true,
+			};
+		});
 		// Rows 1.2-1.3 of a-run-is-told-the-skills-it-chose: the same section mechanism, used to state which of the
 		// machine's skills carry the work in front of this run. Mutated rather than injected, for the same reason the
 		// standing rules are.
@@ -4173,10 +4331,18 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 				messages: (event && event.context && event.context.contextMessages) || [],
 				piClosesOption: !!(event && event.context && event.context.canContinue === false),
 			});
-			if (got.kind !== "continue" || !got.entry) return undefined;
-			// The decider writes the one line this decision deserves; the handler adds nothing, so a quiet run
-			// leaves one line and a pushing run leaves one line naming the row it handed.
-			return { entries: [...((event && event.entries) || []), got.entry], continue: true };
+			// Row 2 of the-analysis-run-and-the-readers-words-are-kernel-work: a change this session archived is
+			// offered at this same boundary, because the offer is a thing the reader has to be told and this is the
+			// last moment a run can still be asked to say it. The mark is spent when the offer is handed, so the ask
+			// below is one turn per archive and cannot repeat itself.
+			const offer = sessionAnalysisOffer(deps, work);
+			const added: Record<string, unknown>[] = [];
+			if (got.kind === "continue" && got.entry) added.push(got.entry);
+			if (offer !== null) added.push(offer);
+			if (added.length === 0) return undefined;
+			// The decider writes the one line this decision deserves; the handler adds nothing else, so a quiet run
+			// leaves one line, a pushing run leaves one line naming the row it handed, and an archive leaves the offer.
+			return { entries: [...((event && event.entries) || []), ...added], continue: true };
 		});
 		pi.on("agent_settled", async (event: any, ctx: any) => {
 			// The arrival line is written here too: agent_end reached, agent_before_settle not reached and

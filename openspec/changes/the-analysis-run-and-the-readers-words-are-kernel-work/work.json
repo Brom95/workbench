@@ -1,0 +1,36 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1",
+    "at": "2026-11-27",
+    "set_at": "2026-11-27T16:45:58Z",
+    "set_by": "agent",
+    "holder": "01a21b69-07fe-7636-8739-b95d209ceecc",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1": {
+      "files": [
+        "units/workbench/archive-offers-analysis.test.mjs"
+      ],
+      "notes": [
+        "The guard drives the real tool the session would call: a temporary OpenSpec root whose CLI is answered by a recorder that moves the change into the archive, the extension activated over it, openspec_change action=archive executed, then the agent_before_settle handlers read for an analysis offer. Row 2 decides where the kernel marks the archive and what the offer says."
+      ]
+    },
+    "2": {
+      "files": [
+        "pi-workbench/units/workbench/index.ts",
+        "pi-workbench/units/workbench/archive-offers-analysis.test.mjs"
+      ],
+      "notes": [
+        "The archive mark and the settle-boundary offer both stand in index.ts: the mark is pushed in the action \"archive\" branch of openspec_change.execute onto work.analysisOffers, and the offer is handed by the existing work-loop agent_before_settle handler, which reuses archivedChangeDir(deps, root, name) for the directory the archive moved the change into.",
+        "Do not add a fourth agent_before_settle subscription: units/workbench/workbench.wiring.test.mjs (its boundary-count test, line ~166) asserts the exact list of subscribed events with three agent_before_settle entries and the reason for each, so the offer rides the loop's own boundary.",
+        "The offer is spent when handed (work.analysisOffers drained), so the continue ask cannot repeat and the next archive offers again - the spec's declining-costs-nothing scenario.",
+        "kernel.js must stay free of OpenSpec verb names (units/workbench/kernel-boundary.test.mjs), so the archive event cannot be wired there."
+      ]
+    }
+  }
+}

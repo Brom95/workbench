@@ -1,0 +1,59 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-27",
+    "set_at": "2026-11-27T13:48:56Z",
+    "set_by": "agent",
+    "holder": "01a21b69-07fe-7636-8739-b95d209ceecc",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/rules-from-its-own-home.test.mjs"
+      ],
+      "notes": [
+        "rulesReading currently opens the live file on every call and opens the shipped default twice more (the seeding fallback and the shippedChars figure). The change check should be a stat of the live path (size and mtimeMs) beside the text already held, so an unchanged file costs no read.",
+        "standingMachineRules(deps) is called by tests and by machineRulesSection; a held reading has to stay per-deps, not a module global, or a test with a temporary data home reads the previous test's text.",
+        "deps in kernel.js carries readFile/writeFile/mkdir/log/dataHome/sourceRoot; a stat needs a new member (deps.stat) with a default implementation beside the existing ones."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/rules-watched-not-re-read.test.mjs"
+      ],
+      "notes": [
+        "pi's own extension docs forbid starting background resources from the factory (docs/extensions.md: 'Do not start background resources such as processes, sockets, file watchers, or timers from the factory') - the watch belongs to session_start and must close in session_shutdown.",
+        "pi's footer-data-provider carries the comment 'fs.watch on a file stops working after the inode changes' (dist/core/footer-data-provider.js:288) and dist/utils/fs-watch.js retries after FS_WATCH_RETRY_DELAY_MS = 5000. Watch the directory and filter for the file name rather than the file itself.",
+        "pi's file-trigger example (examples/extensions/file-trigger.ts) watches a file and calls pi.sendMessage with triggerTurn - the shape this unit follows with the directory fix above."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/rules-watched-not-re-read.test.mjs"
+      ],
+      "notes": [
+        "pi patches only the prompt part that changed when a section differs at a run boundary (docs/extensions.md around systemPromptOptions.sections), so the section alone would not teach a running run anything new before it ends; a custom message is what reaches it.",
+        "agent_before_settle can append custom_message entries to the run that is finishing (docs/extensions.md, the review-reminder example); pi.sendMessage with triggerTurn applies while idle.",
+        "The numbered rules are separable in the composed text: the standing-voice test already splits it on numbered headings, and the same split is what lets the notice name which rules moved."
+      ]
+    },
+    "1.4": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/standing-voice.test.mjs"
+      ],
+      "notes": [
+        "The standing text measures 7490 characters against the bound 7500 in standing-voice.test.mjs (measured 2026-11-27 with bun -e over standingMachineRules()).",
+        "The requirement 'The cost of the rules text is stated where it is paid' in openspec/specs/agent-tool-review/spec.md is what the shippedChars figure answers today; the held reading must keep naming both paths."
+      ]
+    }
+  }
+}
