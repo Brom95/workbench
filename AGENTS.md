@@ -10,13 +10,26 @@ project's bridge, so it names no project's daemon, socket or bridge in its sourc
 
 - `units/workbench/index.ts` is the pi glue; `units/workbench/openspec-core.js` is the pure table behind it (no
   filesystem, no child process) and is tested on its own.
+- `units/workbench/kernel.js` is the kernel, kept apart from what the workbench produced: the live rules text and the
+  home it lives in, the seeding from `rules/machine-rules.md`, and the composition of the standing rules a run is
+  greeted with. It names no OpenSpec verb and imports no verb code, `index.ts` imports it, and
+  `units/workbench/kernel-boundary.test.mjs` fails when a verb reaches back into it or when the reading is held in
+  both files. Work on the rules text lands there, not in the glue.
+- The running copy is an installed package: `bash install-extension.sh` writes
+  `~/.pi/agent/packages/pi-workbench` with a per-file record, `--check` answers what differs from this checkout, and
+  the checkout declaration is taken out of the harness's package list. What the extension writes for itself - the live
+  rules text under `XDG_DATA_HOME/pi-workbench/rules/`, the surface records - stays out of this checkout.
+- `bun units/self-review/review.mjs --store=<root>...` reads this machine's own session records, groups the failures
+  a script run made by family, says which families a finished change guards, and states the change a repeating family
+  deserves. It opens nothing and writes nothing: whether a proposal is worked is the reader's decision.
 - The package is `"type": "module"`. The pure module exports an ES default (plus the one name its measure imports
   directly), and every importer uses `import`. A CommonJS `require` of it answers `core.countRows is not a function`,
   and 94 tests then fail on the shape of the import instead of on behaviour (measured on 2026-11-26).
 - `bun test --timeout 30000` is the suite; `bun run typecheck` (typescript and @types/node as devDependencies) checks
   the glue. A tsconfig that no dependency can run is a promise not kept: the first `tsc` run here printed only npx's
   "not the tsc command you are looking for" (2026-11-26).
-- Instruction text this repository writes - the standing rules in `MACHINE_RULES_BLOCKS`, the text a run is given at
+- Instruction text this repository writes - the standing rules read from the live rules text the kernel module
+  reads, the text a run is given at
   its start, and a tool's own description - is plain English: tools are tools, actions are actions, a decision belongs
   to the reader who made it, and a rule states its rule instead of retelling the incident that taught it.
   `units/workbench/standing-voice.test.mjs` fails when vocabulary that invents its own names for those things returns,
