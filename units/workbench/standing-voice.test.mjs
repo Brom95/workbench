@@ -148,8 +148,8 @@ test("the standing rules stay under the character bound they are measured agains
 	// reads from its own home, so a run is greeted with 7166 characters instead of 5110 composed plus 2653 greeted.
 	// The reader's word of 2026-11-27 - a run answers him when he asks what it is doing, and only then takes the
 	// work back up - is a rule every project has to be handed, so its carrier is this text. Added as its own
-	// numbered rule it measures 302 characters (measured with bun -e over standingMachineRules()) and the
-	// composition measures 7468 with it, so this bound moves 7400 -> 7500 on purpose rather than by accident.
+	// numbered rule it measures 322 characters (measured with bun -e over standingMachineRules()) and the
+	// composition measures 7490 with it, so this bound moves 7400 -> 7500 on purpose rather than by accident.
 	assert(standing.length < 7500, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 7500 (the text measured 8546 before the rewrite, 4925 before the two habits the session review named, 7166 once the agent home's own rules moved into the text the extension reads from its own home, 7468 with the rule about answering the reader before the work goes on)");
 });
 
