@@ -1,0 +1,42 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-27",
+    "set_at": "2026-11-27T19:37:29Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "pi-workbench/units/workbench/index.ts",
+        "pi-workbench/units/workbench/workbench.wiring.test.mjs"
+      ],
+      "notes": [
+        "The refusal this row retires was quoted from the transcripts: 2026-11-27T16-47-12-057Z_01a21de7-5eb9-72f1-b007-ba9d43130088.jsonl holds one script call whose answer carries five lines starting \"openspec_write: no tasks.md for a-blocked-wake-up-asks-again-before-it-names-the-block at /media/...\"; 2026-11-27T05-09-57-886Z_01a21b69-07fe-7636-8739-b95d209ceecc.jsonl holds two such lines for the-agent-home-rules-file-has-no-source-in-any-repository.",
+        "The skeleton the call writes is the shape the repository already uses: a \"# Tasks\" heading, a blank line, then \"## N. Group title\". renderAddRow (units/workbench/openspec-core.js:619) needs a numbered group to place a row and takes the row's indent from the file's own rows, so the checklist is built before that function is called, not by changing it."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "pi-workbench/units/workbench/workbench.wiring.test.mjs"
+      ],
+      "notes": [
+        "The guard the refusal keeps is the one that stops a typo from starting a change: the change directory must already hold proposal.md, README.md or the work record for the call to write a checklist into it."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "pi-workbench/openspec/changes/a-row-asked-of-a-change-with-no-checklist-writes-one/specs/openspec-workflow-access/spec.md"
+      ],
+      "notes": [
+        "ADDED, not MODIFIED: no requirement of openspec-workflow-access says what a row call does when the checklist is absent - \"A checklist row is created with its context\" (openspec/specs/openspec-workflow-access/spec.md:606) and \"One call writes a row and its record entry\" (line 629) both describe a call that already has a checklist to join."
+      ]
+    }
+  }
+}

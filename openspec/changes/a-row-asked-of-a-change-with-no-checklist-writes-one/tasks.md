@@ -1,0 +1,19 @@
+# Tasks
+
+## 1. A row writes the checklist it was asked of
+
+- [x] 1.1 A row asked of a change with no checklist writes the checklist and the row.
+  Verify: bun test --timeout 30000 units/workbench/workbench.wiring.test.mjs fails while the call answers "no tasks.md for ... a row joins a checklist"; it passes when the change holds a tasks.md carrying the group and that row as 1.1, the record beside it holds the row's number, and the answer says this call wrote the file - including a change whose tasks.md is empty.
+  Measured 2026-11-27: Red first, against the commit this change starts from. The guard test was copied into a worktree at 849f8c8 (the tree before this change) and run there: bun test --timeout 30000 units/workbench/workbench.wiring.test.mjs answered 120 pass, 1 fail, with "AssertionError: a row asked of a change with no checklist writes rather than being refused: openspec_write: no tasks.md for first-row-change at /tmp/no-checklist-project-GQDiUC/openspec/changes/first-row-change/tasks.md: a row joins a checklist. Write the checklist first with openspec_write ...". GREEN: bun test --timeout 30000 units/workbench/workbench.wiring.test.mjs answers 121 pass, 0 fail, and the whole unit - bun test units/workbench - answers 406 pass, 0 fail across 42 files. The call now answers: "openspec_write: wrote row 1.1 of held-change ... this call wrote the checklist itself at .../tasks.md: the change held none, and the row joins the group ## 1. A row for held-change. written with it." The refusal this row retires was measured before the change opened: five such refusals in one script call and two in the earlier half, quoted in the row's notes from the session transcripts.
+
+## 2. A name that is no change is still refused
+
+- [x] 2.1 A row asked of a name the store holds no change under stays refused, and says the change is what is missing.
+  Verify: the same test file fails while that call is answered with the path to a tasks.md nobody asked for; it passes when the refusal says no such change is held, names openspec_change with action new as what opens one, and leaves no directory and no tasks.md behind.
+  Measured 2026-11-27: Red first, measured against the same worktree at 849f8c8 with the same three calls. The old answers, in the tool's words: for a name no change stands under - "openspec_write: the project holds no change named \"missing-dir\" at ..."; for a change directory holding nothing - "openspec_write: no tasks.md for empty-dir at .../tasks.md: a row joins a checklist"; for a change opened but not yet written into - "openspec_write: no tasks.md for only-metadata at .../tasks.md". After the change those same calls answer: the missing name keeps the refusal that names the change and openspec_change { action: "new" }; a directory holding nothing is refused with "holds nothing this project keeps as a change - no .openspec.yaml, no proposal.md, no README.md note, no work.json", and no tasks.md is written; a change holding only its .openspec.yaml is written into rather than told it is not a change. Both cases are guarded in units/workbench/workbench.wiring.test.mjs, green in the run quoted by row 1.1.
+
+## 3. The promise reaches the spec
+
+- [x] 3.1 The promise reaches the openspec-workflow-access spec.
+  Verify: openspec validate a-row-asked-of-a-change-with-no-checklist-writes-one --type change --strict answers valid with no issue.
+  Measured 2026-11-27: Measured 2026-11-27: openspec validate a-row-asked-of-a-change-with-no-checklist-writes-one --type change --strict answers valid - 1 item, 1 passed, 0 failed, no issue. The delta is two ADDED requirements - "A row asked of a change with no checklist writes that checklist" and "A row asked of a place that holds no change is refused for the change" - after a first draft of one requirement was refused by the strict check for a body over 500 characters and split in two.

@@ -2361,6 +2361,67 @@ test("the writing tool writes the four artifacts where the layout names them and
 	rmSync(root, { recursive: true, force: true });
 });
 
+// Rows 1.1 and 2.1 of a-row-asked-of-a-change-with-no-checklist-writes-one. The sighting the change was opened
+// from is quoted in its proposal: one script call in the session
+// 2026-11-27T16-47-12-057Z_01a21de7-5eb9-72f1-b007-ba9d43130088 asked five rows of
+// a-blocked-wake-up-asks-again-before-it-names-the-block and every one came back
+// "openspec_write: no tasks.md for ...: a row joins a checklist".
+test("a row asked of a change with no checklist writes the checklist and the row in one call (1.1, 2.1)", async () => {
+	const f = fakeDeps();
+	const root = mkdtempSync(join(tmpdir(), "no-checklist-project-"));
+	const openDir = (name, files) => {
+		const dir = join(root, "openspec", "changes", name);
+		mkdirSync(dir, { recursive: true });
+		for (const [file, body] of files) writeFileSync(join(dir, file), body);
+		return dir;
+	};
+	const w = tool(f, "openspec_write");
+	const rowCall = (id, args) => w.execute(id, { action: "row", project: root, ...args });
+
+	// The case a run actually lands in: the proposal is written, the checklist is not.
+	const plain = openDir("first-row-change", [["proposal.md", "# Why\n\nThe change exists before its checklist does.\n"]]);
+	const first = await rowCall("w-first-row", { change: "first-row-change", title: "The first row of a change with no checklist.", verify: "the tool wrote the file the row was written into.", files: ["units/workbench/index.ts"], notes: ["The row arrives before the checklist does."] });
+	assert.ok(first.details.created, "a row asked of a change with no checklist writes rather than being refused: " + first.content[0].text.slice(0, 300));
+	const plainText = readFileSync(join(plain, "tasks.md"), "utf8");
+	assert.match(plainText, /^# Tasks$/m, "the file carries the checklist heading: " + plainText);
+	assert.match(plainText, /^## 1\. The first row of a change with no checklist\.$/m, "the first group is titled with the row's own title: " + plainText);
+	assert.match(plainText, /^- \[ \] 1\.1 The first row of a change with no checklist\.$/m, "the row took that group's first number: " + plainText);
+	assert.match(first.content[0].text, /this call wrote the checklist/, "the answer says the file came from this call: " + first.content[0].text);
+	const rec = readWork(root, "first-row-change");
+	assert.ok(rec && JSON.stringify(rec).includes("1.1"), "the record beside the checklist holds the row's number: " + JSON.stringify(rec).slice(0, 200));
+
+	// The group the call names is the group written, not a placeholder.
+	const titled = openDir("named-group-change", [["proposal.md", "# Why\n\nRows before a checklist.\n"]]);
+	const named = await rowCall("w-named-group", { change: "named-group-change", group: "Readings", title: "A row in the group the call named.", verify: "the heading the call named stands over the row.", notes: ["the group came from the call"] });
+	assert.ok(named.details.created, "a row naming its group writes it: " + named.content[0].text.slice(0, 240));
+	const titledText = readFileSync(join(titled, "tasks.md"), "utf8");
+	const headingAt = titledText.split("\n").findIndex((l) => l === "## 1. Readings");
+	const rowAt = titledText.split("\n").findIndex((l) => l === "- [ ] 1.1 A row in the group the call named.");
+	assert.ok(headingAt >= 0 && rowAt > headingAt, "the named group was written and the row sits under it: " + titledText);
+
+	// A checklist that holds nothing is no checklist.
+	const empty = openDir("empty-checklist-change", [["proposal.md", "# Why\n\nAn artifact write stopped short.\n"], ["tasks.md", ""]]);
+	const fromEmpty = await rowCall("w-empty-checklist", { change: "empty-checklist-change", title: "A row asked of an empty checklist.", verify: "the empty file gains the group and the row.", notes: ["empty is the same as none"] });
+	assert.ok(fromEmpty.details.created, "an empty tasks.md does not buy a refusal: " + fromEmpty.content[0].text.slice(0, 240));
+	assert.match(readFileSync(join(empty, "tasks.md"), "utf8"), /^- \[ \] 1\.1 A row asked of an empty checklist\.$/m, "the empty file gained the group and the row: " + readFileSync(join(empty, "tasks.md"), "utf8"));
+
+	// A name the store holds no change under is refused for the change, not for a file nobody asked for, and
+	// writes nothing: the writing tool answers it before the row half is reached.
+	const ghost = await rowCall("w-ghost-row", { change: "no-such-change-here", title: "A row for a name that is not a change.", verify: "nothing is written for a name nobody opened.", notes: ["the name is wrong"] });
+	assert.ok(ghost.details.refused && !ghost.details.created, "a row asked of a name that is no change stays refused: " + JSON.stringify(ghost.details).slice(0, 200));
+	assert.match(ghost.content[0].text, /holds no change named "no-such-change-here"/, "the refusal says the change is what is missing: " + ghost.content[0].text);
+	assert.match(ghost.content[0].text, /openspec_change \{ action: "new"/, "and names the tool and action that opens one: " + ghost.content[0].text);
+	assert.ok(!existsSync(join(root, "openspec", "changes", "no-such-change-here")), "the refused call wrote no directory and no checklist");
+
+	// A directory that holds nothing is no change either: the refusal names what it holds, not a tasks.md path.
+	const bare = openDir("bare-directory-change", []);
+	const fromBare = await rowCall("w-bare-directory", { change: "bare-directory-change", title: "A row asked of a directory that holds nothing.", verify: "the refusal names what the directory holds.", notes: ["no metadata, no proposal"] });
+	assert.ok(fromBare.details.refused && !fromBare.details.created, "a row asked of a directory holding nothing is refused: " + JSON.stringify(fromBare.details).slice(0, 200));
+	assert.match(fromBare.content[0].text, /holds nothing this project keeps as a change/, "the refusal says what the directory holds: " + fromBare.content[0].text);
+	assert.ok(!existsSync(join(bare, "tasks.md")), "the refused call wrote no checklist at " + join(bare, "tasks.md"));
+	rmSync(root, { recursive: true, force: true });
+});
+
 // Row 1.2, the half that belongs to the surface: the naming text must be inside the description an agent actually
 // reads, not only inside the module that builds it. Today neither existing tool carries any word about the
 // writing tool, which is what this test is red for.

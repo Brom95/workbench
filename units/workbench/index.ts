@@ -4057,6 +4057,34 @@ function writeArtifactAnswer(deps: Deps, root: string, change: string, params: R
 		{ file: file, rel: rel, kind: res.kind, counts: counts, recordStale: staleCount, created: true, refused: false });
 }
 
+// The checklist a row writes when the change holds none: the heading every checklist of this repository carries,
+// and the group the call named - by its number or by the title it carries - or the first group titled with the
+// row's own title. A name the store holds no change under is refused here, rather than answered with the path
+// of a file nobody asked for.
+function freshChecklistFor(deps: Deps, root: string, change: string, params: Record<string, unknown>): { text?: string; heading?: string; refusal?: string } {
+	const dir = join(changesDir(deps, root), change);
+	const held = [".openspec.yaml", "proposal.md", "README.md", core.WORK_FILE].some((name) => {
+		try {
+			return deps.readFile(join(dir, name)).trim() !== "";
+		} catch {
+			return false;
+		}
+	});
+	if (!held) {
+		return {
+			refusal: "openspec_write: " + JSON.stringify(change) + " under " + changesDir(deps, root) + " holds nothing this project keeps as a change" +
+				" - no .openspec.yaml, no proposal.md, no README.md note, no " + core.WORK_FILE + ": a row joins the checklist of a change." +
+				" Open it with openspec_change { action: \"new\", change: " + JSON.stringify(change) + " }, or name the change you meant.",
+		};
+	}
+	const named = String(params.group === undefined || params.group === null ? "" : params.group).trim();
+	const asNumber = Number(named);
+	const number = named !== "" && Number.isFinite(asNumber) && asNumber >= 1 ? String(Math.floor(asNumber)) : "1";
+	const ownTitle = String(params.title || "").trim().replace(/\s+/g, " ");
+	const title = named !== "" && !Number.isFinite(asNumber) ? named : ownTitle;
+	const heading = "## " + number + ". " + title;
+	return { text: "# Tasks\n\n" + heading + "\n\n", heading: heading };
+}
 // The row half of the writing tool: one act for both halves, the checklist gaining the row and the record beside it
 // gaining the context that row was created with, under the number the checklist actually gave the row. A refusal in
 // either half wrote nothing at all, which is what this tool exists to make impossible.
@@ -4066,9 +4094,19 @@ function writeRowAnswer(deps: Deps, root: string, change: string, params: Record
 	try {
 		tasksText = deps.readFile(file);
 	} catch {
-		return textResult(
-			"openspec_write: no tasks.md for " + change + " at " + file + ": a row joins a checklist. Write the checklist first with openspec_write: openspec_write { action: \"artifact\", change: " + JSON.stringify(change) + ", kind: \"tasks\", content: \"# Tasks\\n\\n## 1. ...\\n\" }",
-			{ refused: true, created: false });
+		tasksText = "";
+	}
+	// A row asked of a change that holds no checklist is the state every change begins in: the proposal is
+	// written and the run reaches for its first row. Refusing that costs a call to write a skeleton and one
+	// refused call per row - measured 2026-11-27, five row calls refused in one script against
+	// a-blocked-wake-up-asks-again-before-it-names-the-block - so the checklist is written here, for a change
+	// the store actually holds. A name it holds no change under stays refused, and says that is what is missing.
+	let wroteChecklist = "";
+	if (tasksText.trim() === "") {
+		const fresh = freshChecklistFor(deps, root, change, params);
+		if (fresh.refusal) return textResult(fresh.refusal, { refused: true, created: false });
+		tasksText = String(fresh.text);
+		wroteChecklist = String(fresh.heading);
 	}
 	const recordFile = recordPath(deps, root, change);
 	// SAFETY: composeRowWrites answers with a refusal shape or with this whole shape, never a mix; the cast states
@@ -4088,8 +4126,9 @@ function writeRowAnswer(deps: Deps, root: string, change: string, params: Record
 	return textResult(
 		"openspec_write: wrote row " + res.rowId + " of " + change + " (" + res.title + ") with " + attached.files.length +
 		" file(s) and " + attached.notes.length + " note(s) attached in " + core.WORK_FILE + ".\n" + countsLine(change, counts) +
+		(wroteChecklist === "" ? "" : "\nthis call wrote the checklist itself at " + file + ": the change held none, and the row joins the group " + wroteChecklist + " written with it.") +
 		"\nAsk openspec_work for it: openspec_work { action: \"next\", change: " + JSON.stringify(change) + " }.",
-		{ rowId: res.rowId, counts: counts, files: attached.files, notes: attached.notes, file: file, record: recordFile, created: true, refused: false });
+		{ rowId: res.rowId, checklistWritten: wroteChecklist !== "", counts: counts, files: attached.files, notes: attached.notes, file: file, record: recordFile, created: true, refused: false });
 }
 
 // What the writing tool answers about the checklist it just changed: the same counts the project tool answers for
