@@ -71,3 +71,7 @@ tool and the tools of three declared units. Quote both figures when the size of 
 A message the reader sends during work becomes one of three things before the run goes on: a row or a note in an open change, a rule written into a rules file the run names, or a new change proposal; the run's final message says which one it became and where it stands. A rule written into a rules file is one sentence, in the voice that file already uses; the writing tool appends it to the file the run names and creates the file when the project holds none, and it refuses a rule the file already carries.
 
 - A task row that asks for a live or end-to-end run of the whole system is added to a checklist only on the reader's named word.
+
+## What an analysis of this machine owes the work
+
+The reading of this machine's sessions names the mistakes that repeat and the change that would remove them; a count of calls is the material under a finding, never the finding itself. `node measure/session-scan.mjs <session.jsonl> 120` is the reading that supplies it: it reads the session records only, from any project directory, and it needs no running bridge and no live session.
