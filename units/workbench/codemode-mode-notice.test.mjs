@@ -200,3 +200,16 @@ test("a harness that names no mode is told nothing about one", async () => {
 	assert.strictEqual(modeMessages(handed).length, 0, "a host answering no getSettings was handed a mode message it cannot be checked against");
 	assert.strictEqual(f.seen.setActiveTools, 0, `the declared set was changed on a host whose mode is unknown: ${JSON.stringify(f.seen.declared)}`);
 });
+
+// Row 2.4 of the-session-analysis-names-what-keeps-repeating: the finding helpers belong to the script, and reaching
+// for them as tool-object calls costs a call. Measured 2026-11-27 over five session records from 2026-11-26 and
+// 2026-11-27 (python3 measure/wrapper-call-scan.py <session.jsonl> --top 12 --show-failures): 8 calls died on
+// tools.describeTool, tools.searchTools or tools.session_tool_use being reached as a tool.
+test("the message says the finding helpers are the script's own functions, not tool-object calls", async () => {
+	const f = hostFixture("only");
+	activate(f.pi, makeDeps({ log: () => {} }));
+	const body = String(modeMessages(await startRuns(f, 1))[0].content);
+	const line = body.split("\n").find((l) => l.indexOf("searchTools") >= 0) || "";
+	assert(line.indexOf("tools.searchTools") >= 0, "the message never names the shape it warns against: " + JSON.stringify(line.slice(0, 240)));
+});
+

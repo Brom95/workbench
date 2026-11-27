@@ -687,14 +687,30 @@ function renderAddRow(text, spec, _opts) {
  *  is written with comes from the group heading it lands under, never from the title, so a number that names a
  *  different group than the call does is refused rather than guessed.
  */
+/** The group a call names: by its number, or by the title the checklist prints under «## N. Title».
+ *  Measured 2026-11-27 in this repository's own checklist and in five reviewed session records: a call that named
+ *  the group with the words the tool had just printed ("1. The reading answers queued work") was refused as
+ *  "group NaN is not in this checklist", and the row had to be written a second time. A name that matches two
+ *  groups is not guessed.
+ */
+function groupNumber(groups, named) {
+	const asked = String(named).trim().replace(/^[`"']+|[`"']+$/g, "");
+	const asNumber = Number(asked);
+	if (Number.isFinite(asNumber)) return asNumber;
+	const lowered = asked.toLowerCase();
+	const plain = lowered.replace(/^(\d+)\s*\.\s*/, "").trim();
+	const hit = groups.filter((g) => g.name.toLowerCase() === plain || (g.n + ". " + g.name).toLowerCase() === lowered);
+	return hit.length === 1 ? hit[0].n : NaN;
+}
+
 function placeRow(groups, spec, title) {
 	const numberInTitle = title.match(/^(\d+)\.(\d+)\s+/);
 	const numberGroup = numberInTitle ? Number(numberInTitle[1]) : null;
 	const rest = numberInTitle ? title.slice(numberInTitle[0].length) : title;
-	let wanted = spec && spec.group != null ? Number(spec.group) : null;
+	let wanted = spec && spec.group != null ? groupNumber(groups, spec.group) : null;
 	if (wanted == null) wanted = numberGroup != null && groups.some((g) => g.n === numberGroup) ? numberGroup : groups[groups.length - 1].n;
 	const group = groups.find((g) => g.n === wanted);
-	if (!group) return { error: "group " + wanted + " is not in this checklist; the groups it holds: " + groups.map((g) => g.n + ". " + g.name).join(" | ") };
+	if (!group) return { error: "group " + JSON.stringify(spec.group) + " is not in this checklist; name it by its number or by the title the checklist prints - the groups it holds: " + groups.map((g) => g.n + ". " + g.name).join(" | ") };
 	if (numberGroup != null && numberGroup !== wanted) {
 		const belongs = groups.find((g) => g.n === numberGroup);
 		return {
@@ -2305,11 +2321,68 @@ function declarationShape(parameters) {
 	return { args: names, actionValues: names.indexOf("action") >= 0 ? enumOf("action") : null };
 }
 
+// ---------- what an archive refuses, and what it leaves behind -------------------------------------------
+// Read out of this repository's own archive step on 2026-11-27 (row 2.2 and row 2.3 of
+// the-session-analysis-names-what-keeps-repeating): openspec_change action=archive refused for a capability the
+// proposal named with no delta held, and separately printed "archive_spec_validation_failed ... This change removes
+// the last requirement 'planning-doors' has. To retire the capability and delete its spec, add
+// retire_capabilities: true to the change's .openspec.yaml". The archive that did run wrote a placeholder Purpose
+// into the capability spec it created, and the suite's own guard failed on it two calls later.
+
+const PURPOSE_PLACEHOLDER = /TBD|created by archiving change|Update Purpose after archive/i;
+
+/** The requirement titles a spec states, in the order they stand. */
+function requirementTitles(text) {
+	return String(text || "").split("\n").map((l) => l.trim()).filter((l) => /^###\s+Requirement:\s+/.test(l)).map((l) => l.replace(/^###\s+Requirement:\s+/, "").trim());
+}
+
+/** The requirement titles a delta removes: the ones under its «## REMOVED Requirements» section. */
+function removedRequirementTitles(text) {
+	const out = [];
+	let inside = false;
+	for (const raw of String(text || "").split("\n")) {
+		const line = raw.trim();
+		if (/^##\s+/.test(line)) { inside = /^##\s+REMOVED\s+Requirements\s*$/i.test(line); continue; }
+		if (inside && /^###\s+Requirement:\s+/.test(line)) out.push(line.replace(/^###\s+Requirement:\s+/, "").trim());
+	}
+	return out;
+}
+
+/** Deltas that leave a live capability with no requirement, while the change declares no retirement.
+ *  deltas is [{ capability, deltaText, liveSpecText }] - the caller reads the files, this counts what they say.
+ */
+function checkRequirementRetirements(deltas, retireDeclared) {
+	const issues = [];
+	for (const d of (deltas || [])) {
+		const removed = removedRequirementTitles(d.deltaText);
+		if (!removed.length) continue;
+		const live = requirementTitles(d.liveSpecText);
+		if (!live.length) continue;
+		if (live.filter((t) => !removed.includes(t)).length) continue;
+		if (retireDeclared) continue;
+		issues.push({ capability: d.capability, removed: removed });
+	}
+	return issues;
+}
+
+/** The Purpose an archive wrote in place of one, or an empty string when the spec states a Purpose. */
+function purposePlaceholder(specText) {
+	const text = String(specText || "");
+	const at = text.indexOf("## Purpose");
+	if (at < 0) return "";
+	const body = text.slice(at + "## Purpose".length).split("\n##")[0].trim();
+	if (body === "") return "";
+	return PURPOSE_PLACEHOLDER.test(body) ? body.split("\n")[0].slice(0, 120) : "";
+}
+
 export { capabilityPromises };
 
 export default {
 	capabilityPromises: capabilityPromises,
 	checkCapabilityDeltas: checkCapabilityDeltas,
+	groupNumber: groupNumber,
+	checkRequirementRetirements: checkRequirementRetirements,
+	purposePlaceholder: purposePlaceholder,
 	composeRowWrites,
 	toolNote,
 	toolCall,

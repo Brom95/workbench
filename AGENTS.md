@@ -72,6 +72,6 @@ A message the reader sends during work becomes one of three things before the ru
 
 - A task row that asks for a live or end-to-end run of the whole system is added to a checklist only on the reader's named word.
 
-## What an analysis of this machine owes the work
+## What a habit every project's runs must follow rides in
 
-The reading of this machine's sessions names the mistakes that repeat and the change that would remove them; a count of calls is the material under a finding, never the finding itself. `node measure/session-scan.mjs <session.jsonl> 120` is the reading that supplies it: it reads the session records only, from any project directory, and it needs no running bridge and no live session.
+A behaviour every project's runs must follow ships in the extension the harness loads - the standing rules it composes and the text its tools carry - because that text reaches a run in any project. A repository's own rules file carries what belongs to that repository, and never a second copy of a habit the composed rules already carry.

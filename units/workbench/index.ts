@@ -2194,7 +2194,16 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				const unpromisedNote = promised.unpromised.length
 					? "\n\nspec deltas this change holds that no capability line in its proposal names: " + promised.unpromised.join(", ") + " - the sync applies them; the proposal did not promise them."
 					: "";
-				return textResult(clip(answer.stdout, deps.maxAnswerChars) + unpromisedNote, { moved: true, change: name, argv: built.argv, unpromised: promised.unpromised });
+				// Row 2.3 of the-session-analysis-names-what-keeps-repeating: the Purpose the archive writes in place of
+				// one, named by the answer that wrote it. Measured 2026-11-27 in this repository's own archive step: the
+				// archive created a capability spec whose Purpose was "TBD - created by archiving change ... Update
+				// Purpose after archive.", the suite's guard failed on it, and two calls went into reading that guard to
+				// learn it asks for at least two sentences.
+				const placeholderSpecs = promised.named.concat(promised.unpromised).map((cap: string) => ({ cap: cap, at: join(where.root, "openspec", "specs", cap, "spec.md"), line: core.purposePlaceholder(readOrEmpty(deps, join(where.root, "openspec", "specs", cap, "spec.md"))) })).filter((p: { line: string }) => p.line !== "");
+				const purposeNote = placeholderSpecs.length
+					? "\n\nthe archive left a placeholder Purpose in " + placeholderSpecs.map((p: { cap: string; at: string; line: string }) => relative(where.root, p.at) + ": " + JSON.stringify(p.line)).join("; ") + ". Write a Purpose of at least two sentences there - the guard over this repository's own specs fails its suite while the placeholder stands."
+					: "";
+				return textResult(clip(answer.stdout, deps.maxAnswerChars) + unpromisedNote + purposeNote, { moved: true, change: name, argv: built.argv, unpromised: promised.unpromised, placeholderPurposes: placeholderSpecs.map((p: { cap: string; at: string }) => p.cap) });
 			}
 			return textResult("openspec_change: action is new or archive, not " + JSON.stringify(action), { refused: true, ran: false });
 		},
@@ -2477,6 +2486,22 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				}
 				const lines: string[] = ["the preflight for " + change + " - can this change be carried to its close?", "artifacts (" + relative(root, changeDir) + "): " + artifacts.join(", ")];
 				lines.push("validation (openspec " + (vBuilt.argv ? vBuilt.argv.join(" ") : "not asked") + "): " + validation);
+				// Row 2.2 of the-session-analysis-names-what-keeps-repeating: what the archive would refuse, said where a
+				// run can still fix it. Measured 2026-11-27 in this repository's own archive step: a capability the proposal
+				// named with no delta held, and a delta emptying a live capability with no retirement declared, were both
+				// found only when the archive ran, the second one after an edit to a file no earlier check had read.
+				const archiveCaps = specDeltaCapabilities(deps, changeDir);
+				const promisedHere = core.checkCapabilityDeltas(readOrEmpty(deps, join(changeDir, "proposal.md")), archiveCaps);
+				const retireDeclared = /retire_capabilities:\s*true/.test(readOrEmpty(deps, join(changeDir, ".openspec.yaml")));
+				const retirements = core.checkRequirementRetirements(
+					archiveCaps.map((cap: string) => ({ capability: cap, deltaText: readOrEmpty(deps, join(changeDir, "specs", cap, "spec.md")), liveSpecText: readOrEmpty(deps, join(root, "openspec", "specs", cap, "spec.md")) })),
+					retireDeclared,
+				);
+				const archiveBlockers: string[] = promisedHere.missing.map((c: string) => c + " - the proposal names it and this change holds no delta at " + join(changeDir, "specs", c, "spec.md"));
+				for (const it of retirements) archiveBlockers.push(it.capability + " - its delta removes every requirement the live spec holds (" + it.removed.join(", ") + "); declare retire_capabilities: true in " + relative(root, join(changeDir, ".openspec.yaml")) + " or leave one requirement standing");
+				lines.push(archiveBlockers.length
+					? "the archive would refuse: " + archiveBlockers.join("; ")
+					: "the archive has nothing to refuse: every capability the proposal names holds its delta, and every requirement a delta removes has its retirement declared.");
 				if (!tasksPresent) {
 					lines.push("no tasks.md at " + relative(root, tasksFile) + ": the change has no checklist to carry to a close, so there are no rows to name and no numbers to quote");
 					return textResult(clip(lines.join("\n"), deps.maxAnswerChars), { root: root, change: change, ready: false, noVerify: 0, noContext: 0, waiting: 0, validation: validation, cliRuns: 1 });
@@ -3295,7 +3320,7 @@ export function modeNoticeText(
 			// and 7 for searchTools. Prices read from live processes on 2026-11-19: ALL_TOOLS 61676 characters for the 27
 			// tools of one session, and in a 38-tool process one dump came back truncated at 14284 tokens; searchTools
 			// 11447 characters for five results, its own default limit being 8; describeTool 1550 characters for symbol_search.
-			`To find a tool a script can call: searchTools("<question>", { limit: 3 }) ranks them by the work asked (11447 characters for five answers, its default limit is 8), then describeTool("<name>") answers that one tool's arguments and declaration (1550 characters for symbol_search). ALL_TOOLS brings every tool's description at once and costs tens of thousands (61676 characters for 27 tools; a 38-tool process had one dump truncated at 14284 tokens) - take it only when the whole list is the answer. None of the three declares anything to the model. What guessing a tool's arguments costs on this machine, measured 2026-11-26 over 32 sessions since 2026-11-18 (bun run measure/tool-call-friction.mjs --since 2026-11-18): 113 argument refusals, 3.5 per session, and 410 discovery calls - 94 searchTools, 247 describeTool, 69 ALL_TOOLS - over 13955 script runs.`,
+			`To find a tool a script can call: searchTools("<question>", { limit: 3 }) ranks them by the work asked (11447 characters for five answers, its default limit is 8), then describeTool("<name>") answers that one tool's arguments and declaration (1550 characters for symbol_search). ALL_TOOLS brings every tool's description at once and costs tens of thousands (61676 characters for 27 tools; a 38-tool process had one dump truncated at 14284 tokens) - take it only when the whole list is the answer. None of the three declares anything to the model. What guessing a tool's arguments costs on this machine, measured 2026-11-26 over 32 sessions since 2026-11-18 (bun run measure/tool-call-friction.mjs --since 2026-11-18): 113 argument refusals, 3.5 per session, and 410 discovery calls - 94 searchTools, 247 describeTool, 69 ALL_TOOLS - over 13955 script runs. They are the script's own functions - never tools.searchTools calls.`,
 		].join("\n"),
 		"A ready-made tool comes before redoing its work in bash: the shell is the last resort, not the first call of a run.",
 		findingCallSentence(findingCall, outcome),
@@ -3622,7 +3647,7 @@ const MACHINE_RULES_BLOCKS: string[] = [
 	"3. **After a change is archived, offer the reader a session analysis.** An open change is unfinished work: while it is open, a run that stops reports the work record and what waits on whose decision. The analysis comes after the archive, when the whole change is visible. It offers the tool or skill that would speed the reader's work, saying what each improves and how that is checked, and it reviews what the session used, saying for each whether to keep, rework, narrow, widen or retire it. New tools alone are not an analysis; reworking what exists usually is. Describe the shape of the friction, not one project's names for it: a tool whose arguments are proper nouns of this repository is a script, not a tool. New tools go into the workbench extension. A check over the repository's work files must outlive that work: read a change with all rows closed as finished work, and fail naming the directory when its file is missing.",
 	"4. **A research step goes beyond the checkout.** When a fact is not in the repository, inside a change or on a plain request, search the internet. A guess about an outside fact costs more than a search. An empty search result says nothing about the internet: report which engine was searched and the status or error it returned.",
 	"5. **A test goes red before the code that turns it green.** Write the test that names the behaviour the row asks for, run it, and read the failure its Verify line expects. Then write the implementation. A test written after the code agrees with whatever the code does and cannot say what it would have caught. A measurement that is not a test - a count, a log line, a document - says so in its Verify line and quotes the number it measured. Evidence for a closed row quotes the first failure the test printed, in the words it printed. When the code already sits in the tree, run the test again against the commit the change starts from (a worktree is enough) and name that commit, the file, and what the run printed. Never quote a failure from memory.",
-	"6. **A script handed to a tool is passed as written, so the quoting inside it belongs to the writer.** JavaScript given to codemode is source, not a string: a template literal ends at the first backtick, a here-document at the first line matching its name. Text meant for another program - a commit message, a quoted sentence, a file's contents - is a separate value, never folded into the script. A measurement that changes code follows the same rule: read the text you mean to replace from the file it will change, and when it is absent, say what you looked for instead of printing a conclusion. The writing tools refuse text carrying an escape left over from a template literal, naming where it stands.",
+	"6. **A script handed to a tool is passed as written, an edit follows a read, and the quoting belongs to the writer.** JavaScript given to codemode is source, not a string: a template literal ends at the first backtick, a here-document at the first line matching its name. Text meant for another program - a commit message, a quoted sentence, a file's contents - is a separate value, never folded into the script; when it is long, write it into a file and pass the path. A measurement that changes code follows the same rule: read the text you mean to replace from the file it will change, and when it is absent, say what you looked for instead of printing a conclusion. The writing tools refuse text carrying an escape left over from a template literal, naming where it stands. A file the run is about to edit is read with the read tool first; a look at it through the shell does not count.",
 	"7. **Knowledge has two homes, a test sits with the code it guards, and queued work is a change.** Knowledge about the project lives in its OpenSpec: the spec, the change that introduced a behaviour, the evidence under its rows. Knowledge about how a run behaves lives in the project's AGENTS.md or in the workbench rules composed here, never in a third file. A test belongs to the unit whose code it guards: an extension's tests stand beside that extension and name nothing outside it; a bridge's tests are Go tests in the packages they guard. Merge tests that can be merged - one suite per behaviour group rather than one file per case - and do not write a guard whose subject is the shape of a checklist rather than a behaviour the reader can feel. Queued work is a change carrying a proposal and no rows, listed by the reading that lists worked business; a repository keeps no work list in a file its tools do not read."
 ];
 

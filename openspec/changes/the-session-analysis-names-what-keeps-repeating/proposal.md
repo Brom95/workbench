@@ -26,7 +26,8 @@ The method is not this repository's invention. Searched 2026-11-27 (a search eng
 
 ### Modified Capabilities
 
-- `agent-tool-review` - what the instrument owes a review: it names the repeated mistake and the change that would remove it, it answers without a live session, and a quoted figure names the reading that printed it and the pattern it belongs to.
+- `agent-tool-review` - the preflight says what the archive will refuse before the archive runs; an archive names the placeholder Purpose it wrote into a capability spec; the message a script-only run is greeted with names the tool-finding helpers as the script's own.
+- `openspec-workflow-access` - a checklist group may be named by its number or by the title the checklist prints, and a name that matches nothing is refused naming what the file holds.
 
 ## Impact
 

@@ -175,3 +175,20 @@ test("a group the checklist does not hold is refused with the groups it does hol
 	assert.ok(res.error, "a call naming an unknown group must be refused");
 	assert.match(res.error, /1\. The tool exists/, "the refusal must name the groups the file holds: " + res.error);
 });
+
+// Row 2.1 of the-session-analysis-names-what-keeps-repeating: a group is named the way the tool just printed it.
+// Measured 2026-11-27 over five reviewed session records and in this run's own archive step: a call that named the
+// group by its printed title was refused with "group NaN is not in this checklist", and the row had to be written twice.
+test("a group named by the title the checklist prints takes the row", () => {
+	const res = core.renderAddRow(CHECK, { group: "2. A row is created with its context", title: "A row asked for by its group's own words.", verify: "the group named by its printed title is the group the row lands in.", notes: ["the number and the title name one group"] });
+	assert.ok(!res.error, "the call named the group exactly as the checklist prints it and was refused: " + res.error);
+	assert.equal(res.rowId, "2.2", "the row did not land in the group the title names: " + res.rowId);
+});
+
+test("a group name that matches nothing names the numbers and the titles that do", () => {
+	const res = core.renderAddRow(CHECK, { group: "the rows about context", title: "A row asked for a group nobody holds.", verify: "the refusal prints the groups with their numbers.", notes: ["no such group stands in this fixture"] });
+	assert.ok(res.error, "an unknown group name was accepted without a word");
+	assert.match(res.error, /1\. The tool exists/, "the refusal does not print the groups the file holds: " + res.error);
+	assert.match(res.error, /2\. A row is created with its context/, "the refusal does not print the groups the file holds: " + res.error);
+});
+

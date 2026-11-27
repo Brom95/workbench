@@ -6,6 +6,9 @@
     "set_at": "2026-11-27T07:47:30Z",
     "set_by": "agent",
     "holder": "01a21b69-07fe-7636-8739-b95d209ceecc",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
     "history": []
   },
   "tasks": {
@@ -15,6 +18,55 @@
       ],
       "notes": [
         "Taken from the failure this run hit when the change was opened: the live guard read every open change directory as a checklist and died on the queued one."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/openspec-core.js",
+        "units/workbench/openspec-addrow.test.js"
+      ],
+      "notes": [
+        "Measured over five reviewed sessions (2026-11-26 to 2026-11-27) and in this run: the group argument was refused four times for carrying a human value instead of a number."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js",
+        "units/workbench/openspec-archive-delta.test.mjs"
+      ],
+      "notes": [
+        "Measured in this run's archive step: both refusals arrived only at archive time, and the retirement one cost an edit to a file no earlier check had read."
+      ]
+    },
+    "2.3": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-archive-delta.test.mjs"
+      ],
+      "notes": [
+        "Measured in this run: the archive wrote a placeholder Purpose into a new capability spec, the suite failed on the guard, and two calls went into guessing that the guard wants at least two sentences."
+      ]
+    },
+    "2.4": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/codemode-mode-notice.test.mjs"
+      ],
+      "notes": [
+        "Measured over five reviewed sessions: 8 calls died on tools.describeTool, tools.searchTools or a similar name being reached as a tool."
+      ]
+    },
+    "2.5": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/standing-voice.test.mjs",
+        "AGENTS.md"
+      ],
+      "notes": [
+        "Families: editing a file that was not read with the read tool (9 dead calls over 5 sessions); a script dying on its own quoting (11 over 5 sessions).",
+        "The carrier is the standing rules the extension composes, which pi loads from this repository for every project (settings.json names this path as an extension), not one repository's rules file.",
+        "The guard bound over the composed text moved 4950 -> 5150 with the measured figures quoted in its own message."
       ]
     }
   }

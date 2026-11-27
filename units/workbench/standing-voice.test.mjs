@@ -135,5 +135,28 @@ test("the standing rules stay under the character bound they are measured agains
 	// python tool through the catalog line the run-start message already carries. The sentence in plain words - python
 	// here runs through a script tool this session lists - measures 4925 (measured 2026-11-27, same command), still
 	// inside this bound.
-	assert(standing.length < 4950, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 4950 (the text measured 8546 before the rewrite, 4569 before the routing sentence)");
+	// Row 2.5 of the-session-analysis-names-what-keeps-repeating moved this bound 4950 -> 5150 on 2026-11-27, for the
+	// reason the row quotes: two habits measured over five session records (109 grouped failures over 1770 script
+	// calls, 25 of them a script dying on its own quoting and 10 an edit refused for want of a read) had to reach
+	// every project, and the carrier that reaches every project is this composed text. Folded into rule 6 rather than
+	// added as an eighth block, the pair measures 185 characters (measured with bun -e over standingMachineRules()).
+	assert(standing.length < 5150, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 5150 (the text measured 8546 before the rewrite, 4569 before the routing sentence, 4925 before the two habits the session review named)");
+});
+
+// Row 2.5 of the-session-analysis-names-what-keeps-repeating, and the reader's word of 2026-11-27 that a plugin
+// behaviour has to work in every project. The carrier is the text this extension composes for every run on the
+// machine, not one repository's rules file. Measured the same day over five session records of this project
+// (python3 measure/wrapper-call-scan.py <session.jsonl> --top 60 --show-failures): 109 grouped failures over 1770
+// script calls, of which 25 were a script dying on its own quoting and 10 an edit refused because the file had been
+// looked at through the shell rather than read with the read tool.
+test("the two habits the session review cost the most calls arrive in the rules every project is handed", () => {
+	const standing = standingMachineRules();
+	assert(standing.indexOf("write it into a file and pass the path") >= 0, "the composed standing rules carry no recipe for long text: " + standing.length + " characters of rules were composed");
+	assert(standing.indexOf("is read with the read tool first") >= 0, "the composed standing rules carry no rule that an edit follows a read: " + standing.length + " characters");
+});
+
+test("a habit meant for every project is not kept a second time in this repository's own rules file", () => {
+	const agents = readFileSync(new URL("../../AGENTS.md", import.meta.url), "utf8");
+	assert(agents.indexOf("write it into a file and pass the path") < 0, "the recipe is copied into this repository's rules file while the composed rules already carry it");
+	assert(agents.indexOf("is read with the read tool") < 0, "the edit-follows-a-read rule is copied into this repository's rules file while the composed rules already carry it");
 });
