@@ -1,5 +1,16 @@
 {
-  "goal": null,
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the lifting of the block on row 3.1",
+    "at": "2026-11-27",
+    "set_at": "2026-11-27T09:15:24Z",
+    "set_by": "agent",
+    "holder": "01a21b69-07fe-7636-8739-b95d209ceecc",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
   "tasks": {
     "1.1": {
       "files": [
@@ -59,11 +70,17 @@
         "This row reaches the bridge installer and the harness declaration; it is blocked, not open, until the reader names the order.",
         "Today the harness settings name the checkout path as the workbench extension, while the bridge installs its own package under the agent home.",
         "The reader's words of 2026-11-27 name an order: \"Add the translator extension, then also inside workbench\", and \"Neither the translator nor openspec are part of the workbench kernel, but are by-products of self-improvement.\" Taken as the order of the install-side work: the translator's extension first, the workbench's own second. Held blocked until he confirms that reading, because it changes how the harness is asked to declare each extension."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/surface-owns-its-own-units.test.mjs"
       ],
-      "block": {
-        "reason": "The order of the install-side work is the reader's to name: it changes how the harness is asked to declare the workbench extension and reaches the bridge's installer.",
-        "whose": "reader"
-      }
+      "notes": [
+        "Exposed by row 3.1: with the translator and the workbench installed as packages with their own records, extensionDirs() reads every install record on the machine and every declared non-npm package, so their unit directories became this repository's units.",
+        "The reader's architecture word: the workbench is separated from everything it has created for itself, and the translator is not part of its kernel."
+      ]
     }
   }
 }

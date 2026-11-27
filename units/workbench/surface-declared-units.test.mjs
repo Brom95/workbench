@@ -3,6 +3,10 @@
 // installer's record names. pi-workbench and pi-translator stand in their own repositories and are declared with
 // pi install, so they leave no install record - and a reading built from records alone counts the tools of the
 // unit that composes the message and calls the rest somebody else's.
+// Row 3.2 of the-standing-rules-come-from-a-file-the-extension-re-reads narrowed what the paragraph above
+// describes, on the reader's word of 2026-11-27 that the workbench is separated from everything it produced: a
+// declared package joins this repository's units only when the extension that composes the reading stands in it, so
+// the bridge unit and the translator unit are named as another extension's and their tools are counted as foreign.
 // Run: bun test units/workbench/surface-declared-units.test.mjs
 
 import test from "node:test";
@@ -48,9 +52,10 @@ async function counts(deps) {
 	return { body: res.content.map((c) => c.text).join(""), details: res.details };
 }
 
-test("the counts read the tools of every declared unit, not only the unit that composes them (3.1)", async () => {
+test("the counts read the declared package the composing extension stands in and name the rest as another extension's (3.1, 3.2)", async () => {
 	const m = machine();
 	const a = await counts({
+		sourceRoot: () => join(m.repos, "pi-workbench"),
 		surfaceRecords: () => [{ surface: "extension files", path: m.record }],
 		readPackageDeclarations: () => ({ source: m.settings, entries: ["packages/bridge-package", m.repos + "/pi-workbench", m.repos + "/pi-translator"], problem: null }),
 		sessionToolInventory: () => ({
@@ -63,12 +68,13 @@ test("the counts read the tools of every declared unit, not only the unit that c
 		}),
 	});
 
-	assert.match(a.body, /this extension registered 3 tools/, "the composition counted " + a.details.registered + " tools: " + a.body.slice(0, 400));
-	for (const dir of [m.bridgeUnit, m.workUnit, m.translUnit]) {
-		assert.ok(a.body.includes(dir), "the answer does not name the unit directory it counted tools under: " + dir + " in " + a.body.slice(0, 400));
+	assert.match(a.body, /this extension registered 1 tool/, "the composition counted " + a.details.registered + " tools: " + a.body.slice(0, 400));
+	assert.ok(a.body.includes(m.workUnit), "the answer does not name the unit directory it counted tools under: " + m.workUnit + " in " + a.body.slice(0, 400));
+	for (const dir of [m.bridgeUnit, m.translUnit]) {
+		assert.ok(!a.body.includes(dir), "another extension's unit directory was counted as this repository's own: " + dir + " in " + a.body.slice(0, 400));
 	}
-	assert.equal(a.details.registered, 3, "the tools of the declared units are counted as this repository's own: " + a.body.slice(0, 400));
-	assert.equal(a.details.hidden.length, 1, "the deferred tool of a declared unit is named as hidden, not as somebody else's: " + JSON.stringify(a.details.hidden));
+	assert.equal(a.details.registered, 1, "a tool of a package this extension does not stand in was counted as its own: " + a.body.slice(0, 400));
+	assert.equal(a.details.hidden.length, 1, "the deferred tool of this extension's own unit is not named as hidden: " + JSON.stringify(a.details.hidden));
 });
 
 // Somebody else's package is declared on the same machine and carries its own manifest with extension entry
@@ -80,6 +86,7 @@ test("a declared npm package names no unit of this repository (3.1)", async () =
 	mkdirSync(lensDir, { recursive: true });
 	writeFileSync(join(m.agent, "npm", "node_modules", "pi-lens", "package.json"), JSON.stringify({ name: "pi-lens", pi: { extensions: ["./dist/index.ts"] } }, null, 2));
 	const a = await counts({
+		sourceRoot: () => join(m.repos, "pi-workbench"),
 		surfaceRecords: () => [{ surface: "extension files", path: m.record }],
 		readPackageDeclarations: () => ({ source: m.settings, entries: ["packages/bridge-package", m.repos + "/pi-workbench", m.repos + "/pi-translator", "npm:pi-lens"], problem: null }),
 		sessionToolInventory: () => ({
@@ -92,12 +99,13 @@ test("a declared npm package names no unit of this repository (3.1)", async () =
 			declared: ["ask_user_question", "translation", "ast_grep_search"],
 		}),
 	});
-	assert.equal(a.details.registered, 3, "a tool of an npm package joined this repository's count: " + a.body.slice(0, 400));
+	assert.equal(a.details.registered, 1, "a tool of an npm package joined this repository's count: " + a.body.slice(0, 400));
 });
 
-test("a declared package that is not a unit of this repository brings no tool into the count (3.1)", async () => {
+test("a declared package that is not a unit of this repository brings no tool into the count (3.1, 3.2)", async () => {
 	const m = machine();
 	const a = await counts({
+		sourceRoot: () => join(m.repos, "pi-workbench"),
 		surfaceRecords: () => [{ surface: "extension files", path: m.record }],
 		readPackageDeclarations: () => ({ source: m.settings, entries: ["packages/bridge-package", m.repos + "/pi-workbench", m.repos + "/pi-translator"], problem: null }),
 		sessionToolInventory: () => ({
@@ -108,5 +116,5 @@ test("a declared package that is not a unit of this repository brings no tool in
 			declared: ["ask_user_question", "vcc_recall"],
 		}),
 	});
-	assert.equal(a.details.registered, 1, "a tool of another package is not swept into this repository's count: " + a.body.slice(0, 400));
+	assert.equal(a.details.registered, 0, "a tool of a package this extension does not stand in was swept into its count: " + a.body.slice(0, 400));
 });

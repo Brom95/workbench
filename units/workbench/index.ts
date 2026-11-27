@@ -3084,8 +3084,17 @@ function surfaceCountsAnswer(deps: Deps): ReturnType<typeof textResult> {
 // (row 1.1 and 2.1 of bridge-tools-and-session-handoff), and a tool of either is a tool of this repository.
 // Row 2.1 of the-install-record-is-read-for-its-destinations: an entry of deps.surfaceRecords names the record FILE
 // the installer left beside what it wrote, so the unit directories are taken from the CODE destinations on its lines.
+// Row 3.2 of the-standing-rules-come-from-a-file-the-extension-re-reads: the surface belongs to the extension that
+// composes the reading, not to every package the machine declares. The root of that extension is the package or
+// checkout the running unit itself stands in - two levels above the file pi loaded - and a record line or a declared
+// package joins this repository's units only when its own files stand under that root. Measured 2026-11-27, the day
+// after each extension of this machine became its own declared package: the unfiltered reading took the translator
+// package's unit directory as one of this repository's own and named it in the text every run is greeted with.
 function extensionDirs(deps: Deps, primary: string): string[] {
 	const dirs: string[] = primary ? [primary] : [];
+	const declaredRoot = typeof deps.sourceRoot === "function" ? deps.sourceRoot() : "";
+	const ownRoot = declaredRoot !== "" ? declaredRoot : (primary ? dirname(dirname(primary)) : "");
+	const underOwn = (p: string): boolean => ownRoot !== "" && (p === ownRoot || p.startsWith(ownRoot + "/"));
 	let records: { surface: string; path: string }[] = [];
 	try {
 		records = deps.surfaceRecords() || [];
@@ -3103,6 +3112,8 @@ function extensionDirs(deps: Deps, primary: string): string[] {
 			// code names no extension unit - the directory of a skill file would otherwise sweep every tool under the
 			// agent home into this repository's counts.
 			if (!installed || !/\.(ts|js|mjs)$/.test(installed)) continue;
+			const source = (line.split("\t")[2] || "").trim();
+			if (!underOwn(installed) && !underOwn(source)) continue;
 			const dirOf = installed.replace(/[/\\][^/\\]*$/, "");
 			if (dirOf && dirs.indexOf(dirOf) < 0) dirs.push(dirOf);
 		}
@@ -3129,6 +3140,8 @@ function extensionDirs(deps: Deps, primary: string): string[] {
 			if (String(entry || "").trim().startsWith("npm:")) continue;
 			const packageDir = declaredPackageDirOf(agentDir, entry);
 			if (!packageDir) continue;
+			// Row 3.2: a declared package belongs to this repository only when this extension is the one standing in it.
+			if (!underOwn(packageDir)) continue;
 			for (const unitDir of packageUnitDirsOf(deps, packageDir)) {
 				if (dirs.indexOf(unitDir) < 0) dirs.push(unitDir);
 			}

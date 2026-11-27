@@ -1,0 +1,117 @@
+// Row 3.1 of the-standing-rules-come-from-a-file-the-extension-re-reads: this repository's extension is installed
+// into the agent home as its own declared package, so the machine loads an installed copy and the checkout stays
+// source - the reader's architecture word of 2026-11-27 (the workbench is separated from everything it has
+// created for itself) in the order he named: the translator first, then the workbench. Measured before the row:
+// pi list named ../../../../media/.../pi-workbench, a checkout path, and no installer of this repository existed.
+//   bun test installer.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync, appendFileSync, existsSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const HERE = import.meta.dirname;
+const EXT_INSTALL = join(HERE, "install-extension.sh");
+const CHECKOUT = HERE;
+
+function agentScratch() {
+	const dir = mkdtempSync(join(tmpdir(), "workbench-agent-"));
+	const log = join(dir, "pi-calls.log");
+	const stub = join(dir, "pi");
+	const listFile = join(dir, "pi-list.txt");
+	const stubLines = [
+		"#!/bin/sh",
+		'echo "$@" >> ' + JSON.stringify(log),
+		'if [ "$1" = "list" ]; then cat ' + JSON.stringify(listFile) + ' 2>/dev/null; exit 0; fi',
+		'if [ "$1" = "remove" ] && [ ! -e ' + JSON.stringify(join(dir, "pi-immutable")) + ' ]; then',
+		'  grep -v "$2" ' + JSON.stringify(listFile) + ' > ' + JSON.stringify(listFile) + '.tmp && mv ' + JSON.stringify(listFile) + '.tmp ' + JSON.stringify(listFile),
+		'fi',
+		"exit 0",
+	];
+	writeFileSync(stub, stubLines.join("\n") + "\n");
+	chmodSync(stub, 0o755);
+	return {
+		dir: dir,
+		pkg: join(dir, "packages", "pi-workbench"),
+		record: join(dir, "packages", "pi-workbench", ".installed-record"),
+		log: log,
+		stub: stub,
+		listFile: listFile,
+	};
+}
+
+function runExt(a, s) {
+	return spawnSync("bash", [EXT_INSTALL, "--agent-dir", s.dir, "--repo-dir", CHECKOUT, "--pi", s.stub].concat(a || []), { encoding: "utf8" });
+}
+
+test("the installer writes the extension into the agent home as a package and records what it wrote (3.1)", () => {
+	const s = agentScratch();
+	const ran = runExt([], s);
+	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+	const manifest = JSON.parse(readFileSync(join(s.pkg, "package.json"), "utf8"));
+	assert((manifest.pi.extensions || []).some((p) => String(p).includes("units/workbench/index.ts")), "the installed manifest names no entry point: " + JSON.stringify(manifest.pi));
+	for (const rel of ["units/workbench/index.ts", "units/workbench/openspec-core.js", "rules/machine-rules.md"]) {
+		assert(existsSync(join(s.pkg, rel)), "the installed package holds no " + rel + ": " + ran.stdout);
+	}
+	assert(existsSync(join(s.pkg, "skills", "openspec-pipeline", "SKILL.md")), "the installed package holds none of the skills its manifest declares: " + ran.stdout);
+	const lines = readFileSync(s.record, "utf8").trim().split("\n");
+	assert(lines.length >= 7, "the record names too few of the files this installer wrote: " + lines.length);
+	assert(lines.every((l) => String(l.split("\t")[2] || "").startsWith(CHECKOUT)), "a record line names no source in this checkout: " + lines.join(" | "));
+	assert(readFileSync(s.log, "utf8").includes("install " + s.pkg), "the installer never asked the harness to declare the package it wrote: " + readFileSync(s.log, "utf8"));
+});
+
+test("the installed copy loads and registers the tools this repository ships (3.1)", async () => {
+	const s = agentScratch();
+	assert.equal(runExt([], s).status, 0);
+	const mod = await import(join(s.pkg, "units", "workbench", "index.ts"));
+	const tools = mod.buildTools(mod.makeDeps(), mod.makeWorkState());
+	const names = tools.map((t) => t.name);
+	for (const want of ["openspec_read", "openspec_write", "openspec_close", "agent_files"]) {
+		assert(names.includes(want), "the installed copy answers no " + want + "; it answers: " + names.join(", "));
+	}
+	const rules = mod.rulesReading(mod.makeDeps({ dataHome: () => join(s.dir, "data") }));
+	assert(rules.shippedPath === join(s.pkg, "rules", "machine-rules.md"), "the installed copy reads its shipped default from somewhere else: " + rules.shippedPath);
+	assert(rules.liveChars > 3000, "the installed copy brings no rules text with it: " + rules.liveChars);
+});
+
+test("a checkout declaration is removed, and a machine that keeps it is not called a success (3.1)", () => {
+	const s = agentScratch();
+	writeFileSync(s.listFile, "User packages:\n  " + CHECKOUT + "\n    " + CHECKOUT + "\n");
+	const ran = runExt([], s);
+	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+	const calls = readFileSync(s.log, "utf8");
+	assert(calls.includes("remove " + CHECKOUT), "the checkout declaration was left in the harness listing: " + calls);
+	assert(ran.stdout.includes("declaration: removed ") && ran.stdout.includes(CHECKOUT), "the removal is not named with its path: " + ran.stdout);
+	writeFileSync(join(s.dir, "pi-immutable"), "the harness will not let this one go\n");
+	writeFileSync(s.listFile, "User packages:\n  " + CHECKOUT + "\n    " + CHECKOUT + "\n");
+	const stuck = runExt([], s);
+	assert.notEqual(stuck.status, 0, "the installer called it a success while the checkout stayed declared: " + stuck.stdout);
+	assert(String(stuck.stdout + stuck.stderr).includes("still declared " + CHECKOUT), "the stuck declaration is not named: " + stuck.stdout + stuck.stderr);
+});
+
+test("the check answers what differs, and a copy somebody else edited is kept until --force (3.1)", () => {
+	const s = agentScratch();
+	assert.equal(runExt([], s).status, 0);
+	const edited = join(s.pkg, "units", "workbench", "openspec-core.js");
+	writeFileSync(edited, "fixed in the installed copy by a run\n");
+	const check = runExt(["--check"], s);
+	assert.notEqual(check.status, 0, "a copy that is not what this repository ships did not fail the check: " + check.stdout);
+	assert(check.stdout.includes("differs") && check.stdout.includes("openspec-core.js"), "the differing file is not named: " + check.stdout);
+	assert(readFileSync(edited, "utf8").includes("fixed in the installed copy"), "the check wrote over a copy it only reported on");
+	const plain = runExt([], s);
+	assert.notEqual(plain.status, 0, "an install over an edited copy ran without being told to: " + plain.stdout);
+	const forced = runExt(["--force"], s);
+	assert.equal(forced.status, 0, forced.stdout + forced.stderr);
+	assert(!readFileSync(edited, "utf8").includes("fixed in the installed copy"), "--force installs the shipped bytes");
+	writeFileSync(join(s.pkg, "units", "workbench", "retired-thing.js"), "written by an older installer run\n");
+	appendFileSync(s.record, join(s.pkg, "units", "workbench", "retired-thing.js") + "\tdeadbeef\t" + join(CHECKOUT, "units", "workbench", "retired-thing.js") + "\n");
+	writeFileSync(join(s.pkg, "units", "workbench", "someone-else.ts"), "not this installer's\n");
+	const again = runExt([], s);
+	assert.equal(again.status, 0, again.stdout + again.stderr);
+	assert(!existsSync(join(s.pkg, "units", "workbench", "retired-thing.js")), "a file this installer wrote and no longer ships is still installed: " + again.stdout);
+	assert(again.stdout.includes("retired ") && again.stdout.includes("retired-thing.js"), "the retirement is not named: " + again.stdout);
+	assert(existsSync(join(s.pkg, "units", "workbench", "someone-else.ts")), "a foreign file was deleted: " + again.stdout);
+	assert(again.stdout.includes("kept ") && again.stdout.includes("someone-else.ts"), "the kept foreign file is not named: " + again.stdout);
+	rmSync(s.dir, { recursive: true, force: true });
+});
