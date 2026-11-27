@@ -1,5 +1,5 @@
-// Rows 1.1-1.3 of the-agent-surface-door-reads-the-machine.
-// The surface door answers the installed machine in one call: what the harness lists as the
+// Rows 1.1-1.3 of the-agent-surface-tool-reads-the-machine.
+// The surface tool answers the installed machine in one call: what the harness lists as the
 // machine's packages, what this repository's check says about its installed files, and what a
 // session started after that install registers. A reading that could not be taken is named.
 // Run: node --test tools/agent-extensions/surface-machine-reading.test.mjs
@@ -10,9 +10,9 @@ import { buildTools, makeDeps } from "./index.ts";
 
 async function ask(deps, params) {
 	const tools = buildTools(makeDeps(deps));
-	const door = tools.find((t) => t.name === "agent_surface");
-	assert.ok(door, "no agent_surface door to widen");
-	const res = await door.execute("m1", params || {});
+	const tool = tools.find((t) => t.name === "agent_files");
+	assert.ok(tool, "no agent_files tool to widen");
+	const res = await tool.execute("m1", params || {});
 	assert.equal(res.content[0].type, "text", "pi renders content items of type text");
 	return { body: res.content.map((c) => c.text).join(""), details: res.details };
 }
@@ -46,11 +46,11 @@ function readable(seen) {
 	};
 }
 
-test("the door answers the installed machine and names its sources (1.1)", async () => {
+test("the tool answers the installed machine and names its sources (1.1)", async () => {
 	const seen = {};
 	const a = await ask(readable(seen), { action: "installed" });
 	const head = a.body.slice(0, 300);
-	assert.ok(a.body.indexOf("agent_surface answers") < 0, "refused as unknown action: " + head);
+	assert.ok(a.body.indexOf("agent_files answers") < 0, "refused as unknown action: " + head);
 	assert.ok(a.body.includes("packages of this machine:"), "no package listing: " + head);
 	assert.ok(a.body.includes("packages/bridge-package"), "no package named: " + head);
 	assert.ok(a.body.includes("/fixture/agent/settings.json"), "package line names no file: " + head);
@@ -61,12 +61,12 @@ test("the door answers the installed machine and names its sources (1.1)", async
 test("the fresh reading is started away from every project (1.2)", async () => {
 	const seen = {};
 	const a = await ask(readable(seen), { action: "installed" });
-	assert.ok(seen.start, "the door never asked the seam for a start");
+	assert.ok(seen.start, "the tool never asked the seam for a start");
 	assert.ok(seen.start.scratchDir, "the start was given no directory");
 	const cwd = process.cwd();
 	const inside = seen.start.scratchDir === cwd || seen.start.scratchDir.indexOf(cwd + "/") === 0;
 	assert.ok(!inside, "reading started in or under the project: " + seen.start.scratchDir);
-	assert.equal(typeof seen.start.timeoutMs, "number", "the door gave no timeout of its own");
+	assert.equal(typeof seen.start.timeoutMs, "number", "the tool gave no timeout of its own");
 	assert.ok(seen.checkTimeout > 0, "no timeout for the check: " + String(seen.checkTimeout));
 	assert.ok(a.body.includes(seen.start.scratchDir), "answer names no start directory");
 });

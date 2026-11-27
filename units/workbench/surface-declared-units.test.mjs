@@ -1,7 +1,7 @@
-// Row 3.1 of each-extension-stands-in-its-own-repository: the composition that tells a run which doors belong
+// Row 3.1 of each-extension-stands-in-its-own-repository: the composition that tells a run which tools belong
 // to the units of this repository must read the units the harness DECLARES, not only the directories one
 // installer's record names. pi-workbench and pi-translator stand in their own repositories and are declared with
-// pi install, so they leave no install record - and a reading built from records alone counts the doors of the
+// pi install, so they leave no install record - and a reading built from records alone counts the tools of the
 // unit that composes the message and calls the rest somebody else's.
 // Run: bun test units/workbench/surface-declared-units.test.mjs
 
@@ -29,7 +29,7 @@ function machine() {
 	mkdirSync(workUnit, { recursive: true });
 	mkdirSync(translUnit, { recursive: true });
 	writeFileSync(join(bridgeUnit, "index.ts"), "export default function r(pi) { pi.registerTool({ name: \"ask_user_question\" }); }\n");
-	writeFileSync(join(workUnit, "index.ts"), "export default function r(pi) { pi.registerTool({ name: \"openspec_query\" }); }\n");
+	writeFileSync(join(workUnit, "index.ts"), "export default function r(pi) { pi.registerTool({ name: \"openspec_read\" }); }\n");
 	writeFileSync(join(translUnit, "index.ts"), "export default function r(pi) { pi.registerTool({ name: \"translation\" }); }\n");
 	writeFileSync(join(agent, "packages", "bridge-package", "package.json"), MANIFEST_BRIDGE);
 	writeFileSync(join(repos, "pi-workbench", "package.json"), MANIFEST_WORKBENCH);
@@ -42,13 +42,13 @@ function machine() {
 }
 
 async function counts(deps) {
-	const door = buildTools(makeDeps(deps)).find((t) => t.name === "agent_surface");
-	assert.ok(door, "the surface door is registered");
-	const res = await door.execute("c1", { action: "counts" });
+	const tool = buildTools(makeDeps(deps)).find((t) => t.name === "agent_files");
+	assert.ok(tool, "the surface tool is registered");
+	const res = await tool.execute("c1", { action: "counts" });
 	return { body: res.content.map((c) => c.text).join(""), details: res.details };
 }
 
-test("the counts read the doors of every declared unit, not only the unit that composes them (3.1)", async () => {
+test("the counts read the tools of every declared unit, not only the unit that composes them (3.1)", async () => {
 	const m = machine();
 	const a = await counts({
 		surfaceRecords: () => [{ surface: "extension files", path: m.record }],
@@ -56,7 +56,7 @@ test("the counts read the doors of every declared unit, not only the unit that c
 		sessionToolInventory: () => ({
 			registered: [
 				{ name: "ask_user_question", exposure: "declared", source: join(m.bridgeUnit, "index.ts") },
-				{ name: "openspec_query", exposure: "deferred", source: join(m.workUnit, "index.ts") },
+				{ name: "openspec_read", exposure: "deferred", source: join(m.workUnit, "index.ts") },
 				{ name: "translation", exposure: "declared", source: join(m.translUnit, "index.ts") },
 			],
 			declared: ["ask_user_question", "translation"],
@@ -65,14 +65,14 @@ test("the counts read the doors of every declared unit, not only the unit that c
 
 	assert.match(a.body, /this extension registered 3 tools/, "the composition counted " + a.details.registered + " tools: " + a.body.slice(0, 400));
 	for (const dir of [m.bridgeUnit, m.workUnit, m.translUnit]) {
-		assert.ok(a.body.includes(dir), "the answer does not name the unit directory it counted doors under: " + dir + " in " + a.body.slice(0, 400));
+		assert.ok(a.body.includes(dir), "the answer does not name the unit directory it counted tools under: " + dir + " in " + a.body.slice(0, 400));
 	}
-	assert.equal(a.details.registered, 3, "the doors of the declared units are counted as this repository's own: " + a.body.slice(0, 400));
-	assert.equal(a.details.hidden.length, 1, "the deferred door of a declared unit is named as hidden, not as somebody else's: " + JSON.stringify(a.details.hidden));
+	assert.equal(a.details.registered, 3, "the tools of the declared units are counted as this repository's own: " + a.body.slice(0, 400));
+	assert.equal(a.details.hidden.length, 1, "the deferred tool of a declared unit is named as hidden, not as somebody else's: " + JSON.stringify(a.details.hidden));
 });
 
 // Somebody else's package is declared on the same machine and carries its own manifest with extension entry
-// points. Its doors are counted for what they are - another extension's - not swept into this repository's
+// points. Its tools are counted for what they are - another extension's - not swept into this repository's
 // surface because a manifest named a directory.
 test("a declared npm package names no unit of this repository (3.1)", async () => {
 	const m = machine();
@@ -85,17 +85,17 @@ test("a declared npm package names no unit of this repository (3.1)", async () =
 		sessionToolInventory: () => ({
 			registered: [
 				{ name: "ask_user_question", exposure: "declared", source: join(m.bridgeUnit, "index.ts") },
-				{ name: "openspec_query", exposure: "deferred", source: join(m.workUnit, "index.ts") },
+				{ name: "openspec_read", exposure: "deferred", source: join(m.workUnit, "index.ts") },
 				{ name: "translation", exposure: "declared", source: join(m.translUnit, "index.ts") },
 				{ name: "ast_grep_search", exposure: "declared", source: join(lensDir, "index.ts") },
 			],
 			declared: ["ask_user_question", "translation", "ast_grep_search"],
 		}),
 	});
-	assert.equal(a.details.registered, 3, "a door of an npm package joined this repository's count: " + a.body.slice(0, 400));
+	assert.equal(a.details.registered, 3, "a tool of an npm package joined this repository's count: " + a.body.slice(0, 400));
 });
 
-test("a declared package that is not a unit of this repository brings no door into the count (3.1)", async () => {
+test("a declared package that is not a unit of this repository brings no tool into the count (3.1)", async () => {
 	const m = machine();
 	const a = await counts({
 		surfaceRecords: () => [{ surface: "extension files", path: m.record }],
@@ -108,5 +108,5 @@ test("a declared package that is not a unit of this repository brings no door in
 			declared: ["ask_user_question", "vcc_recall"],
 		}),
 	});
-	assert.equal(a.details.registered, 1, "a door of another package is not swept into this repository's count: " + a.body.slice(0, 400));
+	assert.equal(a.details.registered, 1, "a tool of another package is not swept into this repository's count: " + a.body.slice(0, 400));
 });

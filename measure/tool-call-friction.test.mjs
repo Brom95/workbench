@@ -23,10 +23,10 @@ const REAL_REFUSAL = "Script failed\nWall time 0.0 seconds\nOutput:\n\nScript er
 
 // The same transcript: the refusal arrived after the calls the script ran before it had answered, so the frame
 // sits in the middle of the result. It is still one refusal of one call.
-const REFUSAL_AFTER_OUTPUT = "Script completed\nWall time 2.7 seconds\nOutput:\n\nDELTA: wrote specs/planning-doors/spec.md\n</console_output>\nScript error:\nError: Validation failed for tool \"openspec_row_close\":\n  - evidence: expected string, got array\n";
+const REFUSAL_AFTER_OUTPUT = "Script completed\nWall time 2.7 seconds\nOutput:\n\nDELTA: wrote specs/planning-tools/spec.md\n</console_output>\nScript error:\nError: Validation failed for tool \"openspec_close\":\n  - evidence: expected string, got array\n";
 
 // This session printed the shape of a refusal it was reading out of another transcript. Nothing was refused.
-const PRINTED_REFUSAL = "Script completed\nWall time 1.3 seconds\nOutput:\n\n[\n {\n  \"around\": \"Validation failed for tool \\\"openspec_row_close\\\":\\n  - evidence: expected string, got array\"\n }\n]\n";
+const PRINTED_REFUSAL = "Script completed\nWall time 1.3 seconds\nOutput:\n\n[\n {\n  \"around\": \"Validation failed for tool \\\"openspec_close\\\":\\n  - evidence: expected string, got array\"\n }\n]\n";
 
 test("a refusal the harness answered counts once", () => {
 	assert.equal(isArgumentRefusal({ isError: true, text: REAL_REFUSAL }), true, "the harness's own refusal frame was not read as a refusal");

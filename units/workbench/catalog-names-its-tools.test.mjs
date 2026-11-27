@@ -120,9 +120,16 @@ test("the catalog composes the shape the declaration carries for the two names t
 	for (const arg of printedArgs(writeLine)) {
 		assert(declared.args.indexOf(arg) >= 0, `openspec_write line names ${arg}, which its declaration does not carry: ${writeLine.trim()}`);
 	}
-	const surface = printedFragment("agent_surface") || "";
-	const surfaceTool = ours.find((t) => t.name === "agent_surface");
+	const surface = printedFragment("agent_files") || "";
+	const surfaceTool = ours.find((t) => t.name === "agent_files");
 	for (const value of surfaceTool.actionValues) {
-		assert(surface.includes(value), `agent_surface declares ${value} and the line does not name it: ${surface.trim()}`);
+		assert(surface.includes(value), `agent_files declares ${value} and the line does not name it: ${surface.trim()}`);
 	}
+});
+
+// Row 1.2 of the-tools-are-named-for-what-they-do. The names are the product a run reads in every refusal,
+// every catalog line and every standing sentence. The reader asked for plain ones on 2026-11-27.
+test("the unit registers its tools under the plain names (1.2)", () => {
+	const expected = ["openspec_read", "openspec_close", "openspec_write", "openspec_work", "openspec_change", "openspec_installed", "openspec_update", "openspec_project", "agent_files", "python"];
+	assert.deepEqual(ours.map((t) => t.name).slice().sort(), expected.slice().sort(), "the unit registers: " + ours.map((t) => t.name).join(", "));
 });

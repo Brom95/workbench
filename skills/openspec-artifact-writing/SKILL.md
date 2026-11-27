@@ -39,14 +39,14 @@ those names. Measured 2026-11-25, twice in one day: a proposal that carried `**M
 the name in the sentence, under a bold label and no heading, left the archive answering «spec deltas this change
 holds that no capability line in its proposal names» - and the named capability was in the text both times.
 
-## The door writes the artifact, and the row with it
+## The tool writes the artifact, and the row with it
 
 The artifacts of a change go to disk through `openspec_write`, not through the file tools of the session that
 thought of them:
 
 - `openspec_write { action: "artifact", change: "<change>", kind: "proposal", content: ... }` - and the same for
   `kind: "design"`, `kind: "tasks"`, and `kind: "specs"` with `capability: "<a capability the project already has>"`.
-  The content is the whole file, sections included; the door writes the address the layout names and nothing
+  The content is the whole file, sections included; the tool writes the address the layout names and nothing
   else.
 - `kind: "tasks"` writes the whole checklist, so a rewrite replaces the rows that are already there. Write every
   `##` group of the change before the first row. Measured 2026-11-25: adding a second group to a change whose
@@ -59,9 +59,9 @@ thought of them:
   the row. A call carrying neither `files` nor `notes` is refused, and the refusal quotes the row's own Verify
   line.
 
-Ask the shape first: `openspec_query { action: "instructions", args: { kind: "proposal | specs | design | tasks | apply" }, change: ... }`
+Ask the shape first: `openspec_read { action: "instructions", args: { kind: "proposal | specs | design | tasks | apply" }, change: ... }`
 answers what the CLI's own guidance requires of that kind, and the written file is expected to keep those
-sections. A row closes with `openspec_row_close { change, row, evidence }`, never by writing the tick.
+sections. A row closes with `openspec_close { change, row, evidence }`, never by writing the tick.
 
 A checklist row and a record entry answer different questions, and putting one in the other's place is
 what makes both unreadable. The row carries the work, its number, its criterion, and the evidence under a
@@ -126,7 +126,7 @@ count it printed.
 ## MODIFIED means copied
 
 Write the **whole** requirement - heading, body and every `#### Scenario:` - in the file's own style, with the new
-sentence inside, and carry it into the change through the writing door
+sentence inside, and carry it into the change through the writing tool
 (`openspec_write { action: "artifact", kind: "specs", change: ..., capability: ..., content: ... }`): a delta aimed
 at a capability the project has no directory for is refused there, naming the capabilities it does hold. A MODIFIED requirement that drops a heading or a scenario fails
 validation, and the dropped scenario is a requirement that quietly disappears at archive time:

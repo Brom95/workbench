@@ -1,9 +1,9 @@
-// Two answers of the reading door that leave the caller to guess: a refused call that hands back a shape with no
+// Two answers of the reading tool that leave the caller to guess: a refused call that hands back a shape with no
 // action in it, and a whole-tree check that answers with the CLI's bare error and never says which item it stopped at.
 //   bun test units/workbench/read-answer-refusals.test.mjs
 //
-// Measured 2026-11-26: openspec_query { calls: [...], store: "pi-translator" } was answered
-// { action: "", args: { store: ... } }; openspec_query { action: "validate", args: { strict: true } } over a root
+// Measured 2026-11-26: openspec_read { calls: [...], store: "pi-translator" } was answered
+// { action: "", args: { store: ... } }; openspec_read { action: "validate", args: { strict: true } } over a root
 // holding ten queued changes came back as "openspec exited 1: ERROR file: Change must have at least one delta" with
 // no item named, although the CLI had printed per-item verdicts.
 
@@ -55,9 +55,9 @@ function host(opts) {
 	return { deps: deps, tools: buildTools(deps), dir: dir };
 }
 
-function door(h, name) {
+function tool(h, name) {
 	const found = h.tools.find((t) => t.name === name);
-	assert.ok(found, "the door is built: " + name);
+	assert.ok(found, "the tool is built: " + name);
 	return found;
 }
 
@@ -67,7 +67,7 @@ function textOf(result) {
 
 test("a batch call refused at the top names the actions its list carries (1.1)", async () => {
 	const h = host({});
-	const answer = textOf(await door(h, "openspec_query").execute("q1", {
+	const answer = textOf(await tool(h, "openspec_read").execute("q1", {
 		calls: [{ action: "changes", args: {} }, { action: "rows", args: { change: "one-change" } }],
 		store: "pi-workbench",
 	}));
@@ -78,7 +78,7 @@ test("a batch call refused at the top names the actions its list carries (1.1)",
 
 test("a batch element with its argument at the wrong level names that element's action (1.1)", async () => {
 	const h = host({});
-	const answer = textOf(await door(h, "openspec_query").execute("q2", {
+	const answer = textOf(await tool(h, "openspec_read").execute("q2", {
 		calls: [{ action: "changes", store: "pi-workbench" }],
 	}));
 	assert.match(answer, /element 1/, "it says which element it refused: " + answer.slice(0, 500));
@@ -101,7 +101,7 @@ test("a whole-tree check that stopped names the item it stopped at (2.1)", async
 		failedToStart: null,
 	};
 	const h = host({ validateAll: stopped });
-	const answer = textOf(await door(h, "openspec_query").execute("q3", { action: "validate", args: { strict: true } }));
+	const answer = textOf(await tool(h, "openspec_read").execute("q3", { action: "validate", args: { strict: true } }));
 	assert.match(answer, /a-queued-change/, "the answer names the item the CLI refused: " + answer.slice(0, 700));
 	assert.match(answer, /1 failed of 3|1 of 3 items failed/, "and gives the counts the CLI printed: " + answer.slice(0, 700));
 	assert.match(answer, /args: \{ item: "<change>" \}/, "and the question that checks one item: " + answer.slice(0, 700));

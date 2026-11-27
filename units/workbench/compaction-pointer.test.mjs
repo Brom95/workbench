@@ -1,7 +1,7 @@
 // Row 4.1 of enforced-drafts-and-mechanical-tool-choice, and the requirement "A compaction leaves the way back in the
-// session's own record". A compaction takes text out of what the next run reads; the door back is vcc_recall, whose own
+// session's own record". A compaction takes text out of what the next run reads; the tool back is vcc_recall, whose own
 // description says to use it before saying the context is gone. This test asks that one entry per compaction names the
-// door, the arguments that make it travel, the session it reads, the work tree it reads from, and the instruments this
+// tool, the arguments that make it travel, the session it reads, the work tree it reads from, and the instruments this
 // repository ships for measuring its own sessions - so the next run does not have to rediscover any of it.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -34,7 +34,7 @@ function host(root) {
 	return { pi, handlers, entries, logs, ctx: { cwd: root, sessionManager: { getSessionId: () => "01a1f3df-9e42-70ed-ade4-f326a3183785", getSessionFile: () => join(root, "session.jsonl") } } };
 }
 
-test("a compaction appends one entry naming the recall door, its arguments, the session, the work tree and the instruments", async () => {
+test("a compaction appends one entry naming the recall tool, its arguments, the session, the work tree and the instruments", async () => {
 	const root = tree();
 	const f = host(root);
 	assert(typeof f.ctx.cwd === "string", "the fixture lost its work tree");

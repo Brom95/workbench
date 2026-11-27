@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // Row 1.1 of the-tool-specs-move-to-the-extension-that-writes-them: the split is written down before anything
-// moves. The two bridge capabilities are read requirement by requirement, and each is placed by the door its own
-// text names: a requirement naming a door the bridge registers stays in the bridge, one naming an OpenSpec door
+// moves. The two bridge capabilities are read requirement by requirement, and each is placed by the tool its own
+// text names: a requirement naming a tool the bridge registers stays in the bridge, one naming an OpenSpec tool
 // or the run-start surface moves to the unit that writes them, and anything the rule cannot place is printed
 // under its own heading rather than guessed at.
 //
@@ -22,8 +22,8 @@ const CAPS = ["openspec-workflow-access", "agent-tool-review"];
 export const CHANGE = join(ROOT, "openspec", "changes", "archive", "2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them");
 export const BRIDGE_CHANGE = join(SIBLING, "openspec", "changes", "archive", "2026-11-26-the-bridge-stops-describing-tools-it-does-not-write");
 
-const BRIDGE_DOOR = /restart_own_host|service_journal|start_next_session|ask_user_question|translation|vcc_recall|telegram|wake-up|sendback/i;
-const MOVES = /openspec_|mode message|catalog|run-start|run start|agent surface|installed surface|tool surface|finding call|door text|installer|skill|checklist|spec delta|capability/i;
+const BRIDGE_TOOL = /restart_host|journal|next_session|ask_user_question|translation|vcc_recall|telegram|wake-up|sendback/i;
+const MOVES = /openspec_|mode message|catalog|run-start|run start|agent surface|installed surface|tool surface|finding call|tool text|installer|skill|checklist|spec delta|capability/i;
 
 export function requirements(path) {
 	const text = readFileSync(path, "utf8");
@@ -39,12 +39,12 @@ export function requirements(path) {
 	return out;
 }
 
-// A requirement stays in the bridge only when its own text names a door the bridge registers. Everything else in
-// these two capabilities belongs to the unit that writes the OpenSpec doors and the run-start surface, so an
-// unmarked requirement moves too and is printed as placed by its capability rather than by a named door.
+// A requirement stays in the bridge only when its own text names a tool the bridge registers. Everything else in
+// these two capabilities belongs to the unit that writes the OpenSpec tools and the run-start surface, so an
+// unmarked requirement moves too and is printed as placed by its capability rather than by a named tool.
 export function classify(req) {
 	const hay = req.title + " " + req.text;
-	if (BRIDGE_DOOR.test(hay)) return "stays";
+	if (BRIDGE_TOOL.test(hay)) return "stays";
 	if (MOVES.test(hay)) return "moves";
 	return "moves by capability";
 }
@@ -62,18 +62,18 @@ function main(only) {
 		const moved = reqs.filter((r) => classify(r) === "moves");
 		const byCapability = reqs.filter((r) => classify(r) === "moves by capability");
 		const stayed = reqs.filter((r) => classify(r) === "stays");
-		console.log("== " + cap + ": " + reqs.length + " requirements read - " + (moved.length + byCapability.length) + " move (" + moved.length + " naming an OpenSpec door or the run-start surface, " + byCapability.length + " placed by the capability they belong to), " + stayed.length + " stay");
+		console.log("== " + cap + ": " + reqs.length + " requirements read - " + (moved.length + byCapability.length) + " move (" + moved.length + " naming an OpenSpec tool or the run-start surface, " + byCapability.length + " placed by the capability they belong to), " + stayed.length + " stay");
 		for (const r of stayed) console.log("  stays: " + r.title);
 		for (const r of stayed) {
-			if (/openspec_[a-z_]+|mode message|run-start catalog/.test(r.title)) { console.log("  RULE FAIL: a staying requirement names an OpenSpec door or the run-start surface: " + r.title); bad++; }
+			if (/openspec_[a-z_]+|mode message|run-start catalog/.test(r.title)) { console.log("  RULE FAIL: a staying requirement names an OpenSpec tool or the run-start surface: " + r.title); bad++; }
 		}
 		for (const r of moved) {
-			const m = r.title.match(BRIDGE_DOOR);
-			if (m) { console.log("  RULE FAIL: a moved requirement names a door the bridge registers (" + m[0] + "): " + r.title); bad++; }
+			const m = r.title.match(BRIDGE_TOOL);
+			if (m) { console.log("  RULE FAIL: a moved requirement names a tool the bridge registers (" + m[0] + "): " + r.title); bad++; }
 		}
 	}
 	if (bad) { console.log("the split refused: " + bad + " rule violation(s)"); process.exit(1); }
-	console.log("the split stands: every requirement is placed by the door its own text names");
+	console.log("the split stands: every requirement is placed by the tool its own text names");
 }
 
 // Row 2.1: the moved text has to arrive whole, so every requirement block in this change's delta is compared

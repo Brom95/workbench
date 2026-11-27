@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
-// A standing measure of what python costs on this machine when it has no door of its own: how often a run reaches
+// A standing measure of what python costs on this machine when it has no tool of its own: how often a run reaches
 // python through a shell - a here-document or a -c inside a bash command string - rather than through a call shaped
-// for it (row 1.1 of a-python-door-shaped-like-bash).
+// for it (row 1.1 of a-python-tool-shaped-like-bash).
 //
 //   bun run measure/python-through-shell-count.mjs [--store DIR] [--since YYYY-MM-DD]
 //

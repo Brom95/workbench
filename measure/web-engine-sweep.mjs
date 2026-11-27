@@ -8,7 +8,7 @@
 //
 // Two readings per engine, because each one alone said the wrong thing about the same engine when this
 // tool was written: the sweep that the installed search package really runs (its own `autoTextSearch`,
-// which raises EmptySweepError for the empty answer the door prints as `No results found.`), and the HTTP
+// which raises EmptySweepError for the empty answer the tool prints as `No results found.`), and the HTTP
 // signal of the endpoint that sweep depends on. Startpage returns HTTP 200 with a page the parser finds no
 // results in; DuckDuckGo returns HTTP 202 with an anti-bot challenge page. The `signal` column is the word
 // that pairs the two readings; `web-engine-sweep.test.mjs` pins those pairings.
@@ -43,7 +43,7 @@ const BLOCK_WORDS = /anomaly|captcha|challenge|not a robot|access denied|unusual
 // The request each package engine sends, read out of the installed package's engines.ts on 2026-11-17, plus
 // the public engines considered as substitutes. The probe sends the same request the sweep sends - same URL,
 // same parameters, same method - because a probe that described a different request reported an endpoint the
-// door never uses. The one deliberate difference: the package draws a random User-Agent per request, the
+// tool never uses. The one deliberate difference: the package draws a random User-Agent per request, the
 // probe sends one fixed Chrome string, and that alone can change a challenge row.
 export const PROBES = [
 	{
@@ -206,7 +206,7 @@ export function resolveSweptSet(flags, enginesFlagValue, declared, packageEngine
 	return packageEngines;
 }
 
-/** The sweep the door really runs, one engine at a time, through the installed package's own code. */
+/** The sweep the tool really runs, one engine at a time, through the installed package's own code. */
 async function sweepEngines(rows, packageDir, query, timeoutMs) {
 	if (!existsSync(join(packageDir, "engines.ts"))) {
 		console.log("# sweep skipped: no engines.ts under " + packageDir);
@@ -272,7 +272,7 @@ export async function main(argv) {
 
 	const sweptRows = mergeReadings(rows, probes);
 	console.log("");
-	console.log("# the sweep the door runs, per engine");
+	console.log("# the sweep the tool runs, per engine");
 	console.log(sweepTable(sweptRows));
 	if (probes.length) {
 		console.log("");

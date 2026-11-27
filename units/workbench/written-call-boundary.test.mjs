@@ -16,9 +16,9 @@ import { makeDeps, default as activate } from "./index.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, "index.ts");
-const DOORS = [
-	"agent_surface", "openspec_change", "openspec_install_state", "openspec_install_update", "openspec_project",
-	"openspec_query", "openspec_row_close", "openspec_work", "openspec_write", "restart_own_host", "service_journal",
+const TOOLS = [
+	"agent_files", "openspec_change", "openspec_installed", "openspec_update", "openspec_project",
+	"openspec_read", "openspec_close", "openspec_work", "openspec_write", "restart_host", "journal",
 ];
 
 // pi's own four, the names a codemode script reaches without this repository registering anything.
@@ -28,7 +28,7 @@ function hostFixture(mode, declaredNames) {
 	const handlers = {};
 	const logs = [];
 	let declared = declaredNames || ["codemode", "tool_search"];
-	const registered = DOORS.map((name) => ({ name, exposure: "deferred", sourceInfo: { path: SRC } })).concat([
+	const registered = TOOLS.map((name) => ({ name, exposure: "deferred", sourceInfo: { path: SRC } })).concat([
 		{ name: "codemode", exposure: "model-only", sourceInfo: { path: "builtin:codemode" } },
 		// pi records the model-side finding call as model-only, not direct (dist/extensions/tool-search/tool.js:248),
 		// and direct is what the mode hides - so a fixture that writes it direct teaches the code to correct a call the

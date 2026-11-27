@@ -1,14 +1,14 @@
 // Row 3.1 of agent-tool-surface-rework: the installed agent surface has to say where its own files come from.
 //
 // A session working in some other project can hit a defect in the extension, a skill or the rules file installed on
-// this machine, and it has no door that writes rows back into this repository. Without an answer naming the source
+// this machine, and it has no tool that writes rows back into this repository. Without an answer naming the source
 // checkout, the fix is found in the installed copy and dies there; with one, the session records the source path in
 // its own row notes and the fix reaches the tree it belongs to. That was measured on 2026-11-17: two defects were
 // fixed in the installed copy while the row that found them carried no source path at all.
 //
 // The map belongs to the installers: tools/agent-extensions/install.sh and tools/agent-skills/install.sh each keep a
 // `.installed-record` record of `installedPath<TAB>sha256<TAB>sourcePath`, and tools/agent-environment/agent-env.sh
-// keeps the same shape for the rules file it copies. The door below only reads those records out; it invents no path,
+// keeps the same shape for the rules file it copies. The tool below only reads those records out; it invents no path,
 // and when the checkout the records name is not on the machine it says absent.
 //
 //   bun test tools/agent-extensions/surface-provenance.test.mjs
@@ -88,14 +88,14 @@ function fixture() {
 	return { src, inst, records };
 }
 
-// Row 3.2 of agent-surface-travels-as-one-declared-package: the door reads the installers' own records, so the
+// Row 3.2 of agent-surface-travels-as-one-declared-package: the tool reads the installers' own records, so the
 // answer follows where the installer writes. A package's record stands beside its manifest, and the record of the
-// layout before the package stays readable while a machine is being upgraded - a door that reads only one of the
+// layout before the package stays readable while a machine is being upgraded - a tool that reads only one of the
 // two answers a half-upgraded machine as if it were either.
 // Row 1.3 of the-workbench-unit-stands-in-its-own-package: which package directories hold a record is asked of
 // the harness's own package list, so no package name of another repository stands in this unit's sources. The
 // fixture is a real agent directory with a real settings file, because the reading is of a machine.
-test("the door reads the record beside every declared package, and the one beside the layout it replaced", () => {
+test("the tool reads the record beside every declared package, and the one beside the layout it replaced", () => {
 	const agent = mkdtempSync(join(tmpdir(), "record-sources-"));
 	mkdirSync(join(agent, "packages", "unit-one"), { recursive: true });
 	writeFileSync(join(agent, "settings.json"), JSON.stringify({ packages: ["packages/unit-one", join(agent, "packages", "unit-two"), "npm:somebody-else"] }, null, 2));
@@ -112,15 +112,15 @@ test("the door reads the record beside every declared package, and the one besid
 
 async function answer(records) {
 	const tools = buildTools(makeDeps({ surfaceRecords: () => records }));
-	const door = tools.find((t) => t.name === "agent_surface");
-	assert.ok(door, "no agent_surface door: the installed surface cannot say where its files come from");
-	const res = await door.execute("p1", {});
-	// The shape pi renders, not the shape the door hand-built. Measured 2026-11-18 in a session of another project:
-	// `tools.agent_surface({})` came back a string of length 0, because the content item was typed "string" and pi
+	const tool = tools.find((t) => t.name === "agent_files");
+	assert.ok(tool, "no agent_files tool: the installed surface cannot say where its files come from");
+	const res = await tool.execute("p1", {});
+	// The shape pi renders, not the shape the tool hand-built. Measured 2026-11-18 in a session of another project:
+	// `tools.agent_files({})` came back a string of length 0, because the content item was typed "string" and pi
 	// renders items typed "text". A test that only read `.text` of each item could not see that.
-	assert.equal(res.content[0].type, "text", `pi renders content items of type "text"; this door returns type "${res.content[0].type}", which answers live as an empty message`);
+	assert.equal(res.content[0].type, "text", `pi renders content items of type "text"; this tool returns type "${res.content[0].type}", which answers live as an empty message`);
 	assert.ok(res.content[0].text.length > 40, `the answer is a message of ${res.content[0].text.length} characters`);
-	return { body: res.content.map((c) => c.text).join(""), door: door, res: res };
+	return { body: res.content.map((c) => c.text).join(""), tool: tool, res: res };
 }
 
 // A session that has to read the harness's own code - its tool surface, its docs, the source of a surprise in
@@ -150,8 +150,8 @@ test("the surface names the harness installation it read, and never a path it gu
 
 async function answerWith(deps) {
 	const tools = buildTools(deps);
-	const door = tools.find((t) => t.name === "agent_surface");
-	const res = await door.execute("p2", {});
+	const tool = tools.find((t) => t.name === "agent_files");
+	const res = await tool.execute("p2", {});
 	return { body: res.content.map((c) => c.text).join("") };
 }
 
@@ -221,11 +221,11 @@ test("a machine with no installer record says so instead of answering an empty m
 	}
 });
 
-test("the door is registered deferred: it costs nothing until a session asks where its files came from", () => {
+test("the tool is registered deferred: it costs nothing until a session asks where its files came from", () => {
 	const tools = buildTools(makeDeps({ surfaceRecords: () => [] }));
-	const door = tools.find((t) => t.name === "agent_surface");
-	assert.ok(door, "no agent_surface door");
-	assert.equal(door.exposure, "deferred", `a door asked once a machine's life should not be declared to every request: ${door.exposure}`);
+	const tool = tools.find((t) => t.name === "agent_files");
+	assert.ok(tool, "no agent_files tool");
+	assert.equal(tool.exposure, "deferred", `a tool asked once a machine's life should not be declared to every request: ${tool.exposure}`);
 });
 
 // The case that runs agent-env.sh itself moved to tools/agent-environment/provenance-claims.test.mjs in the bridge
@@ -233,9 +233,9 @@ test("the door is registered deferred: it costs nothing until a session asks whe
 // Row 1.2 of skills-carry-their-end-and-a-measured-edit-gate. The map answer classifies every recorded line
 // (same / differs / not installed) and the fixture above relies on that; the answer a session actually reads
 // when it asks "what does this machine have installed" printed the extension-file check and the tool counts, and
-// said nothing about skills. Measured 2026-11-25 with the live door: agent_surface action=map surface=skills
+// said nothing about skills. Measured 2026-11-25 with the live tool: agent_files action=map surface=skills
 // answered "skills: 13 lines, same 2, differs 4, not installed 7" for four skills a session had edited in the
-// repository without reinstalling - and agent_surface action=installed answered with no line about skills at all,
+// repository without reinstalling - and agent_files action=installed answered with no line about skills at all,
 // which is how a drifted skill travels as if it were the repository's.
 test("the installed answer names a skill whose copy differs from its source, with both paths", async () => {
 	const f = fixture();
@@ -252,9 +252,9 @@ test("the installed answer names a skill whose copy differs from its source, wit
 		surfaceRecords: () => f.records,
 	});
 	const tools = buildTools(deps);
-	const door = tools.find((t) => t.name === "agent_surface");
-	assert.ok(door, "no agent_surface door to ask");
-	const res = await door.execute("p-installed", { action: "installed" });
+	const tool = tools.find((t) => t.name === "agent_files");
+	assert.ok(tool, "no agent_files tool to ask");
+	const res = await tool.execute("p-installed", { action: "installed" });
 	const body = res.content.map((c) => c.text).join("");
 	assert.match(body, /installed skills compared with their sources: [0-9]+ match, [0-9]+ differ/, "the installed answer says nothing about skills: " + body);
 	assert.ok(body.includes(join(f.inst, "skills/keep/SKILL.md")), "the installed path of the hand-edited skill is not named: " + body);
@@ -263,7 +263,7 @@ test("the installed answer names a skill whose copy differs from its source, wit
 
 
 // Rows 1.2 and 1.3 of installed-surface-names-a-skill-the-repository-stopped-building. The two record lines below
-// are the shape this machine's own skills record held on 2026-11-26, when the door answered "installed skills
+// are the shape this machine's own skills record held on 2026-11-26, when the tool answered "installed skills
 // compared with their sources: 6 match, 0 differ, 7 not installed" and the seven names the count covers -
 // machine-rules, answer-shape, how-to-work, plan-before-code, own-the-tool, self-review, plain-russian-prose - read
 // as work to install. Their sources left the checkout when the skills copy-installer went (pibot commit b089b8e).
@@ -293,8 +293,8 @@ test("the installed answer tells a skill the repository no longer builds from on
 	// held to the fixture records by passing it the deps that hold them.
 	const recordsOnly = { ...deps, surfaceRecords: () => [{ surface: "skills", path: recordPath }] };
 	try {
-		const door = buildTools({ ...recordsOnly, installedSurfaceDrift: (surface) => installedSurfaceDriftOf(recordsOnly, surface) }).find((t) => t.name === "agent_surface");
-		const res = await door.execute("p-skills", { action: "installed" });
+		const tool = buildTools({ ...recordsOnly, installedSurfaceDrift: (surface) => installedSurfaceDriftOf(recordsOnly, surface) }).find((t) => t.name === "agent_files");
+		const res = await tool.execute("p-skills", { action: "installed" });
 		const body = res.content.map((c) => c.text).join("");
 		const line = (body.split("\n").find((l) => l.startsWith("installed skills")) || body);
 		assert.ok(/no source in this checkout 1/.test(line), "the withdrawn skill is counted as a missing skill: " + line);
@@ -310,7 +310,7 @@ test("the installed answer tells a skill the repository no longer builds from on
 // file of the installed surface is its own to fix, and a file the installer generates has no checkout counterpart
 // to compare against. Measured live on 2026-11-26, minutes after an install that said "8 same, 0 differ": the map
 // read "same 7, differs 1" and named the package manifest as differing against install.sh - a difference no one
-// can act on. Red first, all three cases meet the door exactly as a session does and read that answer.
+// can act on. Red first, all three cases meet the tool exactly as a session does and read that answer.
 test("the map answers a generated line as generated and keeps it out of the difference count", async () => {
 	const f = fixture();
 	try {

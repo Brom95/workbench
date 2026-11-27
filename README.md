@@ -1,6 +1,6 @@
 # pi-workbench
 
-The workbench extension for pi sessions: the doors a run uses over its own planning (OpenSpec queries, rows, changes,
+The workbench extension for pi sessions: the tools a run uses over its own planning (OpenSpec queries, rows, changes,
 the project root and the OpenSpec install), the guards over a run's written work, the reading of the machine's own
 installed surface, the standing measures, and the pipeline skills. Nothing here knows about any particular project's
 bridge: it installs into any pi installation.
@@ -30,5 +30,5 @@ and a path only the manifest knows is what keeps one file from being found twice
 
 ## Work
 
-This repository is its own OpenSpec root: `openspec/` holds the specs and the changes, and the work of these doors
+This repository is its own OpenSpec root: `openspec/` holds the specs and the changes, and the work of these tools
 is filed here rather than in the repository of the bridge they once sat beside.

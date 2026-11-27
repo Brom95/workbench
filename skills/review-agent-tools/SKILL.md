@@ -35,7 +35,7 @@ the same grounds.
 1. **Does the description name the call it replaces?** The single highest-value line a wrapper's description can
    carry: "this answers what `git log --stat` would answer; reaching for the shell here is what this tool is
    for". Name the shell commands in words. A tool whose description never mentions the alternative it is
-   replacing leaves the agent to discover the door by wasting a call - and if the harness then refuses the
+   replacing leaves the agent to discover the tool by wasting a call - and if the harness then refuses the
    wasted call, the refusal is doing the description's job at the worst possible moment, after the mistake.
 2. **Is it shaped like a workflow, not like an API?** One call that does what the agent would otherwise do in
    three - fetch, filter, format - beats three passthrough calls. Count the calls a realistic task needs: that
@@ -83,7 +83,7 @@ Ask four questions of the text, and treat a missing part as the defect:
 
 1. **What does it answer?** Not the implementation - the question. "Which rows of one change are open, and what do
    their Verify lines demand" is a question; "wraps the instructions command" is not.
-2. **Which call does it stand in for?** The shell command, named in words, so the agent learns the door before it
+2. **Which call does it stand in for?** The shell command, named in words, so the agent learns the tool before it
    wastes a call on the other side of it.
 3. **Which argument does each action read, and what does it change in the answer?** A tool with several actions
    names the arguments per action, not one shared blob: an agent that has to discover by refusal that one action
@@ -91,7 +91,7 @@ Ask four questions of the text, and treat a missing part as the defect:
    the program behind the tool uses two words for one value, accept either and say so; where two names arrive with
    two different values, refuse and name both.
 4. **What does it not answer, and where does that belong?** A write that lives behind a confirmation, a search this
-   tool cannot do, a question that belongs to a human: naming the wrong door is what stops the call that would have
+   tool cannot do, a question that belongs to a human: naming the wrong tool is what stops the call that would have
    been refused anyway. The description should carry at least three or four sentences, and every optional argument
    whose shape is not obvious needs an example of a well-formed call - a worked call beats a paragraph about it.
 
@@ -141,12 +141,12 @@ every message the reader sent, prints the four numbers per window and a histogra
 the wasted ones spelled out - is the whole instrument. Keep it a hand tool: no package declaration, no install
 step, no hook, no rules line, and it writes nothing, so `git status --porcelain` is byte-identical after a run.
 
-**Settle a reachability claim with a probe, and quote what it cost.** A claim that a door the model is not shown
+**Settle a reachability claim with a probe, and quote what it cost.** A claim that a tool the model is not shown
 is still reachable is settled by starting one session of the harness with the tools that read the filesystem
-withheld, asking that door by its exact call, and quoting three things: the project the probe ran in, the tools it
+withheld, asking that tool by its exact call, and quoting three things: the project the probe ran in, the tools it
 was denied, and the number of calls it took. Measured 2026-11-17 in another project's checkout, run with
-`--exclude-tools read,edit,write,bash,ls,grep,find`: the hidden door was reached in **one call**, and asked twice
-of its own surface counts the probe printed **7 of 11 doors declared before any search and 11 after one
+`--exclude-tools read,edit,write,bash,ls,grep,find`: the hidden tool was reached in **one call**, and asked twice
+of its own surface counts the probe printed **7 of 11 tools declared before any search and 11 after one
 `tool_search`** - that is the price of a search as a number rather than a feeling. Two traps in the shape of the
 probe itself: on this machine the run is wrapped in `timeout <n>`, so a counter anchored on a bare harness name
 misses it; and a probe started from inside a script leaves no tool call of its own in the parent transcript, so a

@@ -8,7 +8,7 @@
 // is distinguishable without re-running anything. The reader's word that day: our tools allowed this, so the bug is ours
 // to fix.
 //
-// The seam that makes this testable without an openspec CLI: the door's CLI runs go through deps.runCli (workbench.ts
+// The seam that makes this testable without an openspec CLI: the tool's CLI runs go through deps.runCli (workbench.ts
 // line 254, and deps has cwd, readFile, existsDir, listDir at lines 47-50), so the test points the fixture root at a
 // temporary project and records the argv the archive would have run.
 import test from "node:test";
@@ -21,7 +21,7 @@ import { capabilityPromises } from "./openspec-core.js";
 
 const CAPABILITY = "agent-tool-review";
 const CHANGE = "promised-without-a-delta";
-const PROPOSAL = ["# Proposal", "", "## Why", "", "A reason that stands on its own.", "", "## What Changes", "", "- One thing changes.", "", "## Capabilities", "", "### Modified Capabilities", "", "- " + CAPABILITY + ": one requirement is added about how the door behaves.", "", "## Impact", "", "- The door."].join("\n");
+const PROPOSAL = ["# Proposal", "", "## Why", "", "A reason that stands on its own.", "", "## What Changes", "", "- One thing changes.", "", "## Capabilities", "", "### Modified Capabilities", "", "- " + CAPABILITY + ": one requirement is added about how the tool behaves.", "", "## Impact", "", "- The tool."].join("\n");
 
 function fixture(options) {
 	const root = mkdtempSync(join(tmpdir(), "archive-delta-"));
@@ -46,7 +46,7 @@ function fixture(options) {
 	return root;
 }
 
-// The door under test, with the CLI replaced by a recorder: it answers with the archive shape the real CLI gave on
+// The tool under test, with the CLI replaced by a recorder: it answers with the archive shape the real CLI gave on
 // 2026-11-19, specsUpdated false and all, and it writes down every argv it was handed.
 async function ask(root, out) {
 	const deps = makeDeps({
@@ -57,8 +57,8 @@ async function ask(root, out) {
 			return Promise.resolve({ code: 0, stdout: JSON.stringify({ archive: { change: CHANGE, archivedAs: "2026-11-19-" + CHANGE, specsUpdated: false } }), stderr: "", killed: false });
 		},
 	});
-	const door = buildTools(deps, makeWorkState()).filter((t) => t.name === "openspec_change")[0];
-	const answer = await door.execute("call-1", { action: "archive", change: CHANGE, confirm: CHANGE });
+	const tool = buildTools(deps, makeWorkState()).filter((t) => t.name === "openspec_change")[0];
+	const answer = await tool.execute("call-1", { action: "archive", change: CHANGE, confirm: CHANGE });
 	return { text: answer.content[0].text, details: answer.details };
 }
 

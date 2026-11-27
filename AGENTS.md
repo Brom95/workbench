@@ -33,7 +33,7 @@ The bridge's own settings keep the bridge's prefix — `PIBOT_DRAIN_WINDOW_SECON
 ## A store is a repository, and a call may name one
 
 Each OpenSpec root this machine keeps registers itself as a store (`openspec store register <path>`). A tool call that
-names one - `openspec_query { action: "changes", args: { store: "pi-workbench" } }` - reads that repository: the flag
+names one - `openspec_read { action: "changes", args: { store: "pi-workbench" } }` - reads that repository: the flag
 goes on the CLI line and the files the tool reads come from the store's own root. A store id the machine does not
 register is refused with the ids it does know, and is never answered from the session's own directory: that fallback
 was the bug, where the argument passed the argument check and was dropped, so a call naming pi-workbench answered with
@@ -48,7 +48,7 @@ repository by `2026-11-26-the-tool-specs-move-to-the-extension-that-writes-them`
 `2026-11-26-the-bridge-stops-describing-tools-it-does-not-write` carried the matching removals and retired those two
 capabilities there. A requirement moves when its own text names a tool this unit registers or the surface this unit
 composes; it stays where the bridge is, when its text names a tool the bridge registers
-(`restart_own_host`, `service_journal`, `start_next_session`, `ask_user_question`). Moved text is copied whole and
+(`restart_host`, `journal`, `next_session`, `ask_user_question`). Moved text is copied whole and
 checked byte-for-byte (`measure/spec-move-split.mjs --check-copy`, `--check-pair`), never retyped on the way; an
 archive that empties a capability declares `retire_capabilities: true` in the change's `.openspec.yaml`.
 

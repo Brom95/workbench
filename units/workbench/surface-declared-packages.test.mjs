@@ -47,10 +47,10 @@ function machine() {
 }
 
 async function ask(deps, params) {
-	const doors = buildTools(makeDeps(deps));
-	const door = doors.find((t) => t.name === "agent_surface");
-	assert.ok(door, "the map door is registered");
-	const res = await door.execute("m1", params || {});
+	const tools = buildTools(makeDeps(deps));
+	const tool = tools.find((t) => t.name === "agent_files");
+	assert.ok(tool, "the map tool is registered");
+	const res = await tool.execute("m1", params || {});
 	return res.content.map((c) => c.text).join("");
 }
 
@@ -70,10 +70,10 @@ test("the map names the declared package a unit stands in, beside the record lin
 	assert.match(body, /packages\/bridge-package \(.*packages\/bridge-package\)/, "the package line names the directory the declaration resolves to: " + body.slice(0, 900));
 });
 
-test("the map door no longer claims a skills installer this repository does not have (2.3)", async () => {
-	const doors = buildTools(makeDeps({}));
-	const door = doors.find((t) => t.name === "agent_surface");
-	assert.ok(door, "the map door is registered");
-	const described = String(door.description) + String((door.parameters || {}).properties ? JSON.stringify(door.parameters) : "");
+test("the map tool no longer claims a skills installer this repository does not have (2.3)", async () => {
+	const tools = buildTools(makeDeps({}));
+	const tool = tools.find((t) => t.name === "agent_files");
+	assert.ok(tool, "the map tool is registered");
+	const described = String(tool.description) + String((tool.parameters || {}).properties ? JSON.stringify(tool.parameters) : "");
 	assert.ok(described.indexOf("tools/agent-skills/install.sh") < 0, "the description still names the retired skills installer: " + described.slice(0, 400));
 });

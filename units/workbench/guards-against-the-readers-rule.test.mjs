@@ -22,8 +22,8 @@ function host(overrides) {
 		getSettings: () => ({ codemode: { mode: "only" } }),
 		getAllTools: () => [
 			{ name: "codemode", exposure: "model-only" },
-			{ name: "openspec_query", exposure: "deferred" },
-			{ name: "openspec_row_close", exposure: "deferred" },
+			{ name: "openspec_read", exposure: "deferred" },
+			{ name: "openspec_close", exposure: "deferred" },
 			{ name: "symbol_search", exposure: "codemode" },
 			{ name: "ast_grep_search", exposure: "codemode" },
 		],
@@ -76,10 +76,10 @@ test("a row ticked without evidence is refused, and the same call again is refus
 	assert(again.blocked && again.blocked.block === true, "the same hand tick ran on the second attempt, which is the byte-exact retry the reader called wrong: " + JSON.stringify(again));
 });
 
-test("a writing door whose text still carries the escape is refused, whatever it is repeated with", async () => {
+test("a writing tool whose text still carries the escape is refused, whatever it is repeated with", async () => {
 	const f = host();
 	const escape = "${" + "'$'" + "}";
-	const leaked = { toolName: "openspec_row_close", toolCallId: "mark-1", toolInput: { change: "demo-change", row: "1.1", evidence: "measured " + escape + " times" }, input: { change: "demo-change", row: "1.1", evidence: "measured " + escape + " times" } };
+	const leaked = { toolName: "openspec_close", toolCallId: "mark-1", toolInput: { change: "demo-change", row: "1.1", evidence: "measured " + escape + " times" }, input: { change: "demo-change", row: "1.1", evidence: "measured " + escape + " times" } };
 	const first = await f.call(leaked, null);
 	assert(first.blocked && first.blocked.block === true, "a close carrying the escape ran: " + JSON.stringify(first));
 	const again = await f.call({ ...leaked, toolCallId: "mark-2" }, null);

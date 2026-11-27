@@ -310,23 +310,23 @@ test("a change opens and archives through the table, and a bad name never reache
 // the-openspec-skills-call-the-tools-not-the-shell, row 1.1). Nothing here runs a process.
 test("a shell run of a covered question names the call that asks the same thing", () => {
 	const covered = [
-		["openspec validate some-change --type change --strict --json", "validate", "openspec_query", "validate", { item: "some-change" }, 'openspec_query({ action: "validate", args: { item: "some-change" } })'],
-		["cd <workspace>/pibot && openspec validate other-change --strict", "validate", "openspec_query", "validate", { item: "other-change" }, 'openspec_query({ action: "validate", args: { item: "other-change" } })'],
-		["cd /repo && openspec status --change one-change --json", "status", "openspec_query", "status", { change: "one-change" }, 'openspec_query({ action: "status", args: { change: "one-change" } })'],
-		["openspec status --all --json", "status", "openspec_query", "status", {}, 'openspec_query({ action: "status" })'],
-		["openspec list --json", "list", "openspec_query", "list", {}, 'openspec_query({ action: "list" })'],
-		["openspec list --specs --json", "list", "openspec_query", "list", { specs: true }, 'openspec_query({ action: "list", args: { specs: true } })'],
-		["openspec show some-change --json", "show", "openspec_query", "show", { item: "some-change" }, 'openspec_query({ action: "show", args: { item: "some-change" } })'],
-		["openspec spec show telegram-bridge --json", "spec show", "openspec_query", "spec", { item: "telegram-bridge" }, 'openspec_query({ action: "spec", args: { item: "telegram-bridge" } })'],
-		["openspec context --json", "context", "openspec_query", "context", {}, 'openspec_query({ action: "context" })'],
-		["openspec instructions apply --change some-change --json", "instructions", "openspec_query", "instructions", { kind: "apply", change: "some-change" }, 'openspec_query({ action: "instructions", args: { kind: "apply", change: "some-change" } })'],
-		["openspec schemas --json", "schemas", "openspec_query", "schemas", {}, 'openspec_query({ action: "schemas" })'],
-		["openspec doctor --json", "doctor", "openspec_query", "doctor", {}, 'openspec_query({ action: "doctor" })'],
+		["openspec validate some-change --type change --strict --json", "validate", "openspec_read", "validate", { item: "some-change" }, 'openspec_read({ action: "validate", args: { item: "some-change" } })'],
+		["cd <workspace>/pibot && openspec validate other-change --strict", "validate", "openspec_read", "validate", { item: "other-change" }, 'openspec_read({ action: "validate", args: { item: "other-change" } })'],
+		["cd /repo && openspec status --change one-change --json", "status", "openspec_read", "status", { change: "one-change" }, 'openspec_read({ action: "status", args: { change: "one-change" } })'],
+		["openspec status --all --json", "status", "openspec_read", "status", {}, 'openspec_read({ action: "status" })'],
+		["openspec list --json", "list", "openspec_read", "list", {}, 'openspec_read({ action: "list" })'],
+		["openspec list --specs --json", "list", "openspec_read", "list", { specs: true }, 'openspec_read({ action: "list", args: { specs: true } })'],
+		["openspec show some-change --json", "show", "openspec_read", "show", { item: "some-change" }, 'openspec_read({ action: "show", args: { item: "some-change" } })'],
+		["openspec spec show telegram-bridge --json", "spec show", "openspec_read", "spec", { item: "telegram-bridge" }, 'openspec_read({ action: "spec", args: { item: "telegram-bridge" } })'],
+		["openspec context --json", "context", "openspec_read", "context", {}, 'openspec_read({ action: "context" })'],
+		["openspec instructions apply --change some-change --json", "instructions", "openspec_read", "instructions", { kind: "apply", change: "some-change" }, 'openspec_read({ action: "instructions", args: { kind: "apply", change: "some-change" } })'],
+		["openspec schemas --json", "schemas", "openspec_read", "schemas", {}, 'openspec_read({ action: "schemas" })'],
+		["openspec doctor --json", "doctor", "openspec_read", "doctor", {}, 'openspec_read({ action: "doctor" })'],
 		["openspec archive done-change --json --yes", "archive", "openspec_change", "archive", { change: "done-change" }, 'openspec_change({ action: "archive", change: "done-change", confirm: "done-change" })'],
 		["openspec new change fresh-change --json", "new change", "openspec_change", "new", { change: "fresh-change" }, 'openspec_change({ action: "new", change: "fresh-change" })'],
-		["echo ready && openspec validate x-change --json | head -3", "validate", "openspec_query", "validate", { item: "x-change" }, 'openspec_query({ action: "validate", args: { item: "x-change" } })'],
-		["sudo openspec doctor --json", "doctor", "openspec_query", "doctor", {}, 'openspec_query({ action: "doctor" })'],
-		["PILOT=1 openspec doctor --json", "doctor", "openspec_query", "doctor", {}, 'openspec_query({ action: "doctor" })'],
+		["echo ready && openspec validate x-change --json | head -3", "validate", "openspec_read", "validate", { item: "x-change" }, 'openspec_read({ action: "validate", args: { item: "x-change" } })'],
+		["sudo openspec doctor --json", "doctor", "openspec_read", "doctor", {}, 'openspec_read({ action: "doctor" })'],
+		["PILOT=1 openspec doctor --json", "doctor", "openspec_read", "doctor", {}, 'openspec_read({ action: "doctor" })'],
 	];
 	for (const row of covered) {
 		const got = core.shellLeak(row[0]);
@@ -607,7 +607,7 @@ test("the spec action asks the question the installed CLI declares (1.2)", () =>
 	assert.equal(JSON.stringify(a.argv).indexOf("--spec"), -1, "no option the CLI does not have: " + JSON.stringify(a.argv));
 });
 
-test("the CLI's own narrowing options ride the argv of both spec doors (1.3)", () => {
+test("the CLI's own narrowing options ride the argv of both spec tools (1.3)", () => {
 	assert.deepEqual(core.buildArgv("show", { item: "x", requirements: true }).argv, ["show", "x", "--requirements", "--json"]);
 	assert.deepEqual(core.buildArgv("spec", { item: "x", requirements: true }).argv, ["show", "x", "--type", "spec", "--requirements", "--json"]);
 	// Both options are JSON-only: measured 2026-11-14, `openspec show telegram-bridge --type spec --requirement
@@ -681,10 +681,10 @@ test("the title list drops whole titles and says how many it left out (2.3)", ()
 });
 
 // What one active change says about itself, which is the half of the active-change answer this repository
-// had to read out of proposal.md files in the shell on 2026-11-14. Two doors, both inside the change: the
+// had to read out of proposal.md files in the shell on 2026-11-14. Two tools, both inside the change: the
 // note `openspec new change --description` writes into its README.md (measured against the installed 1.16.1
 // binary, whose own text for that option reads `--description <text>` "Description to add to README.md"),
-// else the first paragraph under ## Why in its proposal.md - the door this repository needs, because the
+// else the first paragraph under ## Why in its proposal.md - the tool this repository needs, because the
 // active change created on 2026-11-01 has no README.md at all.
 test("a change's own note is what its line about itself is made of (7.1)", () => {
 	const readme = "# alpha-change\n\nThe centre lives in one package today; this change moves it into three.\n";
@@ -698,7 +698,7 @@ test("a change's own note is what its line about itself is made of (7.1)", () =>
 test("no note falls back to the proposal, and a change with neither says so (7.1)", () => {
 	const proposal = "# beta-change\n\n## Why\n\nThe three-layer split was specified and never made\nit into packages, so the centre and its contracts\nstill sit in one package.\n\n## What Changes\n\n- one bullet\n";
 	const titleOnly = core.changeAbout("# beta-change\n\n", proposal);
-	assert.ok(titleOnly.present && titleOnly.source === "proposal.md", "a README holding only its title falls back to the proposal, and says which door the words came from: " + JSON.stringify(titleOnly));
+	assert.ok(titleOnly.present && titleOnly.source === "proposal.md", "a README holding only its title falls back to the proposal, and says which tool the words came from: " + JSON.stringify(titleOnly));
 	assert.equal(titleOnly.text, "The three-layer split was specified and never made it into packages, so the centre and its contracts still sit in one package.", "the paragraph's wrapped lines arrive joined, so the quote is a sentence and not one of its three physical lines: " + titleOnly.text);
 	const noReadme = core.changeAbout("", proposal);
 	assert.ok(noReadme.present && noReadme.source === "proposal.md", "a change with no README.md at all is answered from its proposal too: " + JSON.stringify(noReadme));
@@ -995,7 +995,7 @@ test("a limited row listing cuts the list and keeps the counts whole (6.1)", () 
 
 test("the sentence that names what was left out spells out the call that lists the rest (6.1)", () => {
 	const said = core.rowListOmission({ change: "my-change", open: 23, shown: 5 });
-	assert.equal(said, "18 open rows are not listed here - openspec_query { action: \"rows\", args: { change: \"my-change\", limit: 23 } } lists them all, and openspec_work { action: \"next\" } hands them one at a time", said);
+	assert.equal(said, "18 open rows are not listed here - openspec_read { action: \"rows\", args: { change: \"my-change\", limit: 23 } } lists them all, and openspec_work { action: \"next\" } hands them one at a time", said);
 	assert.equal(core.rowListOmission({ change: "my-change", open: 5, shown: 5 }), "", "nothing left out, nothing to say");
 });
 
@@ -1027,7 +1027,7 @@ test("a blocked row is skipped and named with its reason and its hands (1.3)", (
 // sentence wraps onto indented lines below. A reader of the checklist that only recognises a Verify line
 // standing on its own indented line answers "this row carries no Verify line" for every row of a real change -
 // measured on this repository's own tasks.md on 2026-11-16, where all eight open rows came back with no
-// criterion at all, and the door went on to tell the agent that no measurement could close them.
+// criterion at all, and the tool went on to tell the agent that no measurement could close them.
 const WRAPPED_ROW_TASKS = [
 	"## 1. A group",
 	"",
@@ -1141,7 +1141,7 @@ test("a checkout whose change directory holds no checklist fails by naming the d
 });
 
 // The strict check asked by word, not by a default the caller cannot see. Measured 2026-11-15 at call #657 of one
-// session: the read door answered "action \"validate\" does not take strict" to a caller hunting for the CLI's
+// session: the read tool answered "action \"validate\" does not take strict" to a caller hunting for the CLI's
 // strict verdict, and the caller had to reach for another tool to get the one flag.
 test("the validation action reads the strict argument and renders the CLI's own flag (3.1, 3.2)", () => {
 	const named = core.buildArgv("validate", { item: "some-change" });
@@ -1241,15 +1241,15 @@ test("the first closed row records a goal for a change that had none (2.3)", () 
 	assert.equal(again.goalMoved, undefined, "and a call that moves nothing says nothing about the goal: " + JSON.stringify(again.goalMoved));
 });
 
-// ---- row 1.1 of artifacts-are-written-through-the-tool: the writing door writes an artifact whole ----
+// ---- row 1.1 of artifacts-are-written-through-the-tool: the writing tool writes an artifact whole ----
 
 // The requirement: proposal.md, design.md, tasks.md and a specs/<capability>/spec.md delta are written from the
 // content the call carries, a delta aimed at a capability the project does not hold is refused with the names it
-// does hold, and the answer carries the checklist's counts. The core stays a pure function: the door in
+// does hold, and the answer carries the checklist's counts. The core stays a pure function: the tool in
 // workbench.ts is what touches the disk, so these tests hold every rule that is not an open() call.
 // Row 3.1 of the-machine-names-its-own-moves, at the pure level: the shape list stays narrow on purpose, and the
 // shape itself is copied out of commits ffde67f and 638ac26, where closed rows had to be mended by hand.
-test("the substitution marker is refused in every text the writing doors carry, and only that shape (3.1)", () => {
+test("the substitution marker is refused in every text the writing tools carry, and only that shape (3.1)", () => {
 	const at = core.substitutionMarker("read ${'$'}HOME/x");
 	assert.ok(at, "the shape is found");
 	assert.equal(at.line, 1, "the line it stands on is named");
@@ -1261,9 +1261,9 @@ test("the substitution marker is refused in every text the writing doors carry, 
 	const tasks = fs.readFileSync(tasksFile(OPEN_FIXTURE), "utf8");
 	const target = core.parseTasks(tasks).filter((r) => !r.done)[0];
 	const closed = core.renderClose(tasks, target.id, "measured at ${'$'}HOME/x", { now: "2026-11-18" });
-	assert.match(String(closed.error), /substitution marker/, "the closing door refuses the evidence before the tick: " + JSON.stringify(closed).slice(0, 160));
+	assert.match(String(closed.error), /substitution marker/, "the closing tool refuses the evidence before the tick: " + JSON.stringify(closed).slice(0, 160));
 	const artifact = core.renderArtifactWrite({ kind: "proposal", content: "# Why\n\nread ${'$'}HOME/x\n" }, { capabilities: [], tasksText: ART_TASKS });
-	assert.match(String(artifact.error), /substitution marker/, "the writing door refuses the artifact before the file: " + JSON.stringify(artifact).slice(0, 160));
+	assert.match(String(artifact.error), /substitution marker/, "the writing tool refuses the artifact before the file: " + JSON.stringify(artifact).slice(0, 160));
 	assert.equal(artifact.text, undefined, "and a refused artifact carries no text to write");
 	const row = core.renderAddRow(ART_TASKS, { title: "A row", verify: "the test named", notes: ["read ${'$'}HOME/x again"] });
 	assert.match(String(row.error), /notes\[0\] of the row/, "and names which piece of the row carries it: " + JSON.stringify(row).slice(0, 160));
@@ -1272,12 +1272,12 @@ test("the substitution marker is refused in every text the writing doors carry, 
 const ART_TASKS = [
 	"# Tasks",
 	"",
-	"## 1. The writing door exists",
+	"## 1. The writing tool exists",
 	"",
 	"- [x] 1.1 The core writes an artifact whole.",
 	"  Verify: the test reads the four paths back.",
 	"",
-	"- [ ] 1.2 The door is registered.",
+	"- [ ] 1.2 The tool is registered.",
 	"  Verify: the wiring test calls it.",
 	"",
 ].join("\n");
@@ -1294,7 +1294,7 @@ test("the four artifacts each land at the path the project's layout names", () =
 		const body = c.kind === "specs" ? "# openspec-workflow-access delta\n\n## ADDED Requirements\n"
 			// A checklist rewrite carries the rows that checklist already holds (row 1.2 of
 			// a-checklist-rewrite-refuses-to-drop-rows): this one closes 1.2 and keeps both row numbers.
-			: c.kind === "tasks" ? ART_TASKS.replace("- [ ] 1.2 The door is registered.", "- [x] 1.2 The door is registered.")
+			: c.kind === "tasks" ? ART_TASKS.replace("- [ ] 1.2 The tool is registered.", "- [x] 1.2 The tool is registered.")
 			: "# " + c.kind + "\n\ncontent\n";
 		const res = core.renderArtifactWrite({ kind: c.kind, capability: c.capability, content: body }, { capabilities: caps, tasksText: ART_TASKS });
 		assert.ok(!res.error, c.kind + " must be written, got: " + res.error);
@@ -1304,15 +1304,15 @@ test("the four artifacts each land at the path the project's layout names", () =
 });
 
 test("the answer carries the counts of the checklist after the write", () => {
-	const res = core.renderArtifactWrite({ kind: "proposal", content: "# Why\n\nThe door.\n" }, { capabilities: [], tasksText: ART_TASKS });
+	const res = core.renderArtifactWrite({ kind: "proposal", content: "# Why\n\nThe tool.\n" }, { capabilities: [], tasksText: ART_TASKS });
 	assert.ok(!res.error, "a proposal writes: " + res.error);
 	const want = core.countRows(ART_TASKS);
-	assert.deepEqual(res.counts, want, "the counts must be the ones the project door would answer, got " + JSON.stringify(res.counts) + " want " + JSON.stringify(want));
+	assert.deepEqual(res.counts, want, "the counts must be the ones the project tool would answer, got " + JSON.stringify(res.counts) + " want " + JSON.stringify(want));
 });
 
 test("a delta that changes a capability the project does not hold is refused and names the ones it holds", () => {
 	const caps = ["openspec-workflow-access", "change-work-continuity"];
-	const res = core.renderArtifactWrite({ kind: "specs", capability: "openspec-workflow", content: "## MODIFIED Requirements\n### Requirement: A door asks its own questions\n" }, { capabilities: caps, tasksText: ART_TASKS });
+	const res = core.renderArtifactWrite({ kind: "specs", capability: "openspec-workflow", content: "## MODIFIED Requirements\n### Requirement: A tool asks its own questions\n" }, { capabilities: caps, tasksText: ART_TASKS });
 	assert.ok(res.error, "a MODIFIED delta aimed at a capability the project does not hold is refused: " + JSON.stringify(res).slice(0, 200));
 	assert.match(res.error, /openspec-workflow/, "the refusal names what was asked for: " + res.error);
 	for (const c of caps) assert.ok(res.error.includes(c), "the refusal lists the capability the project holds (" + c + "): " + res.error);
@@ -1329,20 +1329,20 @@ test("a delta with no capability named, and any kind with no content, are refuse
 	assert.match(empty.error, /content/, "the refusal names the argument that carries it: " + empty.error);
 
 	const wrongKind = core.renderArtifactWrite({ kind: "spec", content: "# x\n" }, { capabilities: ["alpha"], tasksText: ART_TASKS });
-	assert.ok(wrongKind.error, "a kind the door does not write is refused: " + JSON.stringify(wrongKind).slice(0, 160));
-	for (const k of ["proposal", "design", "tasks", "specs"]) assert.ok(wrongKind.error.includes(k), "the refusal names the kinds the door writes (" + k + "): " + wrongKind.error);
+	assert.ok(wrongKind.error, "a kind the tool does not write is refused: " + JSON.stringify(wrongKind).slice(0, 160));
+	for (const k of ["proposal", "design", "tasks", "specs"]) assert.ok(wrongKind.error.includes(k), "the refusal names the kinds the tool writes (" + k + "): " + wrongKind.error);
 });
 
-// The writing door guards its paths the way the row closer guards its one file: the door writes the four artifacts
+// The writing tool guards its paths the way the row closer guards its one file: the tool writes the four artifacts
 // of one change and nothing else - never a spec under openspec/specs/, never a file outside a change directory.
-test("the writing door's path guard takes the four artifacts of a change and nothing else", () => {
+test("the writing tool's path guard takes the four artifacts of a change and nothing else", () => {
 	const ok = [
 		"changes/alpha-change/proposal.md",
 		"changes/alpha-change/design.md",
 		"changes/alpha-change/tasks.md",
 		"changes/alpha-change/specs/openspec-workflow-access/spec.md",
 	];
-	for (const p of ok) assert.ok(core.isArtifactPath(p), "the door must write " + p);
+	for (const p of ok) assert.ok(core.isArtifactPath(p), "the tool must write " + p);
 	const not = [
 		"openspec/specs/openspec-workflow-access/spec.md",
 		"changes/alpha-change/../../openspec/specs/x/spec.md",
@@ -1352,27 +1352,27 @@ test("the writing door's path guard takes the four artifacts of a change and not
 		"/etc/passwd",
 		"",
 	];
-	for (const p of not) assert.ok(!core.isArtifactPath(p), "the door must refuse " + JSON.stringify(p));
+	for (const p of not) assert.ok(!core.isArtifactPath(p), "the tool must refuse " + JSON.stringify(p));
 });
 
-// ---- row 1.2 of artifacts-are-written-through-the-tool: the three doors name each other ----
+// ---- row 1.2 of artifacts-are-written-through-the-tool: the three tools name each other ----
 
 // The naming text is data in this module, not prose in the registration: that is what lets it be checked without
-// loading pi, and what keeps one question from being offered at two doors. workbench.ts appends it to the
-// description of each door, and the wiring test proves the text reaches the registered surface.
-test("the writing door, the work door and the project door each name the other two and the call to ask there (1.2)", () => {
-	assert.equal(typeof core.doorNote, "function", "the core owns the naming text: core.doorNote");
-	const doors = ["openspec_query", "openspec_work", "openspec_write"];
-	for (const d of doors) {
-		const note = core.doorNote(d);
+// loading pi, and what keeps one question from being offered at two tools. workbench.ts appends it to the
+// description of each tool, and the wiring test proves the text reaches the registered surface.
+test("the writing tool, the work tool and the project tool each name the other two and the call to ask there (1.2)", () => {
+	assert.equal(typeof core.toolNote, "function", "the core owns the naming text: core.toolNote");
+	const tools = ["openspec_read", "openspec_work", "openspec_write"];
+	for (const d of tools) {
+		const note = core.toolNote(d);
 		assert.ok(typeof note === "string" && note.length > 200, d + ": the naming text is a sentence, got " + JSON.stringify(note).slice(0, 120));
-		for (const other of doors) {
+		for (const other of tools) {
 			if (other === d) continue;
 			assert.ok(note.includes(other), d + ": its own naming text must name " + other + ": " + note);
 		}
 		assert.match(note, /openspec_(query|work|write|row_close|change) \{/, d + ": it spells out the call that asks the question it cannot answer: " + note);
 	}
-	assert.deepEqual(core.doorCrossProblems(), [], "no question is offered at two doors, and every door names the doors that can answer it: " + JSON.stringify(core.doorCrossProblems()));
+	assert.deepEqual(core.toolCrossProblems(), [], "no question is offered at two tools, and every tool names the tools that can answer it: " + JSON.stringify(core.toolCrossProblems()));
 });
 
 // Row 1.1 of work-resumes-on-the-readers-word: the record's goal entry carries the hand that set the state and the
@@ -1558,7 +1558,7 @@ test("an interruption, a pause and a block without a reason are refused naming t
 });
 
 // ---------- rows 1.1 and 1.2 of an-extension-writes-its-own-openspec-change: a delta may open a capability ----------
-// The refusal this pair is written against is copied from the answer the door gave on 2026-11-26, in the session
+// The refusal this pair is written against is copied from the answer the tool gave on 2026-11-26, in the session
 // that opened the change, for kind "specs" with capability "tool-surface-discovery" in the pi-workbench root:
 //   the project holds no capability named "tool-surface-discovery": a delta is written for a capability that
 //   already has a directory under openspec/specs/, and no directory is created by this call. The capabilities
@@ -1568,9 +1568,9 @@ test("an interruption, a pause and a block without a reason are refused naming t
 const NEW_CAPABILITY_DELTA = [
 	"## ADDED Requirements",
 	"",
-	"### Requirement: A door call names the OpenSpec root it writes in",
+	"### Requirement: A tool call names the OpenSpec root it writes in",
 	"",
-	"The writing door SHALL write its artifacts into the root the call names.",
+	"The writing tool SHALL write its artifacts into the root the call names.",
 	"",
 	"#### Scenario: The root is a sub-project",
 	"",
@@ -1605,9 +1605,9 @@ test("a capability name that cannot become a path is refused, and no specs refus
 // Measured 2026-11-26 in session 2026-11-26T04-46-23-936Z_01a2162d: the call { action: "goal", state: "active",
 // reason: «the reader asked on 2026-11-26 that extensions be installed normally and stand apart from pibot» }
 // carried no whose, and the record answered set_by "agent". The reason speaks in his voice; the record names his
-// decision as the agent's. The door now asks which hand it is rather than choosing for him.
+// decision as the agent's. The tool now asks which hand it is rather than choosing for him.
 
-test("a goal reason in the reader's voice names the hand it claims, or the door asks (1.1)", () => {
+test("a goal reason in the reader's voice names the hand it claims, or the tool asks (1.1)", () => {
 	const rows = core.parseTasks(RECORD_TASKS);
 	const silent = core.renderWork("", { kind: "goal", change: "each-extension-stands-in-its-own-repository", state: "active", reason: "the reader asked on 2026-11-26 that extensions stand apart from pibot", at: "2026-11-26", setBy: "agent", setAt: "2026-11-26T05:23:42Z" }, rows);
 	assert.ok(silent.error, "a reason in his voice recorded as the agent's hand cannot land in silence: " + JSON.stringify(silent));

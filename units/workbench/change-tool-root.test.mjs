@@ -1,6 +1,6 @@
-// The door that opens and archives a change must reach the root its call names, the way every other door does:
+// The tool that opens and archives a change must reach the root its call names, the way every other tool does:
 // a registered store id, the name of a sub-project holding an openspec/, or a repository path.
-//   bun test units/workbench/change-door-root.test.mjs
+//   bun test units/workbench/change-tool-root.test.mjs
 //
 // Measured 2026-11-26: openspec_change resolves its root with locateRoot(deps, params.project) and never reads
 // params.store, so { action: "archive", change, confirm, store: "pi-translator" } was answered
@@ -27,7 +27,7 @@ function scratchChange(root, name) {
 
 function host(opts) {
 	const o = opts || {};
-	const dir = mkdtempSync(join(tmpdir(), "change-door-session-"));
+	const dir = mkdtempSync(join(tmpdir(), "change-tool-session-"));
 	const stores = o.stores || [];
 	const calls = { cli: [] };
 	const deps = {
@@ -68,9 +68,9 @@ function host(opts) {
 	return { deps: deps, tools: buildTools(deps), dir: dir, calls: calls };
 }
 
-function door(h, name) {
+function tool(h, name) {
 	const found = h.tools.find((t) => t.name === name);
-	assert.ok(found, "the door is built: " + name);
+	assert.ok(found, "the tool is built: " + name);
 	return found;
 }
 
@@ -79,11 +79,11 @@ function textOf(result) {
 }
 
 test("an archive asked through a store runs in that store's repository (1.1)", async () => {
-	const stored = scratchChange(mkdtempSync(join(tmpdir(), "change-door-repo-")), "the-stored-change");
+	const stored = scratchChange(mkdtempSync(join(tmpdir(), "change-tool-repo-")), "the-stored-change");
 	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
 	scratchChange(h.dir, "the-sessions-own-change");
 
-	const answer = textOf(await door(h, "openspec_change").execute("c1", {
+	const answer = textOf(await tool(h, "openspec_change").execute("c1", {
 		action: "archive", change: "the-stored-change", confirm: "the-stored-change", store: "pi-workbench",
 	}));
 
@@ -95,11 +95,11 @@ test("an archive asked through a store runs in that store's repository (1.1)", a
 });
 
 test("a change opened through a store runs its command in that store's repository (1.1)", async () => {
-	const stored = mkdtempSync(join(tmpdir(), "change-door-repo-"));
+	const stored = mkdtempSync(join(tmpdir(), "change-tool-repo-"));
 	mkdirSync(join(stored, "openspec", "changes"), { recursive: true });
 	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
 
-	const answer = textOf(await door(h, "openspec_change").execute("c2", {
+	const answer = textOf(await tool(h, "openspec_change").execute("c2", {
 		action: "new", change: "a-change-named-by-store", store: "pi-workbench", description: "opened through a store id",
 	}));
 
@@ -111,11 +111,11 @@ test("a change opened through a store runs its command in that store's repositor
 });
 
 test("a store the machine does not register is refused with the ids it knows (1.2)", async () => {
-	const stored = scratchChange(mkdtempSync(join(tmpdir(), "change-door-repo-")), "the-stored-change");
+	const stored = scratchChange(mkdtempSync(join(tmpdir(), "change-tool-repo-")), "the-stored-change");
 	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
 	scratchChange(h.dir, "the-sessions-own-change");
 
-	const answer = textOf(await door(h, "openspec_change").execute("c3", {
+	const answer = textOf(await tool(h, "openspec_change").execute("c3", {
 		action: "archive", change: "the-sessions-own-change", confirm: "the-sessions-own-change", store: "no-such-store",
 	}));
 

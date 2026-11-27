@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { callAt, classify, innerPlanningPair, loadoutOf, nestedRuns, planningDoorsOf, reachProjects, reachText, reachView, registeredFromSource, report, sourceSearchCount, sourceSearchRule, walk, wrapperShare } from "./session-scan.mjs";
+import { callAt, classify, innerPlanningPair, loadoutOf, nestedRuns, planningToolsOf, reachProjects, reachText, reachView, registeredFromSource, report, sourceSearchCount, sourceSearchRule, walk, wrapperShare } from "./session-scan.mjs";
 
 const sessionHead = JSON.stringify({ type: "session", version: 3, id: "s", timestamp: "t", cwd: "/repo" });
 
@@ -173,7 +173,7 @@ test("the number in the wasted list is the number the same file answers (2.1)", 
 test("--call over a file prints the shell line and its answer that an archived quote names (2.1)", () => {
 	const a = call("read", { path: "docs/notes.md" });
 	const b = call("bash", { command: "cd /repo && git add -A && git commit -q -m 'close 3.1' && openspec validate some-change --strict" });
-	const refusal = "openspec validate is a question the openspec tools answer, so the whole line did not run. Make this call instead: openspec_query({ action: \"validate\", args: { item: \"some-change\" } }).";
+	const refusal = "openspec validate is a question the openspec tools answer, so the whole line did not run. Make this call instead: openspec_read({ action: \"validate\", args: { item: \"some-change\" } }).";
 	const dir = mkdtempSync(join(tmpdir(), "pibot-scan-call-"));
 	const file = join(dir, "session.jsonl");
 	writeFileSync(file, [sessionHead, user("commit and validate"), a.line, resultOf(a.id, "read", "the note", false), b.line, resultOf(b.id, "bash", refusal, true)].join("\n") + "\n");
@@ -197,16 +197,16 @@ test("a shell read of a change's tasks.md is named as a call the tool exists to 
 
 // The class that was printed as "88 shell readings of planning files" matched any path under openspec/changes/,
 // so the session's own research notes, its report files and its spec deltas were counted as planning reads. A
-// class quoted in a report has to name what its pattern matches, and a document no door answers gets its own.
+// class quoted in a report has to name what its pattern matches, and a document no tool answers gets its own.
 test("a research note under a change directory is not a planning-file reading (1.1)", () => {
 	const note = call("bash", { command: "grep -n engine openspec/changes/some-change/research-engine-reach-2026-11-17.md" });
 	const out = run([user("what did the sweep print"), note.line, resultOf(note.id, "bash", "202", false)]);
 	const reason = classify(out.first, out.results.get(note.id));
-	assert.match(reason, /no planning door answers it/, "the note belongs to the class that says so: " + reason);
+	assert.match(reason, /no planning tool answers it/, "the note belongs to the class that says so: " + reason);
 	assert.ok(!/openspec planning file read by shell/.test(reason), "the planning class must not fire on a research note: " + reason);
 });
 
-test("the planning class names the files a door actually answers (1.1)", () => {
+test("the planning class names the files a tool actually answers (1.1)", () => {
 	const cases = [
 		"grep -n Verify openspec/changes/some-change/tasks.md",
 		"cat openspec/changes/some-change/proposal.md",
@@ -220,7 +220,7 @@ test("the planning class names the files a door actually answers (1.1)", () => {
 		const out = run([user("read it"), c.line, resultOf(c.id, "bash", "ok", false)]);
 		const reason = classify(out.first, out.results.get(c.id));
 		assert.match(reason, /openspec planning file read by shell/, "wanted the planning class for: " + command + " -> " + reason);
-		assert.ok(!/no planning door answers it/.test(reason), "the other class must not swallow it: " + command + " -> " + reason);
+		assert.ok(!/no planning tool answers it/.test(reason), "the other class must not swallow it: " + command + " -> " + reason);
 	}
 });
 
@@ -229,9 +229,9 @@ test("the report names the files its planning class matches, and counts the rest
 	const note = call("bash", { command: "grep -n sweep openspec/changes/some-change/research-engine-reach-2026-11-17.md" });
 	const walked = walk([user("first"), plan.line, resultOf(plan.id, "bash", "x", false), note.line, resultOf(note.id, "bash", "x", false)]);
 	const out = report(walked, 2);
-	const pair = out.split("\n").filter((line) => /planning|door answers/.test(line)).join("\n");
+	const pair = out.split("\n").filter((line) => /planning|tool answers/.test(line)).join("\n");
 	assert.match(out, /planning files read by shell \(tasks\.md, proposal\.md, design\.md, README\.md, work\.json, spec\.md, the specs directory\): 1/, pair);
-	assert.match(out, /documents under the planning tree that no planning door answers: 1/, pair);
+	assert.match(out, /documents under the planning tree that no planning tool answers: 1/, pair);
 });
 
 test("a command named inside prose is not a shell run of that command", () => {
@@ -292,14 +292,14 @@ test("the harness trailer line does not hide the zero a count check printed (1.2
 	assert.equal(classify(out.first, out.results.get(c.id)), null, "the count asked for, the count answered: " + classify(out.first, out.results.get(c.id)));
 });
 
-test("a document no door answers is still printed, but not as a wasted move (1.2)", () => {
-	// The second class row 1.1 added names reads the doors do not cover. Counting them as waste would be the
-	// same error in the other direction: the number would claim the agent repeats a question a door answers.
+test("a document no tool answers is still printed, but not as a wasted move (1.2)", () => {
+	// The second class row 1.1 added names reads the tools do not cover. Counting them as waste would be the
+	// same error in the other direction: the number would claim the agent repeats a question a tool answers.
 	const note = call("bash", { command: "grep -n sweep openspec/changes/some-change/research-engine-reach-2026-11-17.md" });
 	const walked = walk([user("what did it print"), note.line, resultOf(note.id, "bash", "202", false)]);
 	const rep = report(walked, 1);
-	assert.match(rep, /wasted moves in the window: 0 of 1/, rep.split("\n").filter((l) => /wasted|door answers/.test(l)).join("\n"));
-	assert.match(rep, /no planning door answers: 1 in the session, 1 in the window/, rep.split("\n").filter((l) => /wasted|door answers/.test(l)).join("\n"));
+	assert.match(rep, /wasted moves in the window: 0 of 1/, rep.split("\n").filter((l) => /wasted|tool answers/.test(l)).join("\n"));
+	assert.match(rep, /no planning tool answers: 1 in the session, 1 in the window/, rep.split("\n").filter((l) => /wasted|tool answers/.test(l)).join("\n"));
 });
 
 test("a call at the end of a live transcript has no result yet and is not a wasted move (1.2)", () => {
@@ -321,7 +321,7 @@ test("an error text from another tool is not a refusal by one of ours", () => {
 	// The other sighted bug: matching "refused" in any output. The prefix is scoped to the tool whose name
 	// it begins with, so an editor that printed these words is not our contract speaking.
 	const c = call("edit", { path: "openspec/changes/x/tasks.md" });
-	const out = run([user("tick it"), c.line, resultOf(c.id, "edit", "openspec_query: this text arrived from an editor, not from us", false)]);
+	const out = run([user("tick it"), c.line, resultOf(c.id, "edit", "openspec_read: this text arrived from an editor, not from us", false)]);
 	assert.equal(classify(out.first, out.results.get(c.id)), null, "scoped to the tool, or the count lies");
 });
 
@@ -359,22 +359,22 @@ test("the session splits into one window per message the reader sent", () => {
 	assert.equal(classify(out.walked.windows[1].calls[0], out.results.get(a.id)), null, "a go test run is the shell doing its own job");
 });
 
-// The pair a cost claim needs and this script could not print: how many calls went to the planning doors, and
+// The pair a cost claim needs and this script could not print: how many calls went to the planning tools, and
 // how many readings of the planning files the shell still did - for the window asked and for the whole session.
-// Without both numbers on one line, the claim that a door replaced a shell reading is argued, not measured.
-// The half of the reach question the instrument has never answered: which doors a session was SHOWN, as
+// Without both numbers on one line, the claim that a tool replaced a shell reading is argued, not measured.
+// The half of the reach question the instrument has never answered: which tools a session was SHOWN, as
 // opposed to which it called. Measured before this row was written - this machine's newest transcript holds
 // 5 848 entries and not one carries a tool set (the entry types are message, custom_message, compaction,
 // model_change, thinking_level_change, session, custom) - so the reading answers null rather than inventing a
 // set, and the reach view prints "declared: not recorded" for a session like that.
-test("a transcript that records a loadout names the doors shown; one that does not says so (1.1)", () => {
+test("a transcript that records a loadout names the tools shown; one that does not says so (1.1)", () => {
 	const shown = [
-		JSON.stringify({ type: "session", version: 3, id: "s", timestamp: "t", cwd: "/repo", toolNames: ["read", "bash", "edit", "openspec_query"] }),
+		JSON.stringify({ type: "session", version: 3, id: "s", timestamp: "t", cwd: "/repo", toolNames: ["read", "bash", "edit", "openspec_read"] }),
 		user("go on"),
 	];
 	const found = loadoutOf(shown);
-	assert.ok(found, "an entry that names the doors is read: " + JSON.stringify(shown[0]));
-	assert.deepEqual([...found.names].sort(), ["bash", "edit", "openspec_query", "read"]);
+	assert.ok(found, "an entry that names the tools is read: " + JSON.stringify(shown[0]));
+	assert.deepEqual([...found.names].sort(), ["bash", "edit", "openspec_read", "read"]);
 	assert.match(found.source, /session[^"]*toolNames/, "the answer says which entry and field the set came from: " + found.source);
 
 	const recordedAsObjects = [
@@ -392,34 +392,34 @@ test("a transcript that records a loadout names the doors shown; one that does n
 	assert.equal(loadoutOf(realShape), null, "no entry, no claim: the reach answer prints declared: not recorded");
 });
 
-// The reach view: over the sessions of a window, which doors the repository registers, which the harness
-// declared to the model, and which the agent actually called. This is the question the deferral of three doors
+// The reach view: over the sessions of a window, which tools the repository registers, which the harness
+// declared to the model, and which the agent actually called. This is the question the deferral of three tools
 // was decided on, and no part of it was answerable from the repository: the figures came from a script in /tmp.
 // Each of the three numbers names its own source, because they come from three different places.
 test("the reach view prints three numbers per tool and names where each came from (1.2)", () => {
 	const source = [
-		'pi.registerTool is fed objects built elsewhere; a door reads:',
-		'\t\tname: "openspec_query",',
+		'pi.registerTool is fed objects built elsewhere; a tool reads:',
+		'\t\tname: "openspec_read",',
 		'\t\texposure: "deferred",',
-		'\t\tname: "agent_surface",',
+		'\t\tname: "agent_files",',
 		'\t\tlabel: "s",',
 		'\tname: "openspec_setup",',
 	].join("\n");
 	const registered = registeredFromSource("tools/agent-extensions/workbench.ts", source);
-	assert.deepEqual(registered.names, ["openspec_query", "agent_surface"], "the doors are the object literals registered, not every name: in the file");
-	assert.deepEqual(registered.deferred, ["openspec_query"], "a door's own exposure line says whether the model is shown it");
+	assert.deepEqual(registered.names, ["openspec_read", "agent_files"], "the tools are the object literals registered, not every name: in the file");
+	assert.deepEqual(registered.deferred, ["openspec_read"], "a tool's own exposure line says whether the model is shown it");
 	assert.equal(registered.source, "tools/agent-extensions/workbench.ts registerTool names");
 
-	const c1 = call("openspec_query", { action: "changes" });
+	const c1 = call("openspec_read", { action: "changes" });
 	const c2 = call("bash", { command: "ls" });
 	const sessions = [
 		{
 			id: "A",
 			lines: [
-				JSON.stringify({ type: "session", toolNames: ["openspec_query", "read"] }),
+				JSON.stringify({ type: "session", toolNames: ["openspec_read", "read"] }),
 				user("a"),
 				c1.line,
-				resultOf(c1.id, "openspec_query", "Active changes", false),
+				resultOf(c1.id, "openspec_read", "Active changes", false),
 			],
 		},
 		{
@@ -428,34 +428,34 @@ test("the reach view prints three numbers per tool and names where each came fro
 		},
 	];
 	const text = reachText(reachView(sessions, registered));
-	assert.match(text, /openspec_query[^\n]*registered=yes[^\n]*declared=1\/1[^\n]*called=1/, "a shown and called door: " + text);
-	assert.match(text, /agent_surface[^\n]*registered=yes[^\n]*declared=0\/1[^\n]*called=0/, "registered but never shown or called: " + text);
+	assert.match(text, /openspec_read[^\n]*registered=yes[^\n]*declared=1\/1[^\n]*called=1/, "a shown and called tool: " + text);
+	assert.match(text, /agent_files[^\n]*registered=yes[^\n]*declared=0\/1[^\n]*called=0/, "registered but never shown or called: " + text);
 	assert.match(text, /bash[^\n]*declared=0\/1/, "an entry names the whole set shown, so a tool outside it was not shown: " + text);
 	assert.match(text, /1 of 2 sessions carry no loadout entry/, "the window totals say how many sessions cannot answer declared: " + text);
 	assert.match(text, /registered: read from tools\/agent-extensions\/workbench\.ts registerTool names/, "the registered number names its file: " + text);
 
-	// The deferred mark has to survive a door whose keys sit far apart. Measured on this machine: agent_surface
+	// The deferred mark has to survive a tool whose keys sit far apart. Measured on this machine: agent_files
 	// writes its name 44 lines above its exposure key, and a short block window reported it as declared while the
-	// budget test of the same repository counts it deferred. A door's block runs to the next door, not to a fixed
+	// budget test of the same repository counts it deferred. A tool's block runs to the next tool, not to a fixed
 	// number of lines.
 	const farApart = [
-		'\t\tname: "far_door",',
+		'\t\tname: "far_tool",',
 		...Array(40).fill("\t\tparameter: 1,"),
 		'\t\texposure: "deferred",',
-		'\t\tname: "near_door",',
+		'\t\tname: "near_tool",',
 	].join("\n");
 	const far = registeredFromSource("tools/agent-extensions/workbench.ts", farApart);
-	assert.deepEqual(far.names, ["far_door", "near_door"], "both doors are seen whatever the distance between keys: " + JSON.stringify(far.names));
-	assert.deepEqual(far.deferred, ["far_door"], "the exposure key belongs to the door above it, not to a line window: " + JSON.stringify(far.deferred));
+	assert.deepEqual(far.names, ["far_tool", "near_tool"], "both tools are seen whatever the distance between keys: " + JSON.stringify(far.names));
+	assert.deepEqual(far.deferred, ["far_tool"], "the exposure key belongs to the tool above it, not to a line window: " + JSON.stringify(far.deferred));
 });
 
-// Last night's probes - the runs that settled whether a door hidden from the model is still reachable - were
+// Last night's probes - the runs that settled whether a tool hidden from the model is still reachable - were
 // harness sessions started inside a session, and this script counted each as one bash call. A number that
 // merges two machines is not a measurement, so the nested runs are counted apart, and a command that only
 // mentions the harness is not one of them.
 test("a harness session started inside another is a nested run, not a shell reading (1.3)", () => {
-	const probe = call("bash", { command: "cd /tmp/cpb && pi --print --tools '' --deny-tools read,edit,bash,write 'call the surface door' 2>&1" });
-	const a = run([user("probe it"), probe.line, resultOf(probe.id, "bash", "the door answered", false)]);
+	const probe = call("bash", { command: "cd /tmp/cpb && pi --print --tools '' --deny-tools read,edit,bash,write 'call the surface tool' 2>&1" });
+	const a = run([user("probe it"), probe.line, resultOf(probe.id, "bash", "the tool answered", false)]);
 	const found = nestedRuns([a.first]);
 	assert.equal(found.length, 1, "the probe session counts as one nested run");
 	assert.match(found[0].command, /pi --print/, "and the call that started it is quoted: " + found[0].command);
@@ -472,8 +472,8 @@ test("a harness session started inside another is a nested run, not a shell read
 	// Measured on this machine's own session: the transcript shows 1 nested run out of the several probe sessions
 	// that were actually started, because a bash run made from inside a codemode script never becomes its own
 	// toolCall. The count is a floor unless the code inside codemode is read too.
-	const fromScript = call("codemode", { code: "const r = await tools.bash({ command: \"cd /tmp/cpb && pi --print --tools '' --deny-tools read,edit,bash 'name the doors'\" });\nreturn r;" });
-	const c = run([user("probe again"), fromScript.line, resultOf(fromScript.id, "codemode", "the door answered", false)]);
+	const fromScript = call("codemode", { code: "const r = await tools.bash({ command: \"cd /tmp/cpb && pi --print --tools '' --deny-tools read,edit,bash 'name the tools'\" });\nreturn r;" });
+	const c = run([user("probe again"), fromScript.line, resultOf(fromScript.id, "codemode", "the tool answered", false)]);
 	assert.equal(nestedRuns([c.first]).length, 1, "a harness run started from inside a codemode script is the same kind of run");
 
 	// Sighted on this machine, not invented: a grep call whose quoted pattern searches for this very flag was
@@ -486,7 +486,7 @@ test("a harness session started inside another is a nested run, not a shell read
 	// so the harness token does not begin the segment. A counter that accepts only a bare `pi` there misses four
 	// of the five real runs and calls the session one nested run short.
 	const wrapped = call("bash", { command: "cd /x && timeout 420 pi -p --exclude-tools 'read,edit,write,bash' --tools '' --output-format json 'three readings' 2>&1 | tail -3" });
-	const e = run([user("probe wrapped"), wrapped.line, resultOf(wrapped.id, "bash", "the door answered", false)]);
+	const e = run([user("probe wrapped"), wrapped.line, resultOf(wrapped.id, "bash", "the tool answered", false)]);
 	assert.equal(nestedRuns([e.first]).length, 1, "a timeout-wrapped harness run is still a harness run: " + e.first.arguments.command);
 });
 
@@ -496,16 +496,16 @@ test("the reach view answers the three counts per project and names where each c
 	const withSet = JSON.stringify({
 		type: "message",
 		turnNo: 1,
-		tools: ["read", "bash", "openspec_query", "agent_surface"],
-		message: { role: "assistant", content: [{ type: "toolCall", id: "x1", name: "openspec_query", arguments: { action: "changes" } }] },
+		tools: ["read", "bash", "openspec_read", "agent_files"],
+		message: { role: "assistant", content: [{ type: "toolCall", id: "x1", name: "openspec_read", arguments: { action: "changes" } }] },
 	});
-	const withResult = JSON.stringify({ type: "message", message: { role: "toolResult", toolCallId: "x1", toolName: "openspec_query", isError: false, content: [{ type: "text", text: "ok" }] } });
-	const noSet = JSON.stringify({ type: "message", message: { role: "assistant", content: [{ type: "toolCall", id: "x2", name: "agent_surface", arguments: { action: "counts" } }] } });
-	const noResultSet = JSON.stringify({ type: "message", message: { role: "toolResult", toolCallId: "x2", toolName: "agent_surface", isError: false, content: [{ type: "text", text: "ok" }] } });
+	const withResult = JSON.stringify({ type: "message", message: { role: "toolResult", toolCallId: "x1", toolName: "openspec_read", isError: false, content: [{ type: "text", text: "ok" }] } });
+	const noSet = JSON.stringify({ type: "message", message: { role: "assistant", content: [{ type: "toolCall", id: "x2", name: "agent_files", arguments: { action: "counts" } }] } });
+	const noResultSet = JSON.stringify({ type: "message", message: { role: "toolResult", toolCallId: "x2", toolName: "agent_files", isError: false, content: [{ type: "text", text: "ok" }] } });
 	const projects = reachProjects([
 		{ path: "/sessions/--repo-a--/one.jsonl", lines: [sessionHead, withSet, withResult] },
 		{ path: "/sessions/--repo-b--/two.jsonl", lines: [sessionHead, noSet, noResultSet] },
-	], ["read", "bash", "openspec_query", "agent_surface", "service_journal"]);
+	], ["read", "bash", "openspec_read", "agent_files", "journal"]);
 
 	assert.equal(projects.length, 2, "one line per project directory: " + JSON.stringify(projects.map((p) => p.project)));
 	const a = projects[0];
@@ -513,84 +513,84 @@ test("the reach view answers the three counts per project and names where each c
 	assert.equal(a.registered, 5, "registered is counted from the list the repository declares: " + JSON.stringify(a));
 	assert.equal(a.declared, 4, "declared is counted from the tool set the harness recorded: " + JSON.stringify(a));
 	assert.deepEqual(a.declaredSource, { kind: "recorded", files: 1 }, "and the answer says so: " + JSON.stringify(a.declaredSource));
-	assert.equal(a.called["openspec_query"], 1, "called is counted from the toolCall blocks");
+	assert.equal(a.called["openspec_read"], 1, "called is counted from the toolCall blocks");
 	const b = projects[1];
 	assert.equal(b.declared, null, "a harness that recorded nothing is answered as not recorded, not as zero: " + JSON.stringify(b));
 	assert.equal(b.declaredSource.kind, "not recorded", "and the reason is named: " + JSON.stringify(b.declaredSource));
-	assert.equal(b.called["agent_surface"], 1, "the called count still stands on its own: " + JSON.stringify(b.called));
+	assert.equal(b.called["agent_files"], 1, "the called count still stands on its own: " + JSON.stringify(b.called));
 });
 
-test("the planning pair is counted: the doors called and the shell readings they replace (4.1)", () => {
-	const q1 = call("openspec_query", { action: "changes" });
+test("the planning pair is counted: the tools called and the shell readings they replace (4.1)", () => {
+	const q1 = call("openspec_read", { action: "changes" });
 	const shell1 = call("bash", { command: "grep -n 'Verify' openspec/changes/some-change/tasks.md" });
 	const q2 = call("openspec_work", { action: "next", change: "some-change" });
-	const q3 = call("openspec_row_close", { change: "some-change", row: "1.1", evidence: "4 of 4" });
+	const q3 = call("openspec_close", { change: "some-change", row: "1.1", evidence: "4 of 4" });
 	const shell2 = call("bash", { command: "ls openspec/specs/telegram-bridge" });
 	const walked = walk([
 		user("first"),
-		q1.line, resultOf(q1.id, "openspec_query", "Active changes in /repo", false),
+		q1.line, resultOf(q1.id, "openspec_read", "Active changes in /repo", false),
 		shell1.line, resultOf(shell1.id, "bash", "44:- [ ] 1.1 ...", false),
 		user("second"),
 		q2.line, resultOf(q2.id, "openspec_work", "next task in some-change", false),
-		q3.line, resultOf(q3.id, "openspec_row_close", "Closed row 1.1", false),
+		q3.line, resultOf(q3.id, "openspec_close", "Closed row 1.1", false),
 		shell2.line, resultOf(shell2.id, "bash", "spec.md", false),
 	]);
 	const out = report(walked, 2);
-	assert.match(out, /window[^\n]*\b1 door call, 1 shell reading\b/, "the window asked carries both numbers: " + out.split("\n").filter((l) => /window|session \(/.test(l)).join(" / "));
-	assert.match(out, /session \(5 calls\)[^\n]*\b3 door calls, 2 shell readings\b/, "and so does the whole session: " + out.split("\n").filter((l) => /window|session \(/.test(l)).join(" / "));
+	assert.match(out, /window[^\n]*\b1 tool call, 1 shell reading\b/, "the window asked carries both numbers: " + out.split("\n").filter((l) => /window|session \(/.test(l)).join(" / "));
+	assert.match(out, /session \(5 calls\)[^\n]*\b3 tool calls, 2 shell readings\b/, "and so does the whole session: " + out.split("\n").filter((l) => /window|session \(/.test(l)).join(" / "));
 	// Every window line carries its own pair, so a session's total never hides where the reading happened.
-	assert.match(out, /doors 1, shell 1 \| first/, "each window line names its own pair: " + out.split("\n").filter((l) => /doors \d+/.test(l)).join(" / "));
-	assert.match(out, /doors 2, shell 1 \| second/, "including the window that opened later: " + out.split("\n").filter((l) => /doors \d+/.test(l)).join(" / "));
+	assert.match(out, /tools 1, shell 1 \| first/, "each window line names its own pair: " + out.split("\n").filter((l) => /tools \d+/.test(l)).join(" / "));
+	assert.match(out, /tools 2, shell 1 \| second/, "including the window that opened later: " + out.split("\n").filter((l) => /tools \d+/.test(l)).join(" / "));
 });
 
 // Row 1.1 of wrapper-aware-session-counts. In a wrapper-only session every call the model made is one wrapper
-// call, and the doors it reached for live inside the script text. Measured live on 2026-11-20 over one session of
-// this machine: this reading answered `0 door calls, 0 shell readings of planning files` for the window and for the
+// call, and the tools it reached for live inside the script text. Measured live on 2026-11-20 over one session of
+// this machine: this reading answered `0 tool calls, 0 shell readings of planning files` for the window and for the
 // session (692 calls), while measure/wrapper-call-scan.py over the same record answered 701 wrapper
-// calls holding 1290 door calls, 63 scripts dead. A zero that stands beside a thousand is the bug these tests name.
+// calls holding 1290 tool calls, 63 scripts dead. A zero that stands beside a thousand is the bug these tests name.
 
 function wrapperTurn(code, answer, isError) {
 	const one = call("codemode", { code: code });
 	return [one.line, resultOf(one.id, "codemode", answer, isError)];
 }
 
-test("a wrapper-only session names the doors read out of its scripts, and the reading that goes deeper (1.1)", () => {
+test("a wrapper-only session names the tools read out of its scripts, and the reading that goes deeper (1.1)", () => {
 	const walked = walk([
 		sessionHead,
 		user("count what the run called"),
-		...wrapperTurn('const q = await tools.openspec_query({ action: "rows" }); return q;', "rows answered", false),
+		...wrapperTurn('const q = await tools.openspec_read({ action: "rows" }); return q;', "rows answered", false),
 		...wrapperTurn('await tools.bash({ command: "cat openspec/specs/telegram-bridge/spec.md" });', "spec text", false),
-		...wrapperTurn('await tools.openspec_row_close({ change: "c", row: "1.1" });', "Script error: PARTIAL APPLY", true),
+		...wrapperTurn('await tools.openspec_close({ change: "c", row: "1.1" });', "Script error: PARTIAL APPLY", true),
 	]);
 	const out = report(walked, 20);
 	assert.match(
 		out,
-		/read out of the scripts: 2 planning door calls, 1 of them in scripts that died \(openspec_query 1, openspec_row_close 1\), 1 shell reading of planning files/,
-		"the doors the wrapper hid are counted and split by whether the script that carried them died: " + out
+		/read out of the scripts: 2 planning tool calls, 1 of them in scripts that died \(openspec_read 1, openspec_close 1\), 1 shell reading of planning files/,
+		"the tools the wrapper hid are counted and split by whether the script that carried them died: " + out
 	);
 	assert.match(out, /measure\/wrapper-call-scan\.py/, "the deeper reading is named where a reader can run it: " + out);
-	assert.match(out, /doors 0 outer \/ 2 inside the wrapper, shell 0 outer \/ 1 inside/, "the window line says which of its two numbers it means: " + out);
+	assert.match(out, /tools 0 outer \/ 2 inside the wrapper, shell 0 outer \/ 1 inside/, "the window line says which of its two numbers it means: " + out);
 });
 
-test("a session whose calls are the doors themselves gains no wrapper lines (1.1)", () => {
-	const one = call("openspec_query", { action: "changes" });
-	const out = report(walk([sessionHead, user("ask the door"), one.line, resultOf(one.id, "openspec_query", "changes", false)]), 20);
-	assert.doesNotMatch(out, /read out of the scripts/, "a session that calls doors directly is not a wrapper session: " + out);
+test("a session whose calls are the tools themselves gains no wrapper lines (1.1)", () => {
+	const one = call("openspec_read", { action: "changes" });
+	const out = report(walk([sessionHead, user("ask the tool"), one.line, resultOf(one.id, "openspec_read", "changes", false)]), 20);
+	assert.doesNotMatch(out, /read out of the scripts/, "a session that calls tools directly is not a wrapper session: " + out);
 	assert.doesNotMatch(out, /inside the wrapper/, "and its window lines stay as they were: " + out);
-	assert.match(out, /session \(1 calls\): 1 door call, 0 shell readings of planning files/, "the pair line still carries its own number: " + out);
+	assert.match(out, /session \(1 calls\): 1 tool call, 0 shell readings of planning files/, "the pair line still carries its own number: " + out);
 });
 
-test("the inside reading counts each door and keeps the dead scripts apart (1.1)", () => {
+test("the inside reading counts each tool and keeps the dead scripts apart (1.1)", () => {
 	const alive = call("codemode", { code: 'await tools.openspec_work({ action: "next" }); await tools.openspec_work({ action: "goal" });' });
-	const dead = call("codemode", { code: 'await tools.openspec_query({ action: "rows" }); tools.openspec_row_close({ change: "c", row: "1" });' });
+	const dead = call("codemode", { code: 'await tools.openspec_read({ action: "rows" }); tools.openspec_close({ change: "c", row: "1" });' });
 	const walked = walk([sessionHead, user("two scripts"), alive.line, resultOf(alive.id, "codemode", "next row", false), dead.line, resultOf(dead.id, "codemode", "Script error: expected one of", true)]);
 	const flat = walked.windows.reduce((all, one) => all.concat(one.calls), []);
 	const share = wrapperShare(flat);
 	const inside = innerPlanningPair(flat, walked.results);
 	assert.equal(share.only, true, "the mode: every call of the session is the wrapper");
-	assert.deepEqual(inside.byDoor, [["openspec_work", 2], ["openspec_query", 1], ["openspec_row_close", 1]], "every door the scripts called is counted by name");
-	assert.equal(inside.doors, 4, "the doors the outer pair line cannot see");
-	assert.equal(inside.deadDoors, 2, "the doors that sat in a script which came back an error");
+	assert.deepEqual(inside.byTool, [["openspec_work", 2], ["openspec_read", 1], ["openspec_close", 1]], "every tool the scripts called is counted by name");
+	assert.equal(inside.tools, 4, "the tools the outer pair line cannot see");
+	assert.equal(inside.deadTools, 2, "the tools that sat in a script which came back an error");
 });
 
 // Row 1.2 of wrapper-aware-session-counts. A pointer to a reading is only a pointer when the path it names
@@ -603,30 +603,30 @@ test("every pointer to the inside reading names a script that is there (1.2)", (
 	const usage = readFileSync(join(here, "wrapper-call-scan.py"), "utf8").match(/^\s*((?:tools|measure)\/[^\s]+\.py)/m);
 	assert(usage, "the script states a usage path of its own: " + readFileSync(join(here, "wrapper-call-scan.py"), "utf8").split("\n").slice(0, 14).join("\n"));
 	assert(existsSync(join(repoRoot, usage[1])), "the usage block of wrapper-call-scan.py names " + usage[1] + ", which does not open from the repository root");
-	const out = report(walk([sessionHead, user("go deeper"), ...wrapperTurn('await tools.openspec_query({ action: "changes" });', "changes", false)]), 20);
+	const out = report(walk([sessionHead, user("go deeper"), ...wrapperTurn('await tools.openspec_read({ action: "changes" });', "changes", false)]), 20);
 	const pointer = out.match(/((?:tools|measure)\/[^\s]+\.py)/);
 	assert(pointer, "the report points at the deeper reading by path: " + out);
 	assert(existsSync(join(repoRoot, pointer[1])), "the report points at " + pointer[1] + ", which does not open from the repository root");
 });
 
-// Row 1.5 of wrapper-aware-session-counts. The doors both readings count are drawn from a list one hand wrote
-// down, and that list left out a door this repository registers: measured on this machine's session record 2026-11-20,
+// Row 1.5 of wrapper-aware-session-counts. The tools both readings count are drawn from a list one hand wrote
+// down, and that list left out a tool this repository registers: measured on this machine's session record 2026-11-20,
 // wrapper-call-scan.py names `openspec_write 59 in scripts that died: 7` while the JS reading's line names 195 planning
-// door calls and never names openspec_write at all. The authority is the registry the extension declares, which
+// tool calls and never names openspec_write at all. The authority is the registry the extension declares, which
 // registeredFromSource already reads for the reach question.
-test("the planning door set comes from the registry the extension declares (1.5)", () => {
-	const registry = { names: ["openspec_query", "openspec_row_close", "openspec_write", "openspec_work", "service_journal", "agent_surface"], deferred: ["agent_surface"], source: "fixture" };
-	assert.deepEqual(planningDoorsOf(registry), ["openspec_query", "openspec_row_close", "openspec_write", "openspec_work"], "the registered planning doors, openspec_write among them");
+test("the planning tool set comes from the registry the extension declares (1.5)", () => {
+	const registry = { names: ["openspec_read", "openspec_close", "openspec_write", "openspec_work", "journal", "agent_files"], deferred: ["agent_files"], source: "fixture" };
+	assert.deepEqual(planningToolsOf(registry), ["openspec_read", "openspec_close", "openspec_write", "openspec_work"], "the registered planning tools, openspec_write among them");
 });
 
-test("a door the repository registers is counted by the JS reading, and one it does not is not (1.5)", () => {
+test("a tool the repository registers is counted by the JS reading, and one it does not is not (1.5)", () => {
 	const registered = call("codemode", { code: 'await tools.openspec_write({ action: "artifact", change: "c", kind: "tasks" });' });
 	const ghost = call("codemode", { code: 'await tools.openspec_ghost({ action: "rows" });' });
-	const walked = walk([sessionHead, user("count the doors"), registered.line, resultOf(registered.id, "codemode", "wrote", false), ghost.line, resultOf(ghost.id, "codemode", "wrote", false)]);
+	const walked = walk([sessionHead, user("count the tools"), registered.line, resultOf(registered.id, "codemode", "wrote", false), ghost.line, resultOf(ghost.id, "codemode", "wrote", false)]);
 	const flat = walked.windows.reduce((all, one) => all.concat(one.calls), []);
-	const inside = innerPlanningPair(flat, walked.results, planningDoorsOf(registryOf("fixture-registry")));
-	assert.equal(inside.doors, 1, "openspec_write is counted once: " + JSON.stringify(inside.byDoor));
-	assert.deepEqual(inside.byDoor, [["openspec_write", 1]], "the door a made-up name does not join the count: " + JSON.stringify(inside.byDoor));
+	const inside = innerPlanningPair(flat, walked.results, planningToolsOf(registryOf("fixture-registry")));
+	assert.equal(inside.tools, 1, "openspec_write is counted once: " + JSON.stringify(inside.byTool));
+	assert.deepEqual(inside.byTool, [["openspec_write", 1]], "the tool a made-up name does not join the count: " + JSON.stringify(inside.byTool));
 });
 
 test("every pointer a measure script prints names a script of this repository (1.1)", () => {
@@ -650,5 +650,5 @@ test("every pointer a measure script prints names a script of this repository (1
 });
 
 function registryOf(tag) {
-	return { names: ["openspec_query", "openspec_row_close", "openspec_write", "openspec_work", "service_journal"], deferred: [], source: tag };
+	return { names: ["openspec_read", "openspec_close", "openspec_write", "openspec_work", "journal"], deferred: [], source: tag };
 }

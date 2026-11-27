@@ -8,9 +8,9 @@ import core from "./openspec-core.js";
 const CHECK = [
 	"# Tasks",
 	"",
-	"## 1. The door exists",
+	"## 1. The tool exists",
 	"",
-	"- [ ] 1.1 The door answers what it writes.",
+	"- [ ] 1.1 The tool answers what it writes.",
 	"  Verify: `node --test` is red first at a missing action.",
 	"",
 	"## 2. A row is created with its context",
@@ -65,9 +65,9 @@ test("a written row takes the numbering, the checkbox and the Verify indent of i
 const THREE = [
 	"# Tasks",
 	"",
-	"## 1. The door exists",
+	"## 1. The tool exists",
 	"",
-	"- [ ] 1.1 The door answers what it writes.",
+	"- [ ] 1.1 The tool answers what it writes.",
 	"  Verify: `node --test` is red first.",
 	"",
 	"## 2. A row lands where it is asked",
@@ -128,7 +128,7 @@ test("a title carrying the number of another group is refused, naming both the g
 
 test("a title numbered like a row joins the group its number names, and its number is not glued in twice", () => {
 	// This is how the defect arrived in this repository's own checklist: the call named no group, the title
-	// began with «1.2», and the door put the row in the last group as «3.2 1.2 ...».
+	// began with «1.2», and the tool put the row in the last group as «3.2 1.2 ...».
 	const res = core.renderAddRow(THREE, { title: "2.2 A row whose number says the second group.", verify: "the row lands under the heading its number names.", notes: ["the number belongs to the group, not to the title"] });
 	assert.ok(!res.error, "the number in the title names the group: " + res.error);
 	const lines = res.text.split("\n");
@@ -141,7 +141,7 @@ test("a title numbered like a row joins the group its number names, and its numb
 });
 
 // 2.2 and 2.4: one act writes the checklist row and its record entry, and the row just written is the one offered next.
-const EMPTY_WORK = JSON.stringify({ goal: { state: "active", reason: "the door is being built", at: "2026-11-16", holder: "s" }, tasks: {} }, null, 2) + "\n";
+const EMPTY_WORK = JSON.stringify({ goal: { state: "active", reason: "the tool is being built", at: "2026-11-16", holder: "s" }, tasks: {} }, null, 2) + "\n";
 
 test("one call hands the new row and the record entry that carries its context", () => {
 	const spec = { group: 2, title: "A row written as one act.", verify: "the record holds the same files under the same number.", files: ["tools/agent-extensions/openspec-core.js"], notes: ["renderWork is the record's only writer."] };
@@ -173,5 +173,5 @@ test("a record that refuses leaves no row in the checklist", () => {
 test("a group the checklist does not hold is refused with the groups it does hold", () => {
 	const res = core.renderAddRow(CHECK, { group: 7, title: "A row asked for a group that is not there.", verify: "the refusal lists the groups.", notes: ["no group of that number exists in this fixture"] });
 	assert.ok(res.error, "a call naming an unknown group must be refused");
-	assert.match(res.error, /1\. The door exists/, "the refusal must name the groups the file holds: " + res.error);
+	assert.match(res.error, /1\. The tool exists/, "the refusal must name the groups the file holds: " + res.error);
 });

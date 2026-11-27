@@ -13,7 +13,7 @@ import * as workbench from "./index.ts";
 import { makeDeps, default as activate } from "./index.ts";
 
 // The four names this repository's own work table sends a session to for "searching the source by what it is rather
-// than by its text" (tools/agent-extensions/workbench.ts, the table the hidden door reads). They are spelled out here
+// than by its text" (tools/agent-extensions/workbench.ts, the table the hidden tool reads). They are spelled out here
 // so the failure names the tools, and tied to the extension's own list by the last assertion of the first test.
 const CODE_PATTERN_TOOLS = ["symbol_search", "ast_grep_search", "ast_grep_outline", "ast_grep_replace"];
 
@@ -73,15 +73,15 @@ test("a session whose lens offers the code-pattern tools has them declared befor
 });
 
 test("a session whose lens offers nothing keeps its declared set and says so in the journal", async () => {
-	const f = hostFixture(["codemode", "read", "bash", "agent_surface"]);
+	const f = hostFixture(["codemode", "read", "bash", "agent_files"]);
 	await startRun(f);
 	assert(f.seen.setActiveTools === 0, `the declared set was changed for a session with no lens in the process: calls recorded ${JSON.stringify(f.seen.declared)}`);
 	assert(f.logs.some((l) => /code-pattern/.test(String(l)) && /no |none|offers nothing|absent/i.test(String(l))), `no journal line says the lens offered nothing; lines: ${f.logs.join(" | ")}`);
 });
 
-// Row 1.3 of guards-declare-instead-of-refusing: a pointer may name only a door this process really carries. The
+// Row 1.3 of guards-declare-instead-of-refusing: a pointer may name only a tool this process really carries. The
 // session that opened the change was sent by a pointer to ast_grep_search for Go method patterns the tool never
-// matches, and the doors that answer a question by name were never named at all.
+// matches, and the tools that answer a question by name were never named at all.
 async function searchResult(f, command, callId) {
 	for (const handler of f.handlers["tool_call"] || []) {
 		const answer = await handler({ toolName: "bash", toolCallId: callId, toolInput: { command }, input: { command } }, { cwd: f.outside });
@@ -95,7 +95,7 @@ async function searchResult(f, command, callId) {
 	return { blocked: undefined, result: content.map((p) => (p && p.text) || "").join(" ") };
 }
 
-test("a search for a name is answered by the door that reads names, and only when the process carries it", async () => {
+test("a search for a name is answered by the tool that reads names, and only when the process carries it", async () => {
 	const f = hostFixture(["codemode", "read", "bash", "symbol_search", "ast_grep_search"]);
 	await startRun(f);
 	const run = await searchResult(f, 'grep -rn "DocumentSendMaxBytes" internal/telegram/*.go', "name-1");
@@ -103,10 +103,10 @@ test("a search for a name is answered by the door that reads names, and only whe
 	assert(/symbol_search \{[^}]+\}/.test(run.result), `a search for a name was pointed at a shape tool only: ${run.result}`);
 });
 
-test("a process that carries neither door is told nothing about doors", async () => {
+test("a process that carries neither tool is told nothing about tools", async () => {
 	const f = hostFixture(["codemode", "read", "bash"]);
 	await startRun(f);
 	const run = await searchResult(f, 'grep -rn "DocumentSendMaxBytes" internal/telegram/*.go', "none-1");
 	assert(run.blocked === undefined, `the call was held back: ${JSON.stringify(run.blocked)}`);
-	assert(!/ast_grep_search|symbol_search/.test(run.result), `the pointer named a door this process does not carry: ${run.result}`);
+	assert(!/ast_grep_search|symbol_search/.test(run.result), `the pointer named a tool this process does not carry: ${run.result}`);
 });

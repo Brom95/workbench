@@ -1,5 +1,5 @@
 // Row 1.1 of standing-rules-in-plain-english. The standing machine rules are sent to every run on this
-// machine, and a run answers in the voice of the text it is given. Today that text calls a tool a door,
+// machine, and a run answers in the voice of the text it is given. Today that text calls a tool a tool,
 // calls an action the act, calls a decision the reader's word, and tells the story of an old bug inside
 // the rule that a measurement once settled. The reader's word of 2026-11-26 is that this is bad English
 // and is to be removed. The guard below is what keeps it removed.
@@ -72,7 +72,7 @@ async function composedModeMessage() {
 	return "";
 }
 
-test("a tool description and the run-start message name a tool, not a door (1.3)", async () => {
+test("a tool description and the run-start message name a tool, not a tool (1.3)", async () => {
 	const registered = buildTools(makeDeps({ log: () => {} }));
 	const hits = [];
 	for (const tool of registered) {
@@ -87,8 +87,8 @@ test("a tool description and the run-start message name a tool, not a door (1.3)
 		const at = message.search(p);
 		if (at >= 0) hits.push("run-start message: " + JSON.stringify(message.slice(Math.max(0, at - 60), at + 60)));
 	}
-	console.log("tool descriptions naming a door today: " + hits.length + "; message characters: " + message.length);
-	assert(hits.length === 0, "text a session reads still calls a tool a door:\n" + hits.join("\n"));
+	console.log("tool descriptions naming a tool today: " + hits.length + "; message characters: " + message.length);
+	assert(hits.length === 0, "text a session reads still calls a tool a tool:\n" + hits.join("\n"));
 });
 
 // The rules the rewrite must still state. A plain rewrite is not a shorter one by deletion.
@@ -126,8 +126,8 @@ test("the standing rules stay under the character bound they are measured agains
 	// shape has to move the bound on purpose rather than by accident. Row 1.2 of a-readers-message-becomes-work-or-a-
 	// rule moved it from 4600 to 4950: the routing sentence costs 270 characters and the composition measures 4839
 	// (measured 2026-11-26 with bun -e over standingMachineRules()), folded into the workflow rule it belongs to
-	// rather than added as a new numbered block. Row 2.2 of a-python-door-shaped-like-bash folded a second sentence of
-	// 77 characters into the same rule - python reaches this machine through python_run, not a shell here-document -
+	// rather than added as a new numbered block. Row 2.2 of a-python-tool-shaped-like-bash folded a second sentence of
+	// 77 characters into the same rule - python reaches this machine through python, not a shell here-document -
 	// and the composition measures 4916 with it (measured 2026-11-26, same command), so the bound did not move: the
 	// alternative, a ninth numbered block, measured 5198 and would have cost 248 more characters on every request of
 	// every project for the same sentence. Row 3.4 of the same change took the tool name back out: the tool surface

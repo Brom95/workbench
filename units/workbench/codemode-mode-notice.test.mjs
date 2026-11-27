@@ -1,15 +1,15 @@
 // Rows 3.1 and 3.3 of the-rules-name-the-way-to-a-tool-not-the-tools. A session whose harness runs every tool call
 // through a script is told so, by a message handed at the start of its first run, and the model-side finding call is
-// taken out of the tools that session is declared - the doors it would load are callable from the script already.
+// taken out of the tools that session is declared - the tools it would load are callable from the script already.
 //
 // The fixture is this machine as the bridge runs it: pi answers getSettings with codemode.mode "only", declares
-// codemode and tool_search, and reports every door this extension registers as registered-but-not-declared. The three
-// readings the notice owes are the two pi calls the surface-counts door already uses - getAllTools and getActiveTools -
+// codemode and tool_search, and reports every tool this extension registers as registered-but-not-declared. The three
+// readings the notice owes are the two pi calls the surface-counts tool already uses - getAllTools and getActiveTools -
 // so the fixture hands those two and nothing else about the surface.
 //
 // Measured 2026-11-18 in one session of this bridge, which is why the fixture is shaped this way: one call to the
-// model-side finding call declared all eleven doors, and the surface counts of that process then answered "declared to
-// this session 11" and "hidden 0" - 37432 characters of door text back in every later request. In the same session a
+// model-side finding call declared all eleven tools, and the surface counts of that process then answered "declared to
+// this session 11" and "hidden 0" - 37432 characters of tool text back in every later request. In the same session a
 // script reached a tool that had never been declared to the model and it answered, and ALL_TOOLS in that script listed
 // 27 script-callable tools.
 import test from "node:test";
@@ -21,18 +21,18 @@ import { fileURLToPath } from "node:url";
 import { makeDeps, default as activate } from "./index.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-// The path pi reports as the source of a door this extension registers, and the path the counts reading filters on.
+// The path pi reports as the source of a tool this extension registers, and the path the counts reading filters on.
 const SRC = join(HERE, "index.ts");
-const DOORS = [
-	"agent_surface", "openspec_change", "openspec_install_state", "openspec_install_update", "openspec_project",
-	"openspec_query", "openspec_row_close", "openspec_work", "openspec_write", "restart_own_host", "service_journal",
+const TOOLS = [
+	"agent_files", "openspec_change", "openspec_installed", "openspec_update", "openspec_project",
+	"openspec_read", "openspec_close", "openspec_work", "openspec_write", "restart_host", "journal",
 ];
 
 function hostFixture(mode) {
 	const handlers = {};
 	const seen = { declared: [], setActiveTools: 0 };
 	let declared = ["codemode", "tool_search"];
-	const registered = DOORS.map((name) => ({ name, exposure: "deferred", sourceInfo: { path: SRC } })).concat([
+	const registered = TOOLS.map((name) => ({ name, exposure: "deferred", sourceInfo: { path: SRC } })).concat([
 		{ name: "codemode", exposure: "model-only", sourceInfo: { path: "builtin:codemode" } },
 		{ name: "tool_search", exposure: "direct", sourceInfo: { path: "builtin:tool-search" } },
 	]);
@@ -77,7 +77,7 @@ function modeMessages(handed) {
 	return handed.filter((m) => String(m.customType || "").indexOf("mode") >= 0);
 }
 
-test("a codemode-only run is handed its mode, the ready-made doors it is not shown, and this process's counts", async () => {
+test("a codemode-only run is handed its mode, the ready-made tools it is not shown, and this process's counts", async () => {
 	const f = hostFixture("only");
 	activate(f.pi, makeDeps({ log: () => {} }));
 	const handed = await startRuns(f, 1);
@@ -85,8 +85,8 @@ test("a codemode-only run is handed its mode, the ready-made doors it is not sho
 	assert(notice, `no mode message was handed at the start of a codemode-only run; the run was handed: ${JSON.stringify(handed.map((m) => m.customType))}`);
 	const body = String(notice.content);
 	assert(body.includes("codemode-only"), `the message does not name the mode it reports: ${body}`);
-	for (const door of DOORS) {
-		assert(body.includes(door), `the message leaves out a ready-made tool the model is not shown (${door}): ${body}`);
+	for (const tool of TOOLS) {
+		assert(body.includes(tool), `the message leaves out a ready-made tool the model is not shown (${tool}): ${body}`);
 	}
 	for (const reach of ["ALL_TOOLS", "searchTools", "bash"]) {
 		assert(body.includes(reach), `the message never names ${reach} as the way to the rest: ${body}`);

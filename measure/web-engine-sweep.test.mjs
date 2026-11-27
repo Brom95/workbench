@@ -110,7 +110,7 @@ test("mergeReadings keeps the sweep's numbers and adds the endpoint's, in either
 
 // The three runs that measured this change printed two different sets: the 17:39 and 17:42 runs swept the set
 // named by --engines, the 17:44 run swept the set declared in settings.json. So the precedence is observed,
-// not designed, and it is pinned here because a reader re-running the tool must get the same set the door uses.
+// not designed, and it is pinned here because a reader re-running the tool must get the same set the tool uses.
 test("the set to sweep: the flag wins, then the machine's declaration, then the package's default pair", () => {
 	const declared = { engines: ["yandex"], file: "~/.pi/agent/settings.json", key: "unslothWebTools.engines" };
 	assert.deepEqual(resolveSweptSet(new Set(["--engines"]), "mojeek,yandex", declared, ["duckduckgo", "startpage"]), ["mojeek", "yandex"]);

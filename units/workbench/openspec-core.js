@@ -56,7 +56,7 @@ const ACTIONS = {
 		args: { item: "value", store: "value", strict: "flag" },
 		want: [],
 	},
-	// The two doors to one CLI question, and the CLI's own narrowing options sit on both: `--requirements`
+	// The two tools to one CLI question, and the CLI's own narrowing options sit on both: `--requirements`
 	// asks the same spec with its scenarios left out, and `--requirement <n>` asks for one requirement by
 	// number. Measured on this repository's biggest spec, telegram-bridge: 153,615 characters whole, 49,743
 	// with the scenarios left out, 3,107 for its largest single requirement. Both options are JSON-only as
@@ -121,7 +121,7 @@ const ACTIONS = {
 	init: { argv: (p) => ["init", p.project, "--tools", "none"], args: { project: "value" }, want: ["project"] },
 };
 
-// How many questions one openspec_query call may carry. Size is bounded by the answer clip (every
+// How many questions one openspec_read call may carry. Size is bounded by the answer clip (every
 // answer keeps its own maxAnswerChars, and the composed answer is clipped at the same bound again); this
 // bound is the one that refuses a runaway list before a single CLI run. Sixteen, measured 2026-11-10:
 // the table holds fourteen read actions, so one batch can ask every question the tool has and still
@@ -129,9 +129,9 @@ const ACTIONS = {
 const MAX_BATCH_CALLS = 16;
 
 // The verbs in ACTIONS that write. They live in the same table because the argv must come from what the
-// CLI declares, but openspec_query's promise is that it never writes a project: the write verbs are
+// CLI declares, but openspec_read's promise is that it never writes a project: the write verbs are
 // answered by openspec_change and openspec_project, which ask for the caller's named word first.
-// Measured 2026-11-10: before this table existed, openspec_query({action:"archive"}) built the real
+// Measured 2026-11-10: before this table existed, openspec_read({action:"archive"}) built the real
 // argv - "archive <name> --json --yes" - and ran it, so a query answered with an archive and no
 // confirmation. The CLI's own answer proved the run: "archive_change_not_found (error)".
 const WRITE_ACTIONS = ["new", "archive", "init"];
@@ -213,7 +213,7 @@ function buildArgv(action, params) {
 	const p = Object.assign({}, params || {});
 	// One value, asked by either name the CLI uses for it. `rows` and `linked` call a change `change`,
 	// `validate` and `show` call the same string `item`, and the descriptions name one of them. Measured
-	// 2026-11-14 in one session log: of 14 openspec_query calls, 4 were refused for an argument the action
+	// 2026-11-14 in one session log: of 14 openspec_read calls, 4 were refused for an argument the action
 	// does not read, 2 of them `validate` carrying `args.change` - the refusal named `item, store`, which
 	// is the behaviour the spec asks for, and the call was still spent. So the synonym of a name the action
 	// declares is accepted here, and the two names still cannot disagree: if both arrive with different
@@ -233,9 +233,9 @@ function buildArgv(action, params) {
 	const missing = spec.want.filter((k) => !p[k]);
 	if (missing.length) return { error: "action \"" + action + "\" needs " + missing.join(", ") + reads };
 	// `project` names the root the command runs in - the wrapper's own decision, not an argument of the action -
-	// so it is accepted for every action and never rides the argv. Measured 2026-11-27: the door's own refusal
+	// so it is accepted for every action and never rides the argv. Measured 2026-11-27: the tool's own refusal
 	// tells the caller to write it under args, and this check refused it there (row 1.3 of
-	// the-read-door-reads-the-root-every-argument-level-names).
+	// the-read-tool-reads-the-root-every-argument-level-names).
 	const extra = Object.keys(p).filter((k) => k !== "project" && !spec.args[k] && !readAsSynonym(spec, k));
 	if (extra.length) return { error: "action \"" + action + "\" does not take " + extra.join(", ") + reads };
 	if (spec.check) {
@@ -389,7 +389,7 @@ const VERIFY_LABEL = /^\s*(?:[-*+]\s+)?(?:\*\*)?\s*verify\s*(?:\*\*)?\s*:/i;
 // The same label where it sits inside a row's own line, which is the shape this repository writes: "the row's
 // words. Verify: the criterion", the sentence then wrapping onto indented lines below. Measured 2026-11-16 on
 // this repository's own tasks.md: a reader that recognised only the label standing on its own indented line
-// answered "this row carries no Verify line" for all eight open rows of the change being worked, and the door
+// answered "this row carries no Verify line" for all eight open rows of the change being worked, and the tool
 // went on to tell the agent that no measurement could close them.
 const INLINE_VERIFY = /\s(?:\*\*)?verify\s*(?:\*\*)?\s*:/i;
 const MEASURED_LABEL = /^\s*(?:[-*+]\s+)?\s*measured\b/i;
@@ -585,10 +585,10 @@ function rowPieces(title, verify, files, notes) {
 		.concat((notes || []).map((one, i) => ["notes[" + i + "]", one]));
 }
 
-/** Which argument of a writing door carries the shape, read the way the doors themselves read it. The guard in the
- *  extension, the door's own refusal and the tests all ask this one table, so the three cannot name different
+/** Which argument of a writing tool carries the shape, read the way the tools themselves read it. The guard in the
+ *  extension, the tool's own refusal and the tests all ask this one table, so the three cannot name different
  *  arguments: `openspec_write` carries an artifact's content, or a row's title, Verify line, files and notes;
- *  `openspec_row_close` carries the evidence. A shell line is not read here at all - the extension's markerGuard
+ *  `openspec_close` carries the evidence. A shell line is not read here at all - the extension's markerGuard
  *  says why.
  */
 function markerInParams(toolName, params) {
@@ -602,7 +602,7 @@ function markerInParams(toolName, params) {
 			const where = substitutionMarker(typeof p.content === "string" ? p.content : "");
 			hit = where ? { piece: "content", where: where } : null;
 		}
-	} else if (name === "openspec_row_close") {
+	} else if (name === "openspec_close") {
 		const where = substitutionMarker(String(p.evidence == null ? "" : p.evidence));
 		hit = where ? { piece: "evidence", where: where } : null;
 	}
@@ -713,7 +713,7 @@ function placeRow(groups, spec, title) {
 // that row was created with. The record is written by renderWork, the only writer of that file, and the entry lands
 // under the number the checklist actually gave the row rather than a number the caller guessed. A refusal in either
 // half returns an error and no text at all, so the caller either writes both files or writes neither: a checklist row
-// with no record entry is the failure this door exists to make impossible.
+// with no record entry is the failure this tool exists to make impossible.
 function composeRowWrites(tasksText, workText, spec, _opts) {
 	const added = renderAddRow(tasksText, spec, _opts);
 	if (added.error) return added;
@@ -724,17 +724,17 @@ function composeRowWrites(tasksText, workText, spec, _opts) {
 
 // ---------- writing an artifact whole (row 1.1 of artifacts-are-written-through-the-tool) ----------
 
-// The four kinds the writing door writes, and the file each one names inside a change directory. The door itself
+// The four kinds the writing tool writes, and the file each one names inside a change directory. The tool itself
 // lives in workbench.ts: this stays a pure function so the rules - the layout's path, the capability that must
 // already exist, the counts that come back with the answer - hold without a disk and without a CLI call. A writing
-// door that shelled out to the CLI would be a second implementation of the CLI's surface, which this project's own
+// tool that shelled out to the CLI would be a second implementation of the CLI's surface, which this project's own
 // spec forbids.
 const ARTIFACT_KINDS = ["proposal", "design", "tasks", "specs"];
 const ARTIFACT_FILES = { proposal: "proposal.md", design: "design.md", tasks: "tasks.md" };
 
-// `facts` is what the door read from disk before asking: the capabilities the project holds (the directory names
+// `facts` is what the tool read from disk before asking: the capabilities the project holds (the directory names
 // under openspec/specs/) and the checklist text of this change, whose counts the answer carries. A refused call
-// returns an error and no text, so the door writes nothing.
+// returns an error and no text, so the tool writes nothing.
 // The `specs` branch on its own: a delta names one capability, and it goes to specs/<capability>/spec.md inside
 // the change. The capability may be one the project has never held: a change is how a capability enters a project,
 // and it is the archive that creates openspec/specs/<capability>/ - this call writes only the delta and says which
@@ -798,7 +798,7 @@ function rowLossRefusal(loss) {
 		+ loss.lost.map(quote).join("\n")
 		+ "\nCarry those rows whole into the content - each one is quoted above, so copying it is the fix - or add a row with"
 		+ " openspec_write { action: \"row\", change, title, verify, files | notes }, which writes the row and its record entry in one act."
-		+ " tasks.md stays yours to edit by hand for prose, a retitle, or a row you mean to retire: what this door refuses is a whole-file write that loses rows and their evidence."
+		+ " tasks.md stays yours to edit by hand for prose, a retitle, or a row you mean to retire: what this tool refuses is a whole-file write that loses rows and their evidence."
 }
 
 function renderArtifactWrite(args, facts) {
@@ -808,7 +808,7 @@ function renderArtifactWrite(args, facts) {
 			error: "openspec_write knows no artifact kind " + (kind ? JSON.stringify(kind) : "(none was given)") +
 				". It writes these kinds, each to the file the project's layout names: " + ARTIFACT_KINDS.join(", ") +
 				" (`specs` is the delta under specs/<capability>/spec.md). The sections a kind keeps are answered by"
-				+ " openspec_query { action: \"instructions\", args: { kind: \"proposal | specs | design | tasks | apply\" } }.",
+				+ " openspec_read { action: \"instructions\", args: { kind: \"proposal | specs | design | tasks | apply\" } }.",
 		};
 	}
 	const content = args && args.content;
@@ -817,7 +817,7 @@ function renderArtifactWrite(args, facts) {
 	if (typeof content !== "string" || content.trim() === "") {
 		return {
 			error: "an artifact of kind " + kind + " is written whole from the content the call carries, and the `content`"
-				+ " argument came empty. Ask openspec_query for the shape first: openspec_query { action: \"instructions\","
+				+ " argument came empty. Ask openspec_read for the shape first: openspec_read { action: \"instructions\","
 				+ " args: { kind: \"" + (kind === "specs" ? "specs" : kind) + "\" } }, then write the artifact with its sections.",
 		};
 	}
@@ -837,59 +837,59 @@ function renderArtifactWrite(args, facts) {
 	return { kind: kind, file: file, text: content, newCapability: newCapability, counts: countRows(String((facts && facts.tasksText) || "")) };
 }
 
-// ---------- the three doors name each other (row 1.2 of artifacts-are-written-through-the-tool) ----------
+// ---------- the three tools name each other (row 1.2 of artifacts-are-written-through-the-tool) ----------
 
-// One table of which question belongs to which door. The text every door carries is generated from it, so a
-// question cannot be offered at two doors, and the sentence an agent reads is the sentence this module can check
-// without loading pi. workbench.ts appends doorNote(door) to the registered description of each door.
-const THREE_DOORS = ["openspec_query", "openspec_work", "openspec_write"];
+// One table of which question belongs to which tool. The text every tool carries is generated from it, so a
+// question cannot be offered at two tools, and the sentence an agent reads is the sentence this module can check
+// without loading pi. workbench.ts appends toolNote(tool) to the registered description of each tool.
+const THREE_TOOLS = ["openspec_read", "openspec_work", "openspec_write"];
 
-// Adjacent entries sharing a door render as one clause, so the sentence stays readable.
-const DOOR_QUESTIONS = [
-	{ q: "what the project asks its CLI - changes and their counts, a change's open rows, status, instructions, a spec, doctor, and strict validation", door: "openspec_query" },
-	{ q: "the guidance an artifact kind keeps - what to write and in which sections", door: "openspec_query" },
-	{ q: "where the work stands - the next row to work with its context and its blockers, and the goal with the session that holds it", door: "openspec_work" },
-	{ q: "writing an artifact whole, and a checklist row with the context it was created with", door: "openspec_write" },
-	{ q: "closing a row with the evidence its Verify line asks for", door: "openspec_row_close" },
-	{ q: "opening a change, and archiving one the reader has named", door: "openspec_change" },
+// Adjacent entries sharing a tool render as one clause, so the sentence stays readable.
+const TOOL_QUESTIONS = [
+	{ q: "what the project asks its CLI - changes and their counts, a change's open rows, status, instructions, a spec, doctor, and strict validation", tool: "openspec_read" },
+	{ q: "the guidance an artifact kind keeps - what to write and in which sections", tool: "openspec_read" },
+	{ q: "where the work stands - the next row to work with its context and its blockers, and the goal with the session that holds it", tool: "openspec_work" },
+	{ q: "writing an artifact whole, and a checklist row with the context it was created with", tool: "openspec_write" },
+	{ q: "closing a row with the evidence its Verify line asks for", tool: "openspec_close" },
+	{ q: "opening a change, and archiving one the reader has named", tool: "openspec_change" },
 ];
 
 // The call an agent makes instead, spelled out where the agent is reading.
-const DOOR_CALLS = {
-	openspec_query: "openspec_query { action: \"changes\" }",
+const TOOL_CALLS = {
+	openspec_read: "openspec_read { action: \"changes\" }",
 	openspec_work: "openspec_work { action: \"next\", change: \"<change>\" }",
 	openspec_write: "openspec_write { action: \"artifact\" | \"row\", change }",
-	openspec_row_close: "openspec_row_close { change, row, evidence }",
+	openspec_close: "openspec_close { change, row, evidence }",
 	openspec_change: "openspec_change { action: \"new\" | \"archive\", change }",
 };
 
-function doorCall(door) { return DOOR_CALLS[door] || ""; }
+function toolCall(tool) { return TOOL_CALLS[tool] || ""; }
 
-// What this door never does, and where each of those questions is asked instead.
-function doorNote(door) {
+// What this tool never does, and where each of those questions is asked instead.
+function toolNote(tool) {
 	const parts = [];
-	let lastDoor = "";
-	for (const x of DOOR_QUESTIONS) {
-		if (x.door === door) continue;
-		if (x.door === lastDoor) { parts[parts.length - 1] += "; " + x.q; lastDoor = x.door; continue; }
-		lastDoor = x.door;
-		parts.push(x.q + " - " + doorCall(x.door));
+	let lastTool = "";
+	for (const x of TOOL_QUESTIONS) {
+		if (x.tool === tool) continue;
+		if (x.tool === lastTool) { parts[parts.length - 1] += "; " + x.q; lastTool = x.tool; continue; }
+		lastTool = x.tool;
+		parts.push(x.q + " - " + toolCall(x.tool));
 	}
 	return "What this tool never does: " + parts.join("; ") + ".";
 }
 
-// The check the requirement asks for: every one of the three doors names the other two, and no question is
-// offered at two doors. An empty answer is what the test asserts.
-function doorCrossProblems() {
+// The check the requirement asks for: every one of the three tools names the other two, and no question is
+// offered at two tools. An empty answer is what the test asserts.
+function toolCrossProblems() {
 	const problems = [];
 	const seen = {};
-	for (const x of DOOR_QUESTIONS) {
-		if (seen[x.q]) problems.push("the question " + JSON.stringify(x.q) + " is answered by two tools: " + seen[x.q] + " and " + x.door);
-		seen[x.q] = x.door;
+	for (const x of TOOL_QUESTIONS) {
+		if (seen[x.q]) problems.push("the question " + JSON.stringify(x.q) + " is answered by two tools: " + seen[x.q] + " and " + x.tool);
+		seen[x.q] = x.tool;
 	}
-	for (const d of THREE_DOORS) {
-		const note = doorNote(d);
-		for (const other of THREE_DOORS) {
+	for (const d of THREE_TOOLS) {
+		const note = toolNote(d);
+		for (const other of THREE_TOOLS) {
 			if (other === d) continue;
 			if (note.indexOf(other) < 0) problems.push(d + " carries no word about " + other);
 		}
@@ -1211,7 +1211,7 @@ function renderWork(current, op, rows) {
 		}
 		const reason = String(o.reason || "").replace(/\s+/g, " ").trim();
 		if (state !== "active" && reason === "") return { error: 'a goal set to "' + state + '" owes the reason it was set, because that reason is what the reader and the next session read. Pass reason: "...".' };
-		// Row 1.1: his voice in the reason, the agent's name in the record. The door asks instead of choosing, and
+		// Row 1.1: his voice in the reason, the agent's name in the record. The tool asks instead of choosing, and
 		// the answer names both hands. A rest whose reason awaits his word is not a start he claimed - the hand
 		// that sets the rest is honest either way, and the state says who may lift it.
 		const handQuestion = goalHandQuestion(o, state, reason);
@@ -1431,7 +1431,7 @@ function rowListOmission(facts) {
 	if (open - shown <= 0) return "";
 	return (
 		open - shown +
-		" open rows are not listed here - openspec_query { action: \"rows\", args: { change: " +
+		" open rows are not listed here - openspec_read { action: \"rows\", args: { change: " +
 		JSON.stringify(String(f.change || "")) +
 		", limit: " +
 		open +
@@ -1520,7 +1520,7 @@ function pushHand(facts) {
 	}
 	const goal = f.goal;
 	if (goal && goal.state) lines.push(goalLine(goal));
-	lines.push("To close a row: openspec_row_close { change: " + JSON.stringify(String(f.change || "")) + ", row: " + JSON.stringify(String(next.id || "")) + ", evidence: \"<the measurement this Verify line asks for>\" }.");
+	lines.push("To close a row: openspec_close { change: " + JSON.stringify(String(f.change || "")) + ", row: " + JSON.stringify(String(next.id || "")) + ", evidence: \"<the measurement this Verify line asks for>\" }.");
 	lines.push("To end this pushing while rows stay open: openspec_work { action: \"goal\", change: " + JSON.stringify(String(f.change || "")) + ", state: \"paused\", reason: \"<why>\" } - the reason is what the reader and the next session read. Every further turn brings the same row back; no count of turns ends it.");
 	return lines.join("\n");
 }
@@ -1608,7 +1608,7 @@ function briefingText(facts) {
 
 // The first run of a session in a project where the work is over: an archive where the changes went, or a
 // checklist with every row ticked. Silence is what this used to answer, and a session pays for it by reading the
-// planning tree with ls and cat (design D1). The state is short, and it names the doors the questions belong to.
+// planning tree with ls and cat (design D1). The state is short, and it names the tools the questions belong to.
 // The first run of a session standing above several OpenSpec roots: the roots it could work in, each with the
 // counts of its own checklist, and the argument that names one. Silence is what this used to answer (row 4.1 of
 // an-extension-writes-its-own-openspec-change): locateRoot found no root, workBriefing returned null, and the
@@ -1622,7 +1622,7 @@ function rootsAboveBriefingText(facts) {
 	for (const r of roots) {
 		lines.push("  " + String(r.id || "") + " - " + num(r.changes) + " active change" + (Number(r.changes) === 1 ? "" : "s") + ", " + num(r.open) + " open of " + num(r.total) + " rows.");
 	}
-	lines.push('Name the root to work in with the store argument of any openspec door: openspec_query { action: "changes", args: { store: "<name>" } }, openspec_write { action: "artifact", ..., store: "<name>" }. A door will not pick one for a run that did not name one.');
+	lines.push('Name the root to work in with the store argument of any openspec tool: openspec_read { action: "changes", args: { store: "<name>" } }, openspec_write { action: "artifact", ..., store: "<name>" }. A tool will not pick one for a run that did not name one.');
 	return lines.join("\n");
 }
 
@@ -1645,7 +1645,7 @@ function quietBriefingText(facts) {
 	} else {
 		lines.push("the archive holds no change either: this project keeps no finished work yet.");
 	}
-	lines.push("Do not read openspec/ with ls, cat or grep. Asks openspec_query { action: \"changes\" } for what is open, { action: \"list\", args: { specs: true } } for the specs, and openspec_work { action: \"next\", change: \"<name>\" } once a change is open.");
+	lines.push("Do not read openspec/ with ls, cat or grep. Asks openspec_read { action: \"changes\" } for what is open, { action: \"list\", args: { specs: true } } for the specs, and openspec_work { action: \"next\", change: \"<name>\" } once a change is open.");
 	return lines.join("\n");
 }
 
@@ -1683,9 +1683,9 @@ function isWritablePath(relPath) {
 	return parts[parts.length - 1] === "tasks.md";
 }
 
-// The artifact paths the writing door may write: the four artifacts of one change directory, and a delta under that
+// The artifact paths the writing tool may write: the four artifacts of one change directory, and a delta under that
 // change's own specs/<capability>/spec.md. The project's live specs under openspec/specs/ belong to the CLI's own
-// sync (archive updates them), so a write aimed there is refused: the door never rewrites what the archive owns.
+// sync (archive updates them), so a write aimed there is refused: the tool never rewrites what the archive owns.
 const WRITE_ARTIFACT_ALLOW = ["proposal.md", "design.md", "tasks.md"];
 
 function isArtifactPath(relPath) {
@@ -1855,7 +1855,7 @@ function requirementAnswered(jsonText) {
 
 // The words a change uses about itself, which is what the answer listing the active changes was missing
 // (measured 2026-11-14 in one session: one `changes` call gave names and counts, and the question "what is
-// each of them about" still went to a shell loop over three proposal.md files). Two doors, both inside the
+// each of them about" still went to a shell loop over three proposal.md files). Two tools, both inside the
 // change's own files. The first is the one-line note `openspec new change --description` writes into the
 // change's README.md - measured against the installed 1.16.1 binary, whose own text for that option reads
 // `--description <text>` "Description to add to README.md". The second is the first paragraph under `## Why`
@@ -1990,14 +1990,14 @@ function changeNameProblem(name) {
 // answers. What the tools do not own stays the shell's: init, update, install, store, view, config,
 // workset, templates, completion, feedback, help, version - and bare "new", covered only as "new change".
 const LEAK_COVERED = {
-	status: { tool: "openspec_query", action: "status", positional: "change" },
-	list: { tool: "openspec_query", action: "list", flagsInto: { specs: "flag", changes: "flag", sort: "value" } },
-	show: { tool: "openspec_query", action: "show", positional: "item" },
-	context: { tool: "openspec_query", action: "context" },
-	instructions: { tool: "openspec_query", action: "instructions", positional: "kind" },
-	schemas: { tool: "openspec_query", action: "schemas" },
-	doctor: { tool: "openspec_query", action: "doctor" },
-	validate: { tool: "openspec_query", action: "validate", positional: "item" },
+	status: { tool: "openspec_read", action: "status", positional: "change" },
+	list: { tool: "openspec_read", action: "list", flagsInto: { specs: "flag", changes: "flag", sort: "value" } },
+	show: { tool: "openspec_read", action: "show", positional: "item" },
+	context: { tool: "openspec_read", action: "context" },
+	instructions: { tool: "openspec_read", action: "instructions", positional: "kind" },
+	schemas: { tool: "openspec_read", action: "schemas" },
+	doctor: { tool: "openspec_read", action: "doctor" },
+	validate: { tool: "openspec_read", action: "validate", positional: "item" },
 	archive: { tool: "openspec_change", action: "archive", positional: "change" },
 	// Covered since the same evening they became tool answers (the change that retired the generated skills
 	// could not say "no step is left in the shell" while these three verbs were the escape hatch).
@@ -2096,7 +2096,7 @@ function shellLeak(command) {
 			if (seg.positional[0] !== "show") continue;
 			const a2 = {};
 			if (seg.positional[1]) a2.item = seg.positional[1];
-			return { verb: "spec show", tool: "openspec_query", action: "spec", args: a2, callText: leakCallText("openspec_query", "spec", a2), segment: segments[s].trim() };
+			return { verb: "spec show", tool: "openspec_read", action: "spec", args: a2, callText: leakCallText("openspec_read", "spec", a2), segment: segments[s].trim() };
 		}
 		if (seg.verb === "store") {
 			if (seg.positional[0] !== "list") continue;
@@ -2129,7 +2129,7 @@ function shellLeak(command) {
 
 // Measured over the three newest transcripts that day: 42 `edit` calls named openspec, 16 of them in `tasks.md`,
 // while the tool that closes a row with its evidence was called 9 times. A hand tick is not a smaller version of
-// the tool's work - it is the same act with the evidence left out, which is the one defect `openspec_row_close`
+// the tool's work - it is the same act with the evidence left out, which is the one defect `openspec_close`
 // was built to refuse. So the shape is recognised here, purely: the file says whether the row was open, the
 // call says whether it is being closed, and the refusal quotes the row's own Verify line.
 const TICKED_LINE = /^\s*[-*+]\s+\[[xX]\]\s+(\S.*?)\s*$/;
@@ -2311,10 +2311,10 @@ export default {
 	capabilityPromises: capabilityPromises,
 	checkCapabilityDeltas: checkCapabilityDeltas,
 	composeRowWrites,
-	doorNote,
-	doorCall,
-	doorCrossProblems,
-	THREE_DOORS,
+	toolNote,
+	toolCall,
+	toolCrossProblems,
+	THREE_TOOLS,
 	isArtifactPath,
 	WRITE_ARTIFACT_ALLOW,
 	renderArtifactWrite,

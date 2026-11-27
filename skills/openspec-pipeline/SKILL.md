@@ -1,6 +1,6 @@
 ---
 name: openspec-pipeline
-description: The whole OpenSpec pipeline in one place - the order of the steps, their boundaries, what a Verify line and a row's evidence must contain, and what stays the reader's word. Use when a change of this project is being explored, proposed, worked or archived. Every question itself is answered by a tool (openspec_query, openspec_row_close, openspec_change, openspec_project); nothing here is a command to run.
+description: The whole OpenSpec pipeline in one place - the order of the steps, their boundaries, what a Verify line and a row's evidence must contain, and what stays the reader's word. Use when a change of this project is being explored, proposed, worked or archived. Every question itself is answered by a tool (openspec_read, openspec_close, openspec_change, openspec_project); nothing here is a command to run.
 ---
 
 # The pipeline
@@ -8,23 +8,23 @@ description: The whole OpenSpec pipeline in one place - the order of the steps, 
 Six questions, all answered by tools. This file carries only what a tool cannot enforce: the order,
 the boundaries between the steps, the quality bar for an artifact, and what belongs to the reader.
 
-- `openspec_query` - what is active and open (`changes`), one change's open rows with their Verify
+- `openspec_read` - what is active and open (`changes`), one change's open rows with their Verify
   lines (`rows`), one change's status and what is linked to it (`status`, `linked`), a spec or an item
   (`spec`, `show`), an artifact's own guidance (`instructions`), plus `validate`, `list`, `context`,
   `schemas`, `doctor`. It never writes.
-- `openspec_row_close` - tick one row and write the evidence under it; it refuses an empty evidence.
+- `openspec_close` - tick one row and write the evidence under it; it refuses an empty evidence.
 - `openspec_change` - open a change (`new`) or archive one (`archive`, behind the change name repeated).
 - `openspec_project` - which stores exist (`stores`), what a schema's templates are (`templates`), and a
   project root (`init`, behind the absolute path repeated).
-- `openspec_install_state` / `openspec_install_update` - the OpenSpec install itself: read it, then plan an
+- `openspec_installed` / `openspec_update` - the OpenSpec install itself: read it, then plan an
   update in words. Applying that plan stays the reader's step.
 
 ## The order, and where each step stops
 
 1. **explore** - read the territory before anything is claimed. The step opens a change (`openspec_change` action=new) when the topic is
-   the reader's named work, then answers: what the specs already hold (`openspec_query` action=list with
+   the reader's named work, then answers: what the specs already hold (`openspec_read` action=list with
    `specs: true`, then the requirement itself), what the code already does (`read_symbol`, `ast_grep_outline`,
-   the module's tests), what the machine already printed (`service_journal`, `agent_surface`, the standing
+   the module's tests), what the machine already printed (`journal`, `agent_files`, the standing
    measurement tests), and what no local file holds (web search, the paper, the upstream docs). It ends with
    the findings written down - what was read, what was measured with its numbers, which options the reading
    leaves, and what the explore rules out - in the change's `proposal.md` (its Why names the measured fact) and
@@ -33,18 +33,18 @@ the boundaries between the steps, the quality bar for an artifact, and what belo
 2. **propose** - `openspec_change` action=new when no change was opened at the explore, then write proposal,
    spec delta, design, tasks. This step
    writes artifacts and nothing else: no code, no test, no fix. Before writing, ask the artifact's own
-   guidance of the CLI: `openspec_query` action=instructions with kind proposal | specs | design | tasks
+   guidance of the CLI: `openspec_read` action=instructions with kind proposal | specs | design | tasks
    and the change name. The CLI wrote that text; it is the standard, not this file. The shape *inside* that
    standard - what a section has to carry, how a requirement and a row are named, how a Verify line is
    written so that it can fail, what a MODIFIED requirement repeats - is the skill
    `openspec-artifact-writing`'s; read it, and do not re-derive the shape from the last change you happened
    to see.
 3. **apply** - work the rows of one change in order, writing the code the rows ask for. The step opens at the
-   work door, not at the checklist: `openspec_work` action=next asks which row is next with its Verify line, its
+   work tool, not at the checklist: `openspec_work` action=next asks which row is next with its Verify line, its
    files and the notes attached to it, and action=ready asks the preflight before the first edit; neither reads
-   `tasks.md` through the shell. A row closes with `openspec_row_close` and its measured evidence; the count of
+   `tasks.md` through the shell. A row closes with `openspec_close` and its measured evidence; the count of
    open rows is the change's completion criterion, so take it from `openspec_work` action=next or from
-   `openspec_query` action=rows and quote it, never from memory. Write every `##` group of the checklist before
+   `openspec_read` action=rows and quote it, never from memory. Write every `##` group of the checklist before
    the first row: `kind: "tasks"` writes the whole file, and a rewrite after rows exist replaces them - measured
    2026-11-25, when adding a group dropped three closed rows and their entries in `work.json` went stale.
 4. **archive** - `openspec_change` action=archive with confirm equal to the change name. It moves the
@@ -118,7 +118,7 @@ the work is waiting on, in the shape `openspec_work` writes and reads.
   not say, one short sentence each - and `block` with its `reason` and `whose` hands it is in.
 - `hold`: which session took the change, and when.
 
-Only the door writes it: `openspec_work` with action `note`, `block`, `unblock` or `goal`. A record edited by
+Only the tool writes it: `openspec_work` with action `note`, `block`, `unblock` or `goal`. A record edited by
 hand is a record the next reader cannot trust, and a row whose `Verify:` line carries a blocker buries the fact
 where the status line cannot read it. A row declared `block`ed is stepped over by the hand that offers the next
 task, and the reason travels with it; setting a goal to `blocked` or `paused` is one of the ways the pushing at
@@ -142,15 +142,15 @@ answer and means the project's own root is the one. Ask once per session, then s
 ## At the settle boundary
 
 A run that stops short still owes an answer about the work it left open. Before the final message, take the
-count of what is open from `openspec_query` action=rows for the change this run worked in - never from memory -
-and do one of two things with it: close the rows with `openspec_row_close` and their measured evidence, or say
+count of what is open from `openspec_read` action=rows for the change this run worked in - never from memory -
+and do one of two things with it: close the rows with `openspec_close` and their measured evidence, or say
 in the final message why they stay open and whose hands they are in. A row left open silently is the one thing
 this file does not allow, whatever the reason it sounds like at the moment.
 
 ## The report
 
 Numbers and quotes come from tool answers taken in this run: the open-row count of every active change
-from `openspec_query` action=changes, the evidence from what was measured. State what is done, what is
+from `openspec_read` action=changes, the evidence from what was measured. State what is done, what is
 left, what is blocked and by whose hands. A row is never ticked to make a report look finished.
 
 ## Where this skill ends

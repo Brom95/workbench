@@ -21,16 +21,16 @@ function scratch() {
 	return mkdtempSync(join(tmpdir(), "reader-rule-"));
 }
 
-function writeDoor(root) {
-	const door = buildTools(makeDeps({ cwd: () => root }), makeWorkState()).find((t) => t.name === "openspec_write");
-	return door;
+function writeTool(root) {
+	const tool = buildTools(makeDeps({ cwd: () => root }), makeWorkState()).find((t) => t.name === "openspec_write");
+	return tool;
 }
 
 function body(res) { return (res.content || []).map((c) => String(c.text || "")).join("\n"); }
 
 test("action rule creates the rules file a project does not have and writes the sentence into it", async () => {
 	const root = scratch();
-	const res = await writeDoor(root).execute("rr-1", { action: "rule", file: "AGENTS.md", rule: RULE });
+	const res = await writeTool(root).execute("rr-1", { action: "rule", file: "AGENTS.md", rule: RULE });
 	const text = body(res);
 	const path = join(root, "AGENTS.md");
 	assert(existsSync(path), "the call named AGENTS.md and the project has no rules file to append to: " + text);
@@ -42,9 +42,9 @@ test("action rule creates the rules file a project does not have and writes the 
 
 test("a rule the file already carries is refused and the file keeps one copy", async () => {
 	const root = scratch();
-	const door = writeDoor(root);
-	await door.execute("rr-2a", { action: "rule", file: "AGENTS.md", rule: RULE });
-	const again = await door.execute("rr-2b", { action: "rule", file: "AGENTS.md", rule: "  - " + RULE + "  " });
+	const tool = writeTool(root);
+	await tool.execute("rr-2a", { action: "rule", file: "AGENTS.md", rule: RULE });
+	const again = await tool.execute("rr-2b", { action: "rule", file: "AGENTS.md", rule: "  - " + RULE + "  " });
 	const text = body(again);
 	assert(/already/.test(text), "the second call repeats a rule the file carries and was accepted: " + text);
 	const written = readFileSync(join(root, "AGENTS.md"), "utf8");
@@ -56,7 +56,7 @@ test("a rule the file already carries is refused and the file keeps one copy", a
 
 test("a rule call that names no file says which argument it wants and writes nothing", async () => {
 	const root = scratch();
-	const res = await writeDoor(root).execute("rr-3", { action: "rule", rule: RULE });
+	const res = await writeTool(root).execute("rr-3", { action: "rule", rule: RULE });
 	const text = body(res);
 	assert(/file/.test(text), "the refusal does not name the argument it needs: " + text);
 	assert(!existsSync(join(root, "AGENTS.md")), "a refused rule call wrote a file anyway: " + text);
@@ -66,7 +66,7 @@ test("a rule call that names no file says which argument it wants and writes not
 
 test("a rule lands in the rules file the call names under the root the call resolves", async () => {
 	const root = scratch();
-	const res = await writeDoor(root).execute("rr-4", { action: "rule", file: "notes/RULES.md", rule: RULE });
+	const res = await writeTool(root).execute("rr-4", { action: "rule", file: "notes/RULES.md", rule: RULE });
 	const path = join(root, "notes", "RULES.md");
 	assert(existsSync(path), "the call named notes/RULES.md under the resolved root and nothing stands there: " + body(res));
 	assert(readFileSync(path, "utf8").includes(RULE), "the file holds no rule: " + path);

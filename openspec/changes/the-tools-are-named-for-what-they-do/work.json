@@ -1,0 +1,110 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "returned to active by the closing of row 3.1",
+    "at": "2026-11-27",
+    "set_at": "2026-11-27T07:21:40Z",
+    "set_by": "agent",
+    "holder": "01a21b69-07fe-7636-8739-b95d209ceecc",
+    "history": [
+      {
+        "state": "active",
+        "reason": "the reader's word of 2026-11-27: rename the tools - python instead of python_run, and the same for the others - and stop calling them doors.",
+        "at": "2026-11-27",
+        "set_at": "2026-11-27T06:41:21Z",
+        "set_by": "the reader",
+        "left_row": "",
+        "holder": "01a21b69-07fe-7636-8739-b95d209ceecc"
+      },
+      {
+        "state": "paused",
+        "reason": "8 of 8 rows closed except its gate row; the machine-wide surface bound is red at the starting commit and is worked now in the-deferred-tool-text-comes-back-under-its-bound.",
+        "at": "2026-11-27",
+        "set_at": "2026-11-27T07:13:58Z",
+        "set_by": "agent",
+        "left_row": "",
+        "holder": "01a21b69-07fe-7636-8739-b95d209ceecc"
+      }
+    ]
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js",
+        "pibot tools/agent-extensions/pibot-integration.ts"
+      ],
+      "notes": [
+        "Measured 2026-11-27 before the edit: ten tools registered by buildTools in units/workbench/index.ts (openspec_query, openspec_row_close, openspec_write, openspec_work, openspec_change, openspec_install_state, openspec_install_update, openspec_project, agent_surface, python_run); three by the bridge unit (service_journal, restart_own_host, start_next_session); one by the translator unit (translation). 2174 mentions of the word door over the three stores' live files, 1037 of them in pi-workbench."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/catalog-names-its-tools.test.mjs",
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js"
+      ],
+      "notes": [
+        "The rename is python_run->python, openspec_query->openspec_read, openspec_row_close->openspec_close, openspec_install_state->openspec_installed, openspec_install_update->openspec_update, agent_surface->agent_files. openspec_write, openspec_work, openspec_change and openspec_project keep their names."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/openspec-core.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The table is THREE_DOORS / DOOR_QUESTIONS / DOOR_CALLS / doorNote / doorCall / doorCrossProblems in units/workbench/openspec-core.js:2345-2395; the text every tool's description ends with is generated from it, so the rename of the table and the rename of the tools are one act."
+      ]
+    },
+    "1.4": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/mode-notice-catalog.test.mjs",
+        "units/workbench/openspec-core.js"
+      ],
+      "notes": [
+        "The bridge code that registers journal, restart_host and next_session is the pibot change the-bridge-tools-carry-plain-names; the two suites are run together before either change closes, so neither repository is left green against a name the other no longer registers."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js"
+      ],
+      "notes": [
+        "Measured 2026-11-27: 713 mentions of the word door in units/workbench today. The bound on composed tool text stands (5400 per tool, 24400 total) - the rewrite must not grow the text past it."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "openspec/specs",
+        "openspec/changes/the-tools-are-named-for-what-they-do/specs"
+      ],
+      "notes": [
+        "Requirement titles carry the word today (agent-tool-review: A door count names the reading that printed it; The text a door costs is bounded where it is actually paid; Prose that prevents what no code can detect stays in the door's text; The surface door answers the installed machine in one call; The instrument counts door calls and the shell readings they replace) - a renamed title is a REMOVED and ADDED pair, not a MODIFIED copy."
+      ]
+    },
+    "2.3": {
+      "files": [
+        "skills/openspec-pipeline/SKILL.md",
+        "skills/openspec-artifact-writing/SKILL.md",
+        "skills/review-agent-tools/SKILL.md",
+        "measure",
+        "AGENTS.md"
+      ],
+      "notes": [
+        "Dated measurement fixtures and archived changes are left as they were written - the rename reaches live text only."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "measure"
+      ],
+      "notes": [
+        "A running pi process keeps the tools it loaded when it started (tools/agent-extensions/install.sh: ACTIVATION NEEDS A NEW PI PROCESS): the renamed tools reach the next session, and a row asking for a live end-to-end run needs the reader's named word."
+      ]
+    }
+  }
+}

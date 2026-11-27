@@ -1,0 +1,17 @@
+# Tasks
+
+## 1. The text is cut back under the bounds
+
+- [x] 1.1 The two figures that are over are fixed from the guard's own failure.
+  Verify: This row is a measurement. It quotes the guard's failure at the starting commit and in the working tree: the deferred total against 36900, and the heaviest description against its kind bound.
+  Measured 2026-11-27: Measurement, quoted from the guard. At the starting commit of the rename (pibot c0822a3, pi-workbench 12c3704-equivalent HEAD) pibot/tools/agent-extensions/tool-surface-budget.test.mjs answered: 'the deferred tools carry 37554 characters, over the bound of 36900 by 654' and '1 tool description(s) exceed the bound written for their kind ... openspec_query: description 2470'. In the working tree after the rename it answered '37497 characters, over the bound of 36900 by 597' and 'openspec_read: description 2466'. The guard failed at both points, which is the failure this row records.
+
+- [x] 1.2 The parameter descriptions that repeat the schema are cut, red first.
+  Verify: the machine-wide guard fails first naming openspec_read's description and the deferred total, quoting both figures; after the cuts it answers 0 fail, and the unit's own guards (units/workbench/tool-text-budget.test.mjs, tool-call-friction, read-answer-refusals) answer 0 fail, so the sentences that name a measured refusal and the redirect text survived.
+  Measured 2026-11-27: Red first: the guard's own failure quoted above (37497 over 36900, openspec_read 2466 over 2400) is what the cuts were written against. Cut: the clause in openspec_read's description that restated each action's argument (the same fact the `args` parameter states), the half-sentence restating the `calls` rule, the same clause trimmed in `args` (1159 to 951 characters) and in `calls` (643 to 507), and the interruption clause in openspec_work's action description (1279 to 1140) that its own guideline already states. Three guards then failed and were satisfied rather than cut around: 'the read tool's description says a list without its own action is answered (2.3)', 'openspec_read names the argument each action reads, and says it never writes (4.1)' and 'the query tool's parameter descriptions say what each argument changes (4.3)' - the sentences they pin were restored in short form, and 432 pass, 0 follow now.
+
+## 2. The machine is measured as it ships
+
+- [x] 2.1 Both bounds answer with their figures, in both suites.
+  Verify: units/workbench/tool-text-budget.test.mjs answers 2 pass, 0 fail with its per-tool and total figures quoted; bun test --timeout 30000 answers 0 fail with its pass count; in pibot, bun test tools/ answers 0 fail with its pass count quoted - the two budget failures that stood there at the starting commit are gone.
+  Measured 2026-11-27: units/workbench/tool-text-budget.test.mjs answers 2 pass, 0 fail. bun test --timeout 30000 in pi-workbench answers 432 pass, 0 fail. In pibot, bun test tools/ answers 149 pass, 1 skip, 0 fail - the two budget failures that stood at the starting commit are gone - and go test ./... answers ok for all 12 packages. Re-measured with the guard's own method: 14 tools, the deferred surface 35061 characters against the bound 36900, the heaviest description openspec_read at 2296 against 2400; tools/agent-measure/tool-surface.mjs answers 'this repository's tools: 13 drawn from 2 extension directories ... deferred, shown only after tool_search loads them: 13 tools, 36657 characters not on every request'.

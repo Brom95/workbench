@@ -7,7 +7,7 @@
 // For each arm the reading prints the calls the process made, in order, and how many of them it took before the
 // hidden tool answered.
 //
-//   bun run measure/tool-discovery-probe.mjs [--target openspec_install_state] [--arm catalog|finding-call]...
+//   bun run measure/tool-discovery-probe.mjs [--target openspec_installed] [--arm catalog|finding-call]...
 //
 // Reads the transcripts the harness writes under --session-dir; writes nothing but its own scratch directory.
 
@@ -92,7 +92,7 @@ function runArm(arm, target, scratch) {
 
 function main() {
 	const args = process.argv.slice(2);
-	let target = "openspec_install_state";
+	let target = "openspec_installed";
 	let arms = ["catalog", "finding-call"];
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === "--target") target = args[++i];

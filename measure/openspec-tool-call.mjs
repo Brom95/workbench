@@ -1,21 +1,21 @@
 #!/usr/bin/env bun
-// One OpenSpec door call, made by a process that is not the one running a session.
+// One OpenSpec tool call, made by a process that is not the one running a session.
 //
-//   bun run measure/openspec-door-call.mjs <door> '<json arguments>' [--cwd <directory>]
+//   bun run measure/openspec-tool-call.mjs <tool> '<json arguments>' [--cwd <directory>]
 //
-// The doors are built by buildTools from the dependencies index.ts names; this script builds the same doors from
+// The tools are built by buildTools from the dependencies index.ts names; this script builds the same tools from
 // the same source and calls one of them. That is what makes it worth having: a pi process keeps the tool table it
 // loaded when it started, so an edit that lands in this checkout is invisible to a session that was already
-// running (measured 2026-11-26, row 1.2 of an-extension-writes-its-own-openspec-change - the door in this session
+// running (measured 2026-11-26, row 1.2 of an-extension-writes-its-own-openspec-change - the tool in this session
 // answered the refusal the checkout no longer holds). Here the answer comes from the code on disk.
-// It reads and writes exactly what the named door reads and writes, and nothing else.
+// It reads and writes exactly what the named tool reads and writes, and nothing else.
 import { readFileSync } from "node:fs";
 import { buildTools, makeDeps, makeWorkState } from "../units/workbench/index.ts";
 
 const argv = process.argv.slice(2);
 const name = argv.shift();
 if (!name) {
-	console.error("usage: bun run measure/openspec-door-call.mjs <door> '<json arguments>' [--cwd <directory>]");
+	console.error("usage: bun run measure/openspec-tool-call.mjs <tool> '<json arguments>' [--cwd <directory>]");
 	process.exit(2);
 }
 let raw = "{}";
@@ -35,13 +35,13 @@ try {
 	process.exit(2);
 }
 const deps = makeDeps({ cwd: () => cwd });
-const doors = buildTools(deps, makeWorkState(), "only");
-const door = doors.find((t) => t.name === name);
-if (!door) {
-	console.error("this extension registers no door named " + name + "; it registers: " + doors.map((t) => t.name).join(", "));
+const tools = buildTools(deps, makeWorkState(), "only");
+const tool = tools.find((t) => t.name === name);
+if (!tool) {
+	console.error("this extension registers no tool named " + name + "; it registers: " + tools.map((t) => t.name).join(", "));
 	process.exit(2);
 }
-const res = await door.execute("openspec-door-call", params);
+const res = await tool.execute("openspec-tool-call", params);
 for (const part of (res && res.content) || []) {
 	if (part && part.type === "text") console.log(part.text);
 }

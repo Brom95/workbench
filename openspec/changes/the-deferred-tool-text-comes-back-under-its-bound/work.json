@@ -1,0 +1,48 @@
+{
+  "goal": {
+    "state": "paused",
+    "reason": "all three rows closed and measured; the archive waits on the reader's named word.",
+    "at": "2026-11-27",
+    "set_at": "2026-11-27T07:21:16Z",
+    "set_by": "agent",
+    "left_row": "",
+    "holder": "01a21b69-07fe-7636-8739-b95d209ceecc",
+    "history": [
+      {
+        "state": "active",
+        "reason": "the surface guard has been red since before the rename; the rename measured the over-run and the suite cannot stay red.",
+        "at": "2026-11-27",
+        "set_at": "2026-11-27T07:13:59Z",
+        "set_by": "agent",
+        "left_row": "",
+        "holder": "01a21b69-07fe-7636-8739-b95d209ceecc"
+      }
+    ]
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "pibot/tools/agent-extensions/tool-surface-budget.test.mjs at HEAD 12c3704... measured 37554 over 36900 and a 2470-character description over 2400; in the working tree 37497 over 36900 and openspec_read 2466 over 2400."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js"
+      ],
+      "notes": [
+        "Cut only where the text repeats the action enum or the arguments a refusal already names."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench",
+        "pibot/tools/agent-extensions"
+      ],
+      "notes": []
+    }
+  }
+}

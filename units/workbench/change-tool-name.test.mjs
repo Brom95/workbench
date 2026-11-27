@@ -1,11 +1,11 @@
 // Row 1.1 of opening-a-change-claims-its-name-before-the-cli-does.
-// The door used to look for the name and then ask another process to create it: units/workbench/index.ts ran
+// The tool used to look for the name and then ask another process to create it: units/workbench/index.ts ran
 // deps.existsDir(target) and only then built the CLI command, which is the window pi-lens names toctou.
 // Measured 2026-11-26 in a scratch OpenSpec root (/tmp/claim-test): with openspec/changes/pre-made standing,
 // `openspec new change pre-made --description '...'` answered «✖ Error: Change 'pre-made' already exists at
-// /tmp/claim-test/openspec/changes/pre-made» and created nothing - so the CLI already claims the name, and a door
-// that mkdir'd it first would break the command that fills it. These cases hold the door to one claim, in the CLI.
-//   bun test units/workbench/change-door-name.test.mjs
+// /tmp/claim-test/openspec/changes/pre-made» and created nothing - so the CLI already claims the name, and a tool
+// that mkdir'd it first would break the command that fills it. These cases hold the tool to one claim, in the CLI.
+//   bun test units/workbench/change-tool-name.test.mjs
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -21,7 +21,7 @@ function projectWith(changes) {
 	return root;
 }
 
-function doorOf(root, cliAnswer) {
+function toolOf(root, cliAnswer) {
 	const calls = [];
 	const deps = makeDeps({
 		cwd: () => root,
@@ -30,8 +30,8 @@ function doorOf(root, cliAnswer) {
 			return cliAnswer(argv, root, calls.length);
 		},
 	});
-	const door = buildTools(deps, makeWorkState()).find((t) => t.name === "openspec_change");
-	return { door, calls };
+	const tool = buildTools(deps, makeWorkState()).find((t) => t.name === "openspec_change");
+	return { tool, calls };
 }
 
 function body(result) {
@@ -41,10 +41,10 @@ function body(result) {
 test("a taken name is refused by the claim itself, not by a look before the claim (1.1)", async () => {
 	const root = projectWith(["taken-change"]);
 	const target = join(root, "openspec", "changes", "taken-change");
-	const { door, calls } = doorOf(root, () => ({ code: 1, stdout: "✖ Error: Change 'taken-change' already exists at " + target, stderr: "", killed: false, failedToStart: null }));
-	const res = await door.execute("claim-1", { action: "new", change: "taken-change", project: root });
+	const { tool, calls } = toolOf(root, () => ({ code: 1, stdout: "✖ Error: Change 'taken-change' already exists at " + target, stderr: "", killed: false, failedToStart: null }));
+	const res = await tool.execute("claim-1", { action: "new", change: "taken-change", project: root });
 	const text = body(res);
-	assert.equal(calls.length, 1, "the claim is one act in the CLI: the door ran " + calls.length + " commands - a look that refuses before any claim is the window this row closes: " + text);
+	assert.equal(calls.length, 1, "the claim is one act in the CLI: the tool ran " + calls.length + " commands - a look that refuses before any claim is the window this row closes: " + text);
 	assert.deepEqual(calls[0].slice(0, 2), ["new", "change"], "the claim is the CLI's own new change: " + JSON.stringify(calls[0]));
 	assert(/already exists/.test(text), "the refusal says the name is taken: " + text);
 	assert(text.includes(target), "and names the path it is taken at: " + text);
@@ -55,10 +55,10 @@ test("a taken name is refused by the claim itself, not by a look before the clai
 
 test("a name nobody holds is claimed and filled in the same act (1.1)", async () => {
 	const root = projectWith([]);
-	const { door, calls } = doorOf(root, () => ({ code: 0, stdout: JSON.stringify({ change: { id: "fresh-change" } }), stderr: "", killed: false, failedToStart: null }));
-	const res = await door.execute("claim-2", { action: "new", change: "fresh-change", description: "a name nobody holds", project: root });
+	const { tool, calls } = toolOf(root, () => ({ code: 0, stdout: JSON.stringify({ change: { id: "fresh-change" } }), stderr: "", killed: false, failedToStart: null }));
+	const res = await tool.execute("claim-2", { action: "new", change: "fresh-change", description: "a name nobody holds", project: root });
 	assert.equal(calls.length, 1, "one claim, one fill: " + JSON.stringify(calls));
 	assert.equal((res.details || {}).created, true, "the answer says the change was created: " + body(res));
-	assert(!existsSync(join(root, "openspec", "changes", "fresh-change")), "the door created no directory of its own before the CLI ran: " + body(res));
+	assert(!existsSync(join(root, "openspec", "changes", "fresh-change")), "the tool created no directory of its own before the CLI ran: " + body(res));
 	rmSync(root, { recursive: true, force: true });
 });

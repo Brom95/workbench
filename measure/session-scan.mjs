@@ -5,7 +5,7 @@
 //   node measure/session-scan.mjs --reach <session.jsonl|dir>... [--registry <path>]
 //
 // The first form answers what one session did. The second answers the reach question across sessions: which
-// doors this repository registers, which the harness declared to the model, which the agent called. Both read
+// tools this repository registers, which the harness declared to the model, which the agent called. Both read
 // only.
 //
 // Reads only. Writes nothing, so `git status --porcelain` is byte-identical after a run.
@@ -24,11 +24,11 @@ import { fileURLToPath } from "node:url";
 // refusal begins with. Matching the word "refused" in any tool's output was one of the two sighted failures:
 // an editor's own error text is not a refusal of this shape.
 export const REFUSALS = [
-	{ tool: "openspec_query", prefix: "openspec_query:" },
-	{ tool: "openspec_row_close", prefix: "openspec_row_close:" },
+	{ tool: "openspec_read", prefix: "openspec_read:" },
+	{ tool: "openspec_close", prefix: "openspec_close:" },
 	{ tool: "openspec_change", prefix: "openspec_change:" },
-	{ tool: "openspec_install_state", prefix: "openspec_install_state:" },
-	{ tool: "openspec_install_update", prefix: "openspec_install_update:" },
+	{ tool: "openspec_installed", prefix: "openspec_installed:" },
+	{ tool: "openspec_update", prefix: "openspec_update:" },
 	{ tool: "openspec_project", prefix: "openspec_project:" },
 	{ tool: "ask_user_question", prefix: "ask_user_question refused" },
 ];
@@ -37,11 +37,11 @@ export const REFUSALS = [
 // where it runs, at the start of a command segment, so a path or a command named inside prose, an argument,
 // or a quoted message is not a shell run - the other sighted failure.
 //
-// The first rule names the files its doors answer, because the rule that came before it named a directory
+// The first rule names the files its tools answer, because the rule that came before it named a directory
 // instead. Measured 2026-11-18 over this machine's own session: of the commands that rule counted, 36 touched
 // a path under openspec/changes/ and named no planning file at all - the session's research note, the two report
 // files kept with a change, a spec delta read back after writing it. A number quoted in a report may not be
-// wider than the pattern behind it, so a document no door answers now falls to the last rule, which says so.
+// wider than the pattern behind it, so a document no tool answers now falls to the last rule, which says so.
 export const PLANNING_FILES = ["tasks.md", "proposal.md", "design.md", "README.md", "work.json", "spec.md", "the specs directory"];
 
 export const SHELL_FOR_A_TOOL = [
@@ -54,10 +54,10 @@ export const SHELL_FOR_A_TOOL = [
 		pattern: /(?:^|[;&|]\s*)(?:npx\s+--no-install\s+)?openspec\s+(?:list|status|show|validate|instructions|doctor|linked|spec|templates|schemas)\b/,
 	},
 	{
-		name: "openspec change document read by shell, no planning door answers it",
+		name: "openspec change document read by shell, no planning tool answers it",
 		pattern: /(?:^|[;&|]\s*)(?:grep|cat|head|sed|ls|find|awk|python\d?|node)\b[^|;&]*openspec\/(?:changes|specs)\//,
-		// Not a repeat of anything a door answers: printed as its own count, never as a wasted move.
-		repeatOfADoorCall: false,
+		// Not a repeat of anything a tool answers: printed as its own count, never as a wasted move.
+		repeatOfAToolCall: false,
 	},
 ];
 
@@ -179,9 +179,9 @@ function textOf(entry) {
 		.join("\n");
 }
 
-/** The doors a session was shown, when its transcript records them.
+/** The tools a session was shown, when its transcript records them.
  *
- * The reach question has two halves and a transcript holds only one of them: which doors were *called* is
+ * The reach question has two halves and a transcript holds only one of them: which tools were *called* is
  * written in every `toolCall` block, which were *declared* is not written at all on the harness this machine
  * runs. Measured 2026-11-17 on this machine's newest session (5 848 entries): the entry types are message,
  * custom_message, compaction, model_change, thinking_level_change, session and custom, and none of them
@@ -344,8 +344,8 @@ export function sentBack(result) {
 	return { word: word, detail: (dash > at ? head.slice(dash + 1) : head.slice(at + word.length)).trim().replace(/\s+/g, " ").slice(0, 90) };
 }
 
-/** Is this call a wasted move - an error, a refusal, a lost result, or the shell asking a question a door of
- *  this machine answers? A read of a document no door answers is not one, and a call the live transcript has
+/** Is this call a wasted move - an error, a refusal, a lost result, or the shell asking a question a tool of
+ *  this machine answers? A read of a document no tool answers is not one, and a call the live transcript has
  *  not finished yet is not one either.
  */
 function wastedReason(call, result, inFlight) {
@@ -353,7 +353,7 @@ function wastedReason(call, result, inFlight) {
 	const reason = classify(call, result);
 	if (!reason) return null;
 	const rule = SHELL_FOR_A_TOOL.find((one) => reason.startsWith(one.name + ":"));
-	if (rule && rule.repeatOfADoorCall === false) return null;
+	if (rule && rule.repeatOfAToolCall === false) return null;
 	// A call the harness asked to make again was retried, not wasted; the class is printed in its own line.
 	if (reason.startsWith(SENT_BACK_CLASS + ":")) return null;
 	return reason;
@@ -378,30 +378,30 @@ export function classify(call, result) {
 	return null;
 }
 
-/** The doors this repository registers, read from the extension source that registers them.
+/** The tools this repository registers, read from the extension source that registers them.
  *
  * The loader hands `pi.registerTool` objects built in this file, and each object carries its `name` at two
- * tabs of indentation; a namespace object carries its name at one and is not a door. A door also carries
+ * tabs of indentation; a namespace object carries its name at one and is not a tool. A tool also carries
  * `exposure: "deferred"` when the model is not shown it, so the same read says what is hidden as well as what
  * exists. The source is named in the answer because it is one of three sources the reach view prints.
  */
 export function registeredFromSource(path, text) {
 	const lines = text.split("\n");
-	const doors = [];
+	const tools = [];
 	lines.forEach((line, index) => {
 		const found = /^\t\tname: "([a-z_]+)",\s*$/.exec(line);
-		if (found) doors.push({ name: found[1], line: index });
+		if (found) tools.push({ name: found[1], line: index });
 	});
-	const deferred = doors
-		.filter((door, position) => {
-			// A door's own block: from its name to the next door's name (or the end of the file). Measured on this
-			// machine, agent_surface writes its exposure key 44 lines under its name, so a fixed window of lines
-			// called a deferred door declared and the reach table disagreed with the budget test.
-			const end = position + 1 < doors.length ? doors[position + 1].line : lines.length;
-			return /^\t\texposure: "deferred",\s*$/m.test(lines.slice(door.line + 1, end).join("\n"));
+	const deferred = tools
+		.filter((tool, position) => {
+			// A tool's own block: from its name to the next tool's name (or the end of the file). Measured on this
+			// machine, agent_files writes its exposure key 44 lines under its name, so a fixed window of lines
+			// called a deferred tool declared and the reach table disagreed with the budget test.
+			const end = position + 1 < tools.length ? tools[position + 1].line : lines.length;
+			return /^\t\texposure: "deferred",\s*$/m.test(lines.slice(tool.line + 1, end).join("\n"));
 		})
-		.map((door) => door.name);
-	return { names: doors.map((door) => door.name), deferred: deferred, source: `${path} registerTool names` };
+		.map((tool) => tool.name);
+	return { names: tools.map((tool) => tool.name), deferred: deferred, source: `${path} registerTool names` };
 }
 
 /**
@@ -467,8 +467,8 @@ export function reachText(view) {
 
 /** The same three counts, grouped by the project a session file belongs to.
  *
- * A claim that a door is never called is a claim about many projects, and a number that averages them hides
- * the one project where the door was asked for. Each group names its session count and says where its declared
+ * A claim that a tool is never called is a claim about many projects, and a number that averages them hides
+ * the one project where the tool was asked for. Each group names its session count and says where its declared
  * number came from: a project whose transcripts recorded no tool set answers `not recorded`, not zero.
  */
 export function reachProjects(files, registeredNames) {
@@ -501,33 +501,33 @@ export function reachProjects(files, registeredNames) {
 	}));
 }
 
-/** The doors this machine offers for its planning questions. */
-export const PLANNING_DOORS = [
-	"openspec_query",
-	"openspec_row_close",
+/** The tools this machine offers for its planning questions. */
+export const PLANNING_TOOLS = [
+	"openspec_read",
+	"openspec_close",
 	"openspec_change",
 	"openspec_work",
 	"openspec_project",
-	"openspec_install_state",
-	"openspec_install_update",
+	"openspec_installed",
+	"openspec_update",
 ];
 
-/** The registry every door of this machine is declared in, found beside this script rather than by the
+/** The registry every tool of this machine is declared in, found beside this script rather than by the
  * working directory a caller happens to run from.
  */
 export const REGISTRY_SOURCE = join(dirname(fileURLToPath(import.meta.url)), "..", "units", "workbench", "index.ts");
 
-/** The planning doors out of the registry the extension declares: a door of this machine's planning capability
+/** The planning tools out of the registry the extension declares: a tool of this machine's planning capability
  * is named by the capability, so the set is read rather than remembered. Row 1.5 of wrapper-aware-session-counts
- * is why: the hand-written PLANNING_DOORS below left out `openspec_write`, a door this repository registers, and
- * one live record named 59 of its calls to the deeper reading while this script never named the door at all.
+ * is why: the hand-written PLANNING_TOOLS below left out `openspec_write`, a tool this repository registers, and
+ * one live record named 59 of its calls to the deeper reading while this script never named the tool at all.
  */
-export function planningDoorsOf(registry) {
+export function planningToolsOf(registry) {
 	return (registry && registry.names ? registry.names : []).filter((name) => name.startsWith("openspec_"));
 }
 
 /** The registry read from the source above, with its failure carried in the answer rather than swallowed: the
- * report prints which door list it counted from, and a fallback that says so is honest in a way a silent one is not.
+ * report prints which tool list it counted from, and a fallback that says so is honest in a way a silent one is not.
  */
 export function readPlanningRegistry() {
 	try {
@@ -538,30 +538,30 @@ export function readPlanningRegistry() {
 }
 
 /**
- * The pair a cost claim needs on one line: how many calls went to a planning door, and how many readings of
+ * The pair a cost claim needs on one line: how many calls went to a planning tool, and how many readings of
  * the planning files the shell still did. Before this, the script counted only the second half, so the claim
- * that a door took a shell reading away was argued from two separate runs. Counted for a window and for the
+ * that a tool took a shell reading away was argued from two separate runs. Counted for a window and for the
  * session, the numbers say where the reading still happens.
  */
-export function planningPair(calls, results, registeredDoors) {
-	const doorList = Array.isArray(registeredDoors) && registeredDoors.length ? registeredDoors : PLANNING_DOORS;
-	let doors = 0;
+export function planningPair(calls, results, registeredTools) {
+	const toolList = Array.isArray(registeredTools) && registeredTools.length ? registeredTools : PLANNING_TOOLS;
+	let tools = 0;
 	let shellReads = 0;
 	let planningFiles = 0;
 	let cliVerbs = 0;
 	let otherDocs = 0;
 	for (const call of calls) {
-		if (doorList.indexOf(call.name) !== -1) {
-			doors += 1;
+		if (toolList.indexOf(call.name) !== -1) {
+			tools += 1;
 			continue;
 		}
 		const reason = classify(call, results.get(call.id));
 		if (!reason) continue;
 		const rule = SHELL_FOR_A_TOOL.find((each) => reason.startsWith(each.name + ":"));
 		if (!rule) continue;
-		// A document no door answers is not a reading this machine's doors were meant to take away, so it is
+		// A document no tool answers is not a reading this machine's tools were meant to take away, so it is
 		// counted in its own line and never added to the pair.
-		if (rule.repeatOfADoorCall === false) {
+		if (rule.repeatOfAToolCall === false) {
 			otherDocs += 1;
 			continue;
 		}
@@ -569,18 +569,18 @@ export function planningPair(calls, results, registeredDoors) {
 		if (rule.name === "openspec CLI by shell") cliVerbs += 1;
 		else planningFiles += 1;
 	}
-	return { doors: doors, shellReads: shellReads, planningFiles: planningFiles, cliVerbs: cliVerbs, otherDocs: otherDocs };
+	return { tools: tools, shellReads: shellReads, planningFiles: planningFiles, cliVerbs: cliVerbs, otherDocs: otherDocs };
 }
 
 /** The tool a wrapper-only session shows its model: one script tool, and every real call sits inside it. */
 export const WRAPPER_TOOL = "codemode";
 
-const INNER_DOOR_CALL = /\btools\.([A-Za-z_][A-Za-z0-9_]*)\s*\(/g;
+const INNER_TOOL_CALL = /\btools\.([A-Za-z_][A-Za-z0-9_]*)\s*\(/g;
 
 /** How much of a session's calls are the wrapper tool. `only` is the case the outer counts cannot read: every
- * call is one script, so a door count taken from the call names counts scripts, not doors. Measured live on
+ * call is one script, so a tool count taken from the call names counts scripts, not tools. Measured live on
  * 2026-11-20: 701 of 701 calls were the wrapper in one session of this machine, and the pair line that reads the
- * call names answered 0 while the scripts held 1290 door calls.
+ * call names answered 0 while the scripts held 1290 tool calls.
  */
 export function wrapperShare(calls) {
 	const total = calls.length;
@@ -588,35 +588,35 @@ export function wrapperShare(calls) {
 	return { total: total, wrapper: wrapper, only: total > 0 && wrapper === total };
 }
 
-/** The planning pair read out of the wrapper scripts instead of out of the call names: the doors each script
+/** The planning pair read out of the wrapper scripts instead of out of the call names: the tools each script
  * called, named one by one, and the readings of planning files whose command sits in a script's literal.
  *
- * The doors that rode in a script which came back an error are counted apart (`deadDoors`), because a door call
+ * The tools that rode in a script which came back an error are counted apart (`deadTools`), because a tool call
  * in a script that died asked for nothing to happen afterwards: measured the same day, bash 669 with 47 in dead
  * scripts and edit 164 with 35, so a reading that folds them in counts work that produced nothing. The deeper
  * reading - the one naming each dead script and the error it died on - is
  * measure/wrapper-call-scan.py, and the report points at it rather than repeating it.
  */
-export function innerPlanningPair(calls, results, registeredDoors) {
-	const doorList = Array.isArray(registeredDoors) && registeredDoors.length ? registeredDoors : PLANNING_DOORS;
-	let doors = 0;
-	let deadDoors = 0;
+export function innerPlanningPair(calls, results, registeredTools) {
+	const toolList = Array.isArray(registeredTools) && registeredTools.length ? registeredTools : PLANNING_TOOLS;
+	let tools = 0;
+	let deadTools = 0;
 	let shellReads = 0;
 	let planningFiles = 0;
 	let cliVerbs = 0;
 	let otherDocs = 0;
-	const byDoor = new Map();
+	const byTool = new Map();
 	for (const call of calls) {
 		if (call.name !== WRAPPER_TOOL) continue;
 		const code = call.arguments && call.arguments.code;
 		if (code === undefined) continue;
 		const died = Boolean(results.get(call.id) && results.get(call.id).isError);
-		for (const match of String(code).matchAll(INNER_DOOR_CALL)) {
-			const door = match[1];
-			if (doorList.indexOf(door) === -1) continue;
-			doors += 1;
-			byDoor.set(door, (byDoor.get(door) || 0) + 1);
-			if (died) deadDoors += 1;
+		for (const match of String(code).matchAll(INNER_TOOL_CALL)) {
+			const tool = match[1];
+			if (toolList.indexOf(tool) === -1) continue;
+			tools += 1;
+			byTool.set(tool, (byTool.get(tool) || 0) + 1);
+			if (died) deadTools += 1;
 		}
 		if (died) continue;
 		// The script is prose to the shell; only a command literal inside it can be a reading, the same rule the
@@ -630,12 +630,12 @@ export function innerPlanningPair(calls, results, registeredDoors) {
 			if (!rule || counted.has(literal)) continue;
 			counted.add(literal);
 			shellReads += 1;
-			if (rule.repeatOfADoorCall === false) otherDocs += 1;
+			if (rule.repeatOfAToolCall === false) otherDocs += 1;
 			else if (rule.name === "openspec CLI by shell") cliVerbs += 1;
 			else planningFiles += 1;
 		}
 	}
-	return { doors: doors, deadDoors: deadDoors, shellReads: shellReads, planningFiles: planningFiles, cliVerbs: cliVerbs, otherDocs: otherDocs, byDoor: [...byDoor.entries()] };
+	return { tools: tools, deadTools: deadTools, shellReads: shellReads, planningFiles: planningFiles, cliVerbs: cliVerbs, otherDocs: otherDocs, byTool: [...byTool.entries()] };
 }
 
 /** The shell readings this report counts apart: text searches aimed at files of a source kind. Row 3.1 of
@@ -793,39 +793,39 @@ export function report(walked, depth, rule) {
 	const sent = (list) => list.filter((call) => String(classify(call, walked.results.get(call.id)) || "").startsWith(SENT_BACK_CLASS + ":")).length;
 	lines.push(`  ${SENT_BACK_CLASS}: ${sent(flat)} in the session, ${sent(tail)} in the window (the call was asked for again, and the next one usually did the work)`);
 
-	// Row 1.5 of wrapper-aware-session-counts: the doors are named by the registry the extension declares, read
-	// beside this script - not remembered in a list here. The hand-written PLANNING_DOORS left out openspec_write
+	// Row 1.5 of wrapper-aware-session-counts: the tools are named by the registry the extension declares, read
+	// beside this script - not remembered in a list here. The hand-written PLANNING_TOOLS left out openspec_write
 	// (59 calls in one live record, named by the deeper reading and never by this one), so the list it falls back to
 	// is printed as what it is when the registry cannot be read.
 	const registry = readPlanningRegistry();
-	const countedDoors = planningDoorsOf(registry);
-	const pairWindow = planningPair(tail, walked.results, countedDoors);
-	const pairSession = planningPair(flat, walked.results, countedDoors);
-	lines.push("\n=== the planning pair: the doors called, and the shell readings of planning files they were to replace ===");
+	const countedTools = planningToolsOf(registry);
+	const pairWindow = planningPair(tail, walked.results, countedTools);
+	const pairSession = planningPair(flat, walked.results, countedTools);
+	lines.push("\n=== the planning pair: the tools called, and the shell readings of planning files they were to replace ===");
 	lines.push(
-		countedDoors.length
-			? `  door list: ${countedDoors.length} planning doors read from ${registry.source}: ${countedDoors.join(", ")}`
-			: `  door list: the built-in ${PLANNING_DOORS.length} names (${PLANNING_DOORS.join(", ")}); the registry at ${REGISTRY_SOURCE} was not readable (${registry.error})`
+		countedTools.length
+			? `  tool list: ${countedTools.length} planning tools read from ${registry.source}: ${countedTools.join(", ")}`
+			: `  tool list: the built-in ${PLANNING_TOOLS.length} names (${PLANNING_TOOLS.join(", ")}); the registry at ${REGISTRY_SOURCE} was not readable (${registry.error})`
 	);
-	lines.push(`  window (the last ${tail.length} calls): ${plural(pairWindow.doors, "door call")}, ${plural(pairWindow.shellReads, "shell reading")} of planning files`);
-	lines.push(`  session (${flat.length} calls): ${plural(pairSession.doors, "door call")}, ${plural(pairSession.shellReads, "shell reading")} of planning files`);
+	lines.push(`  window (the last ${tail.length} calls): ${plural(pairWindow.tools, "tool call")}, ${plural(pairWindow.shellReads, "shell reading")} of planning files`);
+	lines.push(`  session (${flat.length} calls): ${plural(pairSession.tools, "tool call")}, ${plural(pairSession.shellReads, "shell reading")} of planning files`);
 	// The pair split out, because one number over three classes cannot be quoted honestly: it used to gather
 	// research notes and reports under the same words as a checklist read.
 	lines.push(`  planning files read by shell (${PLANNING_FILES.join(", ")}): ${pairSession.planningFiles} in the session, ${pairWindow.planningFiles} in the window`);
 	lines.push(`  planning CLI verbs run in the shell: ${pairSession.cliVerbs} in the session, ${pairWindow.cliVerbs} in the window`);
-	lines.push(`  documents under the planning tree that no planning door answers: ${pairSession.otherDocs} in the session, ${pairWindow.otherDocs} in the window - a research note, a report kept with a change, a drafted artifact`);
+	lines.push(`  documents under the planning tree that no planning tool answers: ${pairSession.otherDocs} in the session, ${pairWindow.otherDocs} in the window - a research note, a report kept with a change, a drafted artifact`);
 	// Row 1.1 of wrapper-aware-session-counts: in a wrapper-only session the two pair lines above count scripts, not
-	// doors, and they read 0 while the scripts hold hundreds of door calls (measured: 0 answered beside 1290). The
-	// mode is named where the zeros stand, the doors are read out of the scripts, and the deeper reading - the one
+	// tools, and they read 0 while the scripts hold hundreds of tool calls (measured: 0 answered beside 1290). The
+	// mode is named where the zeros stand, the tools are read out of the scripts, and the deeper reading - the one
 	// naming every dead script and its error - is pointed at, not repeated here.
 	const share = wrapperShare(flat);
 	if (share.wrapper > 0) {
-		const inside = innerPlanningPair(flat, walked.results, countedDoors);
-		const named = inside.byDoor.map(([name, count]) => `${name} ${count}`).join(", ");
+		const inside = innerPlanningPair(flat, walked.results, countedTools);
+		const named = inside.byTool.map(([name, count]) => `${name} ${count}`).join(", ");
 		lines.push(
-			`  wrapper-only session: ${share.wrapper} of ${share.total} calls are the wrapper tool (${WRAPPER_TOOL}), so the two lines above count the wrapper and cannot see the doors; ` +
-				`read out of the scripts: ${inside.doors} planning door calls` +
-				(inside.deadDoors ? `, ${inside.deadDoors} of them in scripts that died` : "") +
+			`  wrapper-only session: ${share.wrapper} of ${share.total} calls are the wrapper tool (${WRAPPER_TOOL}), so the two lines above count the wrapper and cannot see the tools; ` +
+				`read out of the scripts: ${inside.tools} planning tool calls` +
+				(inside.deadTools ? `, ${inside.deadTools} of them in scripts that died` : "") +
 				(named ? ` (${named})` : "") +
 				`, ${plural(inside.shellReads, "shell reading")} of planning files`
 		);
@@ -849,11 +849,11 @@ export function report(walked, depth, rule) {
 	lines.push("\n=== the last 12 windows, split at every message the reader sent ===");
 	walked.windows.slice(-12).forEach((window) => {
 		const bad = window.calls.filter((call) => wastedReason(call, walked.results.get(call.id), walked.inFlight)).length;
-		const pair = planningPair(window.calls, walked.results, countedDoors);
-		const insideWindow = share.wrapper > 0 ? innerPlanningPair(window.calls, walked.results, countedDoors) : null;
+		const pair = planningPair(window.calls, walked.results, countedTools);
+		const insideWindow = share.wrapper > 0 ? innerPlanningPair(window.calls, walked.results, countedTools) : null;
 		const pairWords = insideWindow
-			? `doors ${pair.doors} outer / ${insideWindow.doors} inside the wrapper, shell ${pair.shellReads} outer / ${insideWindow.shellReads} inside`
-			: `doors ${pair.doors}, shell ${pair.shellReads}`;
+			? `tools ${pair.tools} outer / ${insideWindow.tools} inside the wrapper, shell ${pair.shellReads} outer / ${insideWindow.shellReads} inside`
+			: `tools ${pair.tools}, shell ${pair.shellReads}`;
 		const tokens = window.tokens;
 		lines.push(
 			`  ${String(window.calls.length).padStart(2)} calls, ${bad} wasted, ` +

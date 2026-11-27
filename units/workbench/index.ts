@@ -1,8 +1,8 @@
-// openspec.ts - seven tools for a coding agent over the OpenSpec CLI: openspec_query (the reads),
-// openspec_row_close (a row and its evidence), openspec_change (open and archive), openspec_project
-// (stores, templates, and a root only behind a repeated path), openspec_install_state and
-// openspec_install_update (the install itself: read it, plan the update in words), and
-// restart_own_host, which ends the one process answering this session and no other.
+// openspec.ts - seven tools for a coding agent over the OpenSpec CLI: openspec_read (the reads),
+// openspec_close (a row and its evidence), openspec_change (open and archive), openspec_project
+// (stores, templates, and a root only behind a repeated path), openspec_installed and
+// openspec_update (the install itself: read it, plan the update in words), and
+// restart_host, which ends the one process answering this session and no other.
 //
 // The action table, the row parser, the close rules and the version comparison live in
 // openspec-core.js, plain JavaScript under node --test. This file is glue only: the pi registration,
@@ -21,7 +21,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import core from "./openspec-core.js";
 // One source, installed as a byte-identical copy into each extension unit (decision 2 of
-// bridge-doors-and-session-handoff): the child process that answers a machine question, the key of the marker an
+// bridge-tools-and-session-handoff): the child process that answers a machine question, the key of the marker an
 // accepted host restart leaves behind, the mode word the exposure rule answers for, and the reading of which copy
 // of this surface the answering process loaded.
 import { DEFAULT_SELF_RESTART_WINDOW_MS, SCRIPT_ONLY_MODE, agentSurfaceInfo, envInt, modeFromHarness, restartMarkerFileOf, runProcess, runProgram, textResult } from "./unit-support-core.js";
@@ -88,30 +88,30 @@ export type Deps = {
 	 * (row 3.1 of agent-tool-surface-rework). Each file holds `installedPath<TAB>sha256<TAB>sourcePath` lines: the
 	 * shape tools/agent-extensions/install.sh and tools/agent-skills/install.sh already keep, and which
 	 * tools/agent-environment/agent-env.sh now keeps for the rules file too. A test points this at a fixture.
-	 * The door below only reads these; it never guesses a path of its own. */
+	 * The tool below only reads these; it never guesses a path of its own. */
 	surfaceRecords: () => { surface: string; path: string }[];
 	/** Installed files of one surface, compared with the sources their installer recorded (row 1.2 of
 	 * skills-carry-their-end-and-a-measured-edit-gate): the counts that tell a session whether what it runs is what
 	 * the repository holds. A test hands in its own fixture machine instead of this machine's records. */
 	installedSurfaceDrift: (surface: string) => SurfaceDrift;
-	/** The machine reading of the surface (rows 1.1-1.3 of the-agent-surface-door-reads-the-machine): the seams
+	/** The machine reading of the surface (rows 1.1-1.3 of the-agent-surface-tool-reads-the-machine): the seams
 	 * below answer it. harnessBinary is the harness command on PATH, or the empty string when it is not there.
 	 * readPackageDeclarations reads the settings file where the harness keeps the packages it declares.
 	 * runInstallerCheck runs this repository's own check and takes the line it answered. startSurfaceReading
-	 * starts a session of the harness in a scratch directory the door made, under a timeout the door owns.
+	 * starts a session of the harness in a scratch directory the tool made, under a timeout the tool owns.
 	 * A seam that could not read names what it could not read; none of them answers nothing. */
 	harnessBinary: () => string;
 	readPackageDeclarations: () => { source: string; entries: string[] | null; problem: string | null };
 	runInstallerCheck: (timeoutMs: number) => Promise<{ command: string; line: string | null; problem: string | null }> | { command: string; line: string | null; problem: string | null };
 	startSurfaceReading: (opts: { scratchDir: string; timeoutMs: number }) => Promise<{ command: string; counts: string | null; startedIn: string; problem: string | null }> | { command: string; counts: string | null; startedIn: string; problem: string | null };
-	/** Where the machine reading starts its session and how long it waits. The door owns both; no caller
-	 * argument moves either (row 1.2 of the-agent-surface-door-reads-the-machine). */
+	/** Where the machine reading starts its session and how long it waits. The tool owns both; no caller
+	 * argument moves either (row 1.2 of the-agent-surface-tool-reads-the-machine). */
 	surfaceReadingTimeoutMs: number;
 	installerCheckTimeoutMs: number;
 	/** What the harness this process runs under says about its own tools (row 3.2 of agent-tool-surface-rework):
 	 * pi.getAllTools() and pi.getActiveTools(), narrowed to the three fields the counts need. The default answers
 	 * null, and a harness that says nothing is answered with a refusal rather than a number; activate() replaces this
-	 * with the live reading once the doors are registered. */
+	 * with the live reading once the tools are registered. */
 	sessionToolInventory: () => { registered: { name: string; exposure: string; source: string }[] | null; declared: string[] | null } | null;
 	/** Where the harness that runs this session is installed, read from the machine (row 2.1 of
 	 * measurements-outlive-the-run-that-made-them). The need was measured, not supposed: one run wrote the same
@@ -131,9 +131,9 @@ export type Deps = {
 	 * the loadout the mode rule states, and the journal line says which way this process went. */
 	keepModelSideFindingCall: boolean;
 	harnessInstall: () => { version: string; versionFile: string; binPath: string; packageDir: string } | null;
-	/** The python this machine runs, named by the door that runs it (row 1.3 of
-	 * a-python-door-shaped-like-bash): the program to start and the version it reports for itself, or null when
-	 * the machine answers neither python3 nor python. A door that guesses at an interpreter is a door that fails
+	/** The python this machine runs, named by the tool that runs it (row 1.3 of
+	 * a-python-tool-shaped-like-bash): the program to start and the version it reports for itself, or null when
+	 * the machine answers neither python3 nor python. A tool that guesses at an interpreter is a tool that fails
 	 * with a message the run cannot act on. */
 	pythonInterpreter: () => { program: string; version: string } | null;
 };
@@ -210,8 +210,8 @@ export function legacyStateFileMove(oldPath: string, newPath: string): string {
 	}
 }
 
-// The interpreter the python door runs, found the way this unit finds its other programs: ask the name for its
-// own version. python3 first, then python; a machine with neither answers null and the door refuses naming both.
+// The interpreter the python tool runs, found the way this unit finds its other programs: ask the name for its
+// own version. python3 first, then python; a machine with neither answers null and the tool refuses naming both.
 function defaultPythonInterpreter(): { program: string; version: string } | null {
 	for (const name of ["python3", "python"]) {
 		const path = which(name);
@@ -249,7 +249,7 @@ export function defaultDeps(): Deps {
 			}
 		},
 		// A delta lives at changes/<change>/specs/<capability>/spec.md, and that directory is not there until the
-		// write puts it: the door makes the parent and only the parent, because the capability directory under
+		// write puts it: the tool makes the parent and only the parent, because the capability directory under
 		// openspec/specs/ is refused before this line is reached.
 		mkdir: (p) => { mkdirSync(p, { recursive: true }); },
 		installedVersion: () => {
@@ -367,7 +367,7 @@ function agentDirOf(env: Record<string, string | undefined>): string {
 	return env.PI_CONFIG_DIR || env.PI_CODING_AGENT_DIR || join(env.HOME || "", ".pi/agent");
 }
 
-// How long the machine reading may take. A reading allowed to wait forever is a door no session can call.
+// How long the machine reading may take. A reading allowed to wait forever is a tool no session can call.
 const DEFAULT_SURFACE_READING_TIMEOUT_MS = 30000;
 const DEFAULT_INSTALLER_CHECK_TIMEOUT_MS = 30000;
 
@@ -419,7 +419,7 @@ async function runInstallerCheckOf(deps: Deps, timeoutMs: number) {
 }
 
 // One prompt, one scratch directory, no project in sight. Measured 2026-11-25: a probe harness started inside
-// this repository was handed this repository's doors and its work loop, and its own loop asked for a further
+// this repository was handed this repository's tools and its work loop, and its own loop asked for a further
 // turn on the open change. The counts line the surface notice prints is the reading taken here.
 const SURFACE_READING_PROMPT = "reply with exactly the word ok";
 
@@ -521,7 +521,7 @@ function existsSafe(_deps: Deps, p: string): boolean {
 }
 
 // The stores this machine registers, read from the CLI that owns the registry (openspec store list --json):
-// a store is a standalone OpenSpec repository, and which ids exist is the CLI's answer, not a path this door
+// a store is a standalone OpenSpec repository, and which ids exist is the CLI's answer, not a path this tool
 // guesses. An empty list is an answer, not a failure: a machine with no registered store has none.
 async function knownStores(deps: Deps): Promise<{ stores: { id: string; root: string }[]; problem: string }> {
 	const built = core.buildArgv("stores", {});
@@ -540,7 +540,7 @@ async function knownStores(deps: Deps): Promise<{ stores: { id: string; root: st
 	return { stores: list, problem: "" };
 }
 
-// The OpenSpec root a door call names. args.store asks for a registered store by id and reads the repository that
+// The OpenSpec root a tool call names. args.store asks for a registered store by id and reads the repository that
 // store points at; a `project` path names a directory directly; neither is the session's own directory unless the
 // call says so. Measured 2026-11-26 (row 1.3 of each-extension-stands-in-its-own-repository): the store argument
 // passed the argument check and was dropped, so a call naming pi-workbench was answered with the bridge
@@ -577,10 +577,10 @@ function rootsAboveAnswer(roots: { id: string; changes: number; open: number; to
 }
 
 async function rootNamed(deps: Deps, params: Record<string, unknown>): Promise<{ root: string; reason: string; store: string; subProject: boolean }> {
-	// The store argument may sit in args (the reading doors) or at the top of the call (the writing doors), which
+	// The store argument may sit in args (the reading tools) or at the top of the call (the writing tools), which
 	// is how openspec_change already takes it. A repository named by path is read at either level too: measured
 	// 2026-11-27, a call carrying args.project was answered about the session's own directory (row 1.3 of
-	// the-read-door-reads-the-root-every-argument-level-names).
+	// the-read-tool-reads-the-root-every-argument-level-names).
 	const storeId = String((((params.args as Record<string, unknown>) || {}).store) || params.store || "").trim();
 	const projectNamed = String((((params.args as Record<string, unknown>) || {}).project) || params.project || "").trim();
 	if (storeId === "") {
@@ -636,7 +636,7 @@ function changesDir(_deps: Deps, root: string): string {
 }
 
 // Where a spec lives, said in the words a caller can act on: the path under the root the call named. The
-// answer names it as the last door, after the narrowed question, not instead of it.
+// answer names it as the last tool, after the narrowed question, not instead of it.
 function specFileHint(root: string, item: string): string {
 	return relative(root, join(root, "openspec", "specs", item, "spec.md"));
 }
@@ -690,11 +690,11 @@ function rowListLines(core: any, summary: { rows: { id: string; title: string; v
 
 // Finished work, answered from the directory it moved into. The row question counts the archived checklist; the
 // active-change question asked with the archived flag lists the archive; a question whose answer is the CLI's own
-// artifact state is refused, naming the directory and the question this door can answer there. Anything else is
+// artifact state is refused, naming the directory and the question this tool can answer there. Anything else is
 // not an archive question and answers null.
 function archiveAnswer(deps: Deps, core: any, root: string, action: string, args: Record<string, unknown>) {
 	const said = (msg: string, details: Record<string, unknown>) => ({
-		text: "openspec_query: " + msg,
+		text: "openspec_read: " + msg,
 		details: Object.assign({ refused: true }, details),
 		refused: true,
 	});
@@ -702,7 +702,7 @@ function archiveAnswer(deps: Deps, core: any, root: string, action: string, args
 		const dir = archiveDir(deps, root);
 		const names = archivedChanges(deps, root);
 		// Every archived change is counted first: the totals belong to the answer, and a bound cuts the list and
-			// never the numbers - the rule the same door keeps for a spec too big to fit (row 2.4).
+			// never the numbers - the rule the same tool keeps for a spec too big to fit (row 2.4).
 			const counted = names.map((name) => ({ name: name, s: rowSummary(deps, join(dir, name, "tasks.md")) }));
 			let finished = 0;
 			let leftOpen = 0;
@@ -778,7 +778,7 @@ function archiveAnswer(deps: Deps, core: any, root: string, action: string, args
 	}
 	return said(
 		action + " answers a change the command-line program knows, and it answers active changes only. \"" + name + "\" lives in the archive at "
-		+ arch.dir + ". Ask the row question there: openspec_query { action: \"rows\", args: { change: \"" + archivedName + "\" } }; its answer counts the archived checklist and names the file it read."
+		+ arch.dir + ". Ask the row question there: openspec_read { action: \"rows\", args: { change: \"" + archivedName + "\" } }; its answer counts the archived checklist and names the file it read."
 		+ " Its artifacts are the files in that directory. 0 commands ran.",
 		{ archived: arch.dir, cliRuns: 0 },
 	);
@@ -822,8 +822,8 @@ function queryParameters() {
 				// enum offers only what a read may ask (core.WRITE_ACTIONS names them).
 				enum: Object.keys(core.ACTIONS).filter(core.isReadOnlyAction),
 				// A change's own work - what is next, what is attached to it, what blocks it - is not this
-				// door's question. It belongs to openspec_work, asked with { action: "next", change: "<change>" };
-				// the two doors answer different questions and each names the other's call.
+				// tool's question. It belongs to openspec_work, asked with { action: "next", change: "<change>" };
+				// the two tools answer different questions and each names the other's call.
 					description:
 						"What to ask: changes (every active change with its open/closed counts), rows (one change's open rows with their Verify lines), status, linked (one call, six parts: identity, artifact states, open rows with their Verify lines, the delta's capabilities, validation, and the counts), validate, show, spec, list, context, instructions, schemas, doctor. A write verb (new, archive, init) is refused here and belongs to openspec_change / openspec_project. Which row of a change is next to work, and what is attached to it, is not answered here: that is openspec_work, asked with { action: \"next\", change: \"<change>\" }.",
 			},
@@ -832,14 +832,14 @@ function queryParameters() {
 				additionalProperties: true,
 				// One value, one meaning, whichever word the caller already knows: the synonym is stated here as
 				// well as in the tool description, because this is where an agent looks after a refusal. Measured
-				// 2026-11-14: 2 of 14 openspec_query calls in one session were refused for giving validate the name
+				// 2026-11-14: 2 of 14 openspec_read calls in one session were refused for giving validate the name
 				// every other action of this tool uses.
 				description:
-					"The action's own arguments, and what each one changes in the answer. change and item name the same thing - a change for rows/status/linked/instructions/validate, a change or a spec for show/spec - and either word is accepted where the action reads the other, as long as the two do not disagree. requirements (a flag, on show or spec) asks the CLI for the spec with its scenarios left out. requirement (a whole number above 0, on show or spec) reads one requirement by the number the list printed, scenarios and all; a number above the count is answered with the count. kind names which instructions to return (proposal, specs, design, tasks, apply) for action instructions. strict (on validate) asks the CLI's own strict check; a named item is validated strictly either way, and the answer stamps the command that ran. specs, changes and sort are the list action's own filters. archived: true on changes lists the archive instead of the active changes. store is a registered store id - the actions whose CLI takes --store accept it, the rest refuse it - and project names a repository by path; either may sit in an action's own args or at the top of the call.",
+					"The action's own arguments, and what each one changes in the answer. change and item name the same thing - a change for rows/status/linked/instructions/validate, a change or a spec for show/spec - and either word is accepted where the action reads the other, as long as the two do not disagree. requirements (a flag, on show or spec) asks for the spec with its scenarios left out; requirement (a whole number above 0) reads one requirement by the number the list printed - a number above the count is answered with the count. kind names which instructions to return (proposal, specs, design, tasks, apply). strict asks the CLI's own strict check on validate. specs, changes and sort are the list action's own filters; archived: true on changes lists the archive. store is a registered store id - only the actions whose CLI takes --store accept it - and project names a repository by path.",
 			},
 			project: { type: "string", description: "Which OpenSpec project this question is about: leave it out for the working directory's own, name another repository when the question is about it - it names a project, never a file inside one. The command runs in that project. It is read here, in an action's own args, or in one question of the list." },
 			store: { type: "string", description: "Which OpenSpec root this call reads, named by its registered store id. It may sit here, in an action's own args, or in one question of the list; the levels it sits at cannot name different roots." },
-			calls: { type: "array", description: "Several questions in one call: a list of { action, args } objects, answered in the order they are given, each under its own heading, each read from the root its own arguments name (args.store or args.project) with the root the call names filling the questions that name none. A call that carries this list and no action of its own is a complete call, answered from the list alone. When the call names an action as well, that question answers first, and a question the list already carries is answered once. Up to " + core.MAX_BATCH_CALLS + " at a time counting any question the call adds - a longer list is refused whole with the count it reached. A batch never writes." },
+			calls: { type: "array", description: "Several questions in one call: a list of { action, args } objects, answered in order under their own headings, each read from the root its own arguments name and the call's root filling those that name none. the list alone is a complete call; with an action beside it that question answers first, and one the list already carries is answered once. Up to " + core.MAX_BATCH_CALLS + " at a time - a longer list is refused whole with the count it reached. A batch never writes." },
 		},
 		// A list of questions is a whole call on its own. The schema asked for `action` beside `calls`, and the
 		// harness refused the call before this file ever saw it: measured 2026-11-15 at call #661 of one session,
@@ -908,17 +908,17 @@ async function upstreamFacts(deps: Deps) {
 }
 
 /**
- * What one session is working on, held outside any tool call so that the work door and the pushing at the
+ * What one session is working on, held outside any tool call so that the work tool and the pushing at the
  * work read one answer.
  *
  * `heldChange` is the change this session last asked about or wrote to. The settle-boundary continuation
- * (change-work-continuity) reads the same value, so the door that hands the next task and the loop that
+ * (change-work-continuity) reads the same value, so the tool that hands the next task and the loop that
  * hands it again cannot disagree about which change a run is working in.
  */
-export type WorkState = { heldChange: string; briefedFor: string; sawDoorCall: boolean; declaredRest: boolean; modeNoticed: boolean };
+export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean };
 
 export function makeWorkState(): WorkState {
-	return { heldChange: "", briefedFor: "", sawDoorCall: false, declaredRest: false, modeNoticed: false };
+	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false };
 }
 
 // What the settle boundary hands the decision, as plain data: where the run works, which change this session
@@ -1193,10 +1193,10 @@ export function workBriefing(deps: Deps, work: WorkState) {
 		}
 		const root = where.root;
 		// Row 6.1: the once-per-session guard answers only the first briefing. A later run in a project whose goal
-		// is active is met with the same facts restated, unless the run before it read one of the OpenSpec doors -
+		// is active is met with the same facts restated, unless the run before it read one of the OpenSpec tools -
 		// a state the session asked for a minute ago is not a state it needs handed to it again.
-		const sawDoorCall = work.sawDoorCall;
-		work.sawDoorCall = false;
+		const sawToolCall = work.sawToolCall;
+		work.sawToolCall = false;
 		const firstRun = work.briefedFor !== root;
 		const open = activeChanges(deps, root);
 		if (open.length === 0) return quietBriefing(deps, work, root, null);
@@ -1216,7 +1216,7 @@ export function workBriefing(deps: Deps, work: WorkState) {
 		// asked for a minute ago yields to a mark that the last run never named its own end. That is not a state the
 		// session went looking for.
 		const left = leftOpenMark(recordText);
-		if (!firstRun && sawDoorCall && left === null) return null;
+		if (!firstRun && sawToolCall && left === null) return null;
 		const n = core.nextTask(tasksText, recordText);
 		if (n.noOpen) {
 			const share = core.shareOf(n.counts);
@@ -1364,13 +1364,13 @@ function goalStates(deps: Deps, root: string) {
 	});
 }
 
-// Row 2.2 of agent-tool-surface-rework, decision 6. The three OpenSpec setup doors were measured at ZERO
+// Row 2.2 of agent-tool-surface-rework, decision 6. The three OpenSpec setup tools were measured at ZERO
 // calls over the last 30 days of this machine's own session transcripts (48 files, 12 projects, 14732 tool
 // calls, counted 2026-11-17), and they cost 4362 characters on every request of every session on this
 // machine. `exposure: "deferred"` (pi's own reach field, docs/extensions.md "Tool Exposure", pi 1.5.2) keeps
-// a door registered and callable - a codemode script reaches it the moment it is registered - while leaving
+// a tool registered and callable - a codemode script reaches it the moment it is registered - while leaving
 // it undeclared to the model, and the built-in `tool_search` finds it and declares it for the next call.
-// The one-line class below is what a caller reads instead of the three doors' prose; the longer guidance
+// The one-line class below is what a caller reads instead of the three tools' prose; the longer guidance
 // travels in `instructions`, which pi does not list and a codemode script reads with describeNamespace.
 // No loader of our own is added: measured in the same window, `tool_search` was called 119 times and
 // `codemode` 2224 times, while a hand-made activation meta-tool (pi-lens's pi_lens_activate_tools) was
@@ -1408,11 +1408,11 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		countRun?: (n: number) => void,
 	): Promise<{ text: string; details: Record<string, unknown>; refused: boolean }> {
 		const refuse = (msg: string, details: Record<string, unknown>) => ({
-			text: "openspec_query: " + msg,
+			text: "openspec_read: " + msg,
 			details: Object.assign({ refused: true }, details),
 			refused: true,
 		});
-		// openspec_query answers reads. The write verbs live in the same action table because the argv must
+		// openspec_read answers reads. The write verbs live in the same action table because the argv must
 		// come from what the CLI declares, and they are refused here (measured 2026-11-10: a query carrying
 		// action "archive" built "archive <name> --json --yes" and ran it, so a read answered with an archive
 		// and never asked for the reader's named word).
@@ -1423,14 +1423,14 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				return refuse(built0.error || "unknown action " + JSON.stringify(action), { actions: Object.keys(core.ACTIONS) });
 			}
 			return refuse(
-				action + " writes to the project; openspec_query never writes. Ask it of " + (action === "init" ? "openspec_project" : "openspec_change") + ", which asks for the name to be repeated first. 0 commands ran.",
+				action + " writes to the project; openspec_read never writes. Ask it of " + (action === "init" ? "openspec_project" : "openspec_change") + ", which asks for the name to be repeated first. 0 commands ran.",
 				{ cliRuns: 0, action: action },
 			);
 		}
 		const built = core.buildArgv(action, args);
 		if (built.error) return refuse(built.error, { actions: Object.keys(core.ACTIONS) });
-		// Finished work is readable through this door (design decision 1 of
-		// the-read-door-answers-finished-work-and-takes-store-either-way): the command-line program answers active
+		// Finished work is readable through this tool (design decision 1 of
+		// the-read-tool-answers-finished-work-and-takes-store-either-way): the command-line program answers active
 		// changes only, so a change standing in openspec/changes/archive/ is answered from the files that moved
 		// there, and a question whose answer is the CLI's own artifact state is refused naming what can be answered.
 		const archived = archiveAnswer(deps, core, root, action, args);
@@ -1698,19 +1698,16 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 	}
 
 	const openspecQuery = {
-		name: "openspec_query",
+		name: "openspec_read",
 		label: "OpenSpec query",
 		description:
 			"Ask this OpenSpec project about itself without a shell - it never writes:" +
 			" what changes are active, how many rows each has open and what each one is" +
 			" about in its own words, which rows of one change are open and what their" +
 			" Verify lines demand, status, a spec, validate with strict, doctor, the" +
-			" linked set. Each action reads its own argument: rows and status read" +
-			" args.change, linked and instructions too, validate reads args.item" +
-			" (args.change names the same value), show and spec read args.item" +
-			" narrowed by args.requirements or args.requirement, instructions also" +
-			" args.kind, and changes, list, context, schemas, doctor and stores read" +
-			" no name at all. Several questions travel in one" +
+			" linked set. rows and status read args.change; validate reads args.item" +
+			" (args.change names the same value); show and spec read args.item narrowed" +
+			" by args.requirements or args.requirement. Several questions travel in one" +
 			" call as a `calls` list: a call carrying that list without its own action" +
 			" is answered from the list alone. The `project` argument names the" +
 			" repository the command runs in, so a question about another repository is" +
@@ -1729,14 +1726,14 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			" each archived change with its counts. A full-text search of the archive is not asked here, and a store" +
 			" may sit inside args or at the top of the call - either names the root the answer" +
 			" reads." +
-			" " + core.doorNote("openspec_query"),
+			" " + core.toolNote("openspec_read"),
 		promptSnippet: "Ask an OpenSpec project: active changes with row counts, a change's open rows with their Verify lines, status, validate, linked set.",
 		promptGuidelines: [
-			"For what is open across changes, or a change's open rows and their Verify lines, call openspec_query (actions changes, rows) instead of grepping tasks.md files.",
+			"For what is open across changes, or a change's open rows and their Verify lines, call openspec_read (actions changes, rows) instead of grepping tasks.md files.",
 			"A rows answer is the completion criterion: quote its open count in a report from the answer, not from memory.",
-			"When openspec_query says there is no OpenSpec root here, believe it: it checked the directory and created nothing. Name the path of the project you meant.",
+			"When openspec_read says there is no OpenSpec root here, believe it: it checked the directory and created nothing. Name the path of the project you meant.",
 			"To open a change or archive one, use openspec_change, not the shell: it checks the name before anything runs.",
-			"The pipeline is propose (openspec_change new, then write proposal, spec delta, design, tasks), apply (work the rows, close each with openspec_row_close and its measured evidence), archive (openspec_change, on the reader's named word). Implementation belongs to the apply step, never to the propose step.",
+			"The pipeline is propose (openspec_change new, then write proposal, spec delta, design, tasks), apply (work the rows, close each with openspec_close and its measured evidence), archive (openspec_change, on the reader's named word). Implementation belongs to the apply step, never to the propose step.",
 			"Where an artifact's own guidance is wanted, ask for it: action=instructions with kind proposal|specs|design|tasks|apply and the change name. The CLI writes it, the tool passes it through; no skill restates it.",
 			"A store is an argument of the call - args.store or store at the top of the call - never a flag copied through prose. Which stores exist is openspec_project action=stores.",
 			"Finished work is readable: action=rows on a change under openspec/changes/archive/ counts the checklist that moved there, and action=changes with args.archived: true lists the archive; status, linked, validate and instructions about an archived change are refused naming that directory.",
@@ -1751,7 +1748,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			// refusal, so it is refused and nothing runs.
 			// The store names the root a call works in - the same decision `project` makes, which this shape already
 			// takes at the top of a call - so it is accepted at either level (row 1.2 of
-			// the-read-door-answers-finished-work-and-takes-store-either-way). An argument that belongs to one action,
+			// the-read-tool-answers-finished-work-and-takes-store-either-way). An argument that belongs to one action,
 			// like `item`, is a different thing and stays refused: measured 2026-11-09, a top-level item on validate
 			// ran `validate --all` and returned the whole tree as the answer about one change.
 			const declaredShape = ["action", "args", "project", "store", "calls"];
@@ -1772,12 +1769,12 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				const named = askedList.length > 0
 					? " The list this call carries asks: " + askedList.join(", ") + "."
 					: "";
-				return textResult("openspec_query: " + stray.map((k) => JSON.stringify(k)).join(", ") + " arrived at the top level of the call; an action's own arguments belong under args, " + shape + "." + named + " No command ran.", { refused: true, stray: stray, cliRuns: 0, actions: askedList });
+				return textResult("openspec_read: " + stray.map((k) => JSON.stringify(k)).join(", ") + " arrived at the top level of the call; an action's own arguments belong under args, " + shape + "." + named + " No command ran.", { refused: true, stray: stray, cliRuns: 0, actions: askedList });
 			}
 			// Neither a question of its own nor a list: the refusal names both shapes the call could have taken,
 			// instead of reporting an unknown action the caller never wrote.
 			if (action === "" && params.calls === undefined) {
-				return textResult("openspec_query: the call asks nothing - give it action (one of " + Object.keys(core.ACTIONS).join(", ") + ") or calls (a list of { action, args } questions, answered in one call). No command ran.", { refused: true, cliRuns: 0, argv: null });
+				return textResult("openspec_read: the call asks nothing - give it action (one of " + Object.keys(core.ACTIONS).join(", ") + ") or calls (a list of { action, args } questions, answered in one call). No command ran.", { refused: true, cliRuns: 0, argv: null });
 			}
 			// A call names its root, or works in the directory it stands in. When that directory sits above several
 			// OpenSpec roots, a batch is still answerable - every entry of one names its own root - so the refusal is
@@ -1793,15 +1790,15 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			};
 			const twice = ["store", "project"].map(disagreeTwice).filter((s) => s !== "");
 			if (twice.length > 0) {
-				return textResult("openspec_query: the root argument" + (twice.length > 1 ? "s" : "") + " arrived twice and the two names disagree - " + twice.join("; ") + ". Name one of them. No command ran.", { refused: true, cliRuns: 0 });
+				return textResult("openspec_read: the root argument" + (twice.length > 1 ? "s" : "") + " arrived twice and the two names disagree - " + twice.join("; ") + ". Name one of them. No command ran.", { refused: true, cliRuns: 0 });
 			}
 			const named = await rootNamed(deps, params);
 			const aboveRoots = named.reason !== "" && params.calls !== undefined;
-			if (named.reason !== "" && !aboveRoots) return textResult("openspec_query: " + named.reason, { refused: true, created: false, store: named.store });
+			if (named.reason !== "" && !aboveRoots) return textResult("openspec_read: " + named.reason, { refused: true, created: false, store: named.store });
 			const root = named.root;
 			if (params.calls !== undefined) {
 				if (!Array.isArray(params.calls)) {
-					return textResult("openspec_query: calls must be a list of { action, args }; it arrived as " + (params.calls === null ? "null" : typeof params.calls) + ". 0 commands ran.", { refused: true, cliRuns: 0 });
+					return textResult("openspec_read: calls must be a list of { action, args }; it arrived as " + (params.calls === null ? "null" : typeof params.calls) + ". 0 commands ran.", { refused: true, cliRuns: 0 });
 				}
 				const list = params.calls as unknown[];
 				// An agent that asks several questions at once may name one of them as the call's own action, or
@@ -1820,9 +1817,9 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 					else asked.push({ action: action, args: topArgs });
 				}
 				for (const el of list) asked.push(el);
-				if (asked.length === 0) return textResult("openspec_query: calls arrived as an empty list, so there is nothing to answer. 0 commands ran.", { refused: true, cliRuns: 0 });
+				if (asked.length === 0) return textResult("openspec_read: calls arrived as an empty list, so there is nothing to answer. 0 commands ran.", { refused: true, cliRuns: 0 });
 				if (asked.length > core.MAX_BATCH_CALLS) {
-					return textResult("openspec_query: a batch of " + asked.length + " questions is over the cap this call answers at once (" + core.MAX_BATCH_CALLS + "); split it into two calls. 0 commands ran.", { refused: true, asked: asked.length, cap: core.MAX_BATCH_CALLS, cliRuns: 0 });
+					return textResult("openspec_read: a batch of " + asked.length + " questions is over the cap this call answers at once (" + core.MAX_BATCH_CALLS + "); split it into two calls. 0 commands ran.", { refused: true, asked: asked.length, cap: core.MAX_BATCH_CALLS, cliRuns: 0 });
 				}
 				let cliRuns = 0;
 				let refusedCount = 0;
@@ -1831,7 +1828,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 					const el = asked[i];
 					if (!el || typeof el !== "object" || Array.isArray(el)) {
 						refusedCount++;
-						answers.push({ label: "element " + (i + 1), text: "openspec_query: element " + (i + 1) + " of the batch is not an { action, args } object, so nothing ran for it." });
+						answers.push({ label: "element " + (i + 1), text: "openspec_read: element " + (i + 1) + " of the batch is not an { action, args } object, so nothing ran for it." });
 						continue;
 					}
 					const element = el as Record<string, unknown>;
@@ -1844,7 +1841,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 						refusedCount++;
 						answers.push({
 							label: "element " + (i + 1),
-							text: "openspec_query: " + elStray.map((k) => JSON.stringify(k)).join(", ") + " arrived at the top level of batch element " + (i + 1) + ""
+							text: "openspec_read: " + elStray.map((k) => JSON.stringify(k)).join(", ") + " arrived at the top level of batch element " + (i + 1) + ""
 								+ (elName !== "" ? " (the action it carries: " + JSON.stringify(elName) + "), " : ", ")
 								+ "an action's own arguments belong under args"
 								+ (elName !== "" ? ", as { action: " + JSON.stringify(elName) + ", args: { " + elStray[0] + ": ... } }" : "")
@@ -1856,7 +1853,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 					const elArgs = (element.args || {}) as Record<string, unknown>;
 					// Each entry carries its own root when it names one (row 3.2 of
 					// an-extension-writes-its-own-openspec-change, carried over to a named path by row 1.2 of
-					// the-read-door-reads-the-root-every-argument-level-names): a batch whose entries name their own
+					// the-read-tool-reads-the-root-every-argument-level-names): a batch whose entries name their own
 					// store or their own repository is answered entry by entry, each from the root it names.
 					let elRoot = root;
 					let elLabel = core.batchLabel(elAction || "(no action)", elArgs);
@@ -1864,7 +1861,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 						const elWhere = await rootNamed(deps, { args: elArgs });
 						if (elWhere.reason !== "") {
 							refusedCount++;
-							answers.push({ label: elLabel, text: "openspec_query: " + elWhere.reason + " No command ran for this element." });
+							answers.push({ label: elLabel, text: "openspec_read: " + elWhere.reason + " No command ran for this element." });
 							continue;
 						}
 						elRoot = elWhere.root;
@@ -1901,10 +1898,10 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 	};
 
 	const openspecRowClose = {
-		name: "openspec_row_close",
+		name: "openspec_close",
 		label: "OpenSpec row close",
 		description:
-			"Tick one task row in a change's tasks.md and write the evidence under it, in the shape this repository already uses. Evidence is required: a tick without measured evidence is refused, and the refusal quotes the row's Verify line. It writes two files and says so: the checklist, and one line of the change's work record - the goal, which the closing of a row carries back to active unless open rows of that change are still declared blocked. In the shell this is an editor over one line of a tasks.md, a note written by hand in the shape of the notes around it, and a grep to count what the tick changed. It answers one row per call, and its own arguments are those four: the change, the row by number or by a part of its title, the evidence that satisfies that row's Verify line, and the project when the work is not in the working directory. What it does not answer is the state of a change - that is openspec_query, whose `rows` and `linked` answers count the rows and quote the Verify lines - and no other OpenSpec file is written.",
+			"Tick one task row in a change's tasks.md and write the evidence under it, in the shape this repository already uses. Evidence is required: a tick without measured evidence is refused, and the refusal quotes the row's Verify line. It writes two files and says so: the checklist, and one line of the change's work record - the goal, which the closing of a row carries back to active unless open rows of that change are still declared blocked. In the shell this is an editor over one line of a tasks.md, a note written by hand in the shape of the notes around it, and a grep to count what the tick changed. It answers one row per call, and its own arguments are those four: the change, the row by number or by a part of its title, the evidence that satisfies that row's Verify line, and the project when the work is not in the working directory. What it does not answer is the state of a change - that is openspec_read, whose `rows` and `linked` answers count the rows and quote the Verify lines - and no other OpenSpec file is written.",
 		promptSnippet: "Close one OpenSpec task row: tick it, write the measured evidence as its note, return the diff and the new counts.",
 		promptGuidelines: [
 			"Put in the evidence what the Verify line asked for - the test named and its result, the commit, the number measured - in the words you would quote in the report.",
@@ -1913,21 +1910,21 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		],
 			parameters: closeParameters(),
 		async execute(_id: string, params: Record<string, unknown>, _signal?: AbortSignal, _onUpdate?: unknown, ctx?: any) {
-			// The root the call names - a store, a sub-project, a path - the way the reading doors read it.
+			// The root the call names - a store, a sub-project, a path - the way the reading tools read it.
 			const where = await rootNamed(deps, params);
-			if (where.reason !== "") return textResult("openspec_row_close: " + where.reason, { refused: true, created: false });
+			if (where.reason !== "") return textResult("openspec_close: " + where.reason, { refused: true, created: false });
 			const change = String(params.change || "");
 			const file = tasksPath(deps, where.root, change);
 			const rel = relative(where.root, file);
-			if (!core.isWritablePath(rel)) return textResult("openspec_row_close: refusing to write " + rel + "; the only file this tool writes is a change's tasks.md", { refused: true });
+			if (!core.isWritablePath(rel)) return textResult("openspec_close: refusing to write " + rel + "; the only file this tool writes is a change's tasks.md", { refused: true });
 			let text: string;
 			try {
 				text = deps.readFile(file);
 			} catch {
-				return textResult("openspec_row_close: no tasks.md for change " + JSON.stringify(change) + " at " + file, { refused: true, file: file });
+				return textResult("openspec_close: no tasks.md for change " + JSON.stringify(change) + " at " + file, { refused: true, file: file });
 			}
 			const res = core.renderClose(text, params.row as string, params.evidence as string, { now: new Date(deps.now()).toISOString().slice(0, 10) });
-			if (res.error) return textResult("openspec_row_close: " + res.error, { refused: true, verify: res.verify || "", file: file });
+			if (res.error) return textResult("openspec_close: " + res.error, { refused: true, verify: res.verify || "", file: file });
 			// SAFETY: renderClose answers with the refusal shape or with this whole shape, never a mix, and the
 			// refusal shape was returned a line ago - so every field named below is present on this path. The
 			// pure module keeps that either/or (openspec-core.js renderClose), which is what TypeScript cannot see.
@@ -1993,18 +1990,18 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		},
 	};
 
-	// The writing door (artifacts-are-written-through-the-tool, row 1.1): the four artifacts of a change and one
-	// row of its checklist, written through the same root resolution the read door uses. It does not shell out:
-	// the CLI's surface already has its own door, and a second copy of it is what this project's spec forbids.
+	// The writing tool (artifacts-are-written-through-the-tool, row 1.1): the four artifacts of a change and one
+	// row of its checklist, written through the same root resolution the read tool uses. It does not shell out:
+	// the CLI's surface already has its own tool, and a second copy of it is what this project's spec forbids.
 	// Every refusal returns before a single byte is written.
 	const openspecWrite = {
 		name: "openspec_write",
 		label: "OpenSpec write",
 		description:
-			"Write an OpenSpec change's artifacts through the tool instead of by hand - its proposal.md, design.md and tasks.md, and a delta under specs/<capability>/spec.md - from content the call carries, written whole. The same tool adds a task row to that change's checklist together with the context it was created with: the files the row touches go in `files`, what the next session would otherwise rediscover go in `notes`, and a call that carries neither is refused. A refused call writes no byte, and the answer carries the checklist's counts as they stand after the write." + " " + core.doorNote("openspec_write"),
+			"Write an OpenSpec change's artifacts through the tool instead of by hand - its proposal.md, design.md and tasks.md, and a delta under specs/<capability>/spec.md - from content the call carries, written whole. The same tool adds a task row to that change's checklist together with the context it was created with: the files the row touches go in `files`, what the next session would otherwise rediscover go in `notes`, and a call that carries neither is refused. A refused call writes no byte, and the answer carries the checklist's counts as they stand after the write." + " " + core.toolNote("openspec_write"),
 		promptSnippet: "Write one OpenSpec artifact whole, or create one task row with the context it was created with; a refusal writes nothing.",
 		promptGuidelines: [
-			"Write artifacts with openspec_write, not by hand: first ask openspec_query for the shape the kind keeps - openspec_query { action: \"instructions\", args: { kind: \"proposal | specs | design | tasks | apply\" }, change: ... } - then write it whole in one call.",
+			"Write artifacts with openspec_write, not by hand: first ask openspec_read for the shape the kind keeps - openspec_read { action: \"instructions\", args: { kind: \"proposal | specs | design | tasks | apply\" }, change: ... } - then write it whole in one call.",
 		],
 		parameters: {
 			type: "object",
@@ -2013,7 +2010,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				action: {
 					type: "string",
 					description:
-						"\"artifact\" writes one artifact whole into the change directory; \"row\" adds one task row to that change's checklist with the context it was created with; \"rule\" appends one standing rule to the rules file named by `file`, creating that file when the project holds none. This tool takes no other action, and the questions it does not answer live in the tools its description names: openspec_query for the project's own questions and the guidance a kind keeps, openspec_work for the next row to work, openspec_row_close to close a row with its evidence, openspec_change to open or archive a change."
+						"\"artifact\" writes one artifact whole into the change directory; \"row\" adds one task row to that change's checklist with the context it was created with; \"rule\" appends one standing rule to the rules file named by `file`, creating that file when the project holds none. This tool takes no other action, and the questions it does not answer live in the tools its description names: openspec_read for the project's own questions and the guidance a kind keeps, openspec_work for the next row to work, openspec_close to close a row with its evidence, openspec_change to open or archive a change."
 				},
 				kind: { type: "string", description: "For action artifact: proposal | design | tasks | specs (specs is the delta under specs/<capability>/spec.md)." },
 				capability: { type: "string", description: "For a specs delta: the capability it is about - a directory name under openspec/specs/. A delta of ADDED requirements may open a capability the project does not hold yet; a MODIFIED or REMOVED delta aimed at an absent one is refused." },
@@ -2057,7 +2054,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 					{ wrote: true, created: written.created, path: path },
 				);
 			}
-			// The root the call names - a store, a sub-project, a path - the way the reading doors read it.
+			// The root the call names - a store, a sub-project, a path - the way the reading tools read it.
 			const where = await rootNamed(deps, params);
 			if (where.reason !== "") return textResult("openspec_write: " + where.reason, { refused: true, created: false });
 			const change = String(params.change || "");
@@ -2074,21 +2071,21 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			if (action === "artifact") return writeArtifactAnswer(deps, where.root, change, params, where.store);
 			if (action === "row") return writeRowAnswer(deps, where.root, change, params, work);
 			return textResult(
-				"openspec_write: this tool writes no action " + JSON.stringify(action) + ". It takes \"artifact\" (kind: " + core.ARTIFACT_KINDS.join(" | ") + ", with `content`, and `capability` for a delta) and \"row\" (`title`, `verify`, and either `files` or `notes`). The rest of the surface: openspec_query asks the project's questions, openspec_work answers where the work stands, openspec_row_close closes a row with its evidence, openspec_change opens or archives a change.",
+				"openspec_write: this tool writes no action " + JSON.stringify(action) + ". It takes \"artifact\" (kind: " + core.ARTIFACT_KINDS.join(" | ") + ", with `content`, and `capability` for a delta) and \"row\" (`title`, `verify`, and either `files` or `notes`). The rest of the surface: openspec_read asks the project's questions, openspec_work answers where the work stands, openspec_close closes a row with its evidence, openspec_change opens or archives a change.",
 				{ refused: true, created: false });
 		},
 	};
 
 	const openspecInstallState = {
-		name: "openspec_install_state",
+		name: "openspec_installed",
 		label: "OpenSpec tool state",
 		exposure: "deferred",
 		namespace: openspecSetupNamespace,
 		description:
-			"Say what OpenSpec this machine runs and what upstream has: installed version, when the binary was built, the newest release tag and its date, whether the install is behind, and the age of the cached upstream facts. Reads only - it never updates anything. In the shell this is `openspec --version` read next to the install cache and the release channel, by hand, twice a session. It answers one thing: the install and its upstream. The update itself belongs to openspec_install_update, which prints a plan and runs nothing without the reader's named version, and nothing here changes a byte on disk.",
+			"Say what OpenSpec this machine runs and what upstream has: installed version, when the binary was built, the newest release tag and its date, whether the install is behind, and the age of the cached upstream facts. Reads only - it never updates anything. In the shell this is `openspec --version` read next to the install cache and the release channel, by hand, twice a session. It answers one thing: the install and its upstream. The update itself belongs to openspec_update, which prints a plan and runs nothing without the reader's named version, and nothing here changes a byte on disk.",
 		promptSnippet: "Report the installed OpenSpec version against the newest upstream release, with the cache age; reads only.",
 		promptGuidelines: [
-			"Ask openspec_install_state before blaming the CLI for a surprise in its answers: a behind install explains a missing command.",
+			"Ask openspec_installed before blaming the CLI for a surprise in its answers: a behind install explains a missing command.",
 			"Quote the version pair from the answer, never from memory, and say whether the upstream facts were fresh or stale.",
 		],
 		parameters: { type: "object", properties: {}, required: [] },
@@ -2111,7 +2108,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		name: "openspec_change",
 		label: "OpenSpec change lifecycle",
 		description:
-			"Open a change directory or archive a finished one through the CLI, without a shell. Opening refuses a name that is not one kebab-case word, or one already taken. Archiving refuses until the caller repeats the change name exactly, and says how many rows are still open: an archive moves the directory and syncs the specs, so it belongs to the reader's named word, not to the agent's judgement. Its own arguments: `action` is new or archive; `change` is the name in both cases; `confirm` is the change name repeated, and without it nothing runs; `schema` and `description` belong to new only (a workflow schema, and a one-line note kept with the change); `store` is a registered store id when the change lives in one; `project` names another repository. Ask openspec_query first when you are not sure the change is open or whether its rows are shut: its `linked` answer arrives with the open rows and their Verify lines, and the refusal that quotes them is cheaper than an archive that will be refused. In the shell this is `openspec new change <name>` and `openspec archive <name>`, with the name and the open-row count checked by eye first. What this tool never does is write inside a change: proposal.md, tasks.md, design.md and the spec deltas are files, and a row is closed by openspec_row_close.",
+			"Open a change directory or archive a finished one through the CLI, without a shell. Opening refuses a name that is not one kebab-case word, or one already taken. Archiving refuses until the caller repeats the change name exactly, and says how many rows are still open: an archive moves the directory and syncs the specs, so it belongs to the reader's named word, not to the agent's judgement. Its own arguments: `action` is new or archive; `change` is the name in both cases; `confirm` is the change name repeated, and without it nothing runs; `schema` and `description` belong to new only (a workflow schema, and a one-line note kept with the change); `store` is a registered store id when the change lives in one; `project` names another repository. Ask openspec_read first when you are not sure the change is open or whether its rows are shut: its `linked` answer arrives with the open rows and their Verify lines, and the refusal that quotes them is cheaper than an archive that will be refused. In the shell this is `openspec new change <name>` and `openspec archive <name>`, with the name and the open-row count checked by eye first. What this tool never does is write inside a change: proposal.md, tasks.md, design.md and the spec deltas are files, and a row is closed by openspec_close.",
 		promptSnippet: "Open a change, or archive one behind a repeated name; refuses on a bad name and quotes the open rows.",
 		promptGuidelines: [
 			"Archive only after the reader asked for it, passing confirm equal to the change name; report the CLI's own answer about what it moved and synced.",
@@ -2121,10 +2118,10 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal) {
 			const action = String(params.action || "");
 			const name = String(params.change || "");
-			// Rows 1.1-1.2 of the-change-door-takes-the-root-the-other-doors-take: the root comes from the same
-			// resolver every other door uses, so a registered store id or a sub-project name reaches this door too.
+			// Rows 1.1-1.2 of the-change-tool-takes-the-root-the-other-tools-take: the root comes from the same
+			// resolver every other tool uses, so a registered store id or a sub-project name reaches this tool too.
 			// Measured 2026-11-26 before this line existed: an archive asked with store "pi-translator" was refused for
-			// want of a root, and units/workbench/change-door-root.test.mjs showed an unregistered store id archiving
+			// want of a root, and units/workbench/change-tool-root.test.mjs showed an unregistered store id archiving
 			// in the session's own directory instead of refusing.
 			const where = await rootNamed(deps, params);
 			if (where.reason !== "") return textResult("openspec_change: " + where.reason, { refused: true, ran: false });
@@ -2139,7 +2136,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				// the store-root mend. The CLI already claims the name: in a scratch root at /tmp/claim-test, with
 				// openspec/changes/pre-made standing, `openspec new change pre-made` answered «✖ Error: Change
 				// 'pre-made' already exists at .../pre-made» on stderr and created nothing. So the claim is asked of the
-				// CLI and its answer is read as this door's refusal - and a door that mkdir'd the name first would break
+				// CLI and its answer is read as this tool's refusal - and a tool that mkdir'd the name first would break
 				// the very command that fills it.
 				const asked: Record<string, string> = { name: name };
 				if (params.schema) asked.schema = String(params.schema);
@@ -2151,7 +2148,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				if (built.error) return textResult("openspec_change: " + built.error, { refused: true, created: false });
 				const answer = core.interpretRun(await deps.runCli(built.argv, deps.callTimeoutMs, signal, where.root));
 				if (!answer.ok) {
-					// The CLI's refusal of a name it could not claim is said in this door's own words, the ones the
+					// The CLI's refusal of a name it could not claim is said in this tool's own words, the ones the
 					// spec quotes: the name, the path it is taken at, and that nothing was created.
 					if (/already exists/i.test(String(answer.message || ""))) {
 						return textResult("openspec_change: change " + JSON.stringify(name) + " already exists at " + target + "; the CLI refused the claim and nothing was created.", { refused: true, created: false, path: target, argv: built.argv });
@@ -2204,12 +2201,12 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 	};
 
 	const openspecInstallUpdate = {
-		name: "openspec_install_update",
+		name: "openspec_update",
 		label: "OpenSpec update plan",
 		exposure: "deferred",
 		namespace: openspecSetupNamespace,
 		description:
-			"Print the command that would bring the OpenSpec install up to the newest release tag, and what it replaces, and write nothing. It runs the install only when the exact target version is given as confirm - and that belongs to the reader's named word in this conversation, because a running agent may be mid-task on the old version. In the shell this is `openspec install <version>` - the command this tool prints instead, and runs only on the reader's named version. It answers one question, the update; the state of the install is openspec_install_state, and the version numbers a report quotes come from that answer rather than from memory. A project's changes are nobody's business here: openspec_query reads them and openspec_change moves them.",
+			"Print the command that would bring the OpenSpec install up to the newest release tag, and what it replaces, and write nothing. It runs the install only when the exact target version is given as confirm - and that belongs to the reader's named word in this conversation, because a running agent may be mid-task on the old version. In the shell this is `openspec install <version>` - the command this tool prints instead, and runs only on the reader's named version. It answers one question, the update; the state of the install is openspec_installed, and the version numbers a report quotes come from that answer rather than from memory. A project's changes are nobody's business here: openspec_read reads them and openspec_change moves them.",
 		promptSnippet: "Plan the OpenSpec update in words (runs nothing); apply it only on the reader's named version.",
 		promptGuidelines: [
 			"Never pass confirm on your own judgement: the update replaces the binary a running agent may be using. Ask the reader first.",
@@ -2222,7 +2219,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			const target = facts.tag ? String(facts.tag).replace(/^[vV]/, "") : null;
 			const bin = deps.binPath();
 			if (!target) {
-				return textResult("openspec_install_update: the newest upstream release is unknown right now (the release channel did not answer), so there is nothing to plan. Nothing was run.", { refused: true, installed: before });
+				return textResult("openspec_update: the newest upstream release is unknown right now (the release channel did not answer), so there is nothing to plan. Nothing was run.", { refused: true, installed: before });
 			}
 			const cmp = core.compareVersions(before, facts.tag);
 			const plan = [
@@ -2236,7 +2233,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			if (confirm === "") return textResult(plan.join("\n"), { planned: target, installed: before, behind: cmp.behind, ran: false });
 			if (confirm !== target) {
 				return textResult(
-					"openspec_install_update: confirm must be the exact target version (" + target + ") - and only the reader's named word entitles it. Nothing was run.",
+					"openspec_update: confirm must be the exact target version (" + target + ") - and only the reader's named word entitles it. Nothing was run.",
 					{ refused: true, expected: target, got: confirm, ran: false },
 				);
 			}
@@ -2251,7 +2248,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				"version before: " + (before || "not installed"),
 				"version after:  " + (after || "unknown"),
 				"replaced: " + bin,
-				"the agent's own next question to openspec_install_state will report the new version",
+				"the agent's own next question to openspec_installed will report the new version",
 			];
 			if (!answer.ok) lines.push("the CLI said: " + answer.message);
 			return textResult(clip(lines.join("\n"), deps.maxAnswerChars), { ran: true, before: before, after: after, ok: answer.ok });
@@ -2314,14 +2311,14 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		},
 	};
 
-	// The work door: one change's work in one call. It takes its counts and its rows from the same pure
+	// The work tool: one change's work in one call. It takes its counts and its rows from the same pure
 	// functions the wiring of the goal loop calls, so the task it hands a run and the task the loop would
 	// hand it again are the same row, and the progress it quotes is the progress the footer quotes.
 	const openspecWork = {
 		name: "openspec_work",
 		label: "OpenSpec work state",
 		description:
-			"Where one change's work stands, in one call: which row to work now (its number, its title, its Verify line whole, the files and notes attached to it) and how far the checklist has come (closed, open, total, and their share, counted from the file); everything the work record holds (the goal state with its reason and the session holding the change, each row's attached context, the rows blocked and what decision each one waits on); whether the change can be carried to its close at all (the preflight: artifacts, strict validation, rows with no Verify line, rows waiting on a still-open row of the same change); and how to move that record (note, block, unblock, goal). In the shell this is a hand read of openspec/changes/<change>/tasks.md and of the proposal, plus a grep for the next unchecked box: the reading this replaces. The record is one file beside the checklist, openspec/changes/<change>/" + core.WORK_FILE + ", and a write here never touches the checklist: the row, its Verify line, its tick and its Measured evidence stay in tasks.md, and a row closes only through openspec_row_close. " + " " + core.doorNote("openspec_work"),
+			"Where one change's work stands, in one call: which row to work now (its number, its title, its Verify line whole, the files and notes attached to it) and how far the checklist has come (closed, open, total, and their share, counted from the file); everything the work record holds (the goal state with its reason and the session holding the change, each row's attached context, the rows blocked and what decision each one waits on); whether the change can be carried to its close at all (the preflight: artifacts, strict validation, rows with no Verify line, rows waiting on a still-open row of the same change); and how to move that record (note, block, unblock, goal). In the shell this is a hand read of openspec/changes/<change>/tasks.md and of the proposal, plus a grep for the next unchecked box: the reading this replaces. The record is one file beside the checklist, openspec/changes/<change>/" + core.WORK_FILE + ", and a write here never touches the checklist: the row, its Verify line, its tick and its Measured evidence stay in tasks.md, and a row closes only through openspec_close. " + " " + core.toolNote("openspec_work"),
 		promptSnippet: "One change's work: the next task with its attached context, its preflight, its blockers and its goal state.",
 		promptGuidelines: [
 			"When you learn something about a row that the next session would otherwise rediscover - which files it touches, a trap in it - record it with openspec_work action=note; say why a row is blocked with openspec_work action=block instead of leaving it open silently.",
@@ -2335,7 +2332,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 					type: "string",
 					enum: ["next", "state", "ready", "note", "block", "unblock", "goal"],
 					description:
-						"What to ask or write about one change's work: next (the row to work now, whole, with what is attached to it), state (the work record as it stands), ready (the preflight: can this change be carried to its close), note (attach files and notes to a row), block (declare a row blocked, with its reason and whose hands it is in), unblock (lift that block and offer the row again), goal (set the change's goal state: active, blocked, paused or interrupted - and interrupted is honest only for a question nobody on this side can answer, or for a finding the explore stage missed that you are compensating while working; a report of where the work stands is not a reason for it, and after a report the goal stays active). A reason written in the reader's voice names the hand it claims (whose: the reader or agent), and while another change of the project holds a rest whose reason names his word, no new active goal is taken here - lifting it is his act. The project's own OpenSpec questions - every change's counts, one change's whole open row list, status, instructions, doctor, and above all strict validation - are openspec_query's questions, asked there with { action: \"validate\", args: { item: \"<change>\" } }; a write to the change itself (new, archive) belongs to openspec_change.",
+						"What to ask or write about one change's work: next (the row to work now, whole, with what is attached to it), state (the work record as it stands), ready (the preflight: can this change be carried to its close), note (attach files and notes to a row), block (declare a row blocked, with its reason and whose hands it is in), unblock (lift that block and offer the row again), goal (set the change's goal state: active, blocked, paused or interrupted - the guideline says what an interruption may be said for). A reason written in the reader's voice names the hand it claims (whose: the reader or agent), and while another change of the project holds a rest whose reason names his word, no new active goal is taken here - lifting it is his act. The project's own OpenSpec questions - every change's counts, one change's whole open row list, status, instructions, doctor, and above all strict validation - are openspec_read's questions, asked there with { action: \"validate\", args: { item: \"<change>\" } }; a write to the change itself (new, archive) belongs to openspec_change.",
 				},
 				change: { type: "string", description: "Which change the question is about. Leave it out when this session already took one, or when the project holds exactly one open change: two open changes with no goal recorded are answered by naming both, not by a guess." },
 				store: { type: "string", description: "Which OpenSpec root this call works in: a registered store id, or the name of a sub-project of the working directory that holds an openspec/ directory of its own. Leave it out for the working directory's own root." },
@@ -2351,7 +2348,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		},
 		async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal, _onUpdate?: unknown, ctx?: any) {
 			const action = String(params.action || "");
-			// The root the call names - a store, a sub-project, a path - the way the reading doors read it.
+			// The root the call names - a store, a sub-project, a path - the way the reading tools read it.
 			const where = await rootNamed(deps, params);
 			if (where.reason !== "") return textResult("openspec_work: " + where.reason, { refused: true, ran: false });
 			const root = where.root;
@@ -2406,7 +2403,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 						for (const note of c.notes) lines.push("  note: " + note);
 					} else lines.push("  no attached context for this row: the first thing it asks is which files it touches (openspec_work action=note, or a note under the row in tasks.md, which openspec_work also reads)");
 					if (n.follow.length) lines.push("  what follows it, by number: " + n.follow.join(", "));
-					lines.push("  close it with openspec_row_close { change: " + JSON.stringify(change) + ", row: " + JSON.stringify(n.row.id) + ", evidence: \"<what you measured>\" }");
+					lines.push("  close it with openspec_close { change: " + JSON.stringify(change) + ", row: " + JSON.stringify(n.row.id) + ", evidence: \"<what you measured>\" }");
 				} else if (n.noneActionable) {
 				lines.push("no row of the change is actionable: every open row is declared blocked. The reader's /status carries the change with the reason; ending the work is openspec_work action=goal.");
 				} else {
@@ -2491,7 +2488,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				if (p.noContext.length) {
 					lines.push("open rows with no attached context: " + p.noContext.length + " - whoever works one starts by finding its files again:");
 					for (const r of p.noContext.slice(0, 20)) lines.push("  " + r.id + ": " + r.title);
-					if (p.noContext.length > 20) lines.push("  (" + (p.noContext.length - 20) + " more: openspec_query { action: \"rows\", args: { change: " + JSON.stringify(change) + " } })");
+					if (p.noContext.length > 20) lines.push("  (" + (p.noContext.length - 20) + " more: openspec_read { action: \"rows\", args: { change: " + JSON.stringify(change) + " } })");
 				} else lines.push("open rows with no attached context: none");
 				if (p.waiting.length) {
 					lines.push("open rows that wait on another open row of this change: " + p.waiting.length + " - a checklist should not carry a dependency of that shape, and it blocks the row asked for next:");
@@ -2508,7 +2505,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 
 			if (["note", "block", "unblock", "goal"].indexOf(action) === -1) {
 				return textResult(
-					"openspec_work: action is next, state, ready, note, block, unblock or goal - not " + JSON.stringify(action) + ". The project's own questions (every change's counts, the whole row list, status, instructions, doctor, validation) are openspec_query's, and a change's archive is openspec_change's on the reader's named word.",
+					"openspec_work: action is next, state, ready, note, block, unblock or goal - not " + JSON.stringify(action) + ". The project's own questions (every change's counts, the whole row list, status, instructions, doctor, validation) are openspec_read's, and a change's archive is openspec_change's on the reader's named word.",
 					{ refused: true, ran: false },
 				);
 			}
@@ -2591,17 +2588,17 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				const bits = e ? [e.files.length ? e.files.length + " file(s) attached: " + e.files.join(", ") : "", e.notes.length ? e.notes.length + " note(s): " + e.notes.join(" | ") : "", e.block ? "blocked - " + e.block.reason + " (in the hands of " + e.block.whose + ")" : "", action === "unblock" ? "the block is lifted: the row is offered again, and work may be taken up again where it stopped" : ""].filter(Boolean).join("; ") : "no entry left for it";
 				lines.push("row " + id + ": " + bits);
 			}
-			lines.push("the checklist was not touched: a row closes with openspec_row_close and its measured evidence");
+			lines.push("the checklist was not touched: a row closes with openspec_close and its measured evidence");
 			return textResult(clip(lines.join("\n"), deps.maxAnswerChars), { root: root, change: change, record: file, goal: after.goal ? after.goal.state : "", cliRuns: 0 });
 		},
 	};
 
 	// Where the machine's own installed agent files come from. Deferred on purpose (decision 6 of this change):
 	// the question is asked when a session is carrying a finding against an installed copy, not on every request,
-	// and a deferred door is reachable from a codemode script the moment it is registered - measured the same day,
+	// and a deferred tool is reachable from a codemode script the moment it is registered - measured the same day,
 	// one script call answered the deferred stores question with no search at all.
-	const agentSurfaceDoor = {
-		name: "agent_surface",
+	const agentFilesTool = {
+		name: "agent_files",
 		label: "Name the checkout the installed agent surface was built from",
 		description:
 			"The machine-wide agent surface - the extension files, the skills and the" +
@@ -2641,30 +2638,30 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			const action = String((params && params.action) || "map");
 			if (action === "counts") return surfaceCountsAnswer(deps);
 			if (action === "installed") return surfaceInstalledAnswer(deps);
-			if (action !== "map") return textResult(`agent_surface answers three questions: action "map" (where the installed extension, skills and rules file came from), action "counts" (how many tools this extension registered, and how many this session was shown) and action "installed" (what this machine declares and what a session started on it registers). "${action}" is neither.`, { refused: "unknown action" });
+			if (action !== "map") return textResult(`agent_files answers three questions: action "map" (where the installed extension, skills and rules file came from), action "counts" (how many tools this extension registered, and how many this session was shown) and action "installed" (what this machine declares and what a session started on it registers). "${action}" is neither.`, { refused: "unknown action" });
 			return surfaceMapAnswer(deps, params || {});
 		},
 		exposure: "deferred",
 	};
 
 	// Decision 5 of the-notice-for-an-unexecuted-call-names-the-mode: reach is a rule of the mode, not a field
-	// written next to one door and forgotten at the next. A codemode-only session is shown only pi's own codemode
-	// and tool_search, so every door registered here arrives deferred and stays reachable from inside a script
-	// (measured 2026-11-18: 43 calls of these doors in one session record were made from inside scripts, and 2224
-	// calls of codemode in another window; the old split of 30593 characters over 7 declared doors against the bound
-	// of 34000, with 6839 more behind four deferred doors, is what this replaces for that mode). Any other mode
-	// keeps the reach the doors carry in their own definitions, which is the second fixture of row 2.3.
-	// Row 2.1 of bridge-doors-and-session-handoff: restart_own_host and service_journal are registered by
-	// the bridge unit (pibot-integration.ts), which carries the same mode rule for them. A door listed at both units
+	// written next to one tool and forgotten at the next. A codemode-only session is shown only pi's own codemode
+	// and tool_search, so every tool registered here arrives deferred and stays reachable from inside a script
+	// (measured 2026-11-18: 43 calls of these tools in one session record were made from inside scripts, and 2224
+	// calls of codemode in another window; the old split of 30593 characters over 7 declared tools against the bound
+	// of 34000, with 6839 more behind four deferred tools, is what this replaces for that mode). Any other mode
+	// keeps the reach the tools carry in their own definitions, which is the second fixture of row 2.3.
+	// Row 2.1 of bridge-tools-and-session-handoff: restart_host and journal are registered by
+	// the bridge unit (pibot-integration.ts), which carries the same mode rule for them. A tool listed at both units
 	// would be claimed twice; the wiring test for the workbench asserts that neither name is here.
-	// Rows 1.2-1.3 of a-python-door-shaped-like-bash: python reaches this machine through a door of its own rather than
+	// Rows 1.2-1.3 of a-python-tool-shaped-like-bash: python reaches this machine through a tool of its own rather than
 	// a here-document inside a shell command. Measured over 2026-11-18 to 2026-11-26 by
 	// measure/python-through-shell-count.mjs: 542 of 14381 codemode scripts ran python through a shell - 569 runs over
-	// 13 of 48 sessions - each paying for quoting, an escaping layer and a temp file this door has none of, because
+	// 13 of 48 sessions - each paying for quoting, an escaping layer and a temp file this tool has none of, because
 	// the source is one argument of the interpreter's own and no shell is started to hold it.
 	const PYTHON_HEAD_CHARS = 6000;
-	const pythonRunDoor = {
-		name: "python_run",
+	const pythonTool = {
+		name: "python",
 		description:
 			`Run python the way the bash tool runs a command: the code travels as its own value, and the answer is stdout, stderr and the exit code, with the interpreter that ran named. One process per call - no kernel kept between calls - bounded by a timeout (default 30s, cap 300s); an answer over ${PYTHON_HEAD_CHARS} characters is kept whole in a file the answer names, with its head shown. It takes code (the source) and timeout (seconds). It does not install packages, does not keep a process alive between calls, and does not run anything in the background - a job that must outlive the turn that started it is not what this tool answers.`,
 		promptSnippet: "python in, stdout/stderr/exit back, no shell in between - the code is the interpreter's own argument, so there is no quoting layer to get wrong.",
@@ -2678,9 +2675,9 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		},
 		execute: async (_id: string, params: Record<string, unknown>) => {
 			const code = String((params && params.code) || "");
-			if (code.trim() === "") return textResult("python_run refuses an empty code - the door takes the source as its own value.", { refused: "no code" });
+			if (code.trim() === "") return textResult("python refuses an empty code - the tool takes the source as its own value.", { refused: "no code" });
 			const interpreter = deps.pythonInterpreter();
-			if (!interpreter) return textResult("python_run refuses: this machine answers no version for python3 or python, so there is no interpreter to name.", { refused: "no interpreter" });
+			if (!interpreter) return textResult("python refuses: this machine answers no version for python3 or python, so there is no interpreter to name.", { refused: "no interpreter" });
 			const seconds = Math.min(300, Math.max(1, Number(params && params.timeout) || 30));
 			const run = await deps.runProgram([interpreter.program, "-c", code], seconds * 1000);
 			const stdout = run.stdout || "";
@@ -2688,7 +2685,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			const headLine = interpreter.program + " (" + interpreter.version + ") " + (run.killed ? "cut off at its " + seconds + "s timeout" : run.failedToStart ? "could not start: " + run.failedToStart : "exit " + run.code);
 			const full = stdout + (stderr === "" ? "" : "\n[stderr]\n" + stderr);
 			if (full.length > PYTHON_HEAD_CHARS) {
-				const file = join(mkdtempSync(join(tmpdir(), "python-door-")), "answer.txt");
+				const file = join(mkdtempSync(join(tmpdir(), "python-tool-")), "answer.txt");
 				deps.writeFile(file, full);
 				return textResult(headLine + "\nthe answer is " + full.length + " characters, kept whole in " + file + "\n\n" + stdout.slice(0, PYTHON_HEAD_CHARS) + (stderr === "" ? "" : "\n[stderr head]\n" + stderr.slice(0, 1000)));
 			}
@@ -2696,15 +2693,15 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		},
 		exposure: "deferred",
 	};
-	const doors = [openspecQuery, openspecRowClose, openspecWrite, openspecWork, openspecChange, openspecInstallState, openspecInstallUpdate, openspecProject, agentSurfaceDoor, pythonRunDoor];
-	if (mode !== "codemode-only") return doors;
-	return doors.map((door: Record<string, unknown>) => ({ ...door, exposure: "deferred" }));
+	const tools = [openspecQuery, openspecRowClose, openspecWrite, openspecWork, openspecChange, openspecInstallState, openspecInstallUpdate, openspecProject, agentFilesTool, pythonTool];
+	if (mode !== "codemode-only") return tools;
+	return tools.map((tool: Record<string, unknown>) => ({ ...tool, exposure: "deferred" }));
 }
 
 // The installed-to-source map, read out of the installers' own records (row 3.1 of agent-tool-surface-rework).
 //
 // A session working in some other repository can hit a defect in the extension, a skill or the rules file this
-// machine installed, and it holds no door that writes rows back into the repository that owns them. Measured
+// machine installed, and it holds no tool that writes rows back into the repository that owns them. Measured
 // 2026-11-17: two defects were fixed in the installed copy of the surface while the row that found them carried no
 // source path, so the fix had nowhere to travel and the next install would have replaced it. The map is the
 // installers' - each leaves `installedPath<TAB>sha256<TAB>sourcePath` lines beside what it wrote, with a fourth
@@ -2748,10 +2745,10 @@ export function readManagedPiInstall(env: Record<string, string | undefined> = p
 // One sentence, in both answers that describe this process: where the harness running it is installed, and the
 // file each part was read from. A session that has to read pi's own code - the source of a surprise in a tool
 // answer - reaches it from this line instead of from memory.
-// The machine answer (rows 1.1-1.3 of the-agent-surface-door-reads-the-machine): three readings, each naming
-// where it came from, and a reading that could not be taken named as one. It is the only place the door starts
+// The machine answer (rows 1.1-1.3 of the-agent-surface-tool-reads-the-machine): three readings, each naming
+// where it came from, and a reading that could not be taken named as one. It is the only place the tool starts
 // another session, and it starts one in a scratch directory it made - measured 2026-11-25, a probe harness
-// started inside this repository was handed this repository's doors and its work loop.
+// started inside this repository was handed this repository's tools and its work loop.
 async function surfaceInstalledAnswer(deps: Deps): Promise<ReturnType<typeof textResult>> {
 	const lines: string[] = ["agent surface, installed machine: what this machine declares, and what a session started on it asks for"];
 	const declared = deps.readPackageDeclarations();
@@ -2770,7 +2767,7 @@ async function surfaceInstalledAnswer(deps: Deps): Promise<ReturnType<typeof tex
 	try {
 		reading = await deps.startSurfaceReading({ scratchDir: scratch, timeoutMs: deps.surfaceReadingTimeoutMs });
 	} finally {
-		try { rmSync(scratch, { recursive: true, force: true }); } catch { /* the scratch directory is the door's own mess */ }
+		try { rmSync(scratch, { recursive: true, force: true }); } catch { /* the scratch directory is the tool's own mess */ }
 	}
 	if (reading.counts) lines.push("a session started after the install registers: " + reading.counts + " (started in " + reading.startedIn + ")");
 	else lines.push("the reading printed nothing - " + reading.problem + " (asked: " + reading.command + ", started in " + reading.startedIn + ")");
@@ -2821,9 +2818,9 @@ function installedSurfaceDriftLines(drift: SurfaceDrift, surface: string): strin
 		(drift.sourceGone ? `, ${drift.sourceGone} installed with no source in this checkout` : "");
 	const lines = [drift.problem ? head + " (" + drift.problem + ")" : head];
 	for (const entry of stopped.slice(0, 4)) lines.push(`  no source in this checkout: ${entry.installed} <- ${entry.source} (the record keeps a file this checkout no longer builds - installing is not what fixes this line)`);
-	if (stopped.length > 4) lines.push(`  ... and ${stopped.length - 4} more: agent_surface action=map surface=${surface} names the whole list`);
+	if (stopped.length > 4) lines.push(`  ... and ${stopped.length - 4} more: agent_files action=map surface=${surface} names the whole list`);
 	for (const entry of drift.differs.slice(0, 4)) lines.push(`  differs: ${entry.installed} <- ${entry.source}`);
-	if (drift.differs.length > 4) lines.push(`  ... and ${drift.differs.length - 4} more: agent_surface action=map surface=${surface} names the whole list`);
+	if (drift.differs.length > 4) lines.push(`  ... and ${drift.differs.length - 4} more: agent_files action=map surface=${surface} names the whole list`);
 	return lines;
 }
 
@@ -3003,9 +3000,9 @@ const SURFACE_NO_SOURCE = "not installed (no source in this checkout)";
 const SURFACE_GENERATED = "generated";
 const SURFACE_GENERATED_EDITED = "generated, edited after install";
 
-// The two numbers a session can otherwise only guess: how many doors this extension registered, and how many the
+// The two numbers a session can otherwise only guess: how many tools this extension registered, and how many the
 // model was actually shown (row 3.2 of agent-tool-surface-rework). The need is measured, not supposed: in the
-// process restarted for row 2.2, all ten doors this extension registers were still declared to the model, because a
+// process restarted for row 2.2, all ten tools this extension registers were still declared to the model, because a
 // resumed session restores the loadout recorded in its own transcript, and `tool_search` answered "No matching tools
 // found." to four queries including the exact tool name - searchAndLoad keeps only candidates that are searchable
 // AND not already active. A half answer is refused rather than printed: one number alone reads to the next session
@@ -3016,12 +3013,12 @@ function surfaceCountsAnswer(deps: Deps): ReturnType<typeof textResult> {
 		const halves = inv
 			? `the harness answered one half only: ${inv.registered ? "the registered list arrived" : "no registered list"}, ${inv.declared ? "the declared list arrived" : "no declared list"}`
 			: "the harness answers neither question: it gives no registered list and no declared list";
-		return textResult(`agent_surface counts: refused - ${halves}. One count printed without the other reads like the whole surface, so neither number is given. The two readings this answer needs are pi.getAllTools() and pi.getActiveTools() (docs/extensions.md, "pi.getActiveTools() / pi.getAllTools()").`, { refused: inv ? "half an inventory" : "no inventory" });
+		return textResult(`agent_files counts: refused - ${halves}. One count printed without the other reads like the whole surface, so neither number is given. The two readings this answer needs are pi.getAllTools() and pi.getActiveTools() (docs/extensions.md, "pi.getActiveTools() / pi.getAllTools()").`, { refused: inv ? "half an inventory" : "no inventory" });
 	}
 	const reading = surfaceReading(deps) as { ours: { name: string }[]; shown: { name: string }[]; hidden: { name: string }[]; dir: string; dirs: string[] };
 	const list = (items: { name: string }[]) => items.map((t) => t.name).join(", ");
 	const lines = [
-		"agent_surface counts, read from this process and not from the machine:",
+		"agent_files counts, read from this process and not from the machine:",
 		`this extension registered ${reading.ours.length} tools${reading.dirs && reading.dirs.length ? ` from ${reading.dirs.join(", ")}` : ""}: ${list(reading.ours)}`,
 		`declared to this session ${reading.shown.length}: ${list(reading.shown)}`,
 		`hidden from the model, registered and not declared ${reading.hidden.length}: ${reading.hidden.length ? list(reading.hidden) : "(none)"}`,
@@ -3031,13 +3028,13 @@ function surfaceCountsAnswer(deps: Deps): ReturnType<typeof textResult> {
 	return textResult(lines.join("\n"), { registered: reading.ours.length, declared: reading.shown.length, hidden: reading.hidden.map((t) => t.name), from: reading.dirs });
 }
 
-// The surface of this repository inside this process: the doors this extension registered, which of them the model was
-// declared, and which are hidden. One reading for both answers that speak about it - the surface-counts door and the
+// The surface of this repository inside this process: the tools this extension registered, which of them the model was
+// declared, and which are hidden. One reading for both answers that speak about it - the surface-counts tool and the
 // mode notice below - so the two can never hand a session different numbers about one and the same process.
 // The directories this bridge installs its extension units into, read from the installers' own record - the
 // install-record files `deps.surfaceRecords` already reads, whose lines are `installedPath<TAB>sha256<TAB>
 // sourcePath`. A repository surface is not one file: this repository installs a workbench unit and a bridge unit
-// (row 1.1 and 2.1 of bridge-doors-and-session-handoff), and a door of either is a door of this repository.
+// (row 1.1 and 2.1 of bridge-tools-and-session-handoff), and a tool of either is a tool of this repository.
 // Row 2.1 of the-install-record-is-read-for-its-destinations: an entry of deps.surfaceRecords names the record FILE
 // the installer left beside what it wrote, so the unit directories are taken from the CODE destinations on its lines.
 function extensionDirs(deps: Deps, primary: string): string[] {
@@ -3065,9 +3062,9 @@ function extensionDirs(deps: Deps, primary: string): string[] {
 	}
 	// Row 3.1 of each-extension-stands-in-its-own-repository: a unit that stands in its own repository is declared
 	// with the harness's own package command and leaves no install record of ours. The composition that counts the
-	// doors of this repository's units reads the declared packages and the entry points their own manifests name,
-	// so the doors of the units that stand apart are counted beside the doors of the unit that composes the
-	// message - and a package that declares no extension entry point of ours names no unit, which keeps a door of
+	// tools of this repository's units reads the declared packages and the entry points their own manifests name,
+	// so the tools of the units that stand apart are counted beside the tools of the unit that composes the
+	// message - and a package that declares no extension entry point of ours names no unit, which keeps a tool of
 	// somebody else's package out of this repository's count.
 	let declared: { source: string; entries: string[] | null; problem: string | null } | null = null;
 	try {
@@ -3079,9 +3076,9 @@ function extensionDirs(deps: Deps, primary: string): string[] {
 		const agentDir = dirname(String(declared.source || ""));
 		for (const entry of declared.entries) {
 			// An `npm:` package is somebody else's, declared on the same machine. Its manifest naming an entry point
-			// does not make its doors this repository's surface - measured the same day on the live machine, an
+			// does not make its tools this repository's surface - measured the same day on the live machine, an
 			// unqualified version of this reading reported «30 tool names and the counts 30/13/17, plus 0 registered by
-			// other extensions», which swept pi-lens's doors into the count.
+			// other extensions», which swept pi-lens's tools into the count.
 			if (String(entry || "").trim().startsWith("npm:")) continue;
 			const packageDir = declaredPackageDirOf(agentDir, entry);
 			if (!packageDir) continue;
@@ -3115,14 +3112,14 @@ function packageUnitDirsOf(deps: Deps, packageDir: string): string[] {
 	return found;
 }
 
-// Row 1.2 of the-mode-notice-names-the-web-doors: `foreign` carries every door another extension registers,
+// Row 1.2 of the-mode-notice-names-the-web-tools: `foreign` carries every tool another extension registers,
 // with a flag for whether this harness also declares it - the catalog needs both sets, the journal counts them
-// apart. The three numbers the counts door prints stay about THIS repository's own doors (ours/shown/hidden).
+// apart. The three numbers the counts tool prints stay about THIS repository's own tools (ours/shown/hidden).
 function surfaceReading(deps: Deps): { ours: any[]; shown: any[]; hidden: any[]; foreign: { name: string; declared: boolean; args?: string[]; actionValues?: string[] | null }[]; dir: string; dirs: string[] } | null {
 	const inv = deps.sessionToolInventory();
 	if (!inv || !inv.registered || !inv.declared) return null;
 	const dir = agentSurfaceInfo().dir;
-	// Row 6.1: the doors of this repository are the doors installed under ANY of its extension units, and which
+	// Row 6.1: the tools of this repository are the tools installed under ANY of its extension units, and which
 	// units there are comes from the installers' record rather than from a guess about where this file sits.
 	const dirs = extensionDirs(deps, dir);
 	const underOurs = (t: any): boolean => dirs.some((d) => String(t.source || "").startsWith(d));
@@ -3132,17 +3129,17 @@ function surfaceReading(deps: Deps): { ours: any[]; shown: any[]; hidden: any[];
 	// still a ready-made call a script can make. pi's own built-ins (source "builtin:...") are left out of the
 	// catalog on purpose: the shell sentence below already names the shell, and a tag line for pi's own read and
 	// edit would teach the run nothing it does not already have.
-	// Row 1.2 of the-mode-notice-names-the-web-doors: the catalog is built from what the process reports, and what
-	// it reports includes the doors the harness declares. Measured 2026-11-25 on this machine
+	// Row 1.2 of the-mode-notice-names-the-web-tools: the catalog is built from what the process reports, and what
+	// it reports includes the tools the harness declares. Measured 2026-11-25 on this machine
 	// (PI_TOOL_DUMP=/tmp/tool-dump.json pi -e tools/agent-measure/pi-tool-table-probe.mjs --print --thinking off
-	// "ok"): 16 doors come from other extensions and 11 of them stand in the harness's own active list -
+	// "ok"): 16 tools come from other extensions and 11 of them stand in the harness's own active list -
 	// web_search, web_fetch and nine of pi-lens and the recall tool. Dropping the declared ones is the gap the
 	// backlog's Q5 names: in the script-only mode the harness hides the top-level declaration of an active direct
-	// tool (docs/extensions.md, "Tool Exposure"), so such a door reaches the model only as text inside the codemode
+	// tool (docs/extensions.md, "Tool Exposure"), so such a tool reaches the model only as text inside the codemode
 	// description, where nothing says which work in the shell it takes over.
 	const foreign = inv.registered
 		.filter((t) => !String(t.source || "").startsWith("builtin:") && !underOurs(t))
-		// Row 2.2: the declaration travels with the name, so a door another extension registers is named in the
+		// Row 2.2: the declaration travels with the name, so a tool another extension registers is named in the
 		// catalog with the arguments that extension's own tool declares.
 		.map((t) => ({ name: String(t.name), declared: shownSet.has(String(t.name)), args: (t as any).args, actionValues: (t as any).actionValues }));
 	return {
@@ -3151,7 +3148,7 @@ function surfaceReading(deps: Deps): { ours: any[]; shown: any[]; hidden: any[];
 		hidden: ours.filter((t) => !shownSet.has(t.name)),
 		foreign,
 		dir,
-		// Row 2.5: an answer that counts doors has to say what it counted them over.
+		// Row 2.5: an answer that counts tools has to say what it counted them over.
 		dirs,
 	};
 }
@@ -3159,16 +3156,16 @@ function surfaceReading(deps: Deps): { ours: any[]; shown: any[]; hidden: any[];
 // Rows 3.1 and 3.3 of the-rules-name-the-way-to-a-tool-not-the-tools.
 //
 // A session whose harness routes every tool call through a script is nowhere told so: it is shown one call, it sees
-// the shell inside that call, and it redoes in the shell the work a registered door already answers. The notice is
+// the shell inside that call, and it redoes in the shell the work a registered tool already answers. The notice is
 // handed at the start of a run, once per process, and carries the mode in the harness's own word, the names this
 // process holds hidden, the way a script reaches them, and the three counts of the reading above.
 //
 // The withdrawal is the other half of the row. pi hides the declarations of active `direct` tools in mode "only" but
 // not of `deferred` ones (prepareCodemodeLoadout, dist/extensions/codemode/tool.js near line 284), so the model-side
-// finding call is the one thing that can put this extension's door text back into every later request: measured
-// 2026-11-18 in one session of this bridge, a single call to it declared all eleven doors, and the counts of that
+// finding call is the one thing that can put this extension's tool text back into every later request: measured
+// 2026-11-18 in one session of this bridge, a single call to it declared all eleven tools, and the counts of that
 // process then answered "declared to this session 11" and "hidden 0" - 37432 characters back where the deferral had
-// put them out of the request, while a script in the same session reached doors that had never been declared at all.
+// put them out of the request, while a script in the same session reached tools that had never been declared at all.
 export type CatalogGroup = { work: string; tools: string[]; replaces: string };
 
 // Rows 2.1-2.3 of a-run-reaches-a-tool-by-its-own-words: the table of hand-copied argument lines is gone. Every
@@ -3189,31 +3186,31 @@ export const TOOL_SHAPE_EXCEPTIONS: Record<string, string> = {
 // message, and the check in mode-notice-catalog.test.mjs refuses it, so adding a tool pays for its line in the change
 // that adds it.
 export const TOOL_CATALOG: CatalogGroup[] = [
-	{ work: "what a change holds and where it stands", tools: ["openspec_query"], replaces: "grep over openspec/ and the reading of tasks.md and specs/" },
+	{ work: "what a change holds and where it stands", tools: ["openspec_read"], replaces: "grep over openspec/ and the reading of tasks.md and specs/" },
 	{ work: "which row is next, and the preflight before the first edit", tools: ["openspec_work"], replaces: "the openspec command line, and a guess read off tasks.md" },
-	{ work: "a change's artifacts, its checklist rows and their close", tools: ["openspec_write", "openspec_row_close", "openspec_change"], replaces: "editing proposal.md and tasks.md by hand, and git add of what they write" },
-	{ work: "the project root, its stores and the OpenSpec install", tools: ["openspec_project", "openspec_install_state", "openspec_install_update"], replaces: "ls over openspec/ and the install files read by hand" },
-	{ work: "the machine's own service: its log and its process state", tools: ["service_journal"], replaces: "journalctl and systemctl in a shell" },
-	{ work: "the process that runs this session", tools: ["restart_own_host"], replaces: "a kill of the bridge, or a restart typed by hand" },
-	// Row 6.1/6.2 of bridge-doors-and-session-handoff: the door the bridge unit installs. Its tag names no shell
+	{ work: "a change's artifacts, its checklist rows and their close", tools: ["openspec_write", "openspec_close", "openspec_change"], replaces: "editing proposal.md and tasks.md by hand, and git add of what they write" },
+	{ work: "the project root, its stores and the OpenSpec install", tools: ["openspec_project", "openspec_installed", "openspec_update"], replaces: "ls over openspec/ and the install files read by hand" },
+	{ work: "the machine's own service: its log and its process state", tools: ["journal"], replaces: "journalctl and systemctl in a shell" },
+	{ work: "the process that runs this session", tools: ["restart_host"], replaces: "a kill of the bridge, or a restart typed by hand" },
+	// Row 6.1/6.2 of bridge-tools-and-session-handoff: the tool the bridge unit installs. Its tag names no shell
 	// command because the work it takes over is not a command - it is the next session being started by hand, and
 	// the reader carrying what this run left unfinished.
-	{ work: "the session this run orders for the work it did not finish", tools: ["start_next_session"], replaces: "starting the next session by hand, and the reader holding what this run left undone" },
-	{ work: "where this machine's extension, skills and rules file came from", tools: ["agent_surface"], replaces: "diffing the installed copies against the checkout by hand" },
-	// Rows 1.2-1.3 of a-python-door-shaped-like-bash: the work is its own kind, because the route it replaces is not a
+	{ work: "the session this run orders for the work it did not finish", tools: ["next_session"], replaces: "starting the next session by hand, and the reader holding what this run left undone" },
+	{ work: "where this machine's extension, skills and rules file came from", tools: ["agent_files"], replaces: "diffing the installed copies against the checkout by hand" },
+	// Rows 1.2-1.3 of a-python-tool-shaped-like-bash: the work is its own kind, because the route it replaces is not a
 	// command of the shell - it is a here-document, with its quoting and its temp file.
-	{ work: "running python the way the bash tool runs a command", tools: ["python_run"], replaces: "a python here-document through bash, with its quoting, its escaping and its temp file" },
-	// Row 2.1 of the-mode-notice-names-the-web-doors: the web doors are a kind of work of their own. Reading the
+	{ work: "running python the way the bash tool runs a command", tools: ["python"], replaces: "a python here-document through bash, with its quoting, its escaping and its temp file" },
+	// Row 2.1 of the-mode-notice-names-the-web-tools: the web tools are a kind of work of their own. Reading the
 	// web is not reading the checkout - the run that goes for a fact this repository does not hold is a different
 	// thought from the run that searches its own tree, and the standing machine rules already send it out there
-	// without naming the door. Shapes and the pair of names are what this machine answers (describeTool,
+	// without naming the tool. Shapes and the pair of names are what this machine answers (describeTool,
 	// 2026-11-25); a machine that installs no web extension never prints the line.
 	{ work: "reading the web for a fact this checkout does not hold", tools: ["web_search", "web_fetch"], replaces: "curl or wget through the shell, and a search engine swept by hand" },
 	// Row 1.2: the tools another extension registers. These are the ones that answer the shell work the
 	// baseline counts: over one session file, grep stood in 246 script runs and sed in 149, while these names were
 	// called twice between them. A machine without these extensions simply never prints the lines.
 	{ work: "searching the source by what it is rather than by its text", tools: ["symbol_search", "ast_grep_search", "ast_grep_outline", "ast_grep_replace"], replaces: "grep and sed over the source, then whole files read to see what matched" },
-	// Row 2.2: the lens call that makes its situational doors callable is a door itself, and its tag names no
+	// Row 2.2: the lens call that makes its situational tools callable is a tool itself, and its tag names no
 	// shell command because no shell command stands in for it.
 	{ work: "opening another extension's situational tools for the next turn", tools: ["pi_lens_activate_tools"], replaces: "nothing in the shell - this is the call that makes the lens tools named above callable" },
 	{ work: "one symbol's source, or the shape of a module", tools: ["read_symbol", "read_enclosing", "module_report", "project_report"], replaces: "cat of a whole file and a scroll for the function inside it" },
@@ -3468,7 +3465,7 @@ function scriptNameLists(deps: Deps): { ours: string[]; shown: string[] } | null
 	return { ours: reading.ours.map(nameOf), shown: reading.shown.map(nameOf) };
 }
 
-// The name a script of this session can reach, and the form that reaches it: pi's own four, or one of the doors this
+// The name a script of this session can reach, and the form that reaches it: pi's own four, or one of the tools this
 // extension registered and the mode keeps hidden. Nothing else gets a form offered to it.
 function scriptFormFor(names: { ours: string[] } | null, name: string): string {
 	const inner = nestedInnerToolName(name);
@@ -3613,8 +3610,8 @@ export const MACHINE_RULES_SECTION = "machine_rules";
 // Row 1.1 of the-machine-rules-come-from-the-extension: the standing machine rules are composed here rather than
 // copied into the machine by an installer. The blocks below are the numbered rules; the two paragraphs rule 1 used
 // to carry about this machine's tool surface are gone (row 1.2), because the run-start message above reports the mode,
-// the hidden door names and the counts of this very process, live and current by construction. What stays is policy:
-// the way to a door the session was not shown is named, and asking it comes before a shell. pi renders a custom section as <machine_rules> newline content newline </machine_rules>,
+// the hidden tool names and the counts of this very process, live and current by construction. What stays is policy:
+// the way to a tool the session was not shown is named, and asking it comes before a shell. pi renders a custom section as <machine_rules> newline content newline </machine_rules>,
 // diffs the sections a model already has against the desired ones, and patches only the part that changed
 // (dist/core/system-prompt.js lines 106-136); a section name must match the pattern in that file's line 7 and cannot
 // be "preamble". tools/agent-extensions/tool-surface-budget.test.mjs measures what this text costs every request of
@@ -3743,7 +3740,7 @@ export type PiHost = {
  * "openspec update" - so the pointer lives here. Row 1.4 of guards-declare-instead-of-refusing moved it off
  * pi's blocking half of tool_call onto the channel beside a call that ran: the reader's word of 2026-11-20 is
  * that this side does not stop a tool call, and a shell run of an OpenSpec question means the declaration of
- * the doors did not reach the run that wrote the shell line. The advice - the exact call to make instead -
+ * the tools did not reach the run that wrote the shell line. The advice - the exact call to make instead -
  * travels with the result, and one journal line stands per event.
  *
  * Removing the block also removes the damage the block did on its own: measured 2026-11-18 at call 3167 of
@@ -3771,22 +3768,22 @@ export function shellPointer(deps: Deps, pointers: Map<string, string>) {
 /**
  * A row ticked by hand meets the closer first (2026-11-12, the reader's "почему write вместо инструментов openspec").
  *
- * Measured that day over three transcripts: 16 `edit` calls ticked rows of `tasks.md` while `openspec_row_close`
+ * Measured that day over three transcripts: 16 `edit` calls ticked rows of `tasks.md` while `openspec_close`
  * was called 9 times - and every hand tick is a closed row with no evidence under it, which is the exact defect
  * the closer was built to refuse. The shell leak of the same family (an `openspec` command in a shell) has had a
  * pointer since change 6; the edit path had nothing, because the census only looked at the shell.
  *
  * Row 1.4 of guards-declare-instead-of-refusing read this guard against the reader rule of 2026-11-20 and it
  * stayed a refusal, for the reason the row states: what it demands - the evidence a closed row carries - is
- * something the very same call can carry, through openspec_row_close. What was taken out is the second chance
+ * something the very same call can carry, through openspec_close. What was taken out is the second chance
  * of a byte-identical repeat: a repeat of a tick with no evidence is the same defect asked twice, and letting
  * it through on the second ask is the shape the reader named as wrong. The refusal says the requirement, so the
  * run answers it in the call rather than by insisting.
  */
-/** The marker guard, standing with the shell pointer and the row-tick guard: a writing door whose text still
- *  carries the escape a template literal leaves behind is answered before the door runs, and each such event
+/** The marker guard, standing with the shell pointer and the row-tick guard: a writing tool whose text still
+ *  carries the escape a template literal leaves behind is answered before the tool runs, and each such event
  *  leaves one journal line. The shape list and the wording of the refusal live with the other writing rules, in
- *  openspec-core.js, so the guard, the door and the tests read one table and cannot name different arguments.
+ *  openspec-core.js, so the guard, the tool and the tests read one table and cannot name different arguments.
  *  One deliberate difference from the two guards beside it: an identical repeat is answered the same way rather
  *  than let through. For a shell line a repeat means the agent insists on a question the tool could answer; for a
  *  write the repeat would write the leak, which is the thing being refused. A false refusal is answered by
@@ -3800,7 +3797,7 @@ export function shellPointer(deps: Deps, pointers: Map<string, string>) {
 export function markerGuard(deps: Deps) {
 	return async function onWriteCall(event: any): Promise<unknown> {
 		const name = String((event && event.toolName) || "");
-		if (name !== "openspec_write" && name !== "openspec_row_close") return undefined;
+		if (name !== "openspec_write" && name !== "openspec_close") return undefined;
 		// The host hands a tool call's arguments in `input`; `args` is what the wiring fixtures of this repository
 		// send. Reading either keeps the guard from silently doing nothing when one of the two shapes changes.
 		const input = (event && (event.input || event.args)) || {};
@@ -3837,13 +3834,13 @@ export function rowTickGuard(deps: Deps) {
 			(t.verify ? " - its Verify line asks for: " + t.verify.slice(0, 160) : " - this row carries no Verify line")
 		);
 		const one = hit.ticks[0];
-		deps.log("openspec-rowtick: a hand tick of row(s) " + ids.join(", ") + " of " + hit.change + " was refused; the closer is openspec_row_close");
+		deps.log("openspec-rowtick: a hand tick of row(s) " + ids.join(", ") + " of " + hit.change + " was refused; the closer is openspec_close");
 		return {
 			block: true,
 			reason:
 				"A row of an OpenSpec change closes with its evidence, and this call ticks the box without carrying any, so nothing ran. " +
 				"It came to close, by hand, " + hit.ticks.length + " row(s) of " + hit.change + ":\n" + lines.join("\n") +
-				"\nMake this call instead: openspec_row_close { change: " + JSON.stringify(hit.change) + ", row: " + JSON.stringify(one.id) +
+				"\nMake this call instead: openspec_close { change: " + JSON.stringify(hit.change) + ", row: " + JSON.stringify(one.id) +
 				", evidence: \"<what you measured, in the words the Verify line above asks for>\" } - it ticks the row and writes the evidence under it, in the shape this repository already uses."
 				+ (hit.ticks.length > 1 ? " (one call per row, so each row keeps its own evidence)" : "") +
 				" The file stays yours to edit: prose, a new row, a retitle all pass untouched. A hand tick with no evidence under it is refused every time it is asked, and the call above is the one that carries the evidence."
@@ -3851,7 +3848,7 @@ export function rowTickGuard(deps: Deps) {
 	};
 }
 
-// The artifact half of the writing door: the four artifacts of one change, each at the path the project's layout
+// The artifact half of the writing tool: the four artifacts of one change, each at the path the project's layout
 // names, from content the call carries. It reads what the rules need before asking the pure writer - the
 // capabilities the project holds (the directory names under openspec/specs/) and this change's checklist, whose
 // counts come back with the answer - and it writes only after the guard on the path has passed. A refusal writes
@@ -3882,7 +3879,7 @@ function writeArtifactAnswer(deps: Deps, root: string, change: string, params: R
 	// For a rewritten checklist the counts the answer carries are the counts of the file the call just wrote -
 	// "after the write" is not "before it" (the row-creation requirement says so in as many words).
 	const counts = (res.kind === "tasks" ? core.countRows(chars) : res.counts) as { open: number; done: number; total: number };
-	// Rows 2.1-2.2 of a-checklist-rewrite-refuses-to-drop-rows: a checklist the door did write is checked against the
+	// Rows 2.1-2.2 of a-checklist-rewrite-refuses-to-drop-rows: a checklist the tool did write is checked against the
 	// record beside it, because that record is keyed by row number and a whole-file rewrite can leave entries naming no
 	// row. The entries are reported, never pruned - a record entry is context a run attached to a row.
 	let recordLine = "";
@@ -3915,9 +3912,9 @@ function writeArtifactAnswer(deps: Deps, root: string, change: string, params: R
 		{ file: file, rel: rel, kind: res.kind, counts: counts, recordStale: staleCount, created: true, refused: false });
 }
 
-// The row half of the writing door: one act for both halves, the checklist gaining the row and the record beside it
+// The row half of the writing tool: one act for both halves, the checklist gaining the row and the record beside it
 // gaining the context that row was created with, under the number the checklist actually gave the row. A refusal in
-// either half wrote nothing at all, which is what this door exists to make impossible.
+// either half wrote nothing at all, which is what this tool exists to make impossible.
 function writeRowAnswer(deps: Deps, root: string, change: string, params: Record<string, unknown>, work: WorkState) {
 	const file = tasksPath(deps, root, change);
 	let tasksText = "";
@@ -3940,7 +3937,7 @@ function writeRowAnswer(deps: Deps, root: string, change: string, params: Record
 	deps.writeFile(recordFile, String(res.workText));
 	const attached = res.context || { files: [], notes: [] };
 	deps.log("openspec-write: added row " + res.rowId + " of " + change + " with " + attached.files.length + " file(s) and " + attached.notes.length + " note(s)");
-	// The row just written is the row the work door offers next, and the change is now the one this session holds.
+	// The row just written is the row the work tool offers next, and the change is now the one this session holds.
 	work.heldChange = change;
 	const counts = res.counts as { open: number; done: number; total: number };
 	return textResult(
@@ -3950,24 +3947,24 @@ function writeRowAnswer(deps: Deps, root: string, change: string, params: Record
 		{ rowId: res.rowId, counts: counts, files: attached.files, notes: attached.notes, file: file, record: recordFile, created: true, refused: false });
 }
 
-// What the writing door answers about the checklist it just changed: the same counts the project door answers for
-// that change, in the words the work door uses.
+// What the writing tool answers about the checklist it just changed: the same counts the project tool answers for
+// that change, in the words the work tool uses.
 function countsLine(change: string, c: { open: number; done: number; total: number }) {
 	return "the checklist of " + change + " after this write: " + c.done + "/" + c.total + " closed, " + c.open + " open of " + c.total;
 }
 
 export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 	const deps = makeDeps(injected);
-	// One session's memory of which change it is working on: the work door writes it, the loop at the settle
+	// One session's memory of which change it is working on: the work tool writes it, the loop at the settle
 	// boundary reads it, and the two cannot disagree about which change a run concerns.
 	const work = makeWorkState();
 	// Row 1.5: a machine that still carries the bridge's name for a setting, or the record the old cache path wrote,
-	// is told which names this process reads. The move happens before any door reads the state file.
+	// is told which names this process reads. The move happens before any tool reads the state file.
 	for (const line of legacySettingWarnings(process.env)) deps.log(line);
 	const movedRecord = legacyStateFileMove(legacyStateFileFor(deps.stateFile), deps.stateFile);
 	if (movedRecord) deps.log(movedRecord);
 	// Rows 3.1 to 3.3 of the-rules-name-the-way-to-a-tool-not-the-tools: three readings of the harness this process
-	// runs under, wired before the doors are built because two of them decide what gets built. The mode is pi's own
+	// runs under, wired before the tools are built because two of them decide what gets built. The mode is pi's own
 	// setting, the surface is the two tool lists pi answers, and the declared set is something an extension is allowed
 	// to change (docs/extensions.md, pi.getActiveTools() / pi.getAllTools() / pi.setActiveTools()). A host that answers
 	// nothing keeps the surface this repository registers today, which is what the wiring tests whose fake host carries
@@ -3992,10 +3989,10 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		return true;
 	};
 	// Decision 1: the exposure rule follows the mode the harness reports, not a name this repository keeps to itself.
-	// On this machine codemode.mode is "only", the mode every door here is registered deferred under.
+	// On this machine codemode.mode is "only", the mode every tool here is registered deferred under.
 	for (const tool of buildTools(deps, work, modeFromHarness(deps.sessionMode()))) pi.registerTool(tool);
 	// Row 3.2: what this process was actually shown. A session resumed under its own transcript restores the tool
-	// loadout recorded there - measured 2026-11-18 in the process restarted for row 2.2, where all ten doors were
+	// loadout recorded there - measured 2026-11-18 in the process restarted for row 2.2, where all ten tools were
 	// still declared and `tool_search` answered "No matching tools found." to four queries including the exact tool
 	// name, because searchAndLoad (dist/extensions/tool-search/tool.js) keeps only candidates that are searchable and
 	// not already active. These two lists are the only honest way to answer "did the deferral reach this session?".
@@ -4023,7 +4020,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 	};
 	if (typeof pi.on === "function") {
 		// One subscription, three questions asked of every tool call: is this the CLI in a shell, is this a row
-		// ticked without its evidence, and does a writing door carry a substitution marker in its text. The guards
+		// ticked without its evidence, and does a writing tool carry a substitution marker in its text. The guards
 		// stand in one list, each with its own memory, and the first one that answers wins - so adding a guard is
 		// adding it to the list, not rewriting the subscription. Row 1.4 of guards-declare-instead-of-refusing moved
 		// two of them to the other side of a call: they no longer stop it, they carry the advice with its result,
@@ -4033,9 +4030,9 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		const callAdvice = carryCallAdvice(deps, callPointers);
 		const guards = [shellPointer(deps, callPointers), rowTickGuard(deps), markerGuard(deps), sourceSearchGuard(deps, callPointers, searchAdvised)];
 		pi.on("tool_call", async (event: any) => {
-			// Row 6.1 keeps one memory of its own: whether the run that just finished asked the OpenSpec doors
+			// Row 6.1 keeps one memory of its own: whether the run that just finished asked the OpenSpec tools
 			// anything. A run that did already holds the state of the work, so the next one is not handed it again.
-			if (event && typeof event.toolName === "string" && event.toolName.startsWith("openspec_")) work.sawDoorCall = true;
+			if (event && typeof event.toolName === "string" && event.toolName.startsWith("openspec_")) work.sawToolCall = true;
 			for (const guard of guards) {
 				const answer = await guard(event);
 				if (answer !== undefined) return answer;
@@ -4043,7 +4040,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			return undefined;
 		});
 		// Row 1.2 of guards-declare-instead-of-refusing: the search ran, so its result carries the pointer to the
-		// ready-made doors. Its own subscription because a tool_call handler answers only {block, reason} - holding a
+		// ready-made tools. Its own subscription because a tool_call handler answers only {block, reason} - holding a
 		// call back is the only thing that channel can do, and that is not this bridge's place (the reader's word of
 		// 2026-11-20). tool_result is the channel that speaks to the model beside a call that ran
 		// (docs/extensions.md: "tool_result ... Can modify result").
@@ -4059,7 +4056,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// Row 3.1: the declared set is read and, when the process reports the code-pattern tools, widened - before
 		// the model is asked anything in the run. No message is handed with it: the widened set is the whole statement.
 		pi.on("before_agent_start", async () => { declareCodePatternTools(deps); });
-		// Row 4.1 of enforced-drafts-and-mechanical-tool-choice: one entry per compaction, naming the recall door and the
+		// Row 4.1 of enforced-drafts-and-mechanical-tool-choice: one entry per compaction, naming the recall tool and the
 		// arguments that make it travel. Its own subscription, because a compaction is an event of its own and a failed
 		// entry write must not reach into the run-start handlers.
 		pi.on("session_compact", async (event: any, ctx?: any) => { stateCompactionRecallPointer(pi, deps, event, ctx); });
@@ -4150,7 +4147,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// record the agent keeps. pi hands this boundary the run's own messages (docs/extensions.md:
 			// event.messages are the messages of that low-level run), so the measurement is made while the
 			// words are still here, and the entry that carries it outlives the process that writes it.
-			// Row 2.2 of bridge-doors-and-session-handoff: the statement of how this run ended is written by the
+			// Row 2.2 of bridge-tools-and-session-handoff: the statement of how this run ended is written by the
 			// bridge unit, which subscribes its own agent_end boundary for it. What stays here is the arrival
 			// line, which is what this unit's settle probe reads.
 		});
@@ -4183,7 +4180,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// Row 7.3 of work-resumes-on-the-readers-word: this is where a run is known to have ended without the
 			// session naming a stop, so it is where the mark belongs. The restart ask below is untouched by it.
 			markUnannouncedEnd(deps, work, { project: (ctx && ctx.cwd) || "", aborted: !!(event && event.aborted) });
-			// Row 2.1 of bridge-doors-and-session-handoff: the armed host-restart ask used to make its one shutdown
+			// Row 2.1 of bridge-tools-and-session-handoff: the armed host-restart ask used to make its one shutdown
 			// request here. The ask and its request now stand together in the bridge unit, which subscribes its own
 			// agent_settled handler for it; this handler keeps only the mark of an end the session did not name.
 		});
@@ -4262,11 +4259,11 @@ function sourceSearchGuard(deps: Deps, pointers: Map<string, string>, advised: S
 		if (advised.has(key)) return undefined;
 		if (advised.size >= 256) advised.clear();
 		advised.add(key);
-		const door = pointerDoor(deps, hit.pattern);
+		const tool = pointerTool(deps, hit.pattern);
 		const advice =
 			hit.verb + " over " + hit.target + " searches the text of files of a source kind (*." + hit.suffix + ")." +
-			(door
-				? " That question answers more directly from " + door + ", called from a codemode script."
+			(tool
+				? " That question answers more directly from " + tool + ", called from a codemode script."
 				: " No ready-made tool is reported by this process for that question; the catalog of the mode notice names what this process does carry.") +
 			(hit.pattern ? " The pattern you were looking for stands in the call: " + hit.pattern.slice(0, 120) + "." : "") +
 			" This search ran; the shell is not held back here.";
@@ -4274,30 +4271,30 @@ function sourceSearchGuard(deps: Deps, pointers: Map<string, string>, advised: S
 			if (pointers.size >= 256) pointers.clear();
 			pointers.set(event.toolCallId, advice);
 		}
-		deps.log("source-search: " + hit.verb + " over " + hit.target + " (suffix ." + hit.suffix + ") ran; the pointer names " + (pointerDoor(deps, hit.pattern) || "no tool this process reports") + " and travels with the result");
+		deps.log("source-search: " + hit.verb + " over " + hit.target + " (suffix ." + hit.suffix + ") ran; the pointer names " + (pointerTool(deps, hit.pattern) || "no tool this process reports") + " and travels with the result");
 		return undefined;
 	};
 }
 
-function pointerDoor(deps: Deps, pattern: string): string {
+function pointerTool(deps: Deps, pattern: string): string {
 	const inventory = typeof deps.sessionToolInventory === "function" ? deps.sessionToolInventory() : null;
-	// Row 2.3: the pointer names the door with the shape its own declaration carries, the same reading the catalog
+	// Row 2.3: the pointer names the tool with the shape its own declaration carries, the same reading the catalog
 	// uses - no hand-written argument line is left anywhere in this file.
 	const reported = new Map<string, CatalogEntry>();
 	if (inventory) {
 		for (const tool of (inventory.registered || [])) reported.set(String(tool.name), tool as CatalogEntry);
 		for (const name of (inventory.declared || [])) if (!reported.has(String(name))) reported.set(String(name), String(name));
 	}
-	// A question put by NAME is answered by the door that reads names; a question put as a SHAPE is the shape
-	// door's own work. Naming ast_grep_search for a symbol was measured wrong in the session that opened this
+	// A question put by NAME is answered by the tool that reads names; a question put as a SHAPE is the shape
+	// tool's own work. Naming ast_grep_search for a symbol was measured wrong in the session that opened this
 	// change: three calls ended on Go method patterns the tool never matches.
-	const door = /^[A-Za-z_][A-Za-z0-9_]*$/.test(String(pattern || "")) ? "symbol_search" : "ast_grep_search";
-	if (!reported.has(door)) return "";
-	return catalogShape(reported.get(door) || door);
+	const tool = /^[A-Za-z_][A-Za-z0-9_]*$/.test(String(pattern || "")) ? "symbol_search" : "ast_grep_search";
+	if (!reported.has(tool)) return "";
+	return catalogShape(reported.get(tool) || tool);
 }
 
 // The second half of the same guard, on the channel that can speak beside a call: the call ran, and the pointer to
-// the ready-made doors is added to what the model reads back.
+// the ready-made tools is added to what the model reads back.
 function carryCallAdvice(deps: Deps, pointers: Map<string, string>) {
 	return async function onToolResult(event: any): Promise<unknown> {
 		if (!event || event.toolName !== "bash" || typeof event.toolCallId !== "string") return undefined;
@@ -4312,14 +4309,14 @@ function carryCallAdvice(deps: Deps, pointers: Map<string, string>) {
 }
 
 // Row 4.1 of enforced-drafts-and-mechanical-tool-choice: a compaction takes text out of what the next run reads, and
-// the door back is the session's own recall call. One entry per compaction names that door, the arguments that make it
+// the tool back is the session's own recall call. One entry per compaction names that tool, the arguments that make it
 // travel, the session and work tree it reads, and the instruments this repository ships for measuring its own sessions
 // - so the run after a compaction does not spend its first turns rediscovering the way back. The argument shapes are
-// the ones the door's own description answers with today (keyword query, entry range, expand, touched files, page,
-// scope); they are written out here because the door belongs to another extension and a run may need the reminder
+// the ones the tool's own description answers with today (keyword query, entry range, expand, touched files, page,
+// scope); they are written out here because the tool belongs to another extension and a run may need the reminder
 // before it reads that description again.
 export const COMPACTION_RECALL_POINTER_ENTRY_TYPE = "compaction-recall-pointer";
-const RECALL_DOOR = "vcc_recall";
+const RECALL_TOOL = "vcc_recall";
 const RECALL_ARGUMENT_SHAPES = [
 	"query \"<words or a regex>\" - keyword search, five results per page",
 	"range [from, to] - the entries #from..#to in order, twenty per page",
@@ -4360,7 +4357,7 @@ function stateCompactionRecallPointer(pi: PiHost, deps: Deps, event: any, ctx?: 
 			willRetry: Boolean(event && event.willRetry),
 			id: String((event && event.compactionEntry && event.compactionEntry.id) || ""),
 		},
-		recallDoor: RECALL_DOOR,
+		recallTool: RECALL_TOOL,
 		recallArguments: RECALL_ARGUMENT_SHAPES,
 		session: { id: sessionName(deps, ctx), file: ctx && ctx.sessionManager && typeof ctx.sessionManager.getSessionFile === "function" ? String(ctx.sessionManager.getSessionFile() || "") : "" },
 		workTree: workTree,
@@ -4374,5 +4371,5 @@ function stateCompactionRecallPointer(pi: PiHost, deps: Deps, event: any, ctx?: 
 		deps.log(COMPACTION_RECALL_POINTER_ENTRY_TYPE + ": not written - the entry could not be appended to the agent's record - " + (e instanceof Error ? e.message : String(e)));
 		return;
 	}
-	deps.log(COMPACTION_RECALL_POINTER_ENTRY_TYPE + ": one entry appended for a compaction of reason " + statement.compaction.reason + ", naming " + RECALL_DOOR + ", session " + statement.session.id.slice(0, 12) + ", the work tree " + workTree + " and " + instruments.length + " instrument(s)");
+	deps.log(COMPACTION_RECALL_POINTER_ENTRY_TYPE + ": one entry appended for a compaction of reason " + statement.compaction.reason + ", naming " + RECALL_TOOL + ", session " + statement.session.id.slice(0, 12) + ", the work tree " + workTree + " and " + instruments.length + " instrument(s)");
 }

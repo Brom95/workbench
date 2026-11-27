@@ -1,4 +1,4 @@
-// A store is a root a door call can name. Each separated repository registers itself as a store
+// A store is a root a tool call can name. Each separated repository registers itself as a store
 // (openspec store register <path>), so a call that says { args: { store: "pi-workbench" } } must read that
 // repository's own changes rather than the repository the session happens to work in.
 //   bun test units/workbench/store-reading.test.mjs
@@ -78,9 +78,9 @@ function host(opts) {
 	return { deps: deps, tools: buildTools(deps), dir: dir, calls: calls };
 }
 
-function door(h, name) {
+function tool(h, name) {
 	const found = h.tools.find((t) => t.name === name);
-	assert.ok(found, "the door is built: " + name);
+	assert.ok(found, "the tool is built: " + name);
 	return found;
 }
 
@@ -93,7 +93,7 @@ test("a store named by the call is read as its own OpenSpec root (1.3)", async (
 	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
 	scratchRepo(h.dir, "the-sessions-own-change");
 
-	const answer = textOf(await door(h, "openspec_query").execute("q1", { action: "changes", args: { store: "pi-workbench" } }));
+	const answer = textOf(await tool(h, "openspec_read").execute("q1", { action: "changes", args: { store: "pi-workbench" } }));
 
 	assert.ok(answer.includes("the-stored-repos-change"), "the store's own change is the answer: " + answer.slice(0, 500));
 	assert.ok(!answer.includes("the-sessions-own-change"), "the session directory's change is not answered: " + answer.slice(0, 500));
@@ -105,7 +105,7 @@ test("a store the machine does not register is refused with the ids it knows (1.
 	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
 	scratchRepo(h.dir, "the-sessions-own-change");
 
-	const answer = textOf(await door(h, "openspec_query").execute("q2", { action: "changes", args: { store: "no-such-store" } }));
+	const answer = textOf(await tool(h, "openspec_read").execute("q2", { action: "changes", args: { store: "no-such-store" } }));
 
 	assert.match(answer, /no store named "no-such-store"/, "the refusal names the id it could not find: " + answer.slice(0, 500));
 	assert.match(answer, /pi-workbench/, "and names the stores this machine does register: " + answer.slice(0, 500));
@@ -117,19 +117,19 @@ test("a project path still names the root it reads (1.3)", async () => {
 	const h = host({});
 	scratchRepo(h.dir, "the-sessions-own-change");
 
-	const answer = textOf(await door(h, "openspec_query").execute("q3", { action: "changes", project: other }));
+	const answer = textOf(await tool(h, "openspec_read").execute("q3", { action: "changes", project: other }));
 	assert.ok(answer.includes("the-other-repos-change"), "a path is read as the root it points at: " + answer.slice(0, 400));
 	assert.ok(!answer.includes("the-sessions-own-change"), "and not as the session's own directory: " + answer.slice(0, 400));
 });
 
 test("the store registry answers which stores a call may name (1.3)", async () => {
 	const h = host({ stores: [{ id: "pi-workbench", root: "/scratch/pi-workbench" }, { id: "pi-translator", root: "/scratch/pi-translator" }] });
-	const answer = textOf(await door(h, "openspec_project").execute("p1", { action: "stores" }));
+	const answer = textOf(await tool(h, "openspec_project").execute("p1", { action: "stores" }));
 	assert.ok(answer.includes("pi-workbench") && answer.includes("pi-translator"), "both new stores are named: " + answer.slice(0, 600));
 });
 
-// Rows 1.2 and 1.3 of the-read-door-answers-finished-work-and-takes-store-either-way: the store names the root a
-// call works in, which is the same decision the `project` argument makes and which the door already takes at the
+// Rows 1.2 and 1.3 of the-read-tool-answers-finished-work-and-takes-store-either-way: the store names the root a
+// call works in, which is the same decision the `project` argument makes and which the tool already takes at the
 // top of a call. An argument that belongs to one action is a different thing and stays refused.
 
 test("a store written beside the action reads the store's own repository (1.2)", async () => {
@@ -137,7 +137,7 @@ test("a store written beside the action reads the store's own repository (1.2)",
 	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
 	scratchRepo(h.dir, "the-sessions-own-change");
 
-	const answer = textOf(await door(h, "openspec_query").execute("q4", { action: "changes", store: "pi-workbench" }));
+	const answer = textOf(await tool(h, "openspec_read").execute("q4", { action: "changes", store: "pi-workbench" }));
 	assert.ok(answer.includes("the-stored-repos-change"), "the store named at the top of the call was not used: " + answer.slice(0, 500));
 	assert.ok(!answer.includes("the-sessions-own-change"), "the session's own directory answered instead: " + answer.slice(0, 500));
 });
@@ -148,7 +148,7 @@ test("a batch entry keeps its own store and the call-level store fills the entri
 	const h = host({ stores: [{ id: "first", root: first }, { id: "second", root: second }] });
 	scratchRepo(h.dir, "the-sessions-own-change");
 
-	const answer = textOf(await door(h, "openspec_query").execute("q5", {
+	const answer = textOf(await tool(h, "openspec_read").execute("q5", {
 		store: "first",
 		calls: [{ action: "changes", args: {} }, { action: "changes", args: { store: "second" } }],
 	}));
@@ -161,24 +161,24 @@ test("an argument that belongs to one action is still refused at the top of the 
 	const stored = scratchRepo(mkdtempSync(join(tmpdir(), "store-refuse-")), "the-stored-repos-change");
 	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
 
-	const answer = textOf(await door(h, "openspec_query").execute("q6", { action: "validate", item: "the-stored-repos-change", store: "pi-workbench" }));
+	const answer = textOf(await tool(h, "openspec_read").execute("q6", { action: "validate", item: "the-stored-repos-change", store: "pi-workbench" }));
 	assert.match(answer, /arrived at the top level of the call/, "the refusal did not fire for a top-level item: " + answer.slice(0, 400));
 	assert.match(answer, /the arguments this action reads|as \{ action: "validate"/, "the refusal does not name the action's own arguments: " + answer.slice(0, 400));
 	assert.equal(h.calls.cli.length, 0, "a refused call ran a command: " + JSON.stringify(h.calls.cli));
 });
 
-// Rows 1.1, 1.2 and 2.1 of the-read-door-reads-the-root-every-argument-level-names: the repository a call names is
-// read from every level that names it. Measured 2026-11-27 on the live door: { action: "changes", args: { project:
+// Rows 1.1, 1.2 and 2.1 of the-read-tool-reads-the-root-every-argument-level-names: the repository a call names is
+// read from every level that names it. Measured 2026-11-27 on the live tool: { action: "changes", args: { project:
 // "<workspace>/pibot_project/pi-translator" } } was refused in words describing the
 // session's own directory, and the element-level refusal that tells a caller to write the argument under args
-// printed a shape the door then refused.
+// printed a shape the tool then refused.
 
 test("a repository named inside the action's own arguments is read from that repository (1.1)", async () => {
 	const other = scratchRepo(mkdtempSync(join(tmpdir(), "args-project-")), "the-args-named-repos-change");
 	const h = host({});
 	scratchRepo(h.dir, "the-sessions-own-change");
 
-	const answer = textOf(await door(h, "openspec_query").execute("q7", { action: "changes", args: { project: other } }));
+	const answer = textOf(await tool(h, "openspec_read").execute("q7", { action: "changes", args: { project: other } }));
 	assert.ok(answer.includes("the-args-named-repos-change"), "the repository named under args was not read: " + answer.slice(0, 500));
 	assert.ok(!answer.includes("the-sessions-own-change"), "the answer came from the session's own directory: " + answer.slice(0, 500));
 	assert.ok(answer.includes(other), "the answer does not name the root it read: " + answer.slice(0, 500));
@@ -190,7 +190,7 @@ test("a question of a list names its own repository by path (1.2)", async () => 
 	const h = host({ stores: [{ id: "first", root: first }] });
 	scratchRepo(h.dir, "the-sessions-own-change");
 
-	const answer = textOf(await door(h, "openspec_query").execute("q8", {
+	const answer = textOf(await tool(h, "openspec_read").execute("q8", {
 		store: "first",
 		calls: [{ action: "changes", args: {} }, { action: "changes", args: { project: second } }],
 	}));
@@ -200,16 +200,16 @@ test("a question of a list names its own repository by path (1.2)", async () => 
 	assert.ok(!answer.includes("the-sessions-own-change"), "an entry was answered from the session's own directory: " + answer.slice(0, 800));
 });
 
-test("the call a stray-argument refusal prints is a call the door reads (2.1)", async () => {
+test("the call a stray-argument refusal prints is a call the tool reads (2.1)", async () => {
 	const named = scratchRepo(mkdtempSync(join(tmpdir(), "printed-shape-")), "the-printed-shape-change");
 	const h = host({ stores: [{ id: "named", root: named }] });
 	scratchRepo(h.dir, "the-sessions-own-change");
 
-	const refused = textOf(await door(h, "openspec_query").execute("q9", { calls: [{ action: "changes", store: "named" }] }));
+	const refused = textOf(await tool(h, "openspec_read").execute("q9", { calls: [{ action: "changes", store: "named" }] }));
 	assert.match(refused, /arrived at the top level of batch element 1/, "the element-level stray key was not refused: " + refused.slice(0, 400));
 	assert.match(refused, /as \{ action: "changes", args: \{ store: \.\.\. \} \}/, "the refusal did not print the shape it wants: " + refused.slice(0, 400));
 
-	const rewritten = textOf(await door(h, "openspec_query").execute("q10", {
+	const rewritten = textOf(await tool(h, "openspec_read").execute("q10", {
 		calls: [{ action: "changes", args: { store: "named" } }, { action: "changes", args: { project: named } }],
 	}));
 	assert.ok(rewritten.indexOf("does not take") === -1 && rewritten.indexOf("arrived at the top level") === -1,
