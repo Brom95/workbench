@@ -129,6 +129,16 @@
       "notes": [
         "7 errors of 9 calls, measured 2026-11-28 over the machine's records."
       ]
+    },
+    "5.3": {
+      "files": [
+        "units/gates/arms.mjs",
+        "units/gates/candidate-rules.md",
+        "units/gates/tasks/slug-task.md"
+      ],
+      "notes": [
+        "Detached at /tmp/arms-gate6.out: three arms (current rules, current plus candidate, no rules), 600 seconds an arm. The first gate run read no calls out of a real session record and counted extension logs as code; both were fixed in commit dcaa46d."
+      ]
     }
   }
 }
