@@ -945,10 +945,16 @@ function readBehaviourMonth(file, month) {
 			const nestedName = call.name || "unknown";
 			month.nestedCalls++;
 			if (nestedName === "bash") month.shell.nested++;
-			if (!month.nestedByTool.has(nestedName)) month.nestedByTool.set(nestedName, { total: 0, bad: 0 });
+			if (!month.nestedByTool.has(nestedName)) month.nestedByTool.set(nestedName, { total: 0, bad: 0, askedFor: [] });
 			const tally = month.nestedByTool.get(nestedName);
 			tally.total++;
-			if (call.status && call.status !== "ok") tally.bad++;
+			if (call.status && call.status !== "ok") {
+				tally.bad++;
+				// The shape that failed, not only its count: 88 failed symbol readings are only useful when the answer
+				// names what was asked for (row 5.1 saw tool names handed to a tool that reads code symbols).
+				const asked = stableArgumentsKey(call.arguments).replace(/\s+/g, " ").slice(0, 120);
+				if (asked && tally.askedFor.length < 3 && !tally.askedFor.includes(asked)) tally.askedFor.push(asked);
+			}
 			const key = nestedName + "|" + stableArgumentsKey(call.arguments);
 			seenArgs.set(key, (seenArgs.get(key) || 0) + 1);
 		}
@@ -978,7 +984,7 @@ function finishBehaviourMonth(month, rulesChars) {
 		shell: { direct: month.shell.direct, nested: month.shell.nested, total: shellTotal, share: allCalls ? (100 * shellTotal) / allCalls : 0 },
 		repeats: [...month.repeats.entries()].map(([name, count]) => ({ name: name, count: count })).sort((a, b) => b.count - a.count),
 		nestedNotOk: [...month.nestedByTool.entries()]
-			.map(([name, tally]) => ({ name: name, total: tally.total, bad: tally.bad }))
+		.map(([name, tally]) => ({ name: name, total: tally.total, bad: tally.bad, askedFor: tally.askedFor }))
 			.filter((entry) => entry.bad > 0)
 			.sort((a, b) => b.bad - a.bad),
 		questions: { calls: month.questions.calls, wallSeconds: Math.round(month.questions.wallMs / 1000) },
@@ -1007,7 +1013,8 @@ export function behaviourText(reading) {
 		lines.push(`month ${month.month}: ${month.sessions} sessions, ${month.answers} tool answers, ${month.scriptFailures} script failures`);
 		lines.push(`  shell work: ${month.shell.total} calls (${month.shell.direct} direct, ${month.shell.nested} inside a script) = ${month.shell.share.toFixed(1)}% of all tool calls`);
 		lines.push(`  repeated identical calls (calls made inside a script): ${month.repeats.length ? month.repeats.map((r) => `${r.name} ${r.count}`).join(", ") : "none"}`);
-		lines.push(`  not-ok nested calls: ${month.nestedNotOk.length ? month.nestedNotOk.map((n) => `${n.name} ${n.bad}/${n.total}`).join(", ") : "none"}`);
+		const failedLine = month.nestedNotOk.map((one) => { const asked = one.askedFor && one.askedFor.length ? ` (asked for: ${one.askedFor.join(" | ")})` : ""; return `${one.name} ${one.bad}/${one.total}${asked}`; }).join("; ");
+		lines.push(`  not-ok nested calls: ${failedLine || "none"}`);
 		lines.push(`  questions: ${month.questions.calls} calls, ${month.questions.wallSeconds}s of wall time`);
 		lines.push(`  standing rules: ${month.rules.charsPerRequest} characters on ${month.rules.modelRequests} model requests = ${month.rules.charsSent} characters`);
 		lines.push(`  tools: ${month.tools.slice(0, 12).map((t) => `${t.name} ${t.calls}${t.errors ? "/" + t.errors + " err" : ""} (median ${Math.round(t.medianMs)}ms, p90 ${Math.round(t.p90Ms)}ms)`).join("; ")}`);

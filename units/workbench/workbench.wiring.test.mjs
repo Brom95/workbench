@@ -136,14 +136,16 @@ function tool(f, name) {
 // decision_ask and the reader's word of 2026-11-28 took that model out of the machine again, and the count a
 // python tool left behind is what the list held. The list is the project's own inventory, and a tool that arrives
 // here without being named in it is a tool nobody reviewed.
-test("the workbench unit registers exactly the thirteen tools the project keeps here", () => {
+// Row 5.2 of the-rules-and-tools-are-measured-then-cut added the fourteenth: bg_stop, because the background queue
+// could cancel a task and no tool of the session reached that cancel.
+test("the workbench unit registers exactly the fourteen tools the project keeps here", () => {
 	const registered = [];
 	activate({ registerTool: (t) => registered.push(t.name) }, {
 		runCli: async () => ({ code: 0, stdout: "{}", stderr: "", killed: false, failedToStart: null }),
 		cwd: () => process.cwd(),
 		stateFile: join(tmpdir(), "openspec-activate-" + process.pid + ".json"),
 	});
-	assert.deepEqual(registered.sort(), ["agent_files", "bg_start", "bg_status", "bg_take", "openspec_change", "openspec_project", "openspec_read", "openspec_close", "openspec_write", "openspec_work", "openspec_installed", "openspec_update", "python"].sort());
+	assert.deepEqual(registered.sort(), ["agent_files", "bg_start", "bg_status", "bg_take", "bg_stop", "openspec_change", "openspec_project", "openspec_read", "openspec_close", "openspec_write", "openspec_work", "openspec_installed", "openspec_update", "python"].sort());
 });
 
 // Row 2.1 of bridge-tools-and-session-handoff: the three tools whose act is the bridge's or the process's own are

@@ -704,6 +704,7 @@ test("the behaviour reading answers per month with the named fields", () => {
 	assert(repeated && repeated.count === 1, `the same call with the same arguments twice in one session is counted: ${JSON.stringify(repeated)}`);
 	const bad = nov.nestedNotOk.find((n) => n.name === "read_symbol");
 	assert(bad && bad.bad === 1 && bad.total === 1, `a nested call answered not ok is counted against its tool: ${JSON.stringify(bad)}`);
+	assert(bad.askedFor.some((one) => one.includes("a.ts")), `the answer names what was asked for when a call failed: ${JSON.stringify(bad.askedFor)}`);
 	assert(nov.questions.calls === 1 && nov.questions.wallSeconds === 4, `the wall time a question to the reader cost is stated: ${JSON.stringify(nov.questions)}`);
 	assert(nov.rules.modelRequests === 2 && nov.rules.charsSent === 2000, `the standing rules cost per model request and in total: ${JSON.stringify(nov.rules)}`);
 	const printed = behaviourText(reading);

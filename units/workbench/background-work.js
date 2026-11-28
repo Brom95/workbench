@@ -400,6 +400,57 @@ export function buildBackgroundTools(queue) {
     },
   };
 
-  return { start, status, take, all: [start, status, take] };
+  // Row 5.2 of the-rules-and-tools-are-measured-then-cut. The records hold 9 calls of the cancellation tool an
+  // earlier surface named, 7 of them errors: "is completed, not running", two "Unknown background task ID", two
+  // "did not exit within 4s after cancellation". Each shape is answered here by a sentence that says what happened
+  // and what to call, and an unknown id names the ids the session actually holds.
+  const stop = {
+    name: "bg_stop",
+    description:
+      "Cancel background work this run started: pass the id bg_start answered. A running or queued task is cancelled and the answer names its state and what it left behind. A finished task is not an error - the answer says it finished and names bg_take for the result. An id this session does not hold is refused with the ids it does hold, and a process that outlived its cancellation is said as that.",
+    promptSnippet: "cancel a running background task by the id bg_start answered.",
+    parameters: {
+      type: "object",
+      properties: { id: { type: "string", description: "The task id bg_start answered." } },
+      required: ["id"],
+    },
+    execute: async (_id, params) => {
+      const wanted = String((params && params.id) || "");
+      const held = queue.stateOf();
+      const task = held.find((one) => one.id === wanted);
+      if (!task) {
+        const ids = held.map((one) => one.id);
+        return textResult(
+          "bg_stop refuses: this session holds no task " + JSON.stringify(wanted) + ". It holds " + (ids.length ? ids.join(", ") : "no tasks") + " - bg_status lists every one with its state.",
+          { refused: "unknown id", held: ids },
+        );
+      }
+      if (task.state === "finished") {
+        return textResult(
+          "bg_stop: " + task.id + " already finished; nothing to cancel. " + (task.outputPath ? "Its output stands in " + task.outputPath + ". " : "") + "bg_take hands the finished result over.",
+          { id: task.id, state: task.state },
+        );
+      }
+      if (task.state === "ended") {
+        return textResult(
+          "bg_stop: " + task.id + " already ended" + (task.note ? " (" + task.note + ")" : "") + "; nothing to cancel. bg_status lists the tasks this session holds.",
+          { id: task.id, state: task.state },
+        );
+      }
+      const cancelled = queue.kill(wanted);
+      const after = queue.stateOf().find((one) => one.id === wanted) || task;
+      if (!cancelled) {
+        return textResult(
+          "bg_stop: " + task.id + " could not be cancelled (state " + after.state + "). bg_status lists what this session holds.",
+          { refused: "not cancellable", state: after.state },
+        );
+      }
+      return textResult(
+        "bg_stop: cancelled " + task.id + (task.name ? " " + JSON.stringify(task.name) : "") + "; its state is " + after.state + ". " + (after.outputPath || task.outputPath ? "Whatever it wrote stands in " + (after.outputPath || task.outputPath) + "." : "It wrote nothing to a file."),
+        { id: task.id, state: after.state, outputPath: after.outputPath || task.outputPath },
+      );
+    },
+  };
+  return { start, status, take, stop, all: [start, status, take, stop] };
 }
 

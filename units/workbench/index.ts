@@ -3514,7 +3514,8 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	// Rows 1.1 and 2.1 of the-background-tools-get-their-catalog-line. The kind is its own because the route it
 	// replaces is not one command: a job put in the background with & or nohup, and the file it writes its output
 	// into read by hand until the run trusts the job is done.
-	{ work: "work this run starts and does not wait for", tools: ["bg_start", "bg_status", "bg_take"], replaces: "a job launched with & or nohup, and the file it writes its output into read by hand until the run believes the job finished" },
+	// Row 5.2 of the-rules-and-tools-are-measured-then-cut added bg_stop: the queue could cancel a task while no tool reached the cancel.
+	{ work: "work this run starts and does not wait for", tools: ["bg_start", "bg_status", "bg_take", "bg_stop"], replaces: "a job launched with & or nohup, and the file it writes its output into read by hand until the run believes the job finished" },
 	// Row 6.1/6.2 of bridge-tools-and-session-handoff: the tool the bridge unit installs. Its tag names no shell
 	// command because the work it takes over is not a command - it is the next session being started by hand, and
 	// the reader carrying what this run left unfinished.

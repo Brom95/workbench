@@ -322,3 +322,39 @@ test("TestABackgroundScriptCallsToolsTheWayAScriptWritesThem", async () => {
   assert.deepEqual(runProgramCalls[0].argv, ["sh", "-c", "echo from the background script"], "the shell call runs as a shell command line");
   q.end("the test ended");
 });
+
+// Row 5.2 of the-rules-and-tools-are-measured-then-cut. The measure counted the cancellation tool of an earlier
+// surface (bg_kill) answering an error in 7 of 9 calls: a task that had already finished, an id the session does not
+// hold, and a process that outlived its cancellation. The current surface names no cancellation tool at all while the
+// queue can cancel, so the tool is added and each of those three answers says what happened and what to call instead
+// of arriving as an error.
+test("TestStopCancelsRunningWorkAndNamesWhatItLeftBehind", async () => {
+  const { q } = queue();
+  const tools = buildBackgroundTools(q);
+  const started = await tools.start.execute("t1", { kind: "command", command: "sleep 30", name: "long" });
+  const id = (started.details && started.details.id) || (said(started).match(/bg[0-9a-f]+/) || [])[0];
+  const stopped = await tools.stop.execute("t2", { id: id });
+  assert.match(said(stopped), /cancelled /, "the answer names the cancellation: " + said(stopped));
+  assert.equal(q.stateOf()[0].state, "ended", "the task stops running: " + JSON.stringify(q.stateOf()[0]));
+  assert.match(said(stopped), /output|wrote/, "and the answer says what the task left behind: " + said(stopped));
+});
+
+test("TestStopOnAnIdTheSessionDoesNotHoldRefusesAndNamesWhatItHolds", async () => {
+  const { q } = queue();
+  const tools = buildBackgroundTools(q);
+  await tools.start.execute("t1", { kind: "command", command: "one", name: "one" });
+  const answer = await tools.stop.execute("t2", { id: "b73ff57dc" });
+  assert.match(said(answer), /bg_stop refuses/, said(answer));
+  assert.match(said(answer), /bg_status/, "the refusal names the call that lists what is held: " + said(answer));
+  assert.ok(answer.details && answer.details.refused, "it arrives as a refusal, not as an error");
+});
+
+test("TestStopOnAFinishedTaskSaysItFinishedInsteadOfFailing", async () => {
+  const { q, runner } = queue();
+  const tools = buildBackgroundTools(q);
+  await tools.start.execute("t1", { kind: "command", command: "one", name: "one" });
+  runner.started[0].handle.finish("done output");
+  const answer = await tools.stop.execute("t2", { id: q.stateOf()[0].id });
+  assert.match(said(answer), /already finished/, said(answer));
+  assert.match(said(answer), /bg_take/, "and it names the call that hands the result over: " + said(answer));
+});
