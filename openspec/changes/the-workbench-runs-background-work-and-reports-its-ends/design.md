@@ -45,17 +45,34 @@ memory pressure or available memory is past a stated floor - the refusal names t
 not used as the bound: pressure measures time actually lost, load counts a queue. Rejected: an unbounded queue, and
 a bound read from the machine's registry of stores or any other file outside the session.
 
-## 5. Two ways to run a queued script, and a measurement picks one
+## 5. The queue runs in the extension's own process, measured 2026-11-28
 
-The honest unknown: can an extension keep a call to another tool alive after its own tool call has returned?
-`ctx.executeTool(name, args, { signal, onUpdate })` is documented for a tool that orchestrates other tools
-(docs/extensions.md line 2792), and the harness marks tools `callable` from other tools (line 2760), but nothing
-here says what happens to such a call when the tool that started it answers early. Row 1 measures it and writes the
-answer down. If a detached call survives, the queue runs it directly. If it does not, the extension ships the
-fallback: a driver tool the idle run is told to call, which pumps the queue with `Promise.allSettled` over
-`ctx.executeTool` and returns the finished outputs in one answer. Rejected: spawning a second pi process for the
-background work - a second session carries its own cost, its own guards and no share of this session's state.
+Row 1.1 measured it (`units/workbench/probe-background-call-survival.mjs`, run with bun, plus a probe run through the
+session's own codemode tool). Three answers, all printed:
 
+- **A call started inside a codemode script dies with that script.** The script answered at 0ms without awaiting
+  a nested `bash` call that would have written a file 4s later; the file was never written (`ls: cannot access
+  '/tmp/bg-probe/nested.outcome': No such file or directory`). The harness says the same thing in
+  docs/codemode.md line 18 - `Calls still running when the script ends are cancelled`. So a queued script is
+  *not* run through the session's codemode tool, and a queue cannot be pumped from inside a script.
+- **A child process outlives its starter and its starter's process.** With the child un-referenced the parent
+  answered at 2ms and exited; the child's file arrived (`supervisor: outcome file exists, content:
+  child-wrote-this`). Left referenced, the same: answered at 1ms, outcome present. This is what a background
+  command rests on.
+- **A started piece of work in the extension's own process completes while that process lives**: the in-process
+  line answered at 0ms and its started call reported at 1503ms. The extension's process outlives a run
+  (docs/extensions.md line 2502: `session.shutdown` is not a process exit), so the queue itself is allowed to
+  hold running work.
+
+The shape that ships: the queue lives in the extension's own process. A **command** task is a child process
+the queue starts and whose output file the task names. A **script** task is run by the queue in that process
+too - the script body runs under bun with the tool implementations the queue owns (the workbench's own
+`openspec_*` calls and a small set of process and file calls), which is what its `tools.<name>` calls reach.
+The driver tool named in the earlier draft is kept only as the pump for a script whose work must reach a tool
+the queue does not own: it runs those calls at the `agent_settled` boundary and reports them back, so no
+queued call is ever left inside a codemode script. Rejected: a queued script handed to the session's codemode
+tool (measured cancelled above); spawning a second pi session for the background work - a second session
+carries its own cost, its own guards and no share of this session's state.
 ## 6. A session that ends kills what it started
 
 `session_shutdown` kills every child the queue still holds, once and idempotently, and the answer a later run gets
