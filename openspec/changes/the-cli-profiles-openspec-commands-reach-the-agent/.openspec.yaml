@@ -2,5 +2,3 @@ schema: spec-driven
 created: 2026-11-28
 # Queued work: a proposal with no rows. Its spec delta belongs to the run
 # that works it, once the explore step names what the requirement must say.
-# Until then no requirement of this change stands in a file a tool can read.
-skip_specs: true

@@ -32,16 +32,44 @@ than guessing it.
   `openspec-pipeline`, `review-agent-tools`. The CLI's own skills are not installed here - deliberate, and this
   change does not undo it.
 
+
+## What the explore re-read at the step that works it (2026-11-28)
+
+- Background task `openspec-verify-surface-measure` ran the checks over this store: `openspec validate --all
+  --strict` answered 15 items, 0 failed; `openspec validate --archived` answered 39 archived changes, 0 failed.
+- That archived-completion question is already answered here, and by a tool: the stores/changes reading carries the
+  line `counts are read from every archived tasks.md: N finished work, M with rows left open, K holding no
+  checklist, over T archived changes` (units/workbench/index.ts line 765, read 2026-11-28).
+- The archive path the agent uses already validates: the CLI's own help names `--no-validate  Skip validation (not
+  recommended, requires confirmation)` on `openspec archive` (read 2026-11-28), so validation is what runs when the
+  flag is absent, and the flag is never what the tool builds.
+- Continuing a half-worked change is answered by `openspec_work` action=next (its own answer names the next open
+  row and its Verify line - measured in this run on the change worked the same day).
+- Store registration, re-read 2026-11-28 with `openspec store list --json`: two stores stand, `pi-workbench` and
+  `pibot`. The `pi-translator` registration named in the first explore is gone from the registry and
+  `<workspace>/pibot_project/pi-translator` does not exist - the reader removed it the same
+  day. `openspec store --help` names `unregister <id>` (forget a registration without deleting files) and
+  `doctor [id]`, which is what a missing root needs named beside it.
+- The expanded profile's value is the CLI's own generated skills. This project keeps no copy of that surface
+  (requirements 'The generated skills stay the CLI's own files', 'A retired generated surface is removed entire',
+  'The project takes no second copy of the CLI's generated surface'), so the profile stays where it stands and the
+  gap is closed in the tools, not by installing the CLI's text.
+
+The explore changed one claim of the first reading: the stale registration is no longer there. What survives is the
+behaviour the missing root taught - a store the checkout does not hold has to be named where stores are read.
+
 ## What Changes
 
 - The gap between the upstream command surface and this project's tools is written down requirement by requirement:
   which upstream commands our tools already answer (propose, apply, archive, status, validate), which we do not
   (verify a change before archiving, continue a half-worked change, bulk-archive, onboard a new project), and which
   we deliberately keep away from the agent.
-- Verify-before-archive becomes reachable: the CLI's own check that a change's artifacts, tasks and delta agree
-  before it is archived, wrapped in the tool that already opens and archives changes.
-- The stale store registration is brought under a rule: a registered store whose root the checkout no longer holds is
-  named where stores are listed, and the reading says what it costs.
+- Verify-before-archive, the archived-completion check and resuming a half-worked change are recorded as answered by
+  tools this project already has - openspec_read validate, the archived reading of changes, and openspec_work next -
+  each named beside the command it stands for. The re-read found no gap to build there.
+- A store the checkout no longer holds is named where stores are read, saying what a call naming it cannot answer and
+  which command-line verb forgets the registration. Bulk-archive and onboard stay with the command-line program's
+  generated surface, which this project does not copy.
 - The pipeline text names the review step as the reader's own, so the shape the quickstart draws is not silently
   merged into the agent's steps.
 
