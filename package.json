@@ -9,7 +9,7 @@
     "skills": ["./skills"]
   },
   "scripts": {
-    "test": "bun test --timeout 30000",
+    "test": "bun test --timeout 30000; status=$?; bun measure/temp-roots-sweep.mjs; exit $status",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {

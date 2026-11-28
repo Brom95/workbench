@@ -191,6 +191,17 @@ test("TestAnArmCutOffIsAskedToStopBeforeItIsKilled", async () => {
   assert(result.terminatedGracefully === true, `the arm was asked to stop before anything harsher: ${JSON.stringify(result)}`);
   assert(existsSync(join(sessionDir, "cut.marker")), "the child had its chance to write what the cut would otherwise take");
 });
+test("TestTheArmSaysWhatItsProcessAnswered", async () => {
+  const fixture = workspace();
+  const gate = await runArmsGate({
+    fixtureDir: fixture,
+    task: "Add a slug function.",
+    runAgent: async () => ({ code: 1, output: "400: request exceeds the context window: prompt leaves no room", timedOut: false, terminatedGracefully: false }),
+    arms: [{ name: "current", rulesFile: null }],
+  });
+  assert(/the arm said: .*context window/.test(gate.text), `what the arm's own process answered is in the report: ${gate.text}`);
+});
+
 test("TestDuplicatedHelpersCountsOneHelperWrittenInTwoFiles", () => {
   const found = duplicatedHelpersOf([
     { path: "a.js", source: "export function slug(s) { return s.trim(); }\nexport function other(s) { return s; }\n" },

@@ -1635,8 +1635,16 @@ function rootsAboveBriefingText(facts) {
 	const num = (v) => String(Number(v) || 0);
 	const lines = [VOICE];
 	lines.push("This session stands above " + num(roots.length) + " OpenSpec roots and in none of them: " + String(f.dir || "") + " holds no openspec/ of its own.");
-	for (const r of roots) {
+	// Row 1.2 of the-roots-above-a-session-are-named-within-a-bound: the greeting names at most 20 roots
+	// (20 is the bound ROOT_NAMING_BOUND in index.ts, which composes the same list for a call that named no
+	// root) and states the count of the rest. Measured 2026-11-28: a session in /tmp was handed 39156 lines
+	// like these and its first request was refused - prompt 934945 tokens.
+	const named = roots.slice(0, 20);
+	for (const r of named) {
 		lines.push("  " + String(r.id || "") + " - " + num(r.changes) + " active change" + (Number(r.changes) === 1 ? "" : "s") + ", " + num(r.open) + " open of " + num(r.total) + " rows.");
+	}
+	if (roots.length > named.length) {
+		lines.push("  and " + (roots.length - named.length) + " more OpenSpec roots under this directory - openspec_project { action: \"stores\" } names every one of them.");
 	}
 	lines.push('Name the root to work in with the store argument of any openspec tool: openspec_read { action: "changes", args: { store: "<name>" } }, openspec_write { action: "artifact", ..., store: "<name>" }. A tool will not pick one for a run that did not name one.');
 	return lines.join("\n");

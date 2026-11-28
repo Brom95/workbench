@@ -643,17 +643,35 @@ function subProjectRoots(deps: Deps, dir: string) {
 		});
 }
 
+// Row 1.2 of the-roots-above-a-session-are-named-within-a-bound. Measured 2026-11-28: a coding agent started in
+// /tmp was greeted with 39156 root names and its first model request was refused - "request exceeds the context
+// window: prompt (934945 tokens) leaves no room". The naming carries a bound: the reading sorts roots by directory
+// name, so the first twenty of that order are named and the rest is stated as a count.
+export const ROOT_NAMING_BOUND = 20;
+
+export function namedRootsOf(roots: { id: string; changes: number; open: number; total: number }[]) {
+	return { named: roots.slice(0, ROOT_NAMING_BOUND), rest: Math.max(0, roots.length - ROOT_NAMING_BOUND) };
+}
+
+function rootPhrase(root: { id: string; changes: number; open: number; total: number }): string {
+	return root.id + " (" + root.changes + " active change" + (root.changes === 1 ? "" : "s") + ", " + root.open + " open of " + root.total + " rows)";
+}
+
+export function briefingRootsLine(roots: { id: string; changes: number; open: number; total: number }[]): string {
+	const bounded = namedRootsOf(roots);
+	const more = bounded.rest > 0 ? " and " + bounded.rest + " more, listed by openspec_project with action stores" : "";
+	return bounded.named.map(rootPhrase).join("; ") + more;
+}
 // What a call above several roots is answered with: the roots it could work in, and no pick. Choosing one for a
 // run that did not name one is the defect this machine measured on 2026-11-26, when a store argument passed the
 // argument check, was dropped, and the answer came from another repository.
-function rootsAboveAnswer(roots: { id: string; changes: number; open: number; total: number }[]): string {
+export function rootsAboveAnswer(roots: { id: string; changes: number; open: number; total: number }[]): string {
 	return "this directory holds no openspec/ of its own, and " + roots.length + " of its sub-directories are OpenSpec roots: " +
-		roots.map((r) => r.id + " (" + r.changes + " active change" + (r.changes === 1 ? "" : "s") + ", " + r.open + " open of " + r.total + " rows)").join("; ") +
+		briefingRootsLine(roots) +
 		". Name the one to work in with store; nothing was read or written.";
 }
 
 async function rootNamed(deps: Deps, params: Record<string, unknown>): Promise<{ root: string; reason: string; store: string; subProject: boolean }> {
-	// The store argument may sit in args (the reading tools) or at the top of the call (the writing tools), which
 	// is how openspec_change already takes it. A repository named by path is read at either level too: measured
 	// 2026-11-27, a call carrying args.project was answered about the session's own directory (row 1.3 of
 	// the-read-tool-reads-the-root-every-argument-level-names).

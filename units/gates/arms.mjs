@@ -224,6 +224,7 @@ export async function runArmsGate(options) {
         recordFiles: recordFiles,
         terminatedGracefully: started && started.terminatedGracefully === true,
         agentExit: started ? started.code : null,
+        outputTail: started && started.output ? String(started.output).trim().split(String.fromCharCode(10)).slice(-4).join(String.fromCharCode(10)) : "",
         failure: started && started.timedOut ? "the arm was cut off after " + timeoutMs + "ms" : (started && started.failure ? started.failure : null),
       });
     }
@@ -238,6 +239,7 @@ export async function runArmsGate(options) {
     block.push("  code files: " + arm.codeFiles.join(", "));
     block.push("  other file(s): " + (arm.otherFiles.length ? arm.otherFiles.join(", ") : "none"));
     if (arm.failure) block.push("  the arm did not finish: " + arm.failure);
+    if (arm.outputTail) block.push("  the arm said: " + arm.outputTail);
     if (arm.duplicatedNames.length) block.push("  duplicated: " + arm.duplicatedNames.join(", "));
     const armText = block.join(EOL);
     blocks.push(armText);
