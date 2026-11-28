@@ -157,7 +157,7 @@ export async function runArmsGate(options) {
       const workingDir = mkdtempSync(join(tmpdir(), "arms-run-"));
       cpSync(options.fixtureDir, workingDir, { recursive: true });
       const sessionDir = mkdtempSync(join(tmpdir(), "arms-session-"));
-      const started = await runAgent({ workingDir: workingDir, sessionDir: sessionDir, rulesFile: arm.rulesFile || null, task: options.task });
+      const started = await runAgent({ workingDir: workingDir, sessionDir: sessionDir, rulesFile: arm.rulesFile || null, task: options.task }).catch((err) => ({ code: null, output: "", failure: String(err && err.message ? err.message : err) }));
       const allFiles = walk(workingDir, "");
       const files = writtenFilesOf(workingDir, options.fixtureDir, allFiles);
       const lines = [];
@@ -178,6 +178,7 @@ export async function runArmsGate(options) {
         testRanBeforeFirstWrite: testFirst,
         calls: calls.length,
         agentExit: started ? started.code : null,
+        failure: started && started.failure ? started.failure : null,
       });
     }
   }
@@ -187,6 +188,7 @@ export async function runArmsGate(options) {
     const first = "  a test ran before the first write: " + (arm.testRanBeforeFirstWrite ? "yes" : "no");
     const files = "  files: " + arm.files.join(", ");
     blocks.push(head + String.fromCharCode(10) + first + String.fromCharCode(10) + files);
+    if (arm.failure) blocks.push("  the arm did not finish: " + arm.failure);
     if (arm.duplicatedNames.length) blocks.push("  duplicated: " + arm.duplicatedNames.join(", "));
   }
   return { arms: results, text: blocks.join(String.fromCharCode(10) + String.fromCharCode(10)) };

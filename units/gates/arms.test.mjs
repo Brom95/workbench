@@ -72,6 +72,21 @@ test("TestTheReportQuotesWhatEachArmActuallyWrote", async () => {
   assert(/current/.test(gate.text) && /candidate/.test(gate.text), "the text answer names both arms and their figures");
 });
 
+
+// An arm that never finished still stands in the report with its reason, so one slow arm does not erase the
+// figures the other arms produced.
+test("TestAnArmThatNeverFinishesIsReportedAndTheOthersSurvive", async () => {
+  const fixture = workspace();
+  const gate = await runArmsGate({
+    fixtureDir: fixture,
+    task: "Add a slug function.",
+    runAgent: async () => { throw new Error("the arm run out of time after 240000ms"); },
+    arms: [{ name: "current", rulesFile: null }, { name: "candidate", rulesFile: null }],
+  });
+  assert(gate.arms.length === 2, `both arms are still reported: ${gate.arms.length}`);
+  assert.match(gate.text, /the arm did not finish: the arm run out of time/, gate.text);
+});
+
 test("TestDuplicatedHelpersCountsOneHelperWrittenInTwoFiles", () => {
   const found = duplicatedHelpersOf([
     { path: "a.js", source: "export function slug(s) { return s.trim(); }\nexport function other(s) { return s; }\n" },
