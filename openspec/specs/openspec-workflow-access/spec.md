@@ -169,7 +169,7 @@ instead of letting the CLI answer with its own error.
 The tool SHALL open a change directory when asked, SHALL refuse a name that is not one kebab-case word and a name that
 already exists, and SHALL archive a change only when the caller repeats that change's exact name. An archive asked
 without the repeat SHALL be refused and SHALL name the count of open rows; nothing is written either way until the
-repeat arrives.
+repeat arrives. A run that has closed every row of its change is a caller that may ask for the archive itself.
 
 #### Scenario: A name that is not a name
 
@@ -190,6 +190,11 @@ repeat arrives.
 
 - **WHEN** the caller repeats the change's exact name alongside the request
 - **THEN** the tool makes the single call and returns the CLI's answer about what it moved and what it synced
+
+#### Scenario: A run archives the work it finished
+
+- **WHEN** a run has closed every row of a change with its evidence and asks for the archive with the name repeated
+- **THEN** the tool makes the call, and the run reports what the archive moved and what it synced
 
 ### Requirement: A shell run of a covered question meets the tool pointer first
 

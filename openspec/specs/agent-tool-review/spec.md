@@ -1171,10 +1171,7 @@ composes the reading, and SHALL name the tools of every other declared package a
 
 ### Requirement: A change to the rules text is noticed while a session runs
 
-The extension SHALL watch the home of the live rules text for the life of a session - opened when that session
-starts and closed when it ends - and a factory run that starts no session SHALL open no watch. When the rules text
-changes while a run is in flight, the session SHALL be told once which numbered rules changed, and SHALL be told
-nothing when the text did not change.
+The extension SHALL watch the home of the live rules text for the life of a session - opened when that session starts and closed when it ends - and a factory run that starts no session SHALL open no watch. When the rules text changes while a run is in flight, the session SHALL be told once which numbered rules changed, SHALL be told nothing when the text did not change, and the request the run is about to send SHALL carry the new text as a request the model accepts, messages and all.
 
 #### Scenario: A rule is written while the agent is working
 
@@ -1191,6 +1188,13 @@ nothing when the text did not change.
 
 - **WHEN** a run finishes and the rules text was not written during it
 - **THEN** no message about the rules arrives in that session
+
+#### Scenario: The rewritten request is one the model answers
+
+- **WHEN** a rule is written while a run is in flight and that run sends its next request
+- **THEN** the request that leaves carries the new rule in its rules part, keeps the sections standing beside it,
+  and keeps the messages and the model it was composed with - the model does not answer that the request carried
+  no messages at all
 
 ### Requirement: The machine's global rules text is one file, and nothing stands beside it
 
