@@ -27,6 +27,11 @@ task says.
 - **AND** a call of anything else the session's tools answer is not made on the run's behalf, and the queued script
   is not run through the session's codemode tool, where a call started there is cancelled when that script answers
 
+#### Scenario: A task the session ended is named as ended
+
+- **WHEN** a task was still running when its session ended and the run asks about it later
+- **THEN** the answer says the session ended the task and invents no result for it
+
 #### Scenario: A script asks for a tool the queue does not hand it
 
 - **WHEN** a background script calls a name the queue was not configured to hand it

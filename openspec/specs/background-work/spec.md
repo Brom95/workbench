@@ -40,6 +40,12 @@ task says.
 - **WHEN** a task was still running when its session ended and the run asks about it later
 - **THEN** the answer says the session ended the task and invents no result for it
 
+#### Scenario: A script asks for a tool the queue does not hand it
+
+- **WHEN** a background script calls a name the queue was not configured to hand it
+- **THEN** the task ends with a note naming the tool it asked for, and no call of a session tool is made on the
+  run's behalf
+
 ### Requirement: Finished background work reaches the run without the run polling for it
 
 The extension SHALL deliver the output of a finished background task to the run that is in flight, at the boundary
