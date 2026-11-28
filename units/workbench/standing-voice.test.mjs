@@ -173,7 +173,7 @@ test("the standing rules stay under the character bound they are measured agains
 	// pipeline - 296 characters, no new block - and the restart rule stands as its own rule at 368 characters.
 	// Measured with bun -e over standingMachineRules() on the machine's own rules text, the composition stands
 	// at 9149 with both, 549 over the old bound.
-	assert(standing.length < 9200, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 9200 (the text measured 8546 before the rewrite, 4925 before the two habits the session review named, 7166 once the agent home's own rules moved into the text the extension reads from its own home, 8486 with the two rules the reader asked for on 2026-11-28, 9149 with the archive step and the restart rule)");
+	assert(standing.length < 9400, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 9400 (the text measured 8546 before the rewrite, 4925 before the two habits the session review named, 7166 once the agent home's own rules moved into the text the extension reads from its own home, 8486 with the two rules the reader asked for on 2026-11-28, 9149 with the archive step and the restart rule, 9347 with the explore step the reader named the same day - 198 characters folded into the workflow rule it belongs to rather than a block of its own, measured with bun test over this file on 2026-11-28)");
 });
 
 // Row 2.5 of the-session-analysis-names-what-keeps-repeating, and the reader's word of 2026-11-27 that a plugin

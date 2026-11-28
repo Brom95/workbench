@@ -54,14 +54,17 @@ the boundaries between the steps, the quality bar for an artifact, and what belo
 Pipeline discussion is a chain of questions in both directions. When the reader raises an idea, the answer
 is a proposal, a number, or a question - never an implementation done in advance.
 
-## When a change needs exploration, and what the exploration owes
+## Every implementation work opens with exploration, and what the exploration owes
 
-Three tests, and any one of them sends the run to the explore step before a row is worked:
+The explore step runs before any row of any change is worked, before any artifact beyond the proposal is
+written - always, not when the reading looks like it might be needed. Implementation that starts without it is
+not worked. What it has to cover:
 
-- the change wants behaviour the specs of this project do not hold;
-- it rests on a file the session has not read in this run;
-- it rests on a fact no local file carries - an upstream behaviour, a harness detail, or a number the machine
-  has never printed.
+- the behaviour the change wants, and what this project's specs and tests already hold for it;
+- every file the work rests on, read in this run;
+- every fact no local file carries - an upstream behaviour, a harness detail, a package's own API, a number
+  the machine has never printed - searched on the internet in the same step, and the engine and its answer
+  recorded even when it returns nothing.
 
 An exploration pays for itself in the record, not in memory. What it read, what it measured with the exact command
 and the window it measured over, and what it ruled out go into the notes of the row that did the work
@@ -71,10 +74,12 @@ the answer - says so in the proposal's Why, and the change keeps no design secti
 
 ## What a Verify line and an evidence line owe
 
-- **The test goes red first, and the evidence names that red.** Write the test, run it, read it fail for the
-  reason the Verify line expects, and only then write the code that turns it green. A test written after the
-  code agrees with whatever the code happens to do: it cannot say what it would have caught, and the row it
-  closes is left unguarded. The note under a closed row quotes the failure the test printed first - the
+- **The test goes red first where the outcome is already known, and the evidence names that red.** Red-first
+  belongs to two cases: the run is searching for or fixing a bug, or the design is settled - its architecture
+  and the signatures it means to write are decided. There the test is written, run, read failing for the reason
+  the Verify line expects, and worked until it turns green. Where a shape is still being designed, the run
+  builds the thing properly and writes its tests with it, and the row says why the code came first. A test
+  written after the code agrees with whatever the code happens to do: it cannot say what it would have caught. The note under a closed row quotes the failure the test printed first - the
   assertion that did not hold, the compile error, the missing symbol - before it quotes the count that closed
   the row. Where the row's measurement is not a test (a count from a file, a log line the machine already
   printed, a document), the Verify line says so and the note quotes the number instead.
