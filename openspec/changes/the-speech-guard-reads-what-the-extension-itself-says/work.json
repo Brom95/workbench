@@ -1,0 +1,31 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-28",
+    "set_at": "2026-11-28T12:18:30Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/standing-speech.test.mjs"
+      ],
+      "notes": [
+        "The two failures were printed on 2026-11-28 right after the rule was written into ~/.pi/agent/RULES.md; the standing text measured 10,713 characters then.",
+        "buildTools handed 10 tools and 18,102 characters of description text in the probe, and only the passe pattern matched there - on the verb 'passes'."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/standing-speech.test.mjs"
+      ],
+      "notes": []
+    }
+  }
+}
