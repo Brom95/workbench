@@ -87,6 +87,68 @@ test("TestAnArmThatNeverFinishesIsReportedAndTheOthersSurvive", async () => {
   assert.match(gate.text, /the arm did not finish: the arm run out of time/, gate.text);
 });
 
+
+// Three defects the first real gate run showed on this machine (2026-11-28): the report repeated every
+// earlier arm when it printed an arm, the call order read nothing from a real session record because pi
+// carries a call in the content blocks of an assistant message, and the file figures counted the log
+// files an extension writes next to the code the run wrote.
+test("TestTheCallOrderComesFromTheBlocksOfAnAssistantMessage", async () => {
+  const fixture = workspace();
+  const holder = workspace();
+  const script = join(holder, "real.json");
+  writeFileSync(script, JSON.stringify([]));
+  const gate = await runArmsGate({
+    fixtureDir: fixture,
+    task: "Add a slug function.",
+    runAgent: async ({ workingDir, sessionDir }) => {
+      writeFileSync(join(workingDir, "one.js"), "export function slug(s) { return s.trim(); }\n");
+      const lines = [
+        JSON.stringify({ type: "message", message: { role: "user", content: [{ type: "text", text: "the task" }] } }),
+        JSON.stringify({ type: "message", message: { role: "assistant", content: [{ type: "thinking", thinking: "think" }, { type: "toolCall", id: "c1", name: "bash", arguments: { command: "bun test" } }] } }),
+        JSON.stringify({ type: "message", message: { role: "toolResult", toolCallId: "c1", toolName: "bash", content: [{ type: "text", text: "ran" }], isError: false, nestedCalls: { calls: [] } } }),
+        JSON.stringify({ type: "message", message: { role: "assistant", content: [{ type: "toolCall", id: "c2", name: "write", arguments: { path: "one.js" } }] } }),
+      ];
+      writeFileSync(join(sessionDir, "real.jsonl"), lines.join("\n"));
+    },
+    arms: [{ name: "current", rulesFile: script }],
+  });
+  const arm = gate.arms[0];
+  assert(arm.calls === 2, `the calls a run made are read out of the record: ${arm.calls}`);
+  assert(arm.testRanBeforeFirstWrite === true, `the order of a test and the first write comes from those calls: ${JSON.stringify(arm)}`);
+});
+
+test("TestEachArmIsReportedOnceWhenTheGatePrintsAsItGoes", async () => {
+  const fixture = workspace();
+  const printed = [];
+  const gate = await runArmsGate({
+    fixtureDir: fixture,
+    task: "Add a slug function.",
+    runAgent: async () => ({ code: 0, output: "" }),
+    arms: [{ name: "current", rulesFile: null }, { name: "candidate", rulesFile: null }],
+    reportArm: (block) => { printed.push(block); },
+  });
+  assert(printed.length === 2, `one print per arm: ${printed.length}`);
+  assert(printed[0].indexOf("candidate") < 0, `the first print names only the first arm: ${printed[0]}`);
+  assert(printed[1].indexOf("current") < 0, `the second print names only the second arm: ${printed[1]}`);
+  assert(gate.text.split("current:").length - 1 === 1, `the finished text names each arm once: ${gate.text}`);
+});
+
+test("TestTheReportSeparatesTheCodeWrittenFromWhatAnExtensionWrote", async () => {
+  const fixture = workspace();
+  const gate = await runArmsGate({
+    fixtureDir: fixture,
+    task: "Add a slug function.",
+    runAgent: async ({ workingDir }) => {
+      writeFileSync(join(workingDir, "one.js"), "export function slug(s) { return s.trim(); }\n");
+      writeFileSync(join(workingDir, "extension.log"), "written by an extension that started here\n");
+    },
+    arms: [{ name: "current", rulesFile: null }],
+  });
+  const arm = gate.arms[0];
+  assert(arm.codeFiles.length === 1 && arm.codeFiles[0] === "one.js", `the code the run wrote is counted apart: ${JSON.stringify(arm.codeFiles)}`);
+  assert(arm.otherFiles.length === 1 && arm.otherFiles[0] === "extension.log", `what an extension left is named apart: ${JSON.stringify(arm.otherFiles)}`);
+  assert(/other file\(s\)/.test(gate.text), `the report separates the two kinds: ${gate.text}`);
+});
 test("TestDuplicatedHelpersCountsOneHelperWrittenInTwoFiles", () => {
   const found = duplicatedHelpersOf([
     { path: "a.js", source: "export function slug(s) { return s.trim(); }\nexport function other(s) { return s; }\n" },

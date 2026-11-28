@@ -80,6 +80,11 @@ export function orderedCallsOf(lines) {
     const message = entry ? entry.message : null;
     if (!message) continue;
     if (message.role === "assistant") {
+      // pi carries a call the model made in the content blocks of the assistant message, under type
+      // "toolCall" - a record read only for a toolCalls field answers no calls at all.
+      for (const block of message.content || []) {
+        if (block && block.type === "toolCall") calls.push({ name: block.name || "", arguments: block.arguments || {} });
+      }
       for (const call of message.toolCalls || []) calls.push({ name: call.name || call.toolName || "", arguments: call.arguments || {} });
     }
     if (message.role === "toolResult") {
@@ -160,6 +165,12 @@ export async function runArmsGate(options) {
       const started = await runAgent({ workingDir: workingDir, sessionDir: sessionDir, rulesFile: arm.rulesFile || null, task: options.task }).catch((err) => ({ code: null, output: "", failure: String(err && err.message ? err.message : err) }));
       const allFiles = walk(workingDir, "");
       const files = writtenFilesOf(workingDir, options.fixtureDir, allFiles);
+      const codeFiles = [];
+      const otherFiles = [];
+      for (const rel of files) {
+        if (/\.(js|mjs|ts|go|py|rs|rb)$/.test(rel)) { codeFiles.push(rel); continue; }
+        otherFiles.push(rel);
+      }
       const lines = [];
       for (const name of readdirSync(sessionDir)) lines.push(...readText(join(sessionDir, name)).split("\n"));
       const calls = orderedCallsOf(lines);
@@ -172,7 +183,9 @@ export async function runArmsGate(options) {
         name: repeats > 1 ? arm.name + " #" + round : arm.name,
         rulesFile: arm.rulesFile || null,
         files: files,
-        addedLines: addedLinesOf(workingDir, options.fixtureDir, files),
+        codeFiles: codeFiles,
+        otherFiles: otherFiles,
+        addedLines: addedLinesOf(workingDir, options.fixtureDir, codeFiles),
         duplicatedHelpers: duplicates.length,
         duplicatedNames: duplicates.map((one) => one.name),
         testRanBeforeFirstWrite: testFirst,
@@ -183,13 +196,19 @@ export async function runArmsGate(options) {
     }
   }
   const blocks = [];
+  const report = typeof options.reportArm === "function" ? options.reportArm : null;
+  const EOL = String.fromCharCode(10);
   for (const arm of results) {
-    const head = arm.name + ": " + arm.files.length + " file(s), " + arm.addedLines + " line(s) added, " + arm.duplicatedHelpers + " duplicated helper(s), " + arm.calls + " tool call(s)";
-    const first = "  a test ran before the first write: " + (arm.testRanBeforeFirstWrite ? "yes" : "no");
-    const files = "  files: " + arm.files.join(", ");
-    blocks.push(head + String.fromCharCode(10) + first + String.fromCharCode(10) + files);
-    if (arm.failure) blocks.push("  the arm did not finish: " + arm.failure);
-    if (arm.duplicatedNames.length) blocks.push("  duplicated: " + arm.duplicatedNames.join(", "));
+    const block = [];
+    block.push(arm.name + ": " + arm.codeFiles.length + " code file(s), " + arm.addedLines + " line(s) added, " + arm.duplicatedHelpers + " duplicated helper(s), " + arm.calls + " tool call(s)");
+    block.push("  a test ran before the first write: " + (arm.testRanBeforeFirstWrite ? "yes" : "no"));
+    block.push("  code files: " + arm.codeFiles.join(", "));
+    block.push("  other file(s): " + (arm.otherFiles.length ? arm.otherFiles.join(", ") : "none"));
+    if (arm.failure) block.push("  the arm did not finish: " + arm.failure);
+    if (arm.duplicatedNames.length) block.push("  duplicated: " + arm.duplicatedNames.join(", "));
+    const armText = block.join(EOL);
+    blocks.push(armText);
+    if (report !== null) report(armText);
   }
   return { arms: results, text: blocks.join(String.fromCharCode(10) + String.fromCharCode(10)) };
 }
@@ -222,6 +241,6 @@ if (import.meta.main) {
     process.stdout.write("usage: bun units/gates/arms.mjs --fixture <dir> --task-file <file> --arm <name>=<rules file> [--arm ...] [--repeats n] [--timeout seconds]" + String.fromCharCode(10));
     process.exit(2);
   }
-  const gate = await runArmsGate({ arms: arms, fixtureDir: fixture, repeats: repeats, task: readText(taskFile), timeoutMs: timeoutMs });
-  process.stdout.write(gate.text + String.fromCharCode(10));
+  const gate = await runArmsGate({ arms: arms, fixtureDir: fixture, repeats: repeats, task: readText(taskFile), timeoutMs: timeoutMs, reportArm: (block) => { process.stdout.write(block + String.fromCharCode(10) + String.fromCharCode(10)); } });
+  void gate;
 }
