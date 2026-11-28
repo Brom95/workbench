@@ -209,3 +209,16 @@ test("TestDuplicatedHelpersCountsOneHelperWrittenInTwoFiles", () => {
   ]);
   assert(found.length === 1 && found[0].name === "slug", `the helper standing in two files is named once: ${JSON.stringify(found)}`);
 });
+
+// Row 3.1 of the-rules-and-tools-are-measured-then-cut, opened again on 2026-11-28: three gate runs left
+// nothing on stdout and no figures, while the same coding agent started from a shell answered in 1.5 seconds.
+// Measured side by side (the scripts stand in /tmp, their output in /tmp/pi-workbench-background/bg12.out
+// through bg16.out): a child started with its standard input left open answered nothing and had to be cut
+// off; the same child started with its standard input closed answered the task and closed by itself, code 0
+// - bg15.out: `close=0 chars=1876 ... ready`. A program that reads its input therefore has to be handed no
+// input, or the arm waits for a message nobody will ever send.
+test("TestTheArmProcessIsNotLeftWaitingOnItsStandardInput", async () => {
+  const started = await runAgentProcess({ command: "cat", args: [], cwd: process.cwd(), timeoutMs: 8000, graceMs: 2000 });
+  assert(started.timedOut !== true, `the arm was cut off while it waited on input nobody sends it: ${JSON.stringify(started).slice(0, 200)}`);
+  assert(started.code === 0, `the child with nothing to wait for did not finish on its own: code ${String(started.code)}`);
+});

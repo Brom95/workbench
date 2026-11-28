@@ -140,7 +140,7 @@ export function runAgentProcess(options) {
   const timeoutMs = options.timeoutMs || 300000;
   const graceMs = options.graceMs || 10000;
   return new Promise((resolve) => {
-    const child = spawn(options.command, options.args, { cwd: options.cwd, env: options.env || process.env });
+    const child = spawn(options.command, options.args, { cwd: options.cwd, env: options.env || process.env, stdio: ["ignore", "pipe", "pipe"] }); // row 3.1: an arm whose standard input stays open waits for input nobody sends - measured 2026-11-28 in /tmp/pi-workbench-background/bg12.out (nothing, cut off) against bg15.out (close=0, it answered and exited)
     let out = "";
     let askedToStop = false;
     let killer = null;

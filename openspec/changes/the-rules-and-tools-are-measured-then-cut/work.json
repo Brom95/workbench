@@ -142,6 +142,15 @@
         "The session record of one arm holds 11 assistant tool calls and 9 thinking blocks with last stopReason stop - the arm was working and had written no code when it was cut, and the harness read 0 calls from a record the killed process had not finished writing.",
         "Next attempt named by these figures: a longer arm window, one arm per run, and reading the arm's session record after the arm's own process closes rather than at the moment of the kill."
       ]
+    },
+    "5.4": {
+      "files": [
+        "units/gates/arms.mjs",
+        "units/gates/arms.test.mjs"
+      ],
+      "notes": [
+        "Opened again 2026-11-28: three gate runs (bg8, bg9, bg14) left nothing on stdout and no figures. Measured side by side: bg12.out and bg16.out - a headless coding agent started with its standard input left open answered nothing and was cut off (close=null, 0 characters); bg15.out - the same start with the input closed answered the task and exited by itself (close=0, 1876 characters, the answer line 'ready')."
+      ]
     }
   }
 }
