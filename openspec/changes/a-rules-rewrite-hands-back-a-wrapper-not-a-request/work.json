@@ -1,0 +1,75 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "The reader met a 400 in his own chat four times; this change stops at the rules rewrite that causes it and makes the guards read the harness instead of the code.",
+    "at": "2026-11-28",
+    "set_at": "2026-11-28T01:51:51Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "openspec/changes/a-rules-rewrite-hands-back-a-wrapper-not-a-request/proposal.md"
+      ],
+      "notes": [
+        "A measurement row, not a test: it quotes the counts and the times it read, and it is what names the defect this change fixes."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/rules-watched-not-re-read.test.mjs"
+      ],
+      "notes": [
+        "The guard sends every before_provider_request handler's return value through the same assignment pi's runner makes (currentPayload = handlerResult) and inspects the result as the request body. It is written against the code as it stands, so it must fail before the handler changes."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js",
+        "units/workbench/rules-watched-not-re-read.test.mjs",
+        "units/workbench/reader-rule-write.test.mjs"
+      ],
+      "notes": [
+        "payloadWithRules keeps its shape: it writes into the payload it is given and reports where it wrote. The comment beside it, which today names a copy as the suspect, is corrected to name the wrapper."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench"
+      ],
+      "notes": [
+        "The counts are quoted in the row's evidence together with the first failure the red guard printed."
+      ]
+    },
+    "4.1": {
+      "files": [
+        "install-extension.sh"
+      ],
+      "notes": [
+        "The running agent loads the installed copy, so a fix left in the checkout reaches no chat."
+      ]
+    },
+    "5.1": {
+      "files": [
+        "openspec/changes/a-rules-rewrite-hands-back-a-wrapper-not-a-request/specs/agent-tool-review/spec.md"
+      ],
+      "notes": [
+        "The delta MODIFIES 'A change to the rules text is noticed while a session runs', copied whole from openspec/specs/agent-tool-review/spec.md, with one scenario added about the rewritten request."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "units/workbench/standing-voice.test.mjs"
+      ],
+      "notes": [
+        "Found while running row 3.1: the two rules the reader asked for on 2026-11-28 (a check whose verdict changes between runs is a defect in the check; a test that a constant change breaks is a bad test) joined the standing text, and the wording of the red-first rule was reworded in the same run. The text was trimmed first and the bound moved second, with both figures quoted."
+      ]
+    }
+  }
+}

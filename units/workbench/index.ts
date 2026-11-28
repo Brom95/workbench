@@ -4329,9 +4329,15 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// What was rewritten is worth one line. On 2026-11-27 the rewrite was followed three times in a row by the
 			// provider answering that the request carried no messages, and the line written then named only how long the
 			// rules text was - it could not say which part of the payload it had touched or what the payload still held.
-			const carried = event && event.payload && Array.isArray(event.payload.messages) ? event.payload.messages.length + " message(s)" : "no messages field of its own";
-			deps.log("rules watch: the request this run is sending was rewritten with the live rules text (" + fresh.length + " characters, in its " + rewritten.where + " part; the payload carries " + carried + ")");
-			return { payload: rewritten.payload };
+			const carried = Array.isArray(rewritten.payload && rewritten.payload.messages) ? rewritten.payload.messages.length + " message(s)" : "no messages field of its own";
+			deps.log("rules watch: the request this run is sending was rewritten with the live rules text (" + fresh.length + " characters, in its " + rewritten.where + " part; the request carries " + carried + ")");
+			// Row 2.2 of a-rules-rewrite-hands-back-a-wrapper-not-a-request: pi assigns the value a handler returns
+			// AS the payload (dist/core/extensions/runner.js, emitBeforeProviderRequest: currentPayload =
+			// handlerResult), so the answer to this hook is the request itself. An answer shaped { payload: ... }
+			// replaces the request with a one-field object carrying no messages and no model of its own, and the
+			// provider answers that the request carried no messages: four runs of this machine ended that way on
+			// 2026-11-27 and 2026-11-28, each in the same second as the line above.
+			return rewritten.payload;
 		});
 		pi.on("session_start", async () => { await openRulesWatch(); });
 		pi.on("session_shutdown", async () => { await closeRulesWatch(); });

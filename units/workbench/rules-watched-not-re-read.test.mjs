@@ -143,33 +143,21 @@ test("a rule written while the agent is working stands in the request that agent
 	mkdirSync(dirname(f.live), { recursive: true });
 	writeFileSync(f.live, readFileSync(f.live, "utf8").replace(/\s+$/, "") + "\n\n13. **A watched rule is in the next request.**\n");
 	f.watches[0].onChange(basename(f.live));
-	let patched = null;
-	for (const h of f.handlers["before_provider_request"] || []) {
-		const out = await h({ type: "before_provider_request", payload: payload }, { cwd: SOURCE_ROOT });
-		if (out && out.payload) patched = out.payload;
-	}
-	const sent = patched === null ? payload : patched;
+	// pi's own reading of the hook: the value a handler returns is the payload the provider is sent.
+	const sent = await sentByPiRunner(f.handlers["before_provider_request"] || [], payload);
 	const systemText = systemTextOf(sent);
 	console.log("system text of the request the run would send: " + systemText.length + " characters");
 	assert(systemText.includes("A watched rule is in the next request"), "the request the running agent was about to send carried no new rule: " + systemText.slice(0, 200));
 	assert(systemText.includes("The assistant is at work.") && systemText.includes("The working directory is here."), "the patch took the rule by cutting the sections standing beside it: " + systemText.slice(0, 200));
-	let repeated = requestPayload(before);
-	for (const h of f.handlers["before_provider_request"] || []) {
-		const out = await h({ type: "before_provider_request", payload: repeated }, { cwd: SOURCE_ROOT });
-		if (out && out.payload) repeated = out.payload;
-	}
+	const repeated = await sentByPiRunner(f.handlers["before_provider_request"] || [], requestPayload(before));
 	assert(systemTextOf(repeated) === requestPayload(before).messages[0].content, "the same rule change was patched into a second request too: the patch is not once per change");
 });
 
 test("a request whose rules never changed is sent exactly as it was composed", async () => {
 	const f = host();
 	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
-	let payload = requestPayload(rulesReading(f.deps).text);
-	const original = systemTextOf(payload);
-	for (const h of f.handlers["before_provider_request"] || []) {
-		const out = await h({ type: "before_provider_request", payload: payload }, { cwd: SOURCE_ROOT });
-		if (out && out.payload) payload = out.payload;
-	}
+	const payload = await sentByPiRunner(f.handlers["before_provider_request"] || [], requestPayload(rulesReading(f.deps).text));
+	const original = systemTextOf(requestPayload(rulesReading(f.deps).text));
 	assert(systemTextOf(payload) === original, "a request was rewritten although no rule was written: " + systemTextOf(payload).slice(0, 160));
 });
 
@@ -185,4 +173,35 @@ test("a rule written while the session runs reaches the next composition through
 	assert(after.text.includes("A watched rule reaches the next composition"), "the composition after the watched write carried no new rule: " + after.text.slice(-200));
 	const lines = f.logs.filter((l) => l.includes("rules watch"));
 	assert(lines.length > 0, "nothing in the log says the rules watch moved: " + f.logs.slice(-4).join(" | "));
+});
+
+// Row 2.1 of a-rules-rewrite-hands-back-a-wrapper-not-a-request: this guard reads the handler's answer the way
+// pi's runner reads it. dist/core/extensions/runner.js, emitBeforeProviderRequest: the value a handler returns is
+// assigned AS the payload (currentPayload = handlerResult), and docs/extensions.md says that returning any other
+// value replaces the payload for later handlers and for the actual request. Measured on this machine: four runs
+// ended with the provider answering that the request carried no messages - 2026-11-27 17:12:07, 17:17:26, 17:22:06
+// and 2026-11-28 01:38:48 - each in the same second as the journal line naming the rewrite.
+async function sentByPiRunner(handlers, payload) {
+	let current = payload;
+	for (const handler of handlers) {
+		const out = await handler({ type: "before_provider_request", payload: current }, { cwd: SOURCE_ROOT });
+		if (out !== undefined) current = out;
+	}
+	return current;
+}
+
+test("what the rules rewrite hands back is a request the provider can read, not a wrapper around one", async () => {
+	const f = host();
+	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
+	const payload = requestPayload(rulesReading(f.deps).text);
+	mkdirSync(dirname(f.live), { recursive: true });
+	writeFileSync(f.live, readFileSync(f.live, "utf8").replace(/\s+$/, "") + "\n\n14. **A rewritten request is still one request.**\n");
+	f.watches[0].onChange(basename(f.live));
+	const sent = await sentByPiRunner(f.handlers["before_provider_request"] || [], payload);
+	assert(Array.isArray(sent && sent.messages) && sent.messages.length > 0,
+		"the value the rewrite hands pi is not a request it can send: it carries no messages list of its own, and the fields it does carry are " + Object.keys(sent || {}).join(", ") + " - which is what the provider answers 400 for");
+	assert(sent.model === "a-model", "the value the rewrite hands pi lost the model the request arrived with: " + JSON.stringify(Object.keys(sent)).slice(0, 200));
+	const text = systemTextOf(sent);
+	assert(text.includes("A rewritten request is still one request"), "the rewritten request carried no new rule: " + text.slice(0, 200));
+	assert(text.includes("The assistant is at work.") && text.includes("The working directory is here."), "the rewrite took the rule by cutting the sections standing beside it: " + text.slice(0, 200));
 });

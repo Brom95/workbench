@@ -179,11 +179,12 @@ export function systemTextOfPayload(payload) {
 }
 
 // Put the fresh rules text into the payload the run was handed, in the field that carries its system text, and
-// hand that same payload back. The rewrite does not build a request of its own: a copy carries only the fields
-// the original exposes as its own enumerable ones. Measured live on this machine on 2026-11-27 - three runs ended
-// with the provider answering "messages must be a non-empty list: send at least one message", each one immediately
-// after the journal line naming the rewrite, and the copy built here was the only thing between the rules file and
-// that answer.
+// hand that same payload back. The rewrite builds no request of its own and hands back no wrapper: pi assigns the
+// value a before_provider_request handler returns AS the payload (dist/core/extensions/runner.js,
+// emitBeforeProviderRequest), so an answer shaped { payload: ... } replaces the request with a one-field object
+// carrying neither messages nor model. Measured on this machine 2026-11-27 and 2026-11-28: four runs ended with
+// the provider answering "messages must be a non-empty list: send at least one message", each one in the same
+// second as the journal line naming the rewrite.
 export function payloadWithRules(payload, fresh) {
 	const found = systemTextOfPayload(payload);
 	if (!found.found) return { patched: false, payload: payload, where: "" };

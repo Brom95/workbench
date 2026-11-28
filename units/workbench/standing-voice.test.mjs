@@ -158,7 +158,16 @@ test("the standing rules stay under the character bound they are measured agains
 	// 14 lines folded into the rules that already carried them, 8 kept as new numbered rules). The bound moves
 	// 7500 -> 8100 naming those figures: the text is one file now, and what was removed is a duplicate rules text under
 	// the state home and a second block every request paid for, not a rule.
-	assert(standing.length < 8100, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 8100 (the text measured 8546 before the rewrite, 4925 before the two habits the session review named, 7166 once the agent home's own rules moved into the text the extension reads from its own home, 7468 with the rule about answering the reader before the work goes on)");
+	// Row 3.2 of a-rules-rewrite-hands-back-a-wrapper-not-a-request moved this bound 8100 -> 8600 on 2026-11-28, for
+	// the reason the row quotes: two rules the reader asked for that day joined the one text every project is
+	// handed - a check whose verdict changes between runs is a defect in the check (438 characters) and a test that
+	// a constant change breaks is a bad test (442) - and the red-first rule was reworded to say where red-first
+	// belongs, 1290 -> 1149 characters. Measured with bun -e over standingMachineRules() on the machine's own rules
+	// text, the composition stands at 8486 with all of it: 386 over the old bound, so the bound moves naming those
+	// figures rather than by accident. What this case guards is a cost the agent-tool-review requirement 'The cost
+	// of the rules text is stated where it is paid' is written to keep honest - the number of characters every
+	// request of every project pays - not a value inside a function the rules rewrite happens to touch.
+	assert(standing.length < 8600, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 8600 (the text measured 8546 before the rewrite, 4925 before the two habits the session review named, 7166 once the agent home's own rules moved into the text the extension reads from its own home, 8486 with the two rules the reader asked for on 2026-11-28)");
 });
 
 // Row 2.5 of the-session-analysis-names-what-keeps-repeating, and the reader's word of 2026-11-27 that a plugin

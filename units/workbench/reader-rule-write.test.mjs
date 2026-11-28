@@ -120,8 +120,11 @@ test("a rule written during a run reaches the machine's own rules file and the r
 	assert(existsSync(mach.rulesPath) && readFileSync(mach.rulesPath, "utf8").includes(MACHINE_RULE), "the call named the machine's own rules file and the rule is not in it: " + said);
 	assert(liveRulesPathOf(mach.deps) === mach.rulesPath, "the file the call wrote is not the one the extension reads: " + liveRulesPathOf(mach.deps));
 	const payload = { system: "front\n<machine_rules>\n- **A rule that already stands.** It says something a run can act on and a check can see.\n</machine_rules>\nback" };
-	const out = await mach.ask("before_provider_request", { payload: payload }, { cwd: mach.root });
-	const sent = out && out.payload ? String(out.payload.system || "") : "";
+	// Row 2.2 of a-rules-rewrite-hands-back-a-wrapper-not-a-request: what the handler returns IS the request pi
+	// sends (dist/core/extensions/runner.js, emitBeforeProviderRequest), so this reads the returned value itself.
+	const returned = await mach.ask("before_provider_request", { payload: payload }, { cwd: mach.root });
+	assert(returned !== undefined, "the rewrite answered with nothing, so the request about to leave still carries the rules as they were before the write");
+	const sent = String((returned && returned.system) || "");
 	assert(sent.includes(MACHINE_RULE), "the request this run is about to send still carries the rules as they were before the write: " + sent.slice(0, 400));
 	assert(sent.includes("A rule that already stands"), "the rewrite replaced more than the machine rules part: " + sent.slice(0, 400));
 	assert(mach.logs.some((line) => /rewritten/.test(line)), "the journal says nothing about a request being rewritten: " + mach.logs.slice(0, 8).join(" | "));
