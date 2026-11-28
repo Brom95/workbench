@@ -15,8 +15,22 @@ export const FAMILIES = [
 	{ family: "an edit without a read", patterns: [/Edit without read/], guardWords: ["an edit follows a read", "edit follows a read"], measure: "units/self-review/review.mjs over the machine's session records" },
 	{ family: "a refused argument", patterns: [/Validation failed for tool/, /expected string, got/, /needs a value/], guardWords: ["argument refusal", "refused argument"], measure: "units/self-review/review.mjs over the machine's session records" },
 	{ family: "a name written as a tool call", patterns: [/tools\.(searchTools|describeTool|ALL_TOOLS)/, /not a function/, /does not exist/], guardWords: ["script's own functions", "a written call", "the written call"], measure: "units/self-review/review.mjs over the machine's session records" },
-	{ family: "a measure that could not run", patterns: [/Cannot find module/, /ENOENT/, /No such file or directory/], guardWords: ["measure that could not run", "the stale path"], measure: "units/self-review/review.mjs over the machine's session records" },
+	// The shape the name claims: a measurement or a check that was meant to execute and did not - an instrument whose
+	// module could not be loaded, a run stopped by a path that is not there while it was executing, a test command that
+	// found nothing to run. A script that failed for another reason belongs to the family that names that reason.
+	{ family: "a measure that could not run", patterns: [/Cannot find module/, /error: script "[^"]+" exited with code/, /no tests found/, /Script error:.*(?:ENOENT|no such file or directory|cannot access)/i], guardWords: ["measure that could not run", "the stale path"], measure: "units/self-review/review.mjs over the machine's session records" },
 ];
+
+// Row 1.1 of the-session-review-says-what-each-family-actually-counts: an answer that only says a path is not there is
+// an ordinary reading, not a measurement that failed to run. It is counted apart and never offered as a family a
+// proposal is owed for - measured 2026-11-28, 593 answers matched the old loose class and 58 of them carried the shape
+// of a measurement that did not execute.
+export const PLAIN_READINGS = [
+	{ name: "a path that is not there", patterns: [/ENOENT/i, /No such file or directory/i, /cannot access/] },
+];
+
+// The answer a family matched, kept short so the claim about what a family counts can be read where it was counted.
+const clip = (text) => (text.length <= 200 ? text : text.slice(0, 200) + "...");
 
 function sessionFiles(dir) {
 	const out = [];
@@ -45,7 +59,9 @@ function toolAnswer(line) {
 export function scanSessions(dir) {
 	const files = sessionFiles(dir);
 	const groups = new Map();
-	for (const f of FAMILIES) groups.set(f.family, { family: f.family, count: 0, examples: [], measure: f.measure, guardWords: f.guardWords });
+	for (const f of FAMILIES) groups.set(f.family, { family: f.family, count: 0, samples: [], files: [], measure: f.measure, guardWords: f.guardWords });
+	const readings = new Map();
+	for (const r of PLAIN_READINGS) readings.set(r.name, { name: r.name, count: 0, samples: [] });
 	let calls = 0;
 	for (const file of files) {
 		for (const line of readFileSync(file, "utf8").split("\n")) {
@@ -55,18 +71,28 @@ export function scanSessions(dir) {
 			const answer = toolAnswer(line);
 			if (answer === null) continue;
 			calls++;
-			for (const f of FAMILIES) {
-				if (!f.patterns.some((p) => p.test(answer))) continue;
-				const group = groups.get(f.family);
+			// One answer is one fact about a run: it is counted in the first family whose shape it carries, so an
+			// answer about quoting is not also counted as a measure that could not run.
+			const hit = FAMILIES.find((f) => f.patterns.some((p) => p.test(answer)));
+			if (hit) {
+				const group = groups.get(hit.family);
 				group.count++;
-				if (group.examples.length < 3) group.examples.push(file);
+				if (group.samples.length < 3) group.samples.push(clip(answer));
+				if (group.files.length < 3 && !group.files.includes(file)) group.files.push(file);
+				continue;
 			}
+			const read = PLAIN_READINGS.find((r) => r.patterns.some((p) => p.test(answer)));
+			if (!read) continue;
+			const group = readings.get(read.name);
+			group.count++;
+			if (group.samples.length < 3) group.samples.push(clip(answer));
 		}
 	}
 	return {
 		records: files.length,
 		calls: calls,
 		groups: [...groups.values()].filter((g) => g.count > 0).sort((a, b) => b.count - a.count),
+		readings: [...readings.values()].filter((g) => g.count > 0).sort((a, b) => b.count - a.count),
 	};
 }
 
@@ -153,7 +179,7 @@ export function proposalFor(group, reading) {
 			reading.records + " records and " + reading.calls + " script calls. It is named here because the reading found it, " +
 			"not because a run hit it once and complained.",
 		"",
-		"The reading that counted it: " + group.measure + ". Records it appeared in: " + group.examples.join(", ") + ".",
+		`The reading that counted it: ${group.measure}. Records it appeared in: ${group.files.join(", ")}.`,
 		"",
 		"## What Changes",
 		"",

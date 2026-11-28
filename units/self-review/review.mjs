@@ -27,11 +27,18 @@ if (stores.length === 0) console.log("no --store named: nothing is checked for c
 
 const reading = scanSessions(sessions);
 console.log("session records read: " + reading.records + ", script lines read: " + reading.calls);
+const showFamily = flag("show-family");
 for (const group of reading.groups) {
 	const covered = coveredBy(group, stores);
 	const line = group.count > 1 ? "repeats" : "once";
-	console.log("family: " + group.family + " - " + group.count + " times (" + line + ")" + (covered ? ", covered by " + covered.change + " (" + covered.phrase + " in " + covered.file + ")" : ""));
+	console.log(`family: ${group.family} - ${group.count} times (${line})${covered ? `, covered by ${covered.change} (${covered.phrase} in ${covered.file})` : ""}`);
+	if (showFamily && showFamily === group.family) {
+		for (const sample of group.samples) console.log(`  matched: ${sample.replace(/\n/g, " | ")}`);
+	}
 }
+// Row 1.1: an answer reporting an absent path is a plain reading, counted apart from the families and never owed a
+// proposal, so its size is said here instead of being added to a family's count.
+for (const read of reading.readings) console.log(`plain reading: ${read.name} - ${read.count} times, not a family`);
 
 const owed = reading.groups.filter((g) => g.count > 1 && coveredBy(g, stores) === null);
 console.log("proposals owed: " + owed.length);

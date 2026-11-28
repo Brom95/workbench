@@ -35,6 +35,42 @@ function fixture() {
 	return { dir: dir, store: store };
 }
 
+
+// Rows 1.1 and 1.2 of the-session-review-says-what-each-family-actually-counts. A family is counted by the shape its
+// name claims: an answer that only reports an absent path is a plain reading, and the family named for a measure that
+// could not run holds only answers carrying the shape of a measurement that did not execute.
+function pathFixture() {
+	const dir = mkdtempSync(join(tmpdir(), "review-paths-"));
+	const line = (text) => JSON.stringify({ type: "message", message: { role: "toolResult", content: [{ type: "text", text: text }] } }) + "\n";
+	writeFileSync(join(dir, "a.jsonl"), [
+		line("ls: cannot access '/media/x/pibot': No such file or directory"),
+		line("ENOENT: no such file or directory, open '/media/x/index.ts'"),
+		line("Script error: Error: Cannot find module '/media/x/measure.mjs' from '/media/x/other.mjs'"),
+		line("Script failed\nScript error: Error: ENOENT: no such file or directory, access '/media/x/index.ts'"),
+		line('error: script "test" exited with code 1'),
+	].join(""));
+	return dir;
+}
+
+test("an answer reporting an absent path is a plain reading, not a measure that could not run", () => {
+	const reading = scanSessions(pathFixture());
+	const family = reading.groups.find((group) => group.family === "a measure that could not run");
+	const plain = (reading.readings || []).find((group) => group.name === "a path that is not there");
+	assert(family && family.count === 3, `the family named for a measure that could not run counted ${(family ? family.count : 0)} answers where 3 carry the shape of a measurement that did not execute: ${(family ? family.samples || [] : []).join(" | ").slice(0, 300)}`);
+	assert(plain && plain.count === 2, `the two answers that only report an absent path are counted apart as plain readings: ${plain ? plain.count : 0}`);
+	assert(!(reading.readings || []).some((group) => group.family !== undefined), "a plain reading carries family fields and would be offered as a family a proposal is owed for: " + JSON.stringify(reading.readings).slice(0, 200));
+});
+
+test("the reading keeps the answers a family matched, so its claim can be checked in the repository", () => {
+	const reading = scanSessions(pathFixture());
+	const family = FAMILIES.find((f) => f.family === "a measure that could not run");
+	const group = reading.groups.find((g) => g.family === "a measure that could not run");
+	assert(Array.isArray(group.samples) && group.samples.length > 0, "the reading keeps no matched answers for the family, so the claim about what it counts cannot be checked here");
+	assert(group.samples.length <= 3, `the printed samples are capped at 3, the reading kept ${group.samples.length}`);
+	const unmatched = group.samples.filter((sample) => !family.patterns.some((p) => p.test(sample)));
+	assert(unmatched.length === 0, "a sample the family did not match is handed out as its evidence: " + unmatched.join(" | ").slice(0, 240));
+});
+
 test("the review groups the failures of the machine's session records by family (1.1)", () => {
 	const f = fixture();
 	const reading = scanSessions(f.dir);

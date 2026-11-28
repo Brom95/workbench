@@ -1,6 +1,4 @@
 schema: spec-driven
 created: 2026-11-28
-skip_specs: true
-# Queued work opened by the analysis of 2026-11-28.
-# Its spec delta belongs to the run that works it, once the
-# explore step names what the requirement must say.
+# Worked from 2026-11-28 at the reader's word.
+# Its spec delta over self-review stands under specs/..

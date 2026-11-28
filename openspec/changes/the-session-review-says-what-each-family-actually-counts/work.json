@@ -1,0 +1,35 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-28",
+    "set_at": "2026-11-28T12:43:42Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/self-review/review-core.js",
+        "units/self-review/review.mjs",
+        "units/self-review/review.test.mjs"
+      ],
+      "notes": [
+        "Before the change, measured 2026-11-28: 110 records, 37,190 tool answers, family 'a measure that could not run' at 600 times, offered as owed.",
+        "The split behind the class claim, measured the same day over the same records: 593 matching answers - 431 'No such file or directory', 104 'ENOENT', 58 'Cannot find module'."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/self-review/review-core.js",
+        "units/self-review/review.mjs",
+        "units/self-review/review.test.mjs"
+      ],
+      "notes": []
+    }
+  }
+}
