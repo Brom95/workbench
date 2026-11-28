@@ -3,11 +3,11 @@
 // The fakes write the exits and the figures; nothing here waits on a real clock or a real machine.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { buildBackgroundTools, createBackgroundQueue, createScriptRunner } from "./background-work.js";
+import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createScriptRunner } from "./background-work.js";
 
 // The text a run actually receives is the answer's content blocks. Row 1.1 of
 // the-background-tools-answer-the-run-that-asks: the three asks used to hand back { text, details }, a shape the
@@ -357,4 +357,33 @@ test("TestStopOnAFinishedTaskSaysItFinishedInsteadOfFailing", async () => {
   const answer = await tools.stop.execute("t2", { id: q.stateOf()[0].id });
   assert.match(said(answer), /already finished/, said(answer));
   assert.match(said(answer), /bg_take/, "and it names the call that hands the result over: " + said(answer));
+});
+
+// Row 2.2 of the-rules-and-tools-are-measured-then-cut, asked again on 2026-11-28: a run asked for a 1300-second
+// window for a gate comparison and the queue cut it at 600000ms without saying so - the runs of 2026-11-28 left
+// empty files in /tmp/pi-workbench-background/bg20.out and bg22.out. An asked window is either held or refused
+// out loud.
+test("TestTheWindowACommandWasAskedForIsTheWindowItGets", async () => {
+  const baseDir = mkdtempSync(join(tmpdir(), "bg-window-"));
+  try {
+    const run = createCommandRunner({ baseDir: baseDir, writeFile: () => {}, timeoutMs: 600000 });
+    const ended = await new Promise((resolve) => {
+      const timer = setTimeout(() => resolve({ outcome: "still running" }), 2500);
+      run({ id: "bgw1", kind: "command", source: "sleep 20", timeoutMs: 700 }, (res) => { clearTimeout(timer); resolve(res); });
+    });
+    assert(ended.outcome === "ended", `the task was still running past the window it was given: ${JSON.stringify(ended)}`);
+    assert(String(ended.note).indexOf("700") >= 0, `the window the task was cut at is not the one it asked for: ${String(ended.note)}`);
+  } finally {
+    rmSync(baseDir, { recursive: true, force: true });
+  }
+});
+
+
+test("TestAWindowWiderThanTheMachineKeepsIsRefusedOutLoud", async () => {
+  const built = queue();
+  const tools = buildBackgroundTools(built.q);
+  const answer = await tools.start.execute("t9", { kind: "command", command: "sleep 1", name: "too wide", timeout: 7200 });
+  assert.match(said(answer), /refus/, `a window of two hours was accepted quietly: ${said(answer)}`);
+  assert(built.runner.started.length === 0, `a task was started for a window the machine does not keep: ${JSON.stringify(built.runner.started)}`);
+  assert(/3600|1\s?hour|ceiling/.test(said(answer)), `the refusal does not name the window the machine keeps: ${said(answer)}`);
 });

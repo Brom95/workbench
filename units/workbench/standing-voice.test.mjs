@@ -218,3 +218,30 @@ test("a habit meant for every project is not kept a second time in this reposito
 	assert(agents.indexOf("write it into a file and pass the path") < 0, "the recipe is copied into this repository's rules file while the composed rules already carry it");
 	assert(agents.indexOf("is read with the read tool") < 0, "the edit-follows-a-read rule is copied into this repository's rules file while the composed rules already carry it");
 });
+
+// Row 4.1 of the-rules-and-tools-are-measured-then-cut: the standing rules are to carry the ladder a run walks
+// before it writes code and the list of what is never cut for brevity. Written before the rule exists, so it
+// fails now.
+test("the standing rules carry the ladder a run walks before writing code (4.1)", () => {
+	const standing = standingMachineRules();
+	assert(standing.indexOf("does this need to exist at all") >= 0, "the ladder has no first rung: " + standing.length + " characters of rules were composed");
+	assert(standing.indexOf("already in this code") >= 0, "the ladder skips the rung that asks whether the code already does it");
+	assert(standing.indexOf("the standard library or the platform") >= 0, "the ladder skips the rung of the language and the platform");
+	assert(standing.indexOf("a dependency already installed") >= 0, "the ladder skips the rung of the installed dependency");
+	assert(standing.indexOf("one line") >= 0, "the ladder skips the one-line rung");
+	assert(standing.indexOf("the minimum that works") >= 0, "the ladder has no last rung");
+	assert(standing.indexOf("never cut for brevity") >= 0, "the standing rules carry no list of what is never cut");
+	assert(standing.indexOf("validation at a trust boundary") >= 0, "the never-cut list omits validation at a trust boundary");
+	assert(standing.indexOf("prevents data loss") >= 0, "the never-cut list omits error handling that prevents data loss");
+	assert(standing.indexOf("accessibility") >= 0, "the never-cut list omits accessibility");
+	assert(standing.indexOf("what the reader asked for") >= 0, "the never-cut list omits what the reader asked for");
+	assert(standing.indexOf("names the rung it passed") >= 0, "the ladder rule says nothing about a run that takes a lower rung");
+});
+
+
+// Row 4.2 of the same change: a report names what was skipped or not checked in the same sentences that name
+// what is unfinished. Written before the sentence exists.
+test("every report to the reader names what was skipped or not checked (4.2)", () => {
+	const standing = standingMachineRules();
+	assert(standing.indexOf("names what was skipped or not checked") >= 0, "the report rule carries no sentence about what was skipped or not checked: " + standing.length + " characters");
+});

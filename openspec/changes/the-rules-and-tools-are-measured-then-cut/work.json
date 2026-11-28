@@ -151,6 +151,15 @@
       "notes": [
         "Opened again 2026-11-28: three gate runs (bg8, bg9, bg14) left nothing on stdout and no figures. Measured side by side: bg12.out and bg16.out - a headless coding agent started with its standard input left open answered nothing and was cut off (close=null, 0 characters); bg15.out - the same start with the input closed answered the task and exited by itself (close=0, 1876 characters, the answer line 'ready')."
       ]
+    },
+    "5.5": {
+      "files": [
+        "units/workbench/background-work.js",
+        "units/workbench/background-work.test.mjs"
+      ],
+      "notes": [
+        "Found on 2026-11-28 while running the arms gate: the comparison asked bg_start for a 1300-second window and was cut at 600000ms in silence, leaving /tmp/pi-workbench-background/bg20.out and bg22.out empty."
+      ]
     }
   }
 }

@@ -16,11 +16,22 @@ const STATE_FINISHED = "finished";
 const STATE_ENDED = "ended";
 
 // A timeout may be a number of seconds-of-ms for every task or a function of the task; either is read the same way.
+// Row 2.2 of the-rules-and-tools-are-measured-then-cut, asked again 2026-11-28: a run asked bg_start for a
+// 1300-second window and the queue cut the work at 600000ms without saying so (empty bg20.out and bg22.out).
+// The window a task asked for is the window it gets, up to what this machine keeps; wider is refused out loud.
+export const COMMAND_WINDOW_CEILING_MS = 3600000;
+export const SCRIPT_WINDOW_CEILING_MS = 600000;
+
+export function windowCeilingMsOf(kind) {
+  return kind === "script" ? SCRIPT_WINDOW_CEILING_MS : COMMAND_WINDOW_CEILING_MS;
+}
+
 function makeTimeoutOf(configured, fallbackMs) {
   return (task) => {
     const given = typeof configured === "function" ? configured(task) : configured;
     const onTask = task && task.timeoutMs;
-    return Number(given) || Number(onTask) || fallbackMs;
+    // The asked window wins over the runner's default; 2026-11-28 the default won and the run lost its figures.
+    return Number(onTask) || Number(given) || fallbackMs;
   };
 }
 
@@ -352,18 +363,24 @@ export function buildBackgroundTools(queue) {
       const kind = params && params.kind === "script" ? "script" : "command";
       const source = String((kind === "script" ? params && params.script : params && params.command) || "");
       if (source.trim() === "") return textResult("bg_start refuses an empty " + kind + " - give script or command.", { refused: "no source" });
+      const askedSeconds = params && params.timeout ? Number(params.timeout) : 0;
+      const ceilingMs = windowCeilingMsOf(kind);
+      if (askedSeconds > 0 && askedSeconds * 1000 > ceilingMs) {
+        return textResult("bg_start refuses a window of " + askedSeconds + "s for a " + kind + ": this machine keeps at most " + Math.round(ceilingMs / 1000) + "s - shorten the work or split it into tasks.", { refused: "window over the ceiling", ceilingSeconds: Math.round(ceilingMs / 1000) });
+      }
       const started = queue.start({
         kind,
         source,
         name: params && params.name ? String(params.name) : undefined,
-        timeoutMs: params && params.timeout ? Number(params.timeout) * 1000 : undefined,
+        timeoutMs: askedSeconds > 0 ? askedSeconds * 1000 : undefined,
       });
       if (!started.ok) {
         return textResult("bg_start: " + started.reason, { refused: true, bound: queue.bound(), figures: queue.figures() });
       }
+      const heldMs = Number(started.timeoutMs) || (kind === "script" ? 120000 : 600000);
       return textResult(
-        "bg_start: started " + started.id + " as " + kind + " (" + started.state + ")" + (started.outputPath ? ", its output will stand in " + started.outputPath : "") + " - ask bg_status for its state, bg_take for a finished result.",
-        { id: started.id, state: started.state, bound: queue.bound() },
+        "bg_start: started " + started.id + " as " + kind + " (" + started.state + ")" + (started.outputPath ? ", its output will stand in " + started.outputPath : "") + " - ask bg_status for its state, bg_take for a finished result. Its window is " + Math.round(heldMs / 1000) + "s.",
+        { id: started.id, state: started.state, bound: queue.bound(), windowSeconds: Math.round(heldMs / 1000) },
       );
     },
   };
