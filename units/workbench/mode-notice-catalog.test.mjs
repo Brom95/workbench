@@ -15,6 +15,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildBackgroundTools } from "./background-work.js";
 import { buildTools, makeDeps, makeWorkState, default as activate, toolCatalog, TOOL_CATALOG } from "./index.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -425,4 +426,17 @@ test("a tool this process does not report is not named", async () => {
 	assert.ok(content, "no mode message was handed to a script-only run");
 	const named = ["web_search", "web_fetch", "lens_diagnostics", "pi_lens_activate_tools"].filter((name) => linesNaming(content, name).length);
 	assert.deepEqual(named, [], "the mode message names tools this process reports nowhere: " + named.join(", ") + ". The catalog it composed: " + JSON.stringify(content.split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(0, 90))));
+});
+// Rows 1.1 and 2.1 of the-background-tools-get-their-catalog-line. The guarded set is what this unit registers,
+// not a list copied by hand: buildTools hands ten of the names, the background wiring hands three more.
+test("TestTheCatalogCoversEveryToolThisUnitRegisters", () => {
+	const registered = buildTools(makeDeps({ stateFile: join(tmpdir(), "catalog-guard-" + process.pid + ".json") }));
+	const background = buildBackgroundTools({ stateOf: () => [], bound: () => 3, pressureFloor: () => 0.95, figures: () => ({ memoryPressure: 0, readAt: "", memoryAvailableBytes: 0 }), takeFinished: () => [], start: () => ({ ok: true }) }).all;
+	const entries = registered.concat(background).map((tool) => ({
+		name: String(tool.name),
+		args: Object.keys((tool.parameters && tool.parameters.properties) || {}),
+	}));
+	const lines = toolCatalog(entries);
+	const untagged = lines.filter((line) => /no tag covers/.test(line));
+	assert.deepEqual(untagged, [], "the catalog built over this unit's own registrations leaves tools without a line and a tag: " + JSON.stringify(untagged.map((line) => line.slice(0, 180))) + " over " + entries.length + " registered names.");
 });

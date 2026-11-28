@@ -1,0 +1,22 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/mode-notice-catalog.test.mjs"
+      ],
+      "notes": [
+        "The tail line is quoted from this session's own run-start text, taken 2026-11-28 at the reboot.",
+        "The requirement already demands the line and the tag; nothing about the requirement's promise is new - only its guard's source of names."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/mode-notice-catalog.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": []
+    }
+  }
+}

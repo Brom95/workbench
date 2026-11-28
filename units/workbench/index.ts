@@ -3461,6 +3461,10 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	{ work: "the project root, its stores and the OpenSpec install", tools: ["openspec_project", "openspec_installed", "openspec_update"], replaces: "ls over openspec/ and the install files read by hand" },
 	{ work: "the machine's own service: its log and its process state", tools: ["journal"], replaces: "journalctl and systemctl in a shell" },
 	{ work: "the process that runs this session", tools: ["restart_host"], replaces: "a kill of the bridge, or a restart typed by hand" },
+	// Rows 1.1 and 2.1 of the-background-tools-get-their-catalog-line. The kind is its own because the route it
+	// replaces is not one command: a job put in the background with & or nohup, and the file it writes its output
+	// into read by hand until the run trusts the job is done.
+	{ work: "work this run starts and does not wait for", tools: ["bg_start", "bg_status", "bg_take"], replaces: "a job launched with & or nohup, and the file it writes its output into read by hand until the run believes the job finished" },
 	// Row 6.1/6.2 of bridge-tools-and-session-handoff: the tool the bridge unit installs. Its tag names no shell
 	// command because the work it takes over is not a command - it is the next session being started by hand, and
 	// the reader carrying what this run left unfinished.
