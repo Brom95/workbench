@@ -1,6 +1,6 @@
 // The workbench kernel: the machine rules text, the home it lives in, and the composition of the standing rules a
 // run is greeted with. It stands apart from the tools the workbench produced - the verbs over this project's OpenSpec
-// and the translator - so that a change to what the machine watches and a change to a verb do not land in one file
+// - so that a change to what the machine watches and a change to a verb do not land in one file
 // (row 1.1 of the-workbench-kernel-stands-apart-from-what-it-produced). It names no verb and imports no verb code.
 
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
