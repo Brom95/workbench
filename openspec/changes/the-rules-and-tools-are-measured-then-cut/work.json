@@ -137,7 +137,10 @@
         "units/gates/tasks/slug-task.md"
       ],
       "notes": [
-        "Detached at /tmp/arms-gate6.out: three arms (current rules, current plus candidate, no rules), 600 seconds an arm. The first gate run read no calls out of a real session record and counted extension logs as code; both were fixed in commit dcaa46d."
+        "Detached at /tmp/arms-gate6.out: three arms (current rules, current plus candidate, no rules), 600 seconds an arm. The first gate run read no calls out of a real session record and counted extension logs as code; both were fixed in commit dcaa46d.",
+        "Measured 2026-11-28 from /tmp/arms-gate6.out (three arms, 600 seconds each): every arm answered 0 code files, 0 lines added, 0 duplicated helpers, 0 tool calls, and the line 'the arm did not finish: the arm run out of time after 600000ms'.",
+        "The session record of one arm holds 11 assistant tool calls and 9 thinking blocks with last stopReason stop - the arm was working and had written no code when it was cut, and the harness read 0 calls from a record the killed process had not finished writing.",
+        "Next attempt named by these figures: a longer arm window, one arm per run, and reading the arm's session record after the arm's own process closes rather than at the moment of the kill."
       ]
     }
   }
