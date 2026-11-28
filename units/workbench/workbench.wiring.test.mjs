@@ -131,17 +131,19 @@ function tool(f, name) {
 	return found;
 }
 
-// Eleven tools since a-small-local-decision-model-stands-beside-the-tool-choice added decision_ask to the ten
-// left by a-python-tool-shaped-like-bash; the list is the project's own inventory, and a tool that arrives here
-// without being named in it is a tool nobody reviewed.
-test("the workbench unit registers exactly the ten tools the project keeps here", () => {
+// Thirteen tools since the-workbench-runs-background-work-and-reports-its-ends added bg_start, bg_status and
+// bg_take. The count before that was ten - a-small-local-decision-model-stands-beside-the-tool-choice added
+// decision_ask and the reader's word of 2026-11-28 took that model out of the machine again, and the count a
+// python tool left behind is what the list held. The list is the project's own inventory, and a tool that arrives
+// here without being named in it is a tool nobody reviewed.
+test("the workbench unit registers exactly the thirteen tools the project keeps here", () => {
 	const registered = [];
 	activate({ registerTool: (t) => registered.push(t.name) }, {
 		runCli: async () => ({ code: 0, stdout: "{}", stderr: "", killed: false, failedToStart: null }),
 		cwd: () => process.cwd(),
 		stateFile: join(tmpdir(), "openspec-activate-" + process.pid + ".json"),
 	});
-	assert.deepEqual(registered.sort(), ["agent_files", "openspec_change", "openspec_project", "openspec_read", "openspec_close", "openspec_write", "openspec_work", "openspec_installed", "openspec_update", "python"].sort());
+	assert.deepEqual(registered.sort(), ["agent_files", "bg_start", "bg_status", "bg_take", "openspec_change", "openspec_project", "openspec_read", "openspec_close", "openspec_write", "openspec_work", "openspec_installed", "openspec_update", "python"].sort());
 });
 
 // Row 2.1 of bridge-tools-and-session-handoff: the three tools whose act is the bridge's or the process's own are
@@ -176,8 +178,11 @@ test("and it subscribes to the events its guards and its settle probe need", () 
 			"agent_before_settle",
 			"agent_before_settle",
 			"agent_before_settle",
+			"agent_before_settle",
 			"agent_end",
 			"agent_settled",
+			"agent_settled",
+			"agent_start",
 			"agent_start",
 			"before_agent_start",
 			"before_agent_start",
@@ -187,6 +192,7 @@ test("and it subscribes to the events its guards and its settle probe need", () 
 			"before_provider_request",
 			"message_end",
 			"session_compact",
+			"session_shutdown",
 			"session_shutdown",
 			"session_start",
 			"tool_call",

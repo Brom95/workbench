@@ -66,15 +66,17 @@ full pipeline - research first, with clarifying questions
 - A finished task arrives to the agent by itself, as a message that starts a run when the agent is idle, so the run
   never has to poll for it.
 - Concurrency is bounded by what the machine is carrying, with the bound stated where a task is accepted or refused.
-- The instruction the agent reads names the philosophy: a call does not have to be waited for; the run can work on
-  something else and be told when the result is there.
+- The declaration of each new tool says the same thing to the run that reads it: a started task answers with an id,
+  not with its result, and the result comes to the run or waits to be taken.
 
 ## Capabilities
 
 - **New Capabilities**: `background-work` - starting work that outlives the call that started it, being told when it
   ends, and the bound the machine holds while several things run.
-- **Modified Capabilities**: `agent-instruction-voice` (the standing text the agent is handed has to say a run need
-  not wait for every call) - decided at propose time, after the requirement is read whole with `openspec show`.
+- **Modified Capabilities**: none. `agent-instruction-voice` was named here at propose time and the shipped change
+  does not modify it: what tells a run it need not wait for every call is the description and snippet of each new
+  tool, which reach the agent through the tool surface `tool-surface-discovery` guards, and no requirement of
+  `agent-instruction-voice` was copied whole and changed.
 
 ## Impact
 

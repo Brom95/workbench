@@ -31,7 +31,7 @@ names each of them:
 - **A run that is idle** is started by the message: `triggerTurn: true` (line 619), armed at `agent_settled` - line
   336 names it the final-idle signal and warns that `agent_end` is not one.
 - **A run that wants the results now** asks: `bg_status` (what is running, with the bound and the figures read) and
-  `bg_wait` (take the finished ones).
+  `bg_take` (take the finished ones); `bg_start` is the ask that started the task in the first place.
 
 `deliverAs: "followUp"` (line 1646, delivered only when the agent has no more tool calls) stays as the fallback for a
 notice that must not land mid-task. Rejected: notifications alone - a run mid-task would have no way to take a result
@@ -40,10 +40,21 @@ it needs at that moment, and it would start polling, which is the pattern this c
 
 Measured on this machine 2026-11-28: 16 cores, `/proc/pressure/cpu` answering `some avg10=0.09` and
 `/proc/pressure/memory` answering `some avg10=0.00`, kernel 7.0.0, and 8.1 GiB of the 62 GiB available. Memory, not
-CPU, is what is tight here. The queue holds at most four scripts running at once, and a new task is refused while
-memory pressure or available memory is past a stated floor - the refusal names the figures it read. Load average is
-not used as the bound: pressure measures time actually lost, load counts a queue. Rejected: an unbounded queue, and
-a bound read from the machine's registry of stores or any other file outside the session.
+CPU, is what is tight here. The queue holds at most three tasks running at once (BACKGROUND_LIMIT in
+units/workbench/index.ts), and a new task is refused while memory pressure is past a stated floor - the refusal
+names the figures it read. Load average is not used as the bound: pressure measures time actually lost, load counts
+a queue. Rejected: an unbounded queue, and a bound read from the machine's registry of stores or any other file
+outside the session.
+
+The floor was set by measuring, twice. The first draft stood at 0.8, and the probe
+(units/workbench/probe-background-runners.mjs) then refused every task it was given:
+
+> bg_start: refused: the machine is under the floor it stands on - memory pressure 0.8823 read at
+> 2026-11-28T08:30:40.358Z over the floor of 0.8, available memory 7888326656 bytes
+
+`/proc/meminfo` on this machine with nothing of mine running answers pressure 0.888 - 7481962496 available of
+67011211264 total bytes - so a floor of 0.8 refuses a machine at rest. The shipped floor is 0.95
+(BACKGROUND_PRESSURE_FLOOR in units/workbench/index.ts), measured against that reading rather than guessed.
 
 ## 5. The queue runs in the extension's own process, measured 2026-11-28
 

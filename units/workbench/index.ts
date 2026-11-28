@@ -21,6 +21,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
+import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { MACHINE_RULES_SECTION, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, payloadWithRules, rulesReading, standingMachineRules, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, rulesReading, standingMachineRules, defaultRulesSource };
 // One source, installed as a byte-identical copy into each extension unit (decision 2 of
@@ -1496,6 +1497,70 @@ const openspecSetupNamespace = {
 
 // pi's own model-side finding call, declared by `defaultTools: ["+tool_search"] on this machine.
 export const MODEL_SIDE_FINDING_CALL = "tool_search";
+
+// Rows 2.1, 2.2, 2.3 and 3.1 of the-workbench-runs-background-work-and-reports-its-ends: the background queue
+// lives in this process. It cannot live in a codemode script - a call started there is cancelled the moment that
+// script answers (docs/codemode.md line 18, measured in row 1.1) - while this process outlives a run
+// (docs/extensions.md line 2502: session.shutdown is not a process exit).
+const BACKGROUND_LIMIT = 3;
+// The floor this machine was read against: /proc/meminfo answered memory pressure 0.8881 with 7481962496 of
+// 67011211264 bytes available on 2026-11-28, so a floor of 0.8 refuses every task on this machine at rest.
+const BACKGROUND_PRESSURE_FLOOR = 0.95;
+const BACKGROUND_OUTPUT_DIR = join(tmpdir(), "pi-workbench-background");
+
+function wireBackgroundWork(pi: any, deps: Deps, mode: string) {
+	let inFlight = false;
+	let queueRef: { deliverFinished: () => string[]; end: (why: string) => unknown } | null = null;
+	const pump = () => { if (queueRef) queueRef.deliverFinished(); };
+	const commandRunner = (task: Record<string, unknown>, onEnd: (res: Record<string, unknown>) => void) =>
+		createCommandRunner({ baseDir: BACKGROUND_OUTPUT_DIR, writeFile: (path: string, content: string) => deps.writeFile(path, content), timeoutMs: 600000 })(task, (res: Record<string, unknown>) => { onEnd(res); pump(); });
+	const scriptRunner = (task: Record<string, unknown>, onEnd: (res: Record<string, unknown>) => void) =>
+		createScriptRunner({
+			timeoutMs: 120000,
+			tools: {
+				bash: async (args: Record<string, unknown>) => deps.runProgram(["sh", "-c", String(args && args.command)], (Number(args && args.timeout) || 30) * 1000),
+				read: (path: string) => deps.readFile(String(path)),
+				write: (path: string, content: string) => deps.writeFile(String(path), String(content)),
+			},
+		})(task, (res: Record<string, unknown>) => { onEnd(res); pump(); });
+	const queue = createBackgroundQueue({
+		limit: BACKGROUND_LIMIT,
+		pressureFloor: BACKGROUND_PRESSURE_FLOOR,
+		readPressure: createProcPressureReader((path: string) => deps.readFile(path)),
+		runCommand: commandRunner,
+		runScript: scriptRunner,
+		isInFlight: () => inFlight,
+		deliver: (task: Record<string, unknown>, mode: string) => {
+			const body = String(task.output || "").slice(0, 4000);
+			const content = "Background task " + task.id + " (" + task.kind + " " + JSON.stringify(task.name) + ") finished." + (body === "" ? "" : "\n" + body) + (task.outputPath ? "\nIts output stands in " + task.outputPath : "");
+			const message = { customType: "workbench-background-task", content, display: false, details: { id: task.id, kind: task.kind, outputPath: task.outputPath } };
+			try {
+				// A run in the middle of its work is met at its turn boundary; an idle run is started by the message.
+				if (mode === "in-flight") pi.sendMessage(message, { deliverAs: "steer" });
+				else pi.sendMessage(message, { triggerTurn: true, deliverAs: "followUp" });
+			} catch (err) {
+				deps.log("background: the finished task " + task.id + " could not be delivered: " + String(err));
+			}
+		},
+	});
+	queueRef = queue;
+	const tools = buildBackgroundTools(queue).all.map((tool: Record<string, unknown>) => (mode === SCRIPT_ONLY_MODE ? { ...tool, exposure: "deferred" } : tool));
+	// SAFETY: a host used to read the tool surface alone answers no events; every subscription here is checked first.
+	const subscribe = (name: string, handler: () => void) => {
+		const host = pi as unknown as { on?: (n: string, h: unknown) => void };
+		if (typeof host.on !== "function") return;
+		host.on(name, async () => { handler(); });
+	};
+	subscribe("agent_start", () => { inFlight = true; });
+	// agent_before_settle is the last actionable boundary (docs/extensions.md line 665): a finished task lands
+	// there with deliverAs "steer", before the next model call, without cutting a tool call already going.
+	subscribe("agent_before_settle", () => { queue.deliverFinished(); });
+	// agent_settled is the final-idle signal (line 336): what is still undelivered starts a run of its own.
+	subscribe("agent_settled", () => { inFlight = false; queue.deliverFinished(); });
+	// Row 3.1: the session that ends ends what it started, once, and a later ask names it ended.
+	subscribe("session_shutdown", () => { queue.end("the session ended"); });
+	return { queue, tools };
+}
 
 export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: string = SCRIPT_ONLY_MODE) {
 	// The lines about the record itself that every answer reading it says in the same words: whether it is
@@ -4177,7 +4242,9 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 	};
 	// Decision 1: the exposure rule follows the mode the harness reports, not a name this repository keeps to itself.
 	// On this machine codemode.mode is "only", the mode every tool here is registered deferred under.
+	const background = wireBackgroundWork(pi, deps, modeFromHarness(deps.sessionMode()));
 	for (const tool of buildTools(deps, work, modeFromHarness(deps.sessionMode()))) pi.registerTool(tool);
+	for (const tool of background.tools) pi.registerTool(tool);
 	// Row 3.2: what this process was actually shown. A session resumed under its own transcript restores the tool
 	// loadout recorded there - measured 2026-11-18 in the process restarted for row 2.2, where all ten tools were
 	// still declared and `tool_search` answered "No matching tools found." to four queries including the exact tool
