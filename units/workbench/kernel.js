@@ -56,17 +56,26 @@ const LIVE_RULES_FILE_NAME = "RULES.md";
 // rules stands in the agent home - the directory the machine already keeps its settings, packages and skills in
 // (PI_CODING_AGENT_DIR, default ~/.pi/agent) - so the reader opens one file where the machine's own things are,
 // instead of a file named for the extension under a state home.
+function envValueOf(deps, name) {
+	const reader = deps && typeof deps.envValue === "function" ? deps.envValue : null;
+	if (reader !== null) return String(reader(name) || "");
+	if (typeof process === "undefined" || !process.env) return "";
+	return String(process.env[name] || "");
+}
+
 export function agentHomeOf(deps) {
 	if (typeof deps.agentHome === "function") return String(deps.agentHome());
 	// A machine that hands no agent home still has one: the same order pi itself resolves it in.
-	const readEnv = deps.envValue || ((name) => (typeof process === "undefined" || !process.env ? "" : String(process.env[name] || "")));
-	const named = String(readEnv("PI_CONFIG_DIR") || readEnv("PI_CODING_AGENT_DIR") || "");
+	const named = String(envValueOf(deps, "PI_CONFIG_DIR") || envValueOf(deps, "PI_CODING_AGENT_DIR"));
 	if (named !== "") return named;
-	const home = String(readEnv("HOME") || "");
+	const home = String(envValueOf(deps, "HOME"));
 	return home === "" ? join(".pi", "agent") : join(home, ".pi", "agent");
 }
 
 export function liveRulesPathOf(deps) {
+	// Row 3.1 of the-rules-and-tools-are-measured-then-cut: the arms gate has to greet a run with a candidate rules text while every other part of the machine stays as it is, so the live file can be named from the environment. Nothing else names it.
+	const named = envValueOf(deps, "PI_WORKBENCH_RULES_FILE");
+	if (named !== "") return named;
 	return join(agentHomeOf(deps), LIVE_RULES_FILE_NAME);
 }
 
