@@ -4306,7 +4306,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 	// Row 2.2 of the-rules-and-tools-are-measured-then-cut: the measures of this repository reach the run as a tool
 	// instead of a shell command the run has to assemble, under the same exposure rule as every other tool here.
 	const measureMode = modeFromHarness(deps.sessionMode());
-	for (const tool of buildMeasureTools({ measureDir: join(WORKBENCH_SOURCE_ROOT, "measure"), runCli: deps.runCli, log: deps.log }).all.map((tool: Record<string, unknown>) => (measureMode === SCRIPT_ONLY_MODE ? { ...tool, exposure: "deferred" } : tool))) pi.registerTool(tool);
+	for (const tool of buildMeasureTools({ measureDir: join(WORKBENCH_SOURCE_ROOT, "measure"), runProgram: deps.runProgram }).all.map((tool: Record<string, unknown>) => (measureMode === SCRIPT_ONLY_MODE ? { ...tool, exposure: "deferred" } : tool))) pi.registerTool(tool);
 	// Row 3.2: what this process was actually shown. A session resumed under its own transcript restores the tool
 	// loadout recorded there - measured 2026-11-18 in the process restarted for row 2.2, where all ten tools were
 	// still declared and `tool_search` answered "No matching tools found." to four queries including the exact tool

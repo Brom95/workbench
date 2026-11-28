@@ -57,7 +57,9 @@ export function buildMeasureTools(deps) {
       }
       const script = join(measureDir, asked + ".mjs");
       const flags = Array.isArray(params && params.flags) ? params.flags.map(String) : [];
-      const result = await deps.runCli(["bun", script].concat(flags), timeoutMs);
+      // deps.runCli is the OpenSpec command's own runner and puts the openspec binary in front of what it is
+      // given; a measure is a script, so it starts through deps.runProgram - the runner the python tool uses.
+      const result = await deps.runProgram(["bun", script].concat(flags), timeoutMs);
       const code = result && typeof result.code === "number" ? result.code : -1;
       const stdout = String((result && result.stdout) || "").trim();
       const stderr = String((result && result.stderr) || "").trim();

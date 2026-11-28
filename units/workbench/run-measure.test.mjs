@@ -7,11 +7,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildMeasureTools } from "./measure-tools.js";
 
-function fakeRunCli() {
+// deps.runCli is the OpenSpec command's own runner - it puts the openspec binary in front of
+// what it is given, which is how the first live run of this tool answered "unknown command
+// 'bun'". A measure is a script, so it has to go through deps.runProgram, the same runner the
+// python tool uses.
+function fakeRunner() {
   const calls = [];
   const deps = {
     measureDir: "<workspace>/pibot_project/pi-workbench/measure",
-    runCli: async (argv) => {
+    runProgram: async (argv) => {
       calls.push(argv);
       if (String(argv[1] || "").includes("tool-wall-time")) return { code: 1, stdout: "", stderr: "the measure crashed" };
       return { code: 0, stdout: "2026-11: 74 sessions, 30864 tool answers", stderr: "" };
@@ -23,7 +27,7 @@ function fakeRunCli() {
 function said(answer) { return (answer.content || []).map((part) => part.text || "").join(""); }
 
 test("TestRunMeasureHandsTheReadingTheMeasurePrinted", async () => {
-  const { deps, calls } = fakeRunCli();
+  const { deps, calls } = fakeRunner();
   const tools = buildMeasureTools(deps);
   const answer = await tools.run.execute("t1", { measure: "session-scan", flags: ["--behaviour"] });
   assert.match(said(answer), /74 sessions/, "the reading the measure printed arrives as the answer: " + said(answer));
@@ -32,7 +36,7 @@ test("TestRunMeasureHandsTheReadingTheMeasurePrinted", async () => {
 });
 
 test("TestRunMeasureRefusesAMeasureTheRepositoryDoesNotHold", async () => {
-  const { deps } = fakeRunCli();
+  const { deps } = fakeRunner();
   deps.availableMeasures = ["session-scan", "tool-wall-time"];
   const tools = buildMeasureTools(deps);
   const answer = await tools.run.execute("t1", { measure: "cost-of-everything" });
@@ -42,7 +46,7 @@ test("TestRunMeasureRefusesAMeasureTheRepositoryDoesNotHold", async () => {
 });
 
 test("TestAMeasureThatCrashedIsAnsweredAsACrash", async () => {
-  const { deps } = fakeRunCli();
+  const { deps } = fakeRunner();
   const tools = buildMeasureTools(deps);
   const answer = await tools.run.execute("t1", { measure: "tool-wall-time" });
   assert.match(said(answer), /exited 1/, said(answer));
