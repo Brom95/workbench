@@ -191,3 +191,35 @@ export async function runArmsGate(options) {
   }
   return { arms: results, text: blocks.join(String.fromCharCode(10) + String.fromCharCode(10)) };
 }
+
+// Run it: bun units/gates/arms.mjs --fixture <dir> --task-file <file> --arm <name>=<rules file> [--arm ...]
+//                [--repeats n] [--timeout seconds]
+if (import.meta.main) {
+  const argv = process.argv.slice(2);
+  const arms = [];
+  let fixture = "";
+  let taskFile = "";
+  let repeats = 1;
+  let timeoutMs = 300000;
+  for (let index = 0; index < argv.length; index += 1) {
+    const flag = argv[index];
+    if (flag === "--arm") {
+      const pair = String(argv[++index] || "");
+      const at = pair.indexOf("=");
+      arms.push({ name: pair.slice(0, at), rulesFile: pair.slice(at + 1) });
+      continue;
+    }
+    if (flag === "--fixture") { fixture = String(argv[++index] || ""); continue; }
+    if (flag === "--task-file") { taskFile = String(argv[++index] || ""); continue; }
+    if (flag === "--repeats") { repeats = Number(argv[++index] || "1"); continue; }
+    if (flag === "--timeout") { timeoutMs = Number(argv[++index] || "300") * 1000; continue; }
+    process.stdout.write("arms: unknown flag " + flag + String.fromCharCode(10));
+    process.exit(2);
+  }
+  if (arms.length === 0 || fixture === "" || taskFile === "") {
+    process.stdout.write("usage: bun units/gates/arms.mjs --fixture <dir> --task-file <file> --arm <name>=<rules file> [--arm ...] [--repeats n] [--timeout seconds]" + String.fromCharCode(10));
+    process.exit(2);
+  }
+  const gate = await runArmsGate({ arms: arms, fixtureDir: fixture, repeats: repeats, task: readText(taskFile), timeoutMs: timeoutMs });
+  process.stdout.write(gate.text + String.fromCharCode(10));
+}

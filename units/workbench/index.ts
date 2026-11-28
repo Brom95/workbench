@@ -22,6 +22,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
+import { buildMeasureTools } from "./measure-tools.js";
 import { MACHINE_RULES_SECTION, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, payloadWithRules, rulesReading, standingMachineRules, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, rulesReading, standingMachineRules, defaultRulesSource };
 // One source, installed as a byte-identical copy into each extension unit (decision 2 of
@@ -3515,6 +3516,8 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	// replaces is not one command: a job put in the background with & or nohup, and the file it writes its output
 	// into read by hand until the run trusts the job is done.
 	// Row 5.2 of the-rules-and-tools-are-measured-then-cut added bg_stop: the queue could cancel a task while no tool reached the cancel.
+	// Row 2.2 of the-rules-and-tools-are-measured-then-cut: the measures this repository keeps, handed as a tool.
+	{ work: "what this machine's own runs cost", tools: ["run_measure"], replaces: "starting the shell to run a measure script and reading the text it printed" },
 	{ work: "work this run starts and does not wait for", tools: ["bg_start", "bg_status", "bg_take", "bg_stop"], replaces: "a job launched with & or nohup, and the file it writes its output into read by hand until the run believes the job finished" },
 	// Row 6.1/6.2 of bridge-tools-and-session-handoff: the tool the bridge unit installs. Its tag names no shell
 	// command because the work it takes over is not a command - it is the next session being started by hand, and
@@ -4300,6 +4303,10 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 	const background = wireBackgroundWork(pi, deps, modeFromHarness(deps.sessionMode()));
 	for (const tool of buildTools(deps, work, modeFromHarness(deps.sessionMode()))) pi.registerTool(tool);
 	for (const tool of background.tools) pi.registerTool(tool);
+	// Row 2.2 of the-rules-and-tools-are-measured-then-cut: the measures of this repository reach the run as a tool
+	// instead of a shell command the run has to assemble, under the same exposure rule as every other tool here.
+	const measureMode = modeFromHarness(deps.sessionMode());
+	for (const tool of buildMeasureTools({ measureDir: join(WORKBENCH_SOURCE_ROOT, "measure"), runCli: deps.runCli, log: deps.log }).all.map((tool: Record<string, unknown>) => (measureMode === SCRIPT_ONLY_MODE ? { ...tool, exposure: "deferred" } : tool))) pi.registerTool(tool);
 	// Row 3.2: what this process was actually shown. A session resumed under its own transcript restores the tool
 	// loadout recorded there - measured 2026-11-18 in the process restarted for row 2.2, where all ten tools were
 	// still declared and `tool_search` answered "No matching tools found." to four queries including the exact tool
