@@ -3,7 +3,7 @@
 // The fakes write the exits and the figures; nothing here waits on a real clock or a real machine.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createBackgroundQueue, buildBackgroundTools } from "./background-work.js";
+import { buildBackgroundTools, createBackgroundQueue, createScriptRunner } from "./background-work.js";
 
 function fakeRunner() {
   const started = [];
@@ -217,4 +217,23 @@ test("TestASessionEndEndsEveryRunningTaskOnceAndALaterAskSaysSo", async () => {
   assert.equal(after.find((task) => task.name === "one").output, "done one", "a finished result survives its session");
   const status = await tools.status.execute("t3", {});
   assert.match(status.text, /session ended|killed by the run that asked for it/, "a later ask says how the task ended");
+});
+// Row 2.1: what a queued script can reach is guarded, not just described.
+test("TestAQueuedScriptRefusesAToolTheQueueDoesNotHandIt", async () => {
+  const runner = createScriptRunner({ timeoutMs: 5000, tools: { bash: async () => ({ out: "ok" }) } });
+  const q = createBackgroundQueue({
+    limit: 2,
+    pressureFloor: 0.95,
+    readPressure: fakePressure({ memoryPressure: 0.2, memoryAvailableBytes: 4096 }),
+    runCommand: runner,
+    runScript: runner,
+    deliver: () => undefined,
+    isInFlight: () => false,
+  });
+  q.start({ kind: "script", source: "const r = await tools.askTheMaster({ question: 'which one' }); log(JSON.stringify(r));", name: "ask" });
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  const task = q.stateOf()[0];
+  assert.equal(task.state, "ended", "the script that reached for a tool it was not handed does not finish");
+  assert.match(task.note, /the queue does not hand it: askTheMaster/, "the note names the tool it asked for");
+  assert.match(task.note, /hands bash/, "and names what it does hand");
 });

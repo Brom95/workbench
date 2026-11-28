@@ -248,6 +248,21 @@ export function createCommandRunner(options) {
 // implementations the queue is handed, and it outlives the turn that started it.
 export function createScriptRunner(options) {
   const toolsOf = options.tools ?? {};
+  const handedNames = Object.keys(toolsOf);
+  // A name the queue was not configured to hand is answered by a refusal naming it, not by an undefined value the
+  // script trips over.
+  const reachedTools = new Proxy(toolsOf, {
+    get: (target, name) => {
+      if (typeof name === "string" && !(name in target)) {
+        return () => {
+          const err = new Error("the queue does not hand it: " + name);
+          err.askedTool = name;
+          throw err;
+        };
+      }
+      return target[name];
+    },
+  });
   const timeoutMsOf = makeTimeoutOf(options.timeoutMs, 120000);
   const maxOutputChars = options.maxOutputChars ?? 40000;
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
@@ -272,7 +287,7 @@ export function createScriptRunner(options) {
     }
     Promise.resolve()
       .then(() => body(
-        toolsOf,
+        reachedTools,
         (line) => lines.push(String(line)),
         (ms) => new Promise((resolve) => setTimeout(resolve, Math.min(Number(ms) || 0, limit))),
       ))
@@ -281,7 +296,16 @@ export function createScriptRunner(options) {
         const output = [lines.join("\n"), back].filter((s) => s !== "").join("\n");
         settle({ outcome: STATE_FINISHED, output: output.length > maxOutputChars ? output.slice(0, maxOutputChars) + "\n[clipped at " + maxOutputChars + " characters]" : output });
       })
-      .catch((err) => settle({ outcome: STATE_ENDED, note: "the script stopped: " + (err && err.message ? err.message : String(err)) }));
+      .catch((err) => {
+        if (err && err.askedTool) {
+          settle({
+            outcome: STATE_ENDED,
+            note: "the script asked for a tool the queue does not hand it: " + err.askedTool + " (this queue hands " + (handedNames.length ? handedNames.join(", ") : "nothing") + ")",
+          });
+          return;
+        }
+        settle({ outcome: STATE_ENDED, note: "the script stopped: " + (err && err.message ? err.message : String(err)) });
+      });
     return {
       pid: 0,
       outputPath: undefined,

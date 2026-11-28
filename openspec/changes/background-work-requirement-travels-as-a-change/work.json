@@ -1,0 +1,45 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 2.1",
+    "at": "2026-11-28",
+    "set_at": "2026-11-28T09:18:11Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "openspec/changes/background-work-requirement-travels-as-a-change/specs/background-work/spec.md"
+      ],
+      "notes": []
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/background-work.js",
+        "units/workbench/background-work.test.mjs"
+      ],
+      "notes": []
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/standing-voice.test.mjs",
+        "~/.pi/agent/RULES.md"
+      ],
+      "notes": []
+    },
+    "3.2": {
+      "files": [
+        "~/.pi/agent/RULES.md",
+        "units/workbench/standing-voice.test.mjs"
+      ],
+      "notes": [
+        "The reader's word: «Правило: перезапускать сервис и сессию при необходимости». Folded into the restart rule that already carried the pipeline (44 characters), not added as a new numbered rule."
+      ]
+    }
+  }
+}
