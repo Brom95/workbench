@@ -47,9 +47,9 @@ the boundaries between the steps, the quality bar for an artifact, and what belo
    `openspec_read` action=rows and quote it, never from memory. Write every `##` group of the checklist before
    the first row: `kind: "tasks"` writes the whole file, and a rewrite after rows exist replaces them - measured
    2026-11-25, when adding a group dropped three closed rows and their entries in `work.json` went stale.
-4. **archive** - `openspec_change` action=archive with confirm equal to the change name. It moves the
-   directory and syncs the specs, so it goes only on the reader's named word; a refusal that lists open
-   rows is the criterion speaking, not an obstacle to pass.
+4. **archive** - `openspec_change` action=archive with confirm equal to the change name, taken by the run
+   itself once every row of the change is closed with its evidence. It moves the directory and syncs the
+   specs; a refusal that lists open rows is the criterion speaking, not an obstacle to pass.
 
 Pipeline discussion is a chain of questions in both directions. When the reader raises an idea, the answer
 is a proposal, a number, or a question - never an implementation done in advance.
@@ -126,8 +126,9 @@ the settle boundary ends.
 
 ## What stays the reader's word
 
-- The archive of a change; a secret he holds; a tap in his Telegram; an update of the installed CLI. None of
-  these is a source of measurements for a row: his taps are his choices, not the test surface.
+- A secret he holds; a tap in his Telegram; an update of the installed CLI. None of these is a source of
+  measurements for a row: his taps are his choices, not the test surface. The archive of a change whose rows
+  are all closed is not on this list - the run that closed them takes it.
 - A root for a project he did not name: `init` runs only with the absolute path repeated in `confirm`, and
   never as a side effect of another question that failed.
 - When two active changes touch one capability, the archive order decides whose text survives - say so and

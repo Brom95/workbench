@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What the workbench is for on this machine, kept apart from the tools it built while doing it. It holds the machine rules text and the home that text lives in, composes the standing rules a run is greeted with, and reads the machine's own runs for the mistake that repeats. The verbs over this project's OpenSpec and the translator are its by-products: they keep their own tests, specifications and installed packages, and the kernel reaches them through what they answer.
+What the workbench is for on this machine, kept apart from the tools it built while doing it. It holds the machine rules text and the home that text lives in, composes the standing rules a run is greeted with, and reads the machine's own runs for the mistake that repeats. The verbs over this project's OpenSpec are its by-products: they keep their own tests, specifications and installed packages, and the kernel reaches them through what they answer.
 
 ## Requirements
 

@@ -167,7 +167,13 @@ test("the standing rules stay under the character bound they are measured agains
 	// figures rather than by accident. What this case guards is a cost the agent-tool-review requirement 'The cost
 	// of the rules text is stated where it is paid' is written to keep honest - the number of characters every
 	// request of every project pays - not a value inside a function the rules rewrite happens to touch.
-	assert(standing.length < 8600, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 8600 (the text measured 8546 before the rewrite, 4925 before the two habits the session review named, 7166 once the agent home's own rules moved into the text the extension reads from its own home, 8486 with the two rules the reader asked for on 2026-11-28)");
+	// Row 1.1 and 1.3 of a-finished-change-archives-itself moved this bound 8600 -> 9200 on 2026-11-28, for the
+	// reason that change's rows quote: the reader asked that the agent archive its own finished changes and
+	// restart its own process. The archive step was folded into the workflow rule that already carries the
+	// pipeline - 296 characters, no new block - and the restart rule stands as its own rule at 368 characters.
+	// Measured with bun -e over standingMachineRules() on the machine's own rules text, the composition stands
+	// at 9149 with both, 549 over the old bound.
+	assert(standing.length < 9200, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 9200 (the text measured 8546 before the rewrite, 4925 before the two habits the session review named, 7166 once the agent home's own rules moved into the text the extension reads from its own home, 8486 with the two rules the reader asked for on 2026-11-28, 9149 with the archive step and the restart rule)");
 });
 
 // Row 2.5 of the-session-analysis-names-what-keeps-repeating, and the reader's word of 2026-11-27 that a plugin
