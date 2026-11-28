@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { callAt, classify, innerPlanningPair, loadoutOf, nestedRuns, planningToolsOf, reachProjects, reachText, reachView, registeredFromSource, report, sourceSearchCount, sourceSearchRule, walk, wrapperShare } from "./session-scan.mjs";
+import { behaviourOfMonth, behaviourText, callAt, classify, innerPlanningPair, loadoutOf, nestedRuns, planningToolsOf, reachProjects, reachText, reachView, registeredFromSource, report, sourceSearchCount, sourceSearchRule, walk, wrapperShare } from "./session-scan.mjs";
 
 const sessionHead = JSON.stringify({ type: "session", version: 3, id: "s", timestamp: "t", cwd: "/repo" });
 
@@ -652,3 +652,62 @@ test("every pointer a measure script prints names a script of this repository (1
 function registryOf(tag) {
 	return { names: ["openspec_read", "openspec_close", "openspec_write", "openspec_work", "journal"], deferred: [], source: tag };
 }
+
+// Row 2.1 of the-rules-and-tools-are-measured-then-cut: the same records answer a second question - not which
+// calls were wasted but what the runs did with their tools overall, per month. The fields are named in the printed
+// answer so a run quotes them instead of writing another measurement script.
+const EOL = String.fromCharCode(10);
+const behAnswer = (toolName, text, extra) => JSON.stringify({
+	type: "message",
+	message: {
+		role: "toolResult",
+		toolCallId: (extra && extra.id) || "call_" + Math.random().toString(36).slice(2),
+		toolName: toolName,
+		content: [{ type: "text", text: text }],
+		isError: !!(extra && extra.error),
+		durationMs: extra && extra.ms,
+		nestedCalls: extra && extra.nested,
+	},
+}) + EOL;
+const behCall = () => JSON.stringify({ type: "message", message: { role: "assistant", content: [{ type: "text", text: "answering" }] } }) + EOL;
+
+test("the behaviour reading answers per month with the named fields", () => {
+	const dir = mkdtempSync(join(tmpdir(), "behaviour-"));
+	const nested = { calls: [
+		{ id: "n1", name: "bash", status: "ok", arguments: { command: "ls" } },
+		{ id: "n2", name: "bash", status: "ok", arguments: { command: "ls" } },
+		{ id: "n4", name: "bash", status: "ok", arguments: { command: "pwd" } },
+		{ id: "n3", name: "read_symbol", status: "not ok", arguments: { path: "a.ts", symbol: "x" } },
+	] };
+	const day = [
+		sessionHead + EOL,
+		behCall(),
+		behAnswer("codemode", "Script completed, output: ls", { id: "c1", ms: 100, nested: nested }),
+		behAnswer("codemode", "Script failed: TypeError", { id: "c2", ms: 200, error: true }),
+		behAnswer("bash", "file listing", { id: "c3", ms: 50 }),
+		behAnswer("bash", "listing again", { id: "c4", ms: 150 }),
+		behAnswer("ask_user_question", "the reader answered", { id: "c5", ms: 4000 }),
+		behCall(),
+	].join("");
+	writeFileSync(join(dir, "2026-11-27T04-16-44-311Z_a.jsonl"), day);
+	writeFileSync(join(dir, "2026-10-02T04-16-44-311Z_b.jsonl"), [sessionHead + EOL, behAnswer("bash", "older month", { id: "d1", ms: 10 })].join(""));
+	const reading = behaviourOfMonth([join(dir, "2026-11-27T04-16-44-311Z_a.jsonl"), join(dir, "2026-10-02T04-16-44-311Z_b.jsonl")], { rulesChars: 1000 });
+	assert(reading.months.map((m) => m.month).join(",") === "2026-10,2026-11", `each month is answered apart: ${reading.months.map((m) => m.month).join(",")}`);
+	const nov = reading.months.find((m) => m.month === "2026-11");
+	assert(nov.sessions === 1 && nov.answers === 5, `sessions and tool answers are counted: ${nov.sessions} / ${nov.answers}`);
+	const codemode = nov.tools.find((tool) => tool.name === "codemode");
+	assert(codemode && codemode.calls === 2 && codemode.errors === 1, `a tool carries its calls and its error answers: ${JSON.stringify(codemode)}`);
+	assert(codemode.medianMs === 150 && codemode.p90Ms === 200, `a tool carries its median and 90th percentile duration: ${JSON.stringify([codemode.medianMs, codemode.p90Ms])}`);
+	assert(nov.scriptFailures === 1, `a script that failed is counted: ${nov.scriptFailures}`);
+	assert(nov.shell.direct === 2 && nov.shell.nested === 3 && Math.round(nov.shell.share) === 56, `shell work is split into direct and inside a script, with its share of all calls: ${JSON.stringify(nov.shell)}`);
+	const repeated = nov.repeats.find((r) => r.name === "bash");
+	assert(repeated && repeated.count === 1, `the same call with the same arguments twice in one session is counted: ${JSON.stringify(repeated)}`);
+	const bad = nov.nestedNotOk.find((n) => n.name === "read_symbol");
+	assert(bad && bad.bad === 1 && bad.total === 1, `a nested call answered not ok is counted against its tool: ${JSON.stringify(bad)}`);
+	assert(nov.questions.calls === 1 && nov.questions.wallSeconds === 4, `the wall time a question to the reader cost is stated: ${JSON.stringify(nov.questions)}`);
+	assert(nov.rules.modelRequests === 2 && nov.rules.charsSent === 2000, `the standing rules cost per model request and in total: ${JSON.stringify(nov.rules)}`);
+	const printed = behaviourText(reading);
+	for (const label of ["month 2026-11", "tool answers", "script failures", "shell work", "repeated identical calls", "not-ok nested calls", "questions", "standing rules"]) {
+		assert(printed.includes(label), `the printed answer carries no line named ${label}: ${printed.slice(0, 300)}`);
+	}
+});

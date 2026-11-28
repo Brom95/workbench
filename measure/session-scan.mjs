@@ -16,7 +16,7 @@
 // prose quoting a command counted as a shell run, another tool's error text counted as a refusal of ours, and
 // a class named for planning files that matched any path under the planning directory (2026-11-18).
 
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -863,9 +863,188 @@ export function report(walked, depth, rule) {
 	return lines.join("\n");
 }
 
+/**
+ * Row 2.1 of the-rules-and-tools-are-measured-then-cut: the same records, a second question. Not which calls were
+ * wasted but what the runs did with their tools overall - per month, because the tool surface carried different names
+ * in different months and one blended number would report a surface that no longer exists.
+ */
+const MONTH_QUESTION_TOOLS = new Set(["ask_user_question", "ask_user"]);
+
+function monthPercentile(sortedValues, fraction) {
+	if (!sortedValues.length) return 0;
+	return sortedValues[Math.min(sortedValues.length - 1, Math.floor(sortedValues.length * fraction))];
+}
+
+function monthMedian(sortedValues) {
+	if (!sortedValues.length) return 0;
+	const mid = Math.floor(sortedValues.length / 2);
+	return sortedValues.length % 2 ? sortedValues[mid] : (sortedValues[mid - 1] + sortedValues[mid]) / 2;
+}
+
+// A nested call carries its arguments as an object, so String(arguments) is "[object Object]" for every call and
+// every tool's calls would collapse into one repeated key - measured 2026-11-28, where the buggy key answered 16,540
+// repeated shell calls against 1,301 read by a script that kept the arguments. The key is written out of the values.
+function stableArgumentsKey(value) {
+	if (value === null || value === undefined) return "";
+	if (typeof value !== "object") return String(value);
+	if (Array.isArray(value)) return "[" + value.map(stableArgumentsKey).join(",") + "]";
+	return "{" + Object.keys(value).sort().map((key) => JSON.stringify(key) + ":" + stableArgumentsKey(value[key])).join(",") + "}";
+}
+
+function newBehaviourMonth(name) {
+	return {
+		month: name,
+		sessions: 0,
+		answers: 0,
+		toolCalls: 0,
+		nestedCalls: 0,
+		scriptFailures: 0,
+		modelRequests: 0,
+		tools: new Map(),
+		nestedByTool: new Map(),
+		repeats: new Map(),
+		shell: { direct: 0, nested: 0 },
+		questions: { calls: 0, wallMs: 0 },
+	};
+}
+
+function readBehaviourMonth(file, month) {
+	const seenArgs = new Map();
+	month.sessions++;
+	for (const line of readFileSync(file, "utf8").split("\n")) {
+		if (!line.trim()) continue;
+		let entry;
+		try {
+			entry = JSON.parse(line);
+		} catch {
+			continue;
+		}
+		const msg = entry && entry.message;
+		if (!msg || typeof msg !== "object") continue;
+		if (msg.role === "assistant") {
+			month.modelRequests++;
+			continue;
+		}
+		if (msg.role !== "toolResult") continue;
+		const toolName = msg.toolName || "unknown";
+		const text = textOf(msg);
+		month.answers++;
+		month.toolCalls++;
+		if (!month.tools.has(toolName)) month.tools.set(toolName, { name: toolName, calls: 0, errors: 0, durations: [] });
+		const tool = month.tools.get(toolName);
+		tool.calls++;
+		if (msg.isError) tool.errors++;
+		if (typeof msg.durationMs === "number") tool.durations.push(msg.durationMs);
+		if (toolName === "codemode" && text.indexOf("Script failed") >= 0) month.scriptFailures++;
+		if (toolName === "bash") month.shell.direct++;
+		if (MONTH_QUESTION_TOOLS.has(toolName)) {
+			month.questions.calls++;
+			month.questions.wallMs += Number(msg.durationMs) || 0;
+		}
+		for (const call of ((msg.nestedCalls || {}).calls || [])) {
+			const nestedName = call.name || "unknown";
+			month.nestedCalls++;
+			if (nestedName === "bash") month.shell.nested++;
+			if (!month.nestedByTool.has(nestedName)) month.nestedByTool.set(nestedName, { total: 0, bad: 0 });
+			const tally = month.nestedByTool.get(nestedName);
+			tally.total++;
+			if (call.status && call.status !== "ok") tally.bad++;
+			const key = nestedName + "|" + stableArgumentsKey(call.arguments);
+			seenArgs.set(key, (seenArgs.get(key) || 0) + 1);
+		}
+	}
+	for (const [key, count] of seenArgs) {
+		if (count < 2) continue;
+		const name = key.split("|")[0];
+		month.repeats.set(name, (month.repeats.get(name) || 0) + count - 1);
+	}
+}
+
+function finishBehaviourMonth(month, rulesChars) {
+	const tools = [...month.tools.values()]
+		.map((tool) => {
+			const sorted = tool.durations.slice().sort((a, b) => a - b);
+			return { name: tool.name, calls: tool.calls, errors: tool.errors, medianMs: monthMedian(sorted), p90Ms: monthPercentile(sorted, 0.9) };
+		})
+		.sort((a, b) => b.calls - a.calls);
+	const shellTotal = month.shell.direct + month.shell.nested;
+	const allCalls = month.toolCalls + month.nestedCalls;
+	return {
+		month: month.month,
+		sessions: month.sessions,
+		answers: month.answers,
+		scriptFailures: month.scriptFailures,
+		tools: tools,
+		shell: { direct: month.shell.direct, nested: month.shell.nested, total: shellTotal, share: allCalls ? (100 * shellTotal) / allCalls : 0 },
+		repeats: [...month.repeats.entries()].map(([name, count]) => ({ name: name, count: count })).sort((a, b) => b.count - a.count),
+		nestedNotOk: [...month.nestedByTool.entries()]
+			.map(([name, tally]) => ({ name: name, total: tally.total, bad: tally.bad }))
+			.filter((entry) => entry.bad > 0)
+			.sort((a, b) => b.bad - a.bad),
+		questions: { calls: month.questions.calls, wallSeconds: Math.round(month.questions.wallMs / 1000) },
+		rules: { charsPerRequest: rulesChars, modelRequests: month.modelRequests, charsSent: rulesChars * month.modelRequests },
+	};
+}
+
+export function behaviourOfMonth(files, options) {
+	const rulesChars = Number((options && options.rulesChars) || 0);
+	const months = new Map();
+	for (const file of files) {
+		const name = String(file).split("/").pop() || String(file);
+		const monthName = (name.match(/^\d{4}-\d{2}/) || ["undated"])[0];
+		if (!months.has(monthName)) months.set(monthName, newBehaviourMonth(monthName));
+		readBehaviourMonth(file, months.get(monthName));
+	}
+	return {
+		records: files.length,
+		months: [...months.values()].sort((a, b) => (a.month < b.month ? -1 : 1)).map((month) => finishBehaviourMonth(month, rulesChars)),
+	};
+}
+
+export function behaviourText(reading) {
+	const lines = [];
+	for (const month of reading.months) {
+		lines.push(`month ${month.month}: ${month.sessions} sessions, ${month.answers} tool answers, ${month.scriptFailures} script failures`);
+		lines.push(`  shell work: ${month.shell.total} calls (${month.shell.direct} direct, ${month.shell.nested} inside a script) = ${month.shell.share.toFixed(1)}% of all tool calls`);
+		lines.push(`  repeated identical calls (calls made inside a script): ${month.repeats.length ? month.repeats.map((r) => `${r.name} ${r.count}`).join(", ") : "none"}`);
+		lines.push(`  not-ok nested calls: ${month.nestedNotOk.length ? month.nestedNotOk.map((n) => `${n.name} ${n.bad}/${n.total}`).join(", ") : "none"}`);
+		lines.push(`  questions: ${month.questions.calls} calls, ${month.questions.wallSeconds}s of wall time`);
+		lines.push(`  standing rules: ${month.rules.charsPerRequest} characters on ${month.rules.modelRequests} model requests = ${month.rules.charsSent} characters`);
+		lines.push(`  tools: ${month.tools.slice(0, 12).map((t) => `${t.name} ${t.calls}${t.errors ? "/" + t.errors + " err" : ""} (median ${Math.round(t.medianMs)}ms, p90 ${Math.round(t.p90Ms)}ms)`).join("; ")}`);
+	}
+	return lines.join("\n");
+}
 // Run only when invoked as a program, so the test file can import the parts above.
 if (process.argv[1] && process.argv[1].endsWith("session-scan.mjs")) {
 	const args = process.argv.slice(2);
+	if (args[0] === "--behaviour") {
+		const home = process.env.HOME || "";
+		const targets = args.filter((one) => !one.startsWith("--") && one !== "--behaviour");
+		const rulesFlag = args.find((one) => one.startsWith("--rules="));
+		const rulesPath = rulesFlag ? rulesFlag.slice("--rules=".length) : join(home, ".pi", "agent", "RULES.md");
+		const wanted = targets.length ? targets : [join(home, ".pi", "agent", "sessions")];
+		const files = [];
+		const collect = (at) => {
+			if (!existsSync(at)) {
+				console.error(`session-scan: nothing to read at ${at}`);
+				return;
+			}
+			if (statSync(at).isDirectory()) {
+				for (const entry of readdirSync(at)) collect(join(at, entry));
+				return;
+			}
+			if (at.endsWith(".jsonl")) files.push(at);
+		};
+		for (const target of wanted) collect(target);
+		let rulesChars = 0;
+		try {
+			rulesChars = readFileSync(rulesPath, "utf8").replace(/\s+$/, "").length;
+		} catch {
+			console.error(`session-scan: the rules text could not be read at ${rulesPath}; the standing-rules line will say 0`);
+		}
+		console.log(behaviourText(behaviourOfMonth(files, { rulesChars: rulesChars })));
+		process.exit(0);
+	}
 	if (args[0] === "--reach") {
 		const rest = args.slice(1);
 		const targets = [];

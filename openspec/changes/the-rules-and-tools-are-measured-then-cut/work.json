@@ -108,7 +108,8 @@
         "units/self-review/measure.js"
       ],
       "notes": [
-        "Bound history in the guard: 8,546 before the rewrite, 9,900, 10,500, 10,800 - each moved with a quoted figure."
+        "Bound history in the guard: 8,546 before the rewrite, 9,900, 10,500, 10,800 - each moved with a quoted figure.",
+        "2026-11-28, before the row is worked: the reader rewrote his own drafting rule from one pass to two (first draft read as an editor, second draft written from that reading and read as a proofreader), which measured 98 characters and moved the guard bound 10800 -> 10900 with the figure quoted in its comment. The composition now measures 10,811 characters; the row's own budget figure is still to be taken from the measure this change builds."
       ]
     },
     "5.1": {
