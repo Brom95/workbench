@@ -8,6 +8,11 @@
 # metadata (output_modalities carries decisions) without loading it, which is how pi recognizes one at all.
 # --device none is not a preference on this machine: the card is occupied by the coding model, and offloading
 # there is a fight for the same 12 gigabytes.
+#
+# --ubatch-size is what decides how large a question may be: the decision endpoint answers in one forward
+# pass over the state plus every option, and at the default 512 it refuses a question whose options are the whole
+# tool catalog with their descriptions (measured 2026-11-28: 1386 tokens of question and options answered
+# "increase the batch size (current batch size: 512)"). 2048 is the figure that carries the catalog.
 
 [Unit]
 Description=Kev-4B decision service (llama.cpp router, cores)
@@ -15,7 +20,7 @@ After=network-online.target
 
 [Service]
 Type=simple
-ExecStart=__SERVER__ --models-dir __MODEL_DIR__ --host 127.0.0.1 --port __PORT__ --device none --ctx-size __CTX__ --alias __MODEL__
+ExecStart=__SERVER__ --models-dir __MODEL_DIR__ --host 127.0.0.1 --port __PORT__ --device none --ctx-size __CTX__ --ubatch-size __UBATCH__ --alias __MODEL__
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

@@ -1,0 +1,45 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-28",
+    "set_at": "2026-11-28T03:31:00Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "measure/decision-tool-choice.mjs",
+        "measure/tool-choice-catalog.json"
+      ],
+      "notes": [
+        "The decision endpoint refuses a question whose options are too large for its batch, so the unit carries --ubatch-size 2048; names-only stays at 171 tokens.",
+        "Each of the 20 tasks names the tool this project's rules call right, and the alternatives those rules allow."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "measure/decision-tool-choice.mjs",
+        "measure/tool-choice-catalog.json"
+      ],
+      "notes": [
+        "Four of the eight tools carrying the most text are openspec_* and sit in the family the picker confused in the 20-task reading."
+      ]
+    },
+    "2.3": {
+      "files": [
+        "units/workbench/decision-core.js",
+        "units/workbench/index.ts",
+        "units/workbench/tool-pick.test.mjs"
+      ],
+      "notes": [
+        "The pick is a proposal: no tool call is refused, dropped or reordered on its word."
+      ]
+    }
+  }
+}

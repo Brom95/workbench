@@ -3,11 +3,13 @@
 # router mode over a decision GGUF on loopback, plus the record that lets a re-run be an update.
 #
 #   ./install-decision-service.sh [--server=<llama-server>] [--model-dir=<dir holding the gguf>]
-#                                 [--port=9933] [--ctx=8192] [--dest=<unit dir>] [--check] [--restart] [--force] [--help]
+#                                 [--port=9933] [--ctx=8192] [--ubatch=2048] [--dest=<unit dir>]
+#                                 [--check] [--restart] [--force] [--help]
 #
 # What it promises:
 #   * the unit file it writes is decision.service from this directory with its placeholders filled - the runner,
-#     the model directory, the alias and the port, each checked on this machine before anything is written;
+#     the model directory, the alias, the port and the batch size, each checked on this machine before anything
+#     is written;
 #   * it refuses to write for a machine with no llama.cpp runner, and for a model directory holding no GGUF;
 #   * the record .decision-installed holds `installedPath<TAB>sha256<TAB>sourcePath`, so a defect found in the
 #     installed unit knows the checkout the fix belongs to;
@@ -27,6 +29,7 @@ SERVER="${DECISION_SERVER:-}"
 MODEL_DIR="${DECISION_MODEL_DIR:-$HOME/Models/kev-4b}"
 PORT="${DECISION_PORT:-9933}"
 CTX="${DECISION_CTX:-8192}"
+UBATCH="${DECISION_UBATCH:-2048}"
 CHECK=0
 RESTART=0
 FORCE=0
@@ -43,6 +46,8 @@ while [[ $# -gt 0 ]]; do
     --port=*) PORT="${1#--port=}"; shift ;;
     --ctx) [[ $# -ge 2 ]] || { printf 'ERROR: --ctx needs a value\n' >&2; exit 2; }; CTX="$2"; shift 2 ;;
     --ctx=*) CTX="${1#--ctx=}"; shift ;;
+    --ubatch) [[ $# -ge 2 ]] || { printf 'ERROR: --ubatch needs a value\n' >&2; exit 2; }; UBATCH="$2"; shift 2 ;;
+    --ubatch=*) UBATCH="${1#--ubatch=}"; shift ;;
     --dest) [[ $# -ge 2 ]] || { printf 'ERROR: --dest needs a value\n' >&2; exit 2; }; UNIT_DIR="$2"; shift 2 ;;
     --dest=*) UNIT_DIR="${1#--dest=}"; shift ;;
     --check) CHECK=1; shift ;;
@@ -93,7 +98,7 @@ resolve_machine() {
   MODEL_FILE="$(find_model || true)"
   [[ -n "${MODEL_FILE}" ]] || { printf 'ERROR: %s holds no .gguf, so there is no decision model to serve\n' "${MODEL_DIR}" >&2; return 1; }
   MODEL_ALIAS="$(basename "${MODEL_FILE}" .gguf)"
-  RENDERED="$(sed -e "s|__SERVER__|${SERVER_PATH}|g" -e "s|__MODEL_DIR__|${MODEL_DIR}|g" -e "s|__PORT__|${PORT}|g" -e "s|__CTX__|${CTX}|g" -e "s|__MODEL__|${MODEL_ALIAS}|g" "${TEMPLATE}")"
+  RENDERED="$(sed -e "s|__SERVER__|${SERVER_PATH}|g" -e "s|__MODEL_DIR__|${MODEL_DIR}|g" -e "s|__PORT__|${PORT}|g" -e "s|__CTX__|${CTX}|g" -e "s|__UBATCH__|${UBATCH}|g" -e "s|__MODEL__|${MODEL_ALIAS}|g" "${TEMPLATE}")"
   return 0
 }
 
