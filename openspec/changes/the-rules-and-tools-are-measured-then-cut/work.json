@@ -1,0 +1,133 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.2",
+    "at": "2026-11-28",
+    "set_at": "2026-11-28T14:42:52Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "openspec/changes/the-rules-and-tools-are-measured-then-cut/design.md"
+      ],
+      "notes": [
+        "Measured 2026-11-28: 10,714 characters of standing rules; 38,571 assistant model responses across 110 session records; about 413 million characters, roughly 115 million input tokens."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "openspec/changes/the-rules-and-tools-are-measured-then-cut/design.md"
+      ],
+      "notes": [
+        "Read 2026-11-28: skills/ponytail/SKILL.md, AGENTS.md, skills/ponytail-review/SKILL.md, skills/ponytail-audit/SKILL.md, benchmarks/behavior.yaml, benchmarks/README.md, pi-extension/index.js."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "openspec/changes/the-rules-and-tools-are-measured-then-cut/design.md"
+      ],
+      "notes": [
+        "Measured 2026-11-28 over 110 records: 37,225 tool answers; bash 27,423 calls (10,114 direct, 17,309 inside scripts); 1,554 failed scripts; repeated identical calls bash 1,301, write 493, openspec_query 370, read 343; read_symbol 88 not-ok of 502 nested; 189 question calls costing 27.81 hours."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/self-review/measure.js",
+        "units/self-review/measure.mjs",
+        "units/self-review/measure.test.mjs"
+      ],
+      "notes": [
+        "The records carry toolName, isError, durationMs and nestedCalls per answer; the parser already in units/self-review/review-core.js reads the same files.",
+        "Shape changed before the first edit (2026-11-28): measure/session-scan.mjs already parses these records (976 lines, own test file), so the per-month behaviour fields are added there rather than in a new reader. A separate units/self-review/measure.js was written in this run and deleted for that reason; see design decision 8."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/measure-tool.test.mjs"
+      ],
+      "notes": [
+        "Every figure in this change came from a script written in /tmp during the run; the tool makes the same reading re-runnable from inside the repository."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/gates/gates.mjs",
+        "units/gates/tasks.json",
+        "units/gates/gates.test.mjs"
+      ],
+      "notes": [
+        "Headless runs are pi --print with --agent-dir pointed at a scratch agent directory holding one rules text, per decision 5."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "units/gates/gates.mjs",
+        "units/gates/candidate-rules.md"
+      ],
+      "notes": [
+        "The candidate is the part of ponytail this change imports; the parts refused are named in design decision 7."
+      ]
+    },
+    "4.1": {
+      "files": [
+        "~/.pi/agent/RULES.md",
+        "units/workbench/standing-voice.test.mjs"
+      ],
+      "notes": [
+        "Measured: since 2026-10-01 this repository gained 46,139 lines and lost 5,048 - 9.1 added per deleted."
+      ]
+    },
+    "4.2": {
+      "files": [
+        "~/.pi/agent/RULES.md",
+        "units/workbench/standing-voice.test.mjs"
+      ],
+      "notes": [
+        "Ponytail ends every reply with what it skipped; our report rule names unfinished work and whose decision it is but not what was not checked."
+      ]
+    },
+    "4.3": {
+      "files": [
+        "~/.pi/agent/RULES.md",
+        "units/workbench/standing-voice.test.mjs"
+      ],
+      "notes": [
+        "The rules text is 18 blocks, 10,714 characters, on every model request of every project on this machine."
+      ]
+    },
+    "4.4": {
+      "files": [
+        "units/workbench/standing-voice.test.mjs",
+        "units/self-review/measure.js"
+      ],
+      "notes": [
+        "Bound history in the guard: 8,546 before the rewrite, 9,900, 10,500, 10,800 - each moved with a quoted figure."
+      ]
+    },
+    "5.1": {
+      "files": [
+        "units/self-review/measure.js",
+        "units/self-review/measure.test.mjs"
+      ],
+      "notes": [
+        "Counted 2026-11-28 from nestedCalls statuses in the machine's own records."
+      ]
+    },
+    "5.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/measure-tool.test.mjs"
+      ],
+      "notes": [
+        "7 errors of 9 calls, measured 2026-11-28 over the machine's records."
+      ]
+    }
+  }
+}
