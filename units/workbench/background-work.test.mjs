@@ -3,7 +3,18 @@
 // The fakes write the exits and the figures; nothing here waits on a real clock or a real machine.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { buildBackgroundTools, createBackgroundQueue, createScriptRunner } from "./background-work.js";
+
+// The text a run actually receives is the answer's content blocks. Row 1.1 of
+// the-background-tools-answer-the-run-that-asks: the three asks used to hand back { text, details }, a shape the
+// harness has no text in, and every reading of an answer here was reading a field no caller ever got.
+function said(answer) {
+  return (answer.content || []).map((block) => block.text).join("\n");
+}
 
 function fakeRunner() {
   const started = [];
@@ -168,7 +179,7 @@ test("TestStartingABackgroundScriptAnswersBeforeItFinishes", async () => {
   const answer = await tools.start.execute("t1", { kind: "script", script: "await sleep(500); log('surveyed')", name: "survey" });
   const took = Date.now() - t0;
   assert.ok(took < 50, "the answer arrives at once, took " + took + "ms");
-  assert.match(answer.text, /bg\d+/, "the answer names the task id the run can use again");
+  assert.match(said(answer), /bg\d+/, "the answer names the task id the run can use again");
   assert.equal(runner.started[0].kind, "script", "the script itself is what the queue runs");
 });
 
@@ -179,12 +190,12 @@ test("TestTheStateAnswerCarriesEveryTaskAndNoOutputForOneStillRunning", async ()
   const b = await tools.start.execute("t2", { kind: "command", command: "two", name: "two" });
   runner.started[0].handle.finish("first finished");
   const status = await tools.status.execute("t3", {});
-  assert.match(status.text, /one/, "every task of the queue is carried");
-  assert.match(status.text, /two/);
-  assert.match(status.text, /first finished/);
-  const lines = status.text.split("\n").filter((line) => line.includes("two"));
+  assert.match(said(status), /one/, "every task of the queue is carried");
+  assert.match(said(status), /two/);
+  assert.match(said(status), /first finished/);
+  const lines = said(status).split("\n").filter((line) => line.includes("two"));
   assert.ok(!lines.some((line) => line.includes("first finished")), "nothing is invented for the task still running");
-  assert.match(status.text, /bound of 2/, "and the answer says the bound it stands on");
+  assert.match(said(status), /bound of 2/, "and the answer says the bound it stands on");
   void a; void b;
 });
 
@@ -195,11 +206,11 @@ test("TestTakingFinishedResultsLeavesRunningTasksAlone", async () => {
   await tools.start.execute("t2", { kind: "script", script: "two", name: "two" });
   runner.started[0].handle.finish("done one");
   const taken = await tools.take.execute("t3", {});
-  assert.match(taken.text, /done one/);
-  assert.ok(!taken.text.includes("two"), "the running task is left alone");
+  assert.match(said(taken), /done one/);
+  assert.ok(!said(taken).includes("two"), "the running task is left alone");
   assert.equal(q.stateOf().find((task) => task.name === "two").state, "running");
   const again = await tools.take.execute("t4", {});
-  assert.match(again.text, /nothing finished/, "a result already taken is not invented a second time");
+  assert.match(said(again), /nothing finished/, "a result already taken is not invented a second time");
 });
 
 // Row 3.1: the session that ends ends what it started, once.
@@ -216,7 +227,7 @@ test("TestASessionEndEndsEveryRunningTaskOnceAndALaterAskSaysSo", async () => {
   assert.match(after.find((task) => task.name === "two").note, /session ended/);
   assert.equal(after.find((task) => task.name === "one").output, "done one", "a finished result survives its session");
   const status = await tools.status.execute("t3", {});
-  assert.match(status.text, /session ended|killed by the run that asked for it/, "a later ask says how the task ended");
+  assert.match(said(status), /session ended|killed by the run that asked for it/, "a later ask says how the task ended");
 });
 // Row 2.1: what a queued script can reach is guarded, not just described.
 test("TestAQueuedScriptRefusesAToolTheQueueDoesNotHandIt", async () => {
@@ -236,4 +247,78 @@ test("TestAQueuedScriptRefusesAToolTheQueueDoesNotHandIt", async () => {
   assert.equal(task.state, "ended", "the script that reached for a tool it was not handed does not finish");
   assert.match(task.note, /the queue does not hand it: askTheMaster/, "the note names the tool it asked for");
   assert.match(task.note, /hands bash/, "and names what it does hand");
+});
+// Rows 1.1 of the-background-tools-answer-the-run-that-asks. Measured 2026-11-28 in the live session: a script
+// call of bg_start, bg_status or bg_take answered the empty string while the tasks themselves ran and delivered.
+// The probe bun /tmp/probe-bg-shape.mjs printed keys=["text","details"] hasContent=false for all three, against
+// the same unit's textResult which answers content=[{"type":"text",...}] - the shape the harness has text in.
+test("TestEachBackgroundAskAnswersInTextTheCallingScriptReads", async () => {
+	const { q, runner } = queue();
+	const byName = {};
+	for (const tool of buildBackgroundTools(q).all) byName[tool.name] = tool;
+	const started = await byName.bg_start.execute("call-1", { kind: "command", command: "make test", name: "make test" });
+	assert.ok(Array.isArray(started.content) && started.content.length > 0 && typeof started.content[0].text === "string" && started.content[0].text !== "", "bg_start handed the calling script no text at all: keys " + JSON.stringify(Object.keys(started)));
+	assert.match(started.content[0].text, /started bg/, "the answer names the task id the run can ask again with");
+	const status = await byName.bg_status.execute("call-2", {});
+	assert.ok(Array.isArray(status.content) && status.content.length > 0 && status.content[0].text !== "", "bg_status handed the calling script no text at all");
+	assert.match(status.content[0].text, /bound of 2/, "the ask says the bound the queue stands on");
+	assert.match(status.content[0].text, /memory pressure 0\.2/, "and the figures it read");
+	runner.started[0].handle.finish("all tests passed");
+	const taken = await byName.bg_take.execute("call-3", {});
+	assert.ok(Array.isArray(taken.content) && taken.content.length > 0 && taken.content[0].text !== "", "bg_take handed the calling script no text at all");
+	assert.match(taken.content[0].text, /all tests passed/, "a finished result arrives to the run that asked for it");
+	q.start({ kind: "command", source: "second", name: "second" });
+	q.start({ kind: "command", source: "third", name: "third" });
+	const refused = await byName.bg_start.execute("call-4", { kind: "command", command: "fourth", name: "fourth" });
+	assert.ok(Array.isArray(refused.content) && refused.content.length > 0 && refused.content[0].text !== "", "a refusal reached the calling script as no text");
+	assert.match(refused.content[0].text, /bound of 2/, "the refusal names the bound it crossed");
+	q.end("the test ended");
+});
+// Row 2.1 of the-background-tools-answer-the-run-that-asks. Live measurement, background task
+// script-tool-shapes of 2026-11-28: the shell call answered {"code":0,"stdout":"inner-probe\n",...} where a script
+// reads `output`; the file write answered nothing so the script could not tell it landed; a call written with an
+// argument object - read({path}) and write({path, content}) - answered undefined, while the same read written
+// positionally answered the file's 21 characters.
+test("TestABackgroundScriptCallsToolsTheWayAScriptWritesThem", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "bg-handoff-"));
+  const file = join(dir, "handed.txt");
+  const runProgramCalls = [];
+  const fakeDeps = {
+    readFile: (p) => readFileSync(p, "utf8"),
+    writeFile: (p, text) => { writeFileSync(p, text); },
+    runProgram: (argv, ms) => {
+      runProgramCalls.push({ argv, ms });
+      const res = spawnSync(argv[0], argv.slice(1), { encoding: "utf8" });
+      return { code: res.status, stdout: res.stdout, stderr: res.stderr };
+    },
+  };
+  const wiring = await import("./index.ts");
+  assert.equal(typeof wiring.backgroundScriptTools, "function", "the wiring hands no named shape of tools for a background script to call: the module exports " + Object.keys(wiring).length + " names and none of them is backgroundScriptTools");
+  const runner = createScriptRunner({ timeoutMs: 10000, tools: wiring.backgroundScriptTools(fakeDeps) });
+  const q = createBackgroundQueue({
+    limit: 1,
+    pressureFloor: 0.95,
+    readPressure: fakePressure({ memoryPressure: 0.2, memoryAvailableBytes: 4096 }),
+    runCommand: runner,
+    runScript: runner,
+    deliver: () => undefined,
+    isInFlight: () => false,
+  });
+  const body = [
+    "const wrote = await tools.write({ path: '" + file + "', content: 'written by the script' });",
+    "const back = await tools.read({ path: '" + file + "' });",
+    "const cmd = await tools.bash({ command: 'echo from the background script', timeout: 5 });",
+    "log(JSON.stringify({ wrote, back, out: cmd.output, code: cmd.exit_code }));",
+  ].join("\n");
+  q.start({ kind: "script", source: body, name: "handoff" });
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  const task = q.stateOf()[0];
+  assert.equal(task.state, "finished", "the queued script finished and did not trip over a call shape: " + (task.note || ""));
+  assert.match(task.output, /"back":"written by the script"/, "a read written with an argument object answers the file's text");
+  assert.match(task.output, /wrote 21 characters to /, "the write says what it did, so the script can tell it landed");
+  assert.match(task.output, /"out":"from the background script\\n"/, "the shell answer carries the command's output under the name the session's own shell tool uses");
+  assert.match(task.output, /"code":0/, "and the exit code under the name that tool uses");
+  assert.equal(readFileSync(file, "utf8"), "written by the script", "the file really stands where the script wrote it");
+  assert.deepEqual(runProgramCalls[0].argv, ["sh", "-c", "echo from the background script"], "the shell call runs as a shell command line");
+  q.end("the test ended");
 });

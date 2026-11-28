@@ -1,0 +1,47 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the reader named the testing of the background tools on the CLI-profiles change; the faults that testing found are worked first",
+    "at": "2026-11-28",
+    "set_at": "2026-11-28T09:53:51Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/background-work.test.mjs",
+        "units/workbench/background-work.js"
+      ],
+      "notes": [
+        "Measured 2026-11-28 in this session: bg_start, bg_status (with and without an argument object) and bg_take each answered the empty string, while the started tasks ran and delivered their output.",
+        "Probe bun /tmp/probe-bg-shape.mjs printed keys=[\"text\",\"details\"] hasContent=false for all three and content=[{\"type\":\"text\",...}] for the same unit's textResult.",
+        "The reader's word of 2026-11-28 - a tool that errors or answers nothing is fixed at once - was written into ~/.pi/agent/RULES.md as a rule holding for every project, and this change is the change that rule asks for."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/background-work.js",
+        "units/workbench/background-work.test.mjs"
+      ],
+      "notes": [
+        "Background task script-tool-shapes, 2026-11-28, printed the three faults quoted in the proposal's Why.",
+        "The three tools' descriptions say what a script's own call answers, so the shapes are stated where a run reads them."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/standing-voice.test.mjs"
+      ],
+      "notes": [
+        "The rule was written with openspec_write action=rule into ~/.pi/agent/RULES.md with scope 'every project', then folded into the existing chase-a-failure rule to keep its cost down.",
+        "The bound moved 9650 -> 9900 with the measured figure and the fold recorded in the case's own comment, the way the earlier moves of this bound were recorded."
+      ]
+    }
+  }
+}

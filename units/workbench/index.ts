@@ -1508,6 +1508,32 @@ const BACKGROUND_LIMIT = 3;
 const BACKGROUND_PRESSURE_FLOOR = 0.95;
 const BACKGROUND_OUTPUT_DIR = join(tmpdir(), "pi-workbench-background");
 
+// Row 2.1 of the-background-tools-answer-the-run-that-asks. The tools a background script reaches are handed in
+// the argument names a script writes them with and answer in the shapes the session's own tools answer with, so a
+// queued body reads `output` and `exit_code` from the shell call and can tell a write landed. Measured before this
+// shape existed (background task script-tool-shapes, 2026-11-28): the shell call answered {code, stdout, stderr},
+// the write answered nothing, and a call written with an argument object answered undefined.
+export function backgroundScriptTools(deps: Deps) {
+	return {
+		bash: async (args: Record<string, unknown>) => {
+			const command = String((args && args.command) || "");
+			const res = await deps.runProgram(["sh", "-c", command], (Number(args && args.timeout) || 30) * 1000);
+			const record = res as Record<string, unknown>;
+			return {
+				output: String(record.stdout || "") + (record.stderr ? "[stderr] " + String(record.stderr) : ""),
+				exit_code: Number(record.code),
+			};
+		},
+		read: (args: Record<string, unknown>) => deps.readFile(String((args && args.path) || "")),
+		write: (args: Record<string, unknown>) => {
+			const path = String((args && args.path) || "");
+			const content = String((args && args.content) || "");
+			deps.writeFile(path, content);
+			return "wrote " + content.length + " characters to " + path;
+		},
+	};
+}
+
 function wireBackgroundWork(pi: any, deps: Deps, mode: string) {
 	let inFlight = false;
 	let queueRef: { deliverFinished: () => string[]; end: (why: string) => unknown } | null = null;
@@ -1517,11 +1543,7 @@ function wireBackgroundWork(pi: any, deps: Deps, mode: string) {
 	const scriptRunner = (task: Record<string, unknown>, onEnd: (res: Record<string, unknown>) => void) =>
 		createScriptRunner({
 			timeoutMs: 120000,
-			tools: {
-				bash: async (args: Record<string, unknown>) => deps.runProgram(["sh", "-c", String(args && args.command)], (Number(args && args.timeout) || 30) * 1000),
-				read: (path: string) => deps.readFile(String(path)),
-				write: (path: string, content: string) => deps.writeFile(String(path), String(content)),
-			},
+			tools: backgroundScriptTools(deps),
 		})(task, (res: Record<string, unknown>) => { onEnd(res); pump(); });
 	const queue = createBackgroundQueue({
 		limit: BACKGROUND_LIMIT,

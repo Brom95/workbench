@@ -8,6 +8,7 @@
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { textResult } from "./unit-support-core.js";
 
 const STATE_QUEUED = "queued";
 const STATE_RUNNING = "running";
@@ -334,7 +335,7 @@ export function buildBackgroundTools(queue) {
   const start = {
     name: "bg_start",
     description:
-      "Start background work this run does not wait for, and answer at once with the task id. kind \"script\" takes script: a body of JavaScript run in this session's own process, whose tool calls reach the tools the queue hands it (bash, read, write). kind \"command\" takes command: one command line run as a process this session started, its output kept in a file the task names. Optional name and timeout (seconds; 600 for a command, 120 for a script). The answer is the id and the state - never the finished output; ask bg_status or bg_take for that. A refusal names the bound it crossed or the memory figures it read.",
+      "Start background work this run does not wait for, and answer at once with the task id. kind \"script\" takes script: a body of JavaScript run in this session's own process, whose tool calls reach the three tools the queue hands it: bash { command, timeout } answering { output, exit_code }, read { path } answering the file's text, write { path, content } answering what it wrote. kind \"command\" takes command: one command line run as a process this session started, its output kept in a file the task names. Optional name and timeout (seconds; 600 for a command, 120 for a script). The answer is the id and the state - never the finished output; ask bg_status or bg_take for that. A refusal names the bound it crossed or the memory figures it read.",
     promptSnippet: "start a script or a command in the background; the answer is its id, not its result.",
     parameters: {
       type: "object",
@@ -350,7 +351,7 @@ export function buildBackgroundTools(queue) {
     execute: async (_id, params) => {
       const kind = params && params.kind === "script" ? "script" : "command";
       const source = String((kind === "script" ? params && params.script : params && params.command) || "");
-      if (source.trim() === "") return { text: "bg_start refuses an empty " + kind + " - give script or command.", details: { refused: "no source" } };
+      if (source.trim() === "") return textResult("bg_start refuses an empty " + kind + " - give script or command.", { refused: "no source" });
       const started = queue.start({
         kind,
         source,
@@ -358,12 +359,12 @@ export function buildBackgroundTools(queue) {
         timeoutMs: params && params.timeout ? Number(params.timeout) * 1000 : undefined,
       });
       if (!started.ok) {
-        return { text: "bg_start: " + started.reason, details: { refused: true, bound: queue.bound(), figures: queue.figures() } };
+        return textResult("bg_start: " + started.reason, { refused: true, bound: queue.bound(), figures: queue.figures() });
       }
-      return {
-        text: "bg_start: started " + started.id + " as " + kind + " (" + started.state + ")" + (started.outputPath ? ", its output will stand in " + started.outputPath : "") + " - ask bg_status for its state, bg_take for a finished result.",
-        details: { id: started.id, state: started.state, bound: queue.bound() },
-      };
+      return textResult(
+        "bg_start: started " + started.id + " as " + kind + " (" + started.state + ")" + (started.outputPath ? ", its output will stand in " + started.outputPath : "") + " - ask bg_status for its state, bg_take for a finished result.",
+        { id: started.id, state: started.state, bound: queue.bound() },
+      );
     },
   };
 
@@ -377,8 +378,8 @@ export function buildBackgroundTools(queue) {
       const tasks = queue.stateOf();
       const figure = queue.figures();
       const head = "bg_status: " + tasks.length + " task(s); bound of " + queue.bound() + " at once; memory pressure " + figure.memoryPressure + " read at " + figure.readAt + " against the floor of " + queue.pressureFloor() + ", available memory " + figure.memoryAvailableBytes + " bytes";
-      if (tasks.length === 0) return { text: head + " - nothing was started in this session.", details: { tasks: [] } };
-      return { text: head + "\n" + tasks.map(lineOf).join("\n"), details: { tasks } };
+      if (tasks.length === 0) return textResult(head + " - nothing was started in this session.", { tasks: [] });
+      return textResult(head + "\n" + tasks.map(lineOf).join("\n"), { tasks });
     },
   };
 
@@ -392,10 +393,10 @@ export function buildBackgroundTools(queue) {
       const taken = queue.takeFinished();
       if (taken.length === 0) {
         const running = queue.stateOf().filter((task) => task.state === "running").length;
-        return { text: "bg_take: nothing finished to take; " + running + " still running.", details: { taken: [] } };
+        return textResult("bg_take: nothing finished to take; " + running + " still running.", { taken: [] });
       }
       const body = taken.map((task) => task.id + " " + task.kind + " " + JSON.stringify(task.name) + (task.outputPath ? " (output file " + task.outputPath + ")" : "") + "\n" + task.output).join("\n\n");
-      return { text: "bg_take: " + taken.length + " finished task(s) taken.\n\n" + body, details: { taken } };
+      return textResult("bg_take: " + taken.length + " finished task(s) taken.\n\n" + body, { taken });
     },
   };
 
