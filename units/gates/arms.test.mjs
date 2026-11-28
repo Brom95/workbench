@@ -6,10 +6,10 @@
 // way a real run does, and checks that every figure the report quotes comes out of what the arm actually left.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runArmsGate, duplicatedHelpersOf } from "./arms.mjs";
+import { runAgentProcess, runArmsGate, duplicatedHelpersOf } from "./arms.mjs";
 
 function workspace() { return mkdtempSync(join(tmpdir(), "arms-fixture-")); }
 
@@ -148,6 +148,48 @@ test("TestTheReportSeparatesTheCodeWrittenFromWhatAnExtensionWrote", async () =>
   assert(arm.codeFiles.length === 1 && arm.codeFiles[0] === "one.js", `the code the run wrote is counted apart: ${JSON.stringify(arm.codeFiles)}`);
   assert(arm.otherFiles.length === 1 && arm.otherFiles[0] === "extension.log", `what an extension left is named apart: ${JSON.stringify(arm.otherFiles)}`);
   assert(/other file\(s\)/.test(gate.text), `the report separates the two kinds: ${gate.text}`);
+});
+
+// Two more defects the second gate run showed: a session record can stand in a folder under the directory
+// named for the arm (only its top level was read, so the arm answered zero calls), and an arm was killed
+// outright, so whatever its process had not written yet was gone with it.
+test("TestTheRecordOfAnArmIsFoundInAFolderUnderItsSessionDirectory", async () => {
+  const fixture = workspace();
+  const gate = await runArmsGate({
+    fixtureDir: fixture,
+    task: "Add a slug function.",
+    runAgent: async ({ sessionDir }) => {
+      mkdirSync(join(sessionDir, "--project--"), { recursive: true });
+      const line = JSON.stringify({ type: "message", message: { role: "assistant", content: [{ type: "toolCall", id: "c1", name: "bash", arguments: { command: "bun test" } }] } });
+      writeFileSync(join(sessionDir, "--project--", "record.jsonl"), line);
+    },
+    arms: [{ name: "current", rulesFile: null }],
+  });
+  const arm = gate.arms[0];
+  assert(arm.calls === 1, `a record under a folder of the session directory is read: ${arm.calls}`);
+  assert(arm.recordFiles.length === 1 && arm.recordFiles[0].includes("record.jsonl"), `the report names which records were read: ${JSON.stringify(arm.recordFiles)}`);
+});
+
+test("TestAnArmCutOffIsAskedToStopBeforeItIsKilled", async () => {
+  const holder = workspace();
+  const sessionDir = join(holder, "sess");
+  mkdirSync(sessionDir);
+  const script = join(holder, "slow-agent.js");
+  const body = [
+    "import { writeFileSync } from \"node:fs\";",
+    "const dir = process.argv[2];",
+    "process.on(\"SIGTERM\", () => {",
+    "  writeFileSync(dir + \"/cut.marker\", \"asked to stop\");",
+    "  process.exit(0);",
+    "});",
+    "writeFileSync(dir + \"/record.jsonl\", \"{}\");",
+    "await new Promise(() => undefined);",
+  ].join(String.fromCharCode(10));
+  writeFileSync(script, body);
+  const result = await runAgentProcess({ command: process.execPath, args: [script, sessionDir], cwd: holder, timeoutMs: 1200, graceMs: 4000 });
+  assert(result.timedOut === true, `the run that outlived its window is named: ${JSON.stringify(result)}`);
+  assert(result.terminatedGracefully === true, `the arm was asked to stop before anything harsher: ${JSON.stringify(result)}`);
+  assert(existsSync(join(sessionDir, "cut.marker")), "the child had its chance to write what the cut would otherwise take");
 });
 test("TestDuplicatedHelpersCountsOneHelperWrittenInTwoFiles", () => {
   const found = duplicatedHelpersOf([

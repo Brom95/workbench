@@ -133,21 +133,46 @@ function sourceFilesOf(dir) {
 
 // The default agent: a real coding-agent run in the arm's own checkout, greeted with that arm's rules text through
 // the same path every other run is greeted by - the extension reads the live rules file named by the environment.
-export function piAgent(options) {
-  const command = options.command || "pi";
+// A child process with a window: it is asked to stop first (SIGTERM) and given graceMs to write what it
+// was writing; only a child that ignores the ask is killed. A cut-off arm that never got to write its
+// record leaves nothing to read, so the ask is what keeps the figures real.
+export function runAgentProcess(options) {
   const timeoutMs = options.timeoutMs || 300000;
-  return ({ workingDir, sessionDir, rulesFile, task }) => new Promise((resolve, reject) => {
-    const env = rulesFile ? Object.assign({}, process.env, { PI_WORKBENCH_RULES_FILE: rulesFile }) : process.env;
-    const child = spawn(command, ["--print", "--mode", "text", "--session-dir", sessionDir, task], { cwd: workingDir, env: env });
+  const graceMs = options.graceMs || 10000;
+  return new Promise((resolve) => {
+    const child = spawn(options.command, options.args, { cwd: options.cwd, env: options.env || process.env });
     let out = "";
+    let askedToStop = false;
+    let killer = null;
     child.stdout.on("data", (chunk) => { out += chunk; });
     child.stderr.on("data", (chunk) => { out += chunk; });
     const timer = setTimeout(() => {
-      child.kill("SIGKILL");
-      reject(new Error("the arm run out of time after " + timeoutMs + "ms"));
+      askedToStop = true;
+      child.kill("SIGTERM");
+      killer = setTimeout(() => { child.kill("SIGKILL"); }, graceMs);
     }, timeoutMs);
-    child.on("error", (err) => { clearTimeout(timer); reject(err); });
-    child.on("close", (code) => { clearTimeout(timer); resolve({ code: code, output: out }); });
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      if (killer !== null) clearTimeout(killer);
+      resolve({ code: null, output: out, timedOut: askedToStop, terminatedGracefully: false, failure: String(err && err.message ? err.message : err) });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (killer !== null) clearTimeout(killer);
+      resolve({ code: code, output: out, timedOut: askedToStop, terminatedGracefully: askedToStop });
+    });
+  });
+}
+
+export function piAgent(options) {
+  const command = options.command || "pi";
+  const timeoutMs = options.timeoutMs || 300000;
+  return ({ workingDir, sessionDir, rulesFile, task }) => runAgentProcess({
+    command: command,
+    args: ["--print", "--mode", "text", "--session-dir", sessionDir, task],
+    cwd: workingDir,
+    env: rulesFile ? Object.assign({}, process.env, { PI_WORKBENCH_RULES_FILE: rulesFile }) : process.env,
+    timeoutMs: timeoutMs,
   });
 }
 
@@ -172,7 +197,13 @@ export async function runArmsGate(options) {
         otherFiles.push(rel);
       }
       const lines = [];
-      for (const name of readdirSync(sessionDir)) lines.push(...readText(join(sessionDir, name)).split("\n"));
+      const recordFiles = [];
+      // A record can stand in a folder under the directory named for the arm, so the whole tree of it is read.
+      for (const rel of walk(sessionDir, "")) {
+        if (!/\.jsonl$/.test(rel)) continue;
+        recordFiles.push(rel);
+        lines.push(...readText(join(sessionDir, rel)).split("\n"));
+      }
       const calls = orderedCallsOf(lines);
       const firstTest = calls.findIndex((call) => call.name === "bash" && TEST_COMMAND.test(String((call.arguments || {}).command || "")));
       const firstWrite = calls.findIndex((call) => WRITE_TOOLS.has(call.name));
@@ -190,8 +221,10 @@ export async function runArmsGate(options) {
         duplicatedNames: duplicates.map((one) => one.name),
         testRanBeforeFirstWrite: testFirst,
         calls: calls.length,
+        recordFiles: recordFiles,
+        terminatedGracefully: started && started.terminatedGracefully === true,
         agentExit: started ? started.code : null,
-        failure: started && started.failure ? started.failure : null,
+        failure: started && started.timedOut ? "the arm was cut off after " + timeoutMs + "ms" : (started && started.failure ? started.failure : null),
       });
     }
   }
