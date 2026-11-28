@@ -47,6 +47,10 @@ the boundaries between the steps, the quality bar for an artifact, and what belo
    `openspec_read` action=rows and quote it, never from memory. Write every `##` group of the checklist before
    the first row: `kind: "tasks"` writes the whole file, and a rewrite after rows exist replaces them - measured
    2026-11-25, when adding a group dropped three closed rows and their entries in `work.json` went stale.
+   Between apply and archive the upstream quickstart puts a **review** step, and it belongs to the reader: he reads
+   the change before it is worked and again before it is archived. This project keeps it his. No tool here answers
+   his reading, no run waits for one, and the standing consent to archive names the change whose rows are all
+   closed - it is not a substitute for his review, and a change with a row still open is never archived.
 4. **archive** - `openspec_change` action=archive with confirm equal to the change name, taken by the run
    itself once every row of the change is closed with its evidence. It moves the directory and syncs the
    specs; a refusal that lists open rows is the criterion speaking, not an obstacle to pass.

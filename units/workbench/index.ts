@@ -589,6 +589,32 @@ async function knownStores(deps: Deps): Promise<{ stores: { id: string; root: st
 	return { stores: list, problem: "" };
 }
 
+// Row 1.1 of the-cli-profiles-openspec-commands-reach-the-agent: a registration outlives the directory it points
+// at. Measured 2026-11-28, `openspec store list --json` answered pi-translator for
+// <workspace>/pibot_project/pi-translator, a root the checkout no longer held, and both
+// stores answers printed the registry unchanged. The line names the registration, what a call naming it cannot
+// answer, and the CLI verbs that check the registration or forget it without deleting files.
+function missingStoreRootsLine(deps: Deps, registryStdout: string): string {
+	let parsed: { stores?: { id?: unknown; root?: unknown }[] } = {};
+	try {
+		parsed = JSON.parse(registryStdout || "{}");
+	} catch {
+		return "";
+	}
+	const gone = (parsed.stores || [])
+		.map((s) => ({ id: String((s && s.id) || ""), root: String((s && s.root) || "") }))
+		.filter((s) => s.id !== "" && s.root !== "" && !deps.existsDir(s.root));
+	if (gone.length === 0) return "";
+	return (
+		"\nregistrations whose root is not a directory here (" + gone.length + "):\n" +
+		gone.map((s) =>
+			"  " + s.id + " - registered at " + s.root + ", which is not a directory here: a call naming this store reads " +
+			"nothing, and its changes are not in any listing. openspec store doctor " + s.id + " checks the registration; " +
+			"openspec store unregister " + s.id + " forgets it and leaves any files alone.",
+		).join("\n")
+	);
+}
+
 // The OpenSpec root a tool call names. args.store asks for a registered store by id and reads the repository that
 // store points at; a `project` path names a directory directly; neither is the session's own directory unless the
 // call says so. Measured 2026-11-26 (row 1.3 of each-extension-stands-in-its-own-repository): the store argument
@@ -1891,7 +1917,8 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				: args.strict ? "strict asked" : "strict asked as false: the CLI's default check";
 			return { text: clip(String(answer.stdout).trimEnd() + "\n(the command that ran: " + command + " - " + which + ")", deps.maxAnswerChars), details: { root: root, argv: built.argv, cliRuns: 1, command: command }, refused: false };
 		}
-		return { text: clip(answer.stdout, deps.maxAnswerChars), details: { root: root, argv: built.argv, cliRuns: 1 }, refused: false };
+		const storesHealth = action === "stores" ? missingStoreRootsLine(deps, String(answer.stdout || "")) : "";
+		return { text: clip(String(answer.stdout) + storesHealth, deps.maxAnswerChars), details: { root: root, argv: built.argv, cliRuns: 1, storesWithoutRoot: storesHealth === "" ? "none" : "named" }, refused: false };
 	}
 
 	const openspecQuery = {
@@ -2567,9 +2594,10 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			if (!answer.ok) return textResult("openspec_project: " + answer.message, { refused: true, exit: (answer as any).exit ?? null, argv: built.argv });
 			// The registry is one half of the stores answer. The OpenSpec roots standing under the directory this
 			// call works in are the other half (row 2.2 of an-extension-writes-its-own-openspec-change).
+			const storesHealth = action === "stores" ? missingStoreRootsLine(deps, String(answer.stdout || "")) : "";
 			const subs = action === "stores" ? subProjectRoots(deps, deps.cwd()) : [];
 			const subsLine = subs.length === 0 ? "" : "\nsub-projects of " + deps.cwd() + " holding an OpenSpec root (" + subs.length + "):\n" + subs.map((r) => "  " + r.id + " - sub-project, " + r.changes + " active change" + (r.changes === 1 ? "" : "s") + ", " + r.open + " open of " + r.total + " rows").join("\n");
-			return textResult(clip(answer.stdout + subsLine, deps.maxAnswerChars), { action: action, argv: built.argv, subProjects: subs.map((r) => r.id) });
+			return textResult(clip(String(answer.stdout) + storesHealth + subsLine, deps.maxAnswerChars), { action: action, argv: built.argv, subProjects: subs.map((r) => r.id), storesWithoutRoot: storesHealth === "" ? "none" : "named" });
 		},
 	};
 

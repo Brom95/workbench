@@ -1,0 +1,43 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-28",
+    "set_at": "2026-11-28T10:24:08Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/store-reading.test.mjs"
+      ],
+      "notes": [
+        "The registration left behind when the translator went is what taught this row: openspec store list answered pi-translator for a directory the checkout no longer holds, measured 2026-11-28 before the removal.",
+        "The CLI's own verbs are quoted from `openspec store --help` read 2026-11-28: unregister forgets a registration without deleting files, doctor checks it."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "openspec/changes/the-cli-profiles-openspec-commands-reach-the-agent/proposal.md"
+      ],
+      "notes": [
+        "No code is written by this row: the gap the proposal predicted at the archive and the resume turned out, on re-reading, to be covered by tools this project already has.",
+        "The expanded profile's value is the CLI's own generated instruction files; requirements 12, 13 and 28 of openspec-workflow-access keep no copy of that surface here, so the profile stays as it stands."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "skills/openspec-pipeline/SKILL.md"
+      ],
+      "notes": [
+        "Installed copies are refreshed by install-extension.sh --force; the running session's skills are the ones it loaded at start."
+      ]
+    }
+  }
+}

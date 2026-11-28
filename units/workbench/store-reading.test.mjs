@@ -217,4 +217,16 @@ test("the call a stray-argument refusal prints is a call the tool reads (2.1)", 
 	assert.ok(rewritten.includes("the-printed-shape-change"), "the rewritten call answered no repository: " + rewritten.slice(0, 600));
 	assert.ok(!rewritten.includes("the-sessions-own-change"), "the rewritten call was answered from the session's own directory: " + rewritten.slice(0, 600));
 });
-
+// Row 1.1 of the-cli-profiles-openspec-commands-reach-the-agent. A registration outlives the directory it points
+// at: openspec store list answered pi-translator for a root the checkout no longer held (measured 2026-11-28,
+// before the reader removed it), and the listing this tool composes said nothing about it.
+test("a store whose root is gone is named where stores are listed (1.1)", async () => {
+	const held = scratchRepo(mkdtempSync(join(tmpdir(), "store-held-")), "one-change");
+	const h = host({ stores: [{ id: "pi-held", root: held }, { id: "pi-gone", root: join(held, "root-that-is-not-there") }] });
+	const listed = textOf(await tool(h, "openspec_project").execute("p1", { action: "stores" }));
+	assert.ok(/pi-gone[^\n]*not a directory here/i.test(listed), "the stores listing names no root this machine does not hold: " + listed.slice(0, 600));
+	assert.ok(listed.indexOf("openspec store unregister pi-gone") !== -1 && listed.indexOf("openspec store doctor pi-gone") !== -1, "the listing names no verb that checks or forgets the registration: " + listed.slice(0, 600));
+	assert.ok(listed.indexOf("pi-held") !== -1 && listed.indexOf("pi-held - registered") === -1, "the store whose root stands is named once and not marked missing: " + listed.slice(0, 600));
+	const readListed = textOf(await tool(h, "openspec_read").execute("r1", { action: "stores", project: held }));
+	assert.ok(/not a directory here/i.test(readListed), "openspec_read answers the stores question with no word about the missing root: " + readListed.slice(0, 500));
+});
