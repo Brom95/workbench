@@ -35,6 +35,30 @@ ended.
   number of concurrent jobs; the search did not reach the GNU Parallel manual or a load-threshold statement, so the
   bound's exact reading (a slot count, a load-average ceiling, or both) is left to design.md rather than claimed here.
 
+### The explore read continued on 2026-11-28, after the reader asked what about this extension and named the
+full pipeline - research first, with clarifying questions
+
+- Two decisions came from him through the dialog: **a background task is one whole codemode script** (a batch of
+  calls, not a single command), and **delivery is both ways** - a finished script reaches an idle run by itself, and
+  a busy run can ask for what is ready.
+- The harness already runs sibling tool calls in parallel (measured in `docs/extensions.md` line 2305: "Tool calls
+  from one assistant message run in parallel", with the ordering warnings at lines 979 and 1044). What is missing is
+  work that outlives the message that started it.
+- `docs/extensions.md` line 2792: "A tool can run other tools with `ctx.executeTool(name, args, { signal, onUpdate
+  })`", and line 2760: a tool's `exposure` decides whether other tools may call it. Whether such a call survives the
+  tool that started it answering early is not written in any local file - row 1.1 measures it.
+- Measured on this machine 2026-11-28: `uname -r` 7.0.0-38-generic, `nproc` 16, `/proc/pressure/cpu` answering
+  `some avg10=0.09 avg60=0.09 avg300=0.02`, `/proc/pressure/memory` answering `some avg10=0.00`, and `free -h`
+  answering 8.1 GiB available of 62 GiB with 54 GiB in use. The pressure files exist here, and memory is what is
+  tight.
+- Searched 2026-11-28 (the harness web search, engine results quoted, nothing invented): upstream agents run this
+  pattern as a flag on the shell tool - `run_in_background: true` with an output file the agent reads later, and
+  `task_output` reading it by byte offset (code.minimax.io MCode notes 04; omniscio.com guide to Claude Code
+  background tasks: list, watch, kill, and a time limit). The same search surfaced the defect class to avoid: a
+  background task whose completion notice still says "running" after it finished or was killed
+  (anthropics/claude-code issue 14049). A second search named the bound to use instead of load average: Pressure
+  Stall Information, `/proc/pressure` with `some`/`full` and `avg10/60/300`, in the kernel since 4.20.
+
 ## What Changes
 
 - The workbench ships an extension that owns a queue of background tasks: start one, ask what is running, and take a

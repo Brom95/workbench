@@ -1,0 +1,87 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the reader asked what about the background-tasks extension and named the full pipeline: explore done, the queue is next",
+    "at": "2026-11-28",
+    "set_at": "2026-11-28T07:59:53Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/background-work.probe.mjs"
+      ],
+      "notes": [
+        "docs/extensions.md line 2792 documents ctx.executeTool for a tool orchestrating other tools; nothing local says whether the started call survives an early answer.",
+        "The probe runs against the installed harness, not against a mock; its numbers go in the row's note."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/background-work.js",
+        "units/workbench/background-work.test.mjs"
+      ],
+      "notes": [
+        "The extension factory may not start the queue (docs/extensions.md 254): it is built at session_start and closed at session_shutdown.",
+        "A task's runner is a seam the tests fake, so no test waits on a wall clock."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/background-work.js",
+        "units/workbench/background-work.test.mjs"
+      ],
+      "notes": [
+        "Measured 2026-11-28 on this machine: 16 cores, /proc/pressure/cpu some avg10=0.09, 8.1 GiB available of 62 - memory is the tight half (design.md decision 4).",
+        "Load average is not the bound: pressure measures time lost, load counts a queue."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/background-work.js",
+        "units/workbench/background-work.test.mjs"
+      ],
+      "notes": [
+        "Tool registration goes through the same buildTools path the other workbench tools use (units/workbench/index.ts near line 4180).",
+        "The tool descriptions carry the reader's philosophy: a started task does not have to be waited for."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/background-work.js",
+        "units/workbench/background-work.test.mjs"
+      ],
+      "notes": [
+        "agent_settled is the final-idle signal, agent_end is not (docs/extensions.md 336).",
+        "pi.sendMessage with triggerTurn is the documented way to start a run while the agent is idle (docs/extensions.md 619)."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/background-work.js",
+        "units/workbench/background-work.test.mjs"
+      ],
+      "notes": [
+        "session_shutdown is idempotent by the harness's own rule (docs/extensions.md 256)."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "install-extension.sh",
+        "package.json",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Installing while a session has the package loaded means the run commits its work and writes its record first, then ends its own process (the machine's rule)."
+      ]
+    }
+  }
+}
