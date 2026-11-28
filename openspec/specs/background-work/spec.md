@@ -20,6 +20,8 @@ task says.
 - **WHEN** a run hands over a codemode script or a command as background work
 - **THEN** the answer arrives before the work finishes and names the task by an id the run can use again
 - **AND** the run is free to start other work in the same turn
+- **AND** the answer reaches the run that made the call in the text envelope the session's own tools answer in,
+  carrying the task id and state, and the bound or the refusal reason when the call was refused
 
 #### Scenario: A single command goes to the background
 
@@ -30,8 +32,8 @@ task says.
 #### Scenario: A background script reaches the tools the queue hands it
 
 - **WHEN** a background script makes a call of the shell command, the file read or the file write
-- **THEN** the call is answered by the implementation the queue owns, and its result arrives inside that script's own
-  output
+- **THEN** the call takes the argument names a script writes them with and is answered in the shape the session's
+  own tool for that work answers, and its result arrives inside that script's own output
 - **AND** a call of anything else the session's tools answer is not made on the run's behalf, and the queued script
   is not run through the session's codemode tool, where a call started there is cancelled when that script answers
 
