@@ -130,6 +130,6 @@ test("the catalog composes the shape the declaration carries for the two names t
 // Row 1.2 of the-tools-are-named-for-what-they-do. The names are the product a run reads in every refusal,
 // every catalog line and every standing sentence. The reader asked for plain ones on 2026-11-27.
 test("the unit registers its tools under the plain names (1.2)", () => {
-	const expected = ["openspec_read", "openspec_close", "openspec_write", "openspec_work", "openspec_change", "openspec_installed", "openspec_update", "openspec_project", "agent_files", "python", "decision_ask"];
+	const expected = ["openspec_read", "openspec_close", "openspec_write", "openspec_work", "openspec_change", "openspec_installed", "openspec_update", "openspec_project", "agent_files", "python"];
 	assert.deepEqual(ours.map((t) => t.name).slice().sort(), expected.slice().sort(), "the unit registers: " + ours.map((t) => t.name).join(", "));
 });

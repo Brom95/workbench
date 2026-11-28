@@ -1,4 +1,2 @@
 node_modules/
 .pibot-installed
-# The decision installer's record of what it wrote on this machine, beside the checkout it came from.
-.decision-installed

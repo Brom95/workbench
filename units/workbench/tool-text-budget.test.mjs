@@ -45,9 +45,8 @@ function tools() {
 	return buildTools(makeDeps({}), makeWorkState(), "only");
 }
 
-// This unit's own bounds: the largest tool today is openspec_work at 5155 characters, the total 24086 over
-// eleven tools - decision_ask of a-small-local-decision-model-stands-beside-the-tool-choice added 1129 of it on
-// 2026-11-28, and the total bound 24400 was kept rather than raised: 314 characters of headroom remain.
+// This unit's own bounds: the largest tool today is openspec_work at 5155 characters, the total 22957 over
+// ten tools, measured 2026-11-28 after the local decision model was removed from this unit.
 const PER_TOOL_BOUND = 5400;
 const TOTAL_BOUND = 24400;
 
@@ -63,7 +62,7 @@ function violations(texts, perBound, totalBound) {
 
 test("the composed tool text of this unit's tools stands inside this unit's bound", () => {
 	const texts = new Map(tools().map((t) => [t.name, composedText(t)]));
-	assert.equal(texts.size, 11, "this unit registers eleven tools today; the figure below is measured over them: " + [...texts.keys()].join(", "));
+	assert.equal(texts.size, 10, "this unit registers ten tools today; the figure below is measured over them: " + [...texts.keys()].join(", "));
 	const problems = violations(texts, PER_TOOL_BOUND, TOTAL_BOUND);
 	assert.deepEqual(problems, [], "the tool text of this repository passed its own bound:\n" + problems.join("\n"));
 });
