@@ -23,7 +23,10 @@ function declaredPackages() {
 
 test("the harness declares each extension of this machine as an installed package (3.1)", () => {
 	const declared = declaredPackages();
-	for (const name of ["pi-translator", "pi-workbench"]) {
+	// The workbench's own package. The translator's declaration is the translator repository's business, and on
+	// 2026-11-28 the reader switched that service and its package off on this machine - a machine state a guard in
+	// another repository has no standing to insist on.
+	for (const name of ["pi-workbench"]) {
 		assert(declared.includes("packages/" + name), "the harness declares no installed package for " + name + "; it declares: " + declared.join(", "));
 		const at = join(AGENT_DIR, "packages", name, "package.json");
 		assert(existsSync(at), "the declared package is not installed at " + at);

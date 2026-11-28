@@ -1,15 +1,32 @@
 {
   "goal": {
-    "state": "active",
-    "reason": "The reader met a 400 in his own chat four times; this change stops at the rules rewrite that causes it and makes the guards read the harness instead of the code.",
+    "state": "blocked",
+    "reason": "Every row of this change is closed and committed; what stands in it is the archive, which is the reader's act.",
     "at": "2026-11-28",
-    "set_at": "2026-11-28T01:51:51Z",
-    "set_by": "agent",
-    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "set_at": "2026-11-28T02:25:10Z",
+    "set_by": "the reader",
     "left_row": "",
-    "unfinished_at": "",
-    "unfinished_row": "",
-    "history": []
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "history": [
+      {
+        "state": "active",
+        "reason": "The reader met a 400 in his own chat four times; this change stops at the rules rewrite that causes it and makes the guards read the harness instead of the code.",
+        "at": "2026-11-28",
+        "set_at": "2026-11-28T01:51:51Z",
+        "set_by": "agent",
+        "left_row": "",
+        "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088"
+      },
+      {
+        "state": "paused",
+        "reason": "Worked and committed (7 rows closed); the change stands open awaiting the reader's word to archive.",
+        "at": "2026-11-28",
+        "set_at": "2026-11-28T02:24:39Z",
+        "set_by": "agent",
+        "left_row": "",
+        "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088"
+      }
+    ]
   },
   "tasks": {
     "1.1": {

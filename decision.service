@@ -1,0 +1,24 @@
+# The decision service of this machine: llama.cpp in router mode over a decision GGUF on loopback, answering the
+# typed questions a run asks about its own work (rows 1.1-1.2 of a-small-local-decision-model-stands-beside-the-tool-choice).
+# Installed by ./install-decision-service.sh, which fills the placeholders below with the runner, the model
+# directory and the port it checked on this machine, and writes a record beside the installed unit naming this
+# file as that unit's source.
+#
+# Router mode rather than a single model: the router reports a decision model in its model list from the GGUF
+# metadata (output_modalities carries decisions) without loading it, which is how pi recognizes one at all.
+# --device none is not a preference on this machine: the card is occupied by the coding model, and offloading
+# there is a fight for the same 12 gigabytes.
+
+[Unit]
+Description=Kev-4B decision service (llama.cpp router, cores)
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=__SERVER__ --models-dir __MODEL_DIR__ --host 127.0.0.1 --port __PORT__ --device none --ctx-size __CTX__ --alias __MODEL__
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

@@ -131,16 +131,17 @@ function tool(f, name) {
 	return found;
 }
 
-// Ten tools since a-python-tool-shaped-like-bash added python; the list is the project's own inventory, and a
-// tool that arrives here without being named in it is a tool nobody reviewed.
-test("the workbench unit registers exactly the ten tools the project keeps here", () => {
+// Eleven tools since a-small-local-decision-model-stands-beside-the-tool-choice added decision_ask to the ten
+// left by a-python-tool-shaped-like-bash; the list is the project's own inventory, and a tool that arrives here
+// without being named in it is a tool nobody reviewed.
+test("the workbench unit registers exactly the eleven tools the project keeps here", () => {
 	const registered = [];
 	activate({ registerTool: (t) => registered.push(t.name) }, {
 		runCli: async () => ({ code: 0, stdout: "{}", stderr: "", killed: false, failedToStart: null }),
 		cwd: () => process.cwd(),
 		stateFile: join(tmpdir(), "openspec-activate-" + process.pid + ".json"),
 	});
-	assert.deepEqual(registered.sort(), ["agent_files", "openspec_change", "openspec_project", "openspec_read", "openspec_close", "openspec_write", "openspec_work", "openspec_installed", "openspec_update", "python"].sort());
+	assert.deepEqual(registered.sort(), ["agent_files", "decision_ask", "openspec_change", "openspec_project", "openspec_read", "openspec_close", "openspec_write", "openspec_work", "openspec_installed", "openspec_update", "python"].sort());
 });
 
 // Row 2.1 of bridge-tools-and-session-handoff: the three tools whose act is the bridge's or the process's own are

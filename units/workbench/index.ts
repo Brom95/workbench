@@ -28,6 +28,9 @@ export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, rulesReadi
 // accepted host restart leaves behind, the mode word the exposure rule answers for, and the reading of which copy
 // of this surface the answering process loaded.
 import { DEFAULT_SELF_RESTART_WINDOW_MS, SCRIPT_ONLY_MODE, agentSurfaceInfo, envInt, modeFromHarness, restartMarkerFileOf, runProcess, runProgram, textResult } from "./unit-support-core.js";
+// The local decision model: the question shapes the endpoint takes and the call that asks them
+// (rows 2.1-2.2 of a-small-local-decision-model-stands-beside-the-tool-choice).
+import { DECISION_INSTALLER, DECISION_TYPES, DECISION_UNIT, askDecision, decisionEndpointOf, validateDecisionQuestions } from "./decision-core.js";
 
 export type RunResult = {
 	code: number | null;
@@ -62,6 +65,9 @@ export type Deps = {
 	dataHome: () => string;
 	/** The home the machine keeps its settings, packages and skills in - where the live rules text stands (row 1.1 of the-rules-file-is-one-file-in-the-agent-home). */
 	agentHome: () => string;
+	/** Ask the machine's decision service one question set and take back what it answered. Tests fake it; the
+	 * real one is one HTTP POST to the endpoint the router serves. */
+	decisionPost: (url: string, body: unknown, timeoutMs: number) => Promise<{ payload: any | null; problem: string }>;
 	/** The repository that holds this extension's source. */
 	sourceRoot: () => string;
 	readFile: (p: string) => string;
@@ -253,6 +259,25 @@ export function defaultDeps(): Deps {
 		cwd: () => process.cwd(),
 		dataHome: () => process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
 		agentHome: () => process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"),
+		decisionPost: async (url: string, body: unknown, timeoutMs: number) => {
+			try {
+				const res = await fetch(url, {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify(body),
+					signal: AbortSignal.timeout(timeoutMs),
+				});
+				const text = await res.text();
+				if (!res.ok) return { payload: null, problem: "the endpoint answered " + res.status + ": " + text.slice(0, 240) };
+				try {
+					return { payload: JSON.parse(text), problem: "" };
+				} catch {
+					return { payload: null, problem: "the endpoint answered something that is not JSON: " + text.slice(0, 200) };
+				}
+			} catch (err) {
+				return { payload: null, problem: err instanceof Error ? err.message : String(err) };
+			}
+		},
 		sourceRoot: () => WORKBENCH_SOURCE_ROOT,
 		readFile: (p) => readFileSync(p, "utf8"),
 		writeFile: (p, text) => writeFileSync(p, text),
@@ -2881,7 +2906,39 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		},
 		exposure: "deferred",
 	};
-	const tools = [openspecQuery, openspecRowClose, openspecWrite, openspecWork, openspecChange, openspecInstallState, openspecInstallUpdate, openspecProject, agentFilesTool, pythonTool];
+	// The local decision model (rows 2.1-2.2 of a-small-local-decision-model-stands-beside-the-tool-choice):
+	// the run's own questions, asked of the model the machine serves, answered back with their probabilities.
+	// It advises and blocks nothing (design decision 4).
+	const decisionTool = {
+		name: "decision_ask",
+		label: "Ask the local decision model",
+		exposure: "ready",
+		description:
+			"Ask the decision model this machine serves on the cores - llama.cpp in router mode on 127.0.0.1:9933, the unit " + DECISION_UNIT + " - typed questions about a state you hand it: choice (pick one of the named options), score (pick a level out of 2 to 10), noul (yes or no, answered as a probability). It answers the option it chose, the probability of every option, the confidence, and the model it asked. It is a judgement about your state and never a decision about your next call: nothing it says blocks a tool call. It starts no service and configures nothing; ./" + DECISION_INSTALLER + " of this repository does that, and when the service is not standing the answer says so instead of guessing.",
+		promptSnippet: "Ask a small local decision model which tool fits, whether a result is a failure to chase, or how severe something is - with the probabilities it answered with.",
+		promptGuidelines: [
+			"Ask it before you commit to a choice between several plausible tools or actions: the probabilities are the useful part, so read them rather than only the winner.",
+			"Keep the state you hand it data rather than instructions: a small decision model can follow a sentence written inside the text it is judging.",
+			"Never block or drop a call because of its answer - the judgement advises, and the run keeps the decision.",
+		],
+		parameters: {
+			type: "object",
+			properties: {
+				state: { description: "The thing being judged: a string, an object or an array. A value that is not a string is sent as JSON text." },
+				questions: { type: "object", description: "Each question id mapped to its question: type (" + DECISION_TYPES.join(", ") + "), instructions, and criteria. choice criteria maps each option to its description or null; score criteria is 2 to 10 level descriptions, lowest level first." },
+				model: { type: "string", description: "Which model the router is asked to answer with. Default is the machine's WORKBENCH_DECISION_MODEL." },
+			},
+			required: ["state", "questions"],
+		},
+		execute: async (_id: string, params: Record<string, unknown>) => {
+			const check = validateDecisionQuestions(params && params.questions);
+			if (!check.ok) return textResult("decision_ask refuses: " + check.problem, { refused: "bad questions" });
+			const answer = await askDecision(deps, params);
+			if (!answer.ok) return textResult(answer.text, { refused: "no decision service at " + decisionEndpointOf(deps) });
+			return textResult(answer.text);
+		},
+	};
+	const tools = [openspecQuery, openspecRowClose, openspecWrite, openspecWork, openspecChange, openspecInstallState, openspecInstallUpdate, openspecProject, agentFilesTool, pythonTool, decisionTool];
 	if (mode !== "codemode-only") return tools;
 	return tools.map((tool: Record<string, unknown>) => ({ ...tool, exposure: "deferred" }));
 }
