@@ -1,0 +1,33 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-28",
+    "set_at": "2026-11-28T10:17:51Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/standing-voice.test.mjs"
+      ],
+      "notes": [
+        "The previous rules text was rebuilt exactly by putting the folded sentence back and taking the two reader entries out; its length 9876 characters against the live 10400.",
+        "The rules text is not under version control, so the red run was taken against a copy of the file as it stood, reached through PI_CODING_AGENT_DIR rather than a worktree."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/standing-voice.test.mjs"
+      ],
+      "notes": [
+        "The bound moves on purpose, the way 4600 -> 4950, 5150, 7400, 9400 -> 9650 and 9650 -> 9900 were recorded in the same comment."
+      ]
+    }
+  }
+}

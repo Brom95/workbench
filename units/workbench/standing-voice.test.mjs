@@ -122,6 +122,21 @@ test("the standing rules still name every policy they name today (1.1)", () => {
 	assert(missing.length === 0, "the rewrite dropped a rule instead of restating it: " + missing.join("; "));
 });
 
+// Row 1.1 of the-readers-rules-stand-in-the-one-rules-text-in-their-own-words. The reader's word of 2026-11-28:
+// a rule he proposes goes into the one rules text, in the shape he gave it, and the file is re-read after it is
+// written and after a summary. A rule folded into another rule's sentence is not that: nothing can show the next
+// reader that it stands.
+test("the rules the reader proposed stand as entries of their own (1.1)", () => {
+	const standing = standingMachineRules();
+	const leads = [
+		"When tools related to the workbench return errors or do not work, start fixing them immediately.",
+		"A rule the reader proposes goes into this one rules text, in the shape he gave it, and is re-read.",
+	];
+	const missing = leads.filter((lead) => standing.indexOf(lead) < 0);
+	assert(missing.length === 0, "a rule the reader proposed does not stand as an entry of its own in the standing rules: " + JSON.stringify(missing) + " - the composed text carries " + standing.length + " characters.");
+	assert(standing.indexOf("is chased in that run, and a tool") < 0, "the reader's rule about a broken tool was folded into the sentence of another rule instead of standing as an entry of its own");
+});
+
 test("the standing rules stay under the character bound they are measured against (1.1)", () => {
 	const standing = standingMachineRules();
 	// Row 1.1 set this bound after the rewrite, against the figure the case above printed before it: the standing
@@ -173,7 +188,7 @@ test("the standing rules stay under the character bound they are measured agains
 	// pipeline - 296 characters, no new block - and the restart rule stands as its own rule at 368 characters.
 	// Measured with bun -e over standingMachineRules() on the machine's own rules text, the composition stands
 	// at 9149 with both, 549 over the old bound.
-	assert(standing.length < 9900, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 9900 (the text measured 8546 before the rewrite, 4925 before the two habits the session review named, 7166 once the agent home's own rules moved into the text the extension reads from its own home, 8486 with the two rules the reader asked for on 2026-11-28, 9149 with the archive step and the restart rule, 9347 with the explore step the reader named the same day - 198 characters folded into the workflow rule it belongs to rather than a block of its own, measured with bun test over this file on 2026-11-28, 9388 with the standing archive consent folded into the same sentence, and 9573 with the rule that a record under archive is not edited afterwards - 185 characters folded into the workflow rule that already carries the pipeline, measured with bun test over this file on 2026-11-28, which is why the bound moved 9400 -> 9650 naming that figure rather than by accident; and 9875 with the reader's rule of 2026-11-28 that a tool this machine's own extension provides, answering an error, an empty answer or nothing at all, is repaired at once - 255 characters folded into the rule that already chases a sighted failure rather than a block of its own, measured with bun -e over standingMachineRules() on 2026-11-28, which is why the bound moved 9650 -> 9900)");
+	assert(standing.length < 10500, "the standing text costs " + standing.length + " characters on every request of every project on this machine; the bound is 10500 (the text measured 8546 before the rewrite, 4925 before the two habits the session review named, 7166 once the agent home's own rules moved into the text the extension reads from its own home, 8486 with the two rules the reader asked for on 2026-11-28, 9149 with the archive step and the restart rule, 9347 with the explore step the reader named the same day - 198 characters folded into the workflow rule it belongs to rather than a block of its own, measured with bun test over this file on 2026-11-28, 9388 with the standing archive consent folded into the same sentence, and 9573 with the rule that a record under archive is not edited afterwards - 185 characters folded into the workflow rule that already carries the pipeline, measured with bun test over this file on 2026-11-28, which is why the bound moved 9400 -> 9650 naming that figure rather than by accident; and 9875 with the reader's rule of 2026-11-28 that a tool this machine's own extension provides, answering an error, an empty answer or nothing at all, is repaired at once - 255 characters folded into the rule that already chases a sighted failure rather than a block of its own, measured with bun -e over standingMachineRules() on 2026-11-28, which is why the bound moved 9650 -> 9900; and 10399 with the reader's two rules of 2026-11-28 standing as entries of their own - the rule about a broken tool taken back out of the sentence it had been folded into, and the rule about where a proposed rule goes - 524 characters that a fold would have saved, measured with bun -e over standingMachineRules() on 2026-11-28, which is why the bound moved 9900 -> 10500)");
 });
 
 // Row 2.5 of the-session-analysis-names-what-keeps-repeating, and the reader's word of 2026-11-27 that a plugin
