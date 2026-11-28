@@ -2,8 +2,9 @@
 
 ## 1. The record is corrected by a change, not by editing it afterwards
 
-- [ ] 1.1 The correction travels as a change: the requirement is restated here as a delta copied whole from the live text, and nothing this change commits writes under openspec/changes/archive/.
+- [x] 1.1 The correction travels as a change: the requirement is restated here as a delta copied whole from the live text, and nothing this change commits writes under openspec/changes/archive/.
   Verify: git show --stat for each commit of this change names no path under openspec/changes/archive/; openspec_read validate with strict answers 0 issues for the change and for the background-work spec. The row's evidence also quotes the earlier edit this change records as the mistake: the commit that archived the previous change rewrote a line of its archived proposal.
+  Measured 2026-11-28: git show --stat for commit 0d5fc88, the commit this change wrote, answers 0 lines naming a path under openspec/changes/archive/ - the command run was: git show --stat --oneline HEAD | grep -c 'changes/archive', printing "0". openspec_read validate with all and strict answers "passed": 15 with 0 failed (15 items), naming the background-work spec and this change among them. What this change records as the mistake it repairs, quoted from the earlier commit 4fb0351: "openspec/changes/archive/2026-11-28-the-workbench-runs-background-work-and-reports-its-ends/proposal.md" appears in that commit's diff - the line about the modified capability was rewritten after the archive. That edit stands where it is; the rule against doing it again is in the machine's rules text, and the capability text this change restates travels as a delta instead.
 
 ## 2. What a queued script can reach is guarded, not just described
 
