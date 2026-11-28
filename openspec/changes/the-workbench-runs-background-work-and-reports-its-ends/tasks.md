@@ -8,6 +8,9 @@ Goal: a background task is a thing this extension holds - an id, a state, a slot
 - [ ] 1.2 The queue exists as its own unit: tasks with ids, the states queued, running, finished and ended, and a slot count that says how many may run at once. Verify: units/workbench/background-work.test.mjs written first and run against the commit this change starts from, where it fails naming the unit it cannot resolve, then green once the unit stands.
 - [ ] 1.3 A task is refused when the slots are full or the machine is under the pressure floor, and the refusal names the numbers it read. Verify: TestAQueueFullRefusalNamesTheBoundItCrossed and TestAPressureFloorRefusalQuotesTheFiguresItRead in background-work.test.mjs, red before the rule exists and green after it, over a fake pressure reader whose figures the test writes.
 
+- [ ] 1.4 A single command is a task: it runs as a process this session started, and the task carries where its output stands.
+  Verify: TestASingleCommandRunsAsAProcessTheSessionStarted and TestACommandTaskNamesWhereItsOutputStands in units/workbench/background-work.test.mjs, over a fake process runner whose exits the test writes - red before the kind exists, green after.
+
 ## 2. The run meets the work without waiting for it
 
 Goal: a run can start a script and get on with something else, and the finished script's output reaches it - by itself when the run is idle, or on the ask when the run is busy.
@@ -17,6 +20,9 @@ Goal: a run can start a script and get on with something else, and the finished 
 
 - [ ] 2.2 A finished task reaches a run that is idle: at the final-idle boundary its wrapped output starts a run, once per task.
   Verify: TestAFinishedTaskMeetsAnIdleRunOnce in background-work.test.mjs, over a fake harness recording the messages the extension sent - red before the delivery exists, green after, and the same task never delivers twice.
+
+- [ ] 2.3 A finished task meets a run that is in the middle of its work: the output is delivered between turns, before the next model call, and never interrupts a tool call already in flight.
+  Verify: TestAFinishedTaskMeetsARunningRunBeforeItsNextModelCall in background-work.test.mjs, over a fake harness recording how each message was delivered - red before the delivery exists, green after, with the same task never delivered twice.
 
 ## 3. What the session leaves behind, and what the machine says about it
 

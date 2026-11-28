@@ -82,6 +82,27 @@
       "notes": [
         "Installing while a session has the package loaded means the run commits its work and writes its record first, then ends its own process (the machine's rule)."
       ]
+    },
+    "1.4": {
+      "files": [
+        "units/workbench/background-work.js",
+        "units/workbench/background-work.test.mjs"
+      ],
+      "notes": [
+        "Upstream shape measured 2026-11-28: a background command writes its output to a file read by byte offset (code.minimax.io MCode notes 04); the stale 'still running' notice it produces (anthropics/claude-code issue 14049) is what the state test guards against.",
+        "The process is started by the queue at session_start's authority, never from a script (docs/codemode.md line 18 cancels work that outlives a script)."
+      ]
+    },
+    "2.3": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/background-work.js",
+        "units/workbench/background-work.test.mjs"
+      ],
+      "notes": [
+        "pi.sendMessage with deliverAs steer queues while streaming and delivers after the current turn's tool calls, before the next LLM call (docs/extensions.md 1645); followUp waits until the agent has no more tool calls (1646); triggerTurn starts a run while idle (619).",
+        "Row 2.2 covers the idle half; this row covers the in-flight half the reader asked for."
+      ]
     }
   }
 }

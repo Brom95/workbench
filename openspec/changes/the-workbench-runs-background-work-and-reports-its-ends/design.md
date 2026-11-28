@@ -2,15 +2,16 @@
 
 Six decisions, each naming what it rejected. Two of them wait on a measurement the first row takes.
 
-## 1. A background task is one codemode script
+## 1. A background task is a codemode script or a single command
 
-The reader's tap of 2026-11-28: a whole codemode script - a piece of work made of several tool calls - goes to the
-background, and the wrapped output of that script is what comes back. Rejected: a shell-only background (the way the
-upstream agent tools do it with a `run_in_background` flag and an output file) - it cannot carry a batch of calls,
-which is what a run of this machine actually issues. Rejected too: backgrounding individual tool calls, which would
-re-implement what the harness already does for sibling calls in its parallel execution mode (docs/extensions.md line
-2305).
-
+The reader's tap of 2026-11-28 named the batch shape - a whole codemode script, a piece of work made of several tool
+calls - and the same day he added the other half: «Отдельные команды тоже можно запускать». So the queue holds two
+kinds. A **script task** runs through the harness's own codemode tool and reaches the same tools with the same
+guards (decision 5). A **command task** runs as a child process this session started, and its output is kept where
+the task says so a run can read it later - the shape upstream agents use with a background flag and an output file.
+Rejected: a shell-only background - it cannot carry a batch of calls, which is what a run of this machine actually
+issues. Rejected too: backgrounding individual *tool* calls - the harness already runs sibling tool calls in
+parallel (docs/extensions.md line 2305), so that half exists.
 ## 2. The queue lives in the extension, not in the script
 
 `docs/codemode.md` line 18: "Calls still running when the script ends are cancelled, and unawaited promises are
@@ -19,16 +20,22 @@ discarded", and the sandbox has no file system, no network and no timers. So no 
 them in an idempotent `session_shutdown` - which is where the queue, its slot accounting and its child processes
 live.
 
-## 3. Delivery is both ways
+## 3. Delivery reaches the agent whether it is working or idle, and it can also be asked for
 
-The reader's tap: a finished script reaches an idle run by itself, and a running run can ask. The idle half goes
-through `pi.sendMessage(..., { triggerTurn: true })` (docs/extensions.md line 619), which starts a run while the
-agent is idle, and is armed at `agent_settled` - line 336 names it as the final-idle signal, and warns that
-`agent_end` is not one. The asking half is a pair of tools, `bg_status` (what is running, with the bound and what
-it read) and `bg_wait` (take the finished results now). Rejected: notifications only - a run mid-task would have no
-way to take a result it needs at that moment, and it would start polling, which is the pattern this change exists to
-replace.
+The reader's word of 2026-11-28: «хорошо бы давать уведомление даже работающему агенту». Three ways, and the harness
+names each of them:
 
+- **A run in flight** is met at its turn boundary: `pi.sendMessage(message, { deliverAs: "steer" })` queues the
+  message while streaming and delivers it after the current assistant turn's tool calls, before the next model call
+  (docs/extensions.md line 1645) - the notice lands inside the run without cutting a call that is already going.
+- **A run that is idle** is started by the message: `triggerTurn: true` (line 619), armed at `agent_settled` - line
+  336 names it the final-idle signal and warns that `agent_end` is not one.
+- **A run that wants the results now** asks: `bg_status` (what is running, with the bound and the figures read) and
+  `bg_wait` (take the finished ones).
+
+`deliverAs: "followUp"` (line 1646, delivered only when the agent has no more tool calls) stays as the fallback for a
+notice that must not land mid-task. Rejected: notifications alone - a run mid-task would have no way to take a result
+it needs at that moment, and it would start polling, which is the pattern this change exists to replace.
 ## 4. The bound is a slot count with a pressure ceiling, and the numbers are said
 
 Measured on this machine 2026-11-28: 16 cores, `/proc/pressure/cpu` answering `some avg10=0.09` and
