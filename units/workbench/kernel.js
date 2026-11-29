@@ -168,6 +168,44 @@ export const RULES_CHECK_LINE = RULES_REMINDER_LINE + " The standing rulebook st
 // path; session-compacted from session_compact; reader-message from message_end; step-over-bound from the shell
 // bound this kernel already applies. The rest are named so a skill can declare them and stay uncarried until
 // the state beside them is computed - a declared trigger is not a carried body.
+// Row 1.2 of the-standing-rules-block-is-placed-and-counted: the bounds the standing rules text stays
+// inside. Each number was read off the live text on 2026-11-29 - 12,171 characters, 36 lines, 18 rules, the
+// longest rule 1,448 characters - rounded up so the reader can add the next few rules without tripping a
+// bound, which makes crossing one a fact about growth rather than a matter of taste. Read the live shape
+// again with: bun run measure/rules-length-budget.mjs
+export const RULES_LIMITS = Object.freeze({ characters: 20000, lines: 60, rules: 24 });
+
+// The shape of a rules text: what it costs, how many lines it runs to, how many rules it carries. A rule is
+// a list entry opening with bold text, which is how the machine's own text and a repository's AGENTS.md are
+// both written.
+export function rulesShapeOf(text) {
+	const lines = String(text || "").split("\n");
+	// A rule is a bullet at the left margin, whether its opening is bold (the machine's own text) or plain (what
+	// the writing tool appends). Indented bullets are sub-points of the rule above them, not rules.
+	const rules = lines.filter((line) => /^-\s+/.test(line));
+	let longestRule = 0;
+	for (const line of rules) if (line.length > longestRule) longestRule = line.length;
+	return { characters: String(text || "").length, lines: lines.length, rules: rules.length, longestRule };
+}
+
+// The first bound a text crosses, or null when it sits inside all three. The rule named is the last rule in
+// the text - the one a run would have to trade away - so the answer says what cannot be kept instead of
+// printing a number alone.
+export function rulesLimitsViolation(text) {
+	const shape = rulesShapeOf(text);
+	const limits = [
+		{ limit: "characters", held: shape.characters, bound: RULES_LIMITS.characters },
+		{ limit: "lines", held: shape.lines, bound: RULES_LIMITS.lines },
+		{ limit: "rules", held: shape.rules, bound: RULES_LIMITS.rules },
+	];
+	for (const item of limits) {
+		if (item.held <= item.bound) continue;
+		const rules = String(text || "").split("\n").filter((line) => /^-\s+/.test(line));
+		return { limit: item.limit, held: item.held, bound: item.bound, shape, rule: rules.length ? rules[rules.length - 1] : "" };
+	}
+	return null;
+}
+
 export const SKILL_TRIGGERS = Object.freeze([
 	"change-open", "change-archived", "rules-file-moved", "session-compacted", "test-run-red", "edit-targeted",
 	"shell-over-source", "argument-refused", "workbench-tool-fault", "reader-message", "reader-rule-proposed",

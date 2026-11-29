@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { buildMeasureTools } from "./measure-tools.js";
-import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, DEFAULT_SHELL_BOUND_SECONDS, SKILL_TRIGGERS, shellBoundNotice, shellCallBound, skillBodiesFor, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, DEFAULT_SHELL_BOUND_SECONDS, SKILL_TRIGGERS, shellBoundNotice, shellCallBound, skillBodiesFor, rulesLimitsViolation, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, markedRulesBlock, rulesReading, standingMachineRules, defaultRulesSource };
 
 /**
@@ -2403,6 +2403,16 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 					return textResult("openspec_write: the rule is already carried by " + path + "; nothing was written. " + core.ruleLine(ruleText), { refused: true, wrote: false, path: path });
 				}
 				const written = core.appendRule(held, ruleText);
+				// Row 1.2 of the-standing-rules-block-is-placed-and-counted: the bounds are measured on the text
+				// this call would produce, so a run that would push the rules text past one says so instead of writing,
+				// and the refusal names the rule it could not keep beside the ones already held.
+				const crossed = rulesLimitsViolation(written.text);
+				if (crossed !== null) {
+					return textResult(
+						"openspec_write: " + path + " would carry " + crossed.held + " " + crossed.limit + " and the bound is " + crossed.bound + " (RULES_LIMITS in units/workbench/kernel.js). The rule this call would add cannot be kept beside the ones already held: " + core.ruleLine(ruleText) + ". Nothing was written - trade it for a rule the file already carries, or write it into the rules file of the repository it belongs to.",
+						{ refused: true, wrote: false, path: path, limit: crossed.limit, held: crossed.held, bound: crossed.bound },
+					);
+				}
 				deps.mkdir(dirname(path));
 				deps.writeFile(path, written.text);
 				// Row 3: the write is the fact, not a file watch that happens to notice it. When the machine's own rules
