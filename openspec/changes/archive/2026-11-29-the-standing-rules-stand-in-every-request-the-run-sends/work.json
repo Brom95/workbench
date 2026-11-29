@@ -1,0 +1,34 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-29",
+    "set_at": "2026-11-29T12:45:19Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "payloadWithRules returns { patched: false } today when systemTextOfPayload finds no machine_rules section, and the handler returns before it whenever work.rulesOutOfDate is false - the two facts that make the current behaviour change-only."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "rulesReading already caches by a stamp held per deps; forgetRulesReading drops it. The row asks that the new always-inject path keeps using that held text rather than reading per request."
+      ]
+    }
+  }
+}

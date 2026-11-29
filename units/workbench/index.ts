@@ -4507,7 +4507,10 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// change: the flag is cleared when the rewrite is done, and a run whose rules never moved sends the payload it was
 		// given, untouched.
 		pi.on("before_provider_request", async (event: any) => {
-			if (!work.rulesOutOfDate) return undefined;
+			// Row 1.1 of the-standing-rules-stand-in-every-request-the-run-sends: the reading is held, and every
+			// request is answered from it - replaced where a rules section stands, added where none stands. The flag that
+			// once gated this hook says only that a rule moved, and a request that arrived with no rules in it needed
+			// the same text whether or not anything had moved.
 			let fresh = "";
 			try { fresh = rulesReading(deps).text; } catch { fresh = ""; }
 			if (fresh === "") return undefined;
@@ -4526,7 +4529,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			const probe = movedTextProbe(work.rulesMovedEntries, work.rulesMovedText);
 			const movedStands = probe !== "" && instructionsAfter.found && instructionsAfter.text.includes(probe);
 			const carried = Array.isArray(rewritten.payload && rewritten.payload.messages) ? rewritten.payload.messages.length + " message(s)" : "no messages field of its own";
-			deps.log(`rules watch: the request this run is sending was rewritten with the live rules text (${fresh.length} characters, in its ${rewritten.where} part; the request carries ${carried}; instruction text ${instructionsBefore.found ? instructionsBefore.text.length : 0} -> ${instructionsAfter.found ? instructionsAfter.text.length : 0} characters, ${movedStands ? "it now carries the moved text" : "the moved text was not found in it"})`);
+			deps.log(`rules watch: the request this run is sending was rewritten with the live rules text (${fresh.length} characters, ${rewritten.action} in its ${rewritten.where} part; the request carries ${carried}; instruction text ${instructionsBefore.found ? instructionsBefore.text.length : 0} -> ${instructionsAfter.found ? instructionsAfter.text.length : 0} characters, ${movedStands ? "it now carries the moved text" : (probe === "" ? "no rule had moved since the last reading" : "the moved text was not found in it")})`);
 			// Row 2.2 of a-rules-rewrite-hands-back-a-wrapper-not-a-request: pi assigns the value a handler returns
 			// AS the payload (dist/core/extensions/runner.js, emitBeforeProviderRequest: currentPayload =
 			// handlerResult), so the answer to this hook is the request itself. An answer shaped { payload: ... }

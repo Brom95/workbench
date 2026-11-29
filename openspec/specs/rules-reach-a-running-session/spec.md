@@ -61,14 +61,21 @@ The workbench SHALL read the machine's rules from the one live rules text it gre
 - **WHEN** the agent home holds markdown files that are not named as rules texts
 - **THEN** the guard says nothing about them
 
-### Requirement: The language of a message the reader was sent is measured
+### Requirement: The standing rules stand in every request the run sends
 
-The workbench SHALL keep a reading over this machine's own sessions that takes the final messages a run sent the reader and names each message carrying a word written in another language's script than the sentence it stands in, message by message, with the word quoted.
+The workbench SHALL hold the rules text it has read in memory, refresh that held reading when the rules file changes, and put the held text into the system text of every request the run sends - replacing the rules section when the request carries one and adding it where the request carries none. The extension SHALL NOT rely on a request arriving with the rules already in it.
 
-#### Scenario: A stray word in another script is named
-- **WHEN** a sent message carries a Han word inside a Cyrillic sentence, or a Latin stem carrying Cyrillic endings
-- **THEN** the reading names the message and the word it carried
+#### Scenario: A request carrying no rules section gets one
 
-#### Scenario: The reading counts what it read
-- **WHEN** the reading runs over this machine's sessions
-- **THEN** it prints how many sent messages it read and how many carried such a word
+- **WHEN** a request the run sends carries a system text without the rules section
+- **THEN** the held rules text is added to it and the journal line names the text as added
+
+#### Scenario: A request carrying the section is rewritten with the held text
+
+- **WHEN** a request carries the rules section
+- **THEN** only that section changes, the rest of the system text stands as it was, and the line names the text as replaced
+
+#### Scenario: A change refreshes what is held rather than the request path
+
+- **WHEN** the rules file moves while a run is in flight
+- **THEN** the held reading is the moved text, and the next request carries it without a second reading of the file

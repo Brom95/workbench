@@ -196,8 +196,11 @@ test("a rule written while the agent is working stands in the request that agent
 	console.log("system text of the request the run would send: " + systemText.length + " characters");
 	assert(systemText.includes("A watched rule is in the next request"), "the request the running agent was about to send carried no new rule: " + systemText.slice(0, 200));
 	assert(systemText.includes("The assistant is at work.") && systemText.includes("The working directory is here."), "the patch took the rule by cutting the sections standing beside it: " + systemText.slice(0, 200));
+	// Row 1.1 of the-standing-rules-stand-in-every-request-the-run-sends: the held rules text is not a once-per-change
+	// patch. A request that arrives with no rules in its system text is answered from the held reading as well - the
+	// reader's word of 2026-11-29 is that the rules are always in the context a run works in.
 	const repeated = await sentByPiRunner(f.handlers["before_provider_request"] || [], requestPayload(before));
-	assert(systemTextOf(repeated) === requestPayload(before).messages[0].content, "the same rule change was patched into a second request too: the patch is not once per change");
+	assert(systemTextOf(repeated).includes("A watched rule is in the next request"), "a second request arrived with no rules in its system text and the extension left it that way: " + systemTextOf(repeated).slice(0, 200));
 });
 
 // Row 1.2 of moved-rules-reach-the-request-a-run-actually-sends: a reading of a live session showed that a probe

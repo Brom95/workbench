@@ -196,11 +196,22 @@ export function systemTextOfPayload(payload) {
 // second as the journal line naming the rewrite.
 export function payloadWithRules(payload, fresh) {
 	const found = systemTextOfPayload(payload);
-	if (!found.found) return { patched: false, payload: payload, where: "" };
-	const replaced = replaceSectionOfSystemText(found.text, "machine_rules", fresh);
-	if (!replaced.patched) return { patched: false, payload: payload, where: "" };
-	found.holder[found.field] = replaced.text;
-	return { patched: true, payload: payload, where: found.where };
+	if (!found.found) return { patched: false, payload: payload, where: "", action: "" };
+	const body = String(found.text);
+	const open = "<machine_rules>";
+	const close = "</machine_rules>";
+	const held = String(fresh).replace(/^\s+|\s+$/g, "");
+	const replaced = replaceSectionOfSystemText(body, "machine_rules", fresh);
+	if (replaced.patched) {
+		if (replaced.text === body) return { patched: false, payload: payload, where: found.where, action: "unchanged" };
+		found.holder[found.field] = replaced.text;
+		return { patched: true, payload: payload, where: found.where, action: "replaced" };
+	}
+	// Row 1.1 of the-standing-rules-stand-in-every-request-the-run-sends: a request that carries a system text with
+	// no rules section is not left carrying no rules. The section is added at the end of the same text, in the same
+	// holder pi handed - the reader's word of 2026-11-29 is that the rules are always in the context a run works in.
+	found.holder[found.field] = body.replace(/\s+$/, "") + "\n\n" + open + "\n" + held + "\n" + close;
+	return { patched: true, payload: payload, where: found.where, action: "added" };
 }
 
 // The compile of the machine's global rules texts into one file (row 1.2 of the-rules-file-is-one-file-in-the-agent-home):
