@@ -55,3 +55,33 @@ test("the offered list comes from the system entry and the loads from the calls 
 		rmSync(dir, { recursive: true, force: true });
 	}
 });
+
+// Row 1.2 of a-skill-is-carried-when-its-trigger-holds: the price of a carried body is read beside the
+// offers that name a skill nobody opened.
+function carriedEntry(names, carried) {
+	const block = skillsBlock(names) + carried;
+	return JSON.stringify({ type: "message", id: "s2", parentId: null, timestamp: "2026-11-29T10:00:00.000Z", message: { role: "system", content: "", sections: { preamble: "p", skills: block } } });
+}
+
+test("a body carried by a trigger is priced against the offers that were never opened (1.2)", () => {
+	const dir = mkdtempSync(join(tmpdir(), "skill-carried-"));
+	try {
+		const body = "\n# The pipeline\n\nSix questions, all answered by tools.";
+		const carriedText = '\nCarried by trigger: "openspec-pipeline" is carried, not offered, because the trigger change-open holds in this run.' + body;
+		const a = join(dir, "a.jsonl");
+		writeFileSync(a, [
+			carriedEntry(["ask-the-master", "pi-lens-ast-grep"], carriedText),
+			call("2026-11-29T10:00:01.000Z", "read", { path: "/pkg/skills/ask-the-master/SKILL.md" }),
+		].join("\n") + "\n");
+		const read = readSkillOfferAndUse([a]);
+		const one = read.perSession[0];
+		assert.equal(one.carried.length, 1, "the carried body was not read from the section: " + JSON.stringify(one.carried));
+		assert.equal(one.carried[0].name, "openspec-pipeline", "the carried skill: " + JSON.stringify(one.carried[0]));
+		assert.equal(one.carried[0].trigger, "change-open", "the trigger that carried it: " + JSON.stringify(one.carried[0]));
+		assert(one.carried[0].chars === body.trim().length, "the characters of the carried body: " + one.carried[0].chars + " wanted " + body.trim().length);
+		assert.deepEqual(one.offeredNoTriggerNeverOpened, ["pi-lens-ast-grep"], "the offers named with no trigger and never opened: " + JSON.stringify(one.offeredNoTriggerNeverOpened));
+		assert(read.carriedCharTotal === body.trim().length, "the window total of carried characters: " + read.carriedCharTotal);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
