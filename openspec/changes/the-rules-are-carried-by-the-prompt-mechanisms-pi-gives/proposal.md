@@ -37,3 +37,14 @@ Nothing worked yet. The candidate shape the findings point at: the extension put
 - `units/workbench/index.ts` - the hook that writes the rules text into the request, and the arrival path of a run.
 - `units/workbench/kernel.js` - `payloadWithRules`, kept as the guard.
 - `units/workbench/standing-voice.test.mjs` - the character bound the same text is measured against.
+
+## Explore findings, second pass (the reader's word about markers and compaction)
+
+The reader's word of 2026-11-29: pi reads the system prompt at the start of its work, and the proposal is a recognizable marker for our rules carried by a mechanism like the ones context compression uses. What the platform and other harnesses offer:
+
+- pi exposes the compaction itself: `session_before_compact` can cancel it or supply the extension's own summary with `firstKeptEntryId` and `tokensBefore`; `session_compact` and `session_compact_failed` report what happened and whether it came from an extension. The documentation lists customizing compaction among what extensions do.
+- Automatic compaction summarizes everything older than `keepRecentTokens` (default 20000), and a repeated compaction starts the summarized span at the previous kept boundary rather than at the last compaction. A marker that has to survive is carried forward by the summary the extension writes itself, not by hoping it falls inside the kept tail.
+- pi carries no reminder mechanism of its own - a reading of its `dist/core` for "reminder" answers nothing. The marked block is ours to define: `<machine_rules>` is already a named prompt section, and injected entries already carry a `customType`, which is what makes a marker recognizable rather than merely present.
+- Outside the checkout: harnesses that keep instructions alive do it by re-injection rather than by hoping - Open Agents injects selected context every few turns under a named banner, Claude Code carries marked per-turn reminder blocks. The same mechanism has a documented dark side (the compaction-persistence attack discussed in the Claude community): text that survives compaction becomes durable trusted instruction. A surviving marker must therefore be produced only by the extension from the live rules file, name the file and the moment it was read, and never carry text the extension did not read there.
+
+The shape these findings point at: the rules block keeps its marker; the extension writes the compaction summary of its own and puts the current marked rules block into it; `session_compact` re-injects the marked block when the summary came from elsewhere; the payload rewrite stays as the guard for a request that carries no marked section at all.
