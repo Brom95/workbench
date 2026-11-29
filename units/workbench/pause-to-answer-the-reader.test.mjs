@@ -6,8 +6,9 @@
 // Run: bun test units/workbench/pause-to-answer-the-reader.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { standingMachineRules } from "./index.ts";
+import { skillBodiesFor } from "./kernel.js";
 
 test("the standing rules say a question from the reader is answered before the work goes on", () => {
 	const standing = standingMachineRules();
@@ -23,13 +24,28 @@ test("the standing rules say a question from the reader is answered before the w
 	};
 	const bodies = starts.map((_, i) => ({ number: i + 1, body: ruleTextAt(i) }));
 	const hasShape = ({ body }) => /reader/i.test(body.slice(0, 220)) && /stops|pauses/i.test(body) && /goal/i.test(body) && /resume|takes the work back|goes on|continues/i.test(body);
-	const pause = bodies.find(hasShape);
-	assert(pause !== undefined, "no rule in the standing list opens by naming the reader's question or report. Headings read: " + bodies.map((b) => b.body.slice(0, 60)).join(" | "));
-	const window = pause.body;
-	assert(/stops|pauses/i.test(window), "the rule names no stop in the tool work, so a run can keep digging and still satisfy it: " + window.slice(0, 300));
-	assert(/goal/i.test(window), "the rule names no goal for the pause, which is what the reader asked to be stated: " + window.slice(0, 300));
-	assert(/resume|takes the work back|goes on|continues/i.test(window), "the rule never says the work is taken back up after the answer: " + window.slice(0, 300));
+	// Row 1.6 of a-skill-is-carried-when-its-trigger-holds moved this rule out of the standing block onto the
+	// trigger the kernel computes, at the reader's word of 2026-11-29: what moves out unambiguously moves out,
+	// and the standing text keeps no copy of it. The shape is guarded where the run now meets it.
+	const carried = pauseInCarriedBody();
+	assert(carried !== null, "no carried skill body carries the pause: the rule left the standing block and nothing took it");
+	const window = carried;
+	assert(/stops|pauses/i.test(window), "the carried body names no stop in the tool work, so a run can keep digging and still satisfy it: " + window.slice(0, 300));
+	assert(/goal/i.test(window), "the carried body names no goal for the pause, which is what the reader asked to be stated: " + window.slice(0, 300));
+	assert(/resume|takes the work back|goes on|continues/i.test(window), "the carried body never says the work is taken back up after the answer: " + window.slice(0, 300));
+	assert(bodies.every((entry) => !hasShape(entry)), "the standing block still carries the rule that moved out to a trigger: " + bodies.map((b) => b.body.slice(0, 60)).join(" | "));
 });
+
+// The body a run is handed when a reader message stands: the shipped skill that carries this rule, read the
+// way the extension reads it.
+function pauseInCarriedBody() {
+	const skillsDir = new URL("../../skills/", import.meta.url).pathname;
+	const source = { listDir: (dir) => readdirSync(dir), readFile: (file) => readFileSync(file, "utf8") };
+	const skills = skillBodiesFor(source, [skillsDir], { "reader-message": true });
+	const entry = skills.carried.find((item) => item.name === "answer-the-reader-before-going-on");
+	if (!entry) return null;
+	return entry.body;
+}
 
 test("the pause rule stands in the standing text alone, not copied into a repository's rules file", () => {
 	const copies = [

@@ -1,0 +1,25 @@
+---
+name: long-steps-go-to-the-background
+description: A step that needs more time than one turn answers goes into a background run of the session's own, and the run keeps working while it goes. Use when a gate, a measure over many records, a build, or a test suite that takes minutes stands in front of the work.
+triggers: step-over-bound
+---
+
+# A long task goes into a background run, and the run keeps working while it goes
+
+## When this skill applies
+
+A step in front of the run needs more time than one turn answers - a gate, a measure over many records, a build,
+a test suite that takes minutes - or a step already ran past the machine's bound, which is what carries this body.
+
+## What following it consists of
+
+The run starts the step as a background task of its own session, then goes on with the other work it has, and
+reads the task's result when it lands. It does not sit polling, and it does not split the step into turns it
+waits for. A step kept in the foreground carries the time it expects and a bound to stop at; a step that could
+outlive that bound is background work, not a wait in front of the reader.
+
+## Where this skill ends
+
+When the step's result has been read and used, or when the step is no longer needed - in which case it is
+cancelled, not left running. A long step that finished in the foreground while other work waited is a failure of
+this skill, not a success with poor timing.

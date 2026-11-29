@@ -47,12 +47,45 @@
     "1.4": {
       "files": [
         "~/.pi/agent/RULES.md",
-        "units/workbench/kernel.js"
+        "skills/answer-the-reader-before-going-on/SKILL.md",
+        "skills/long-steps-go-to-the-background/SKILL.md",
+        "units/workbench/rules-moved-onto-triggers.test.mjs"
       ],
       "notes": [
         "The mapping table is in this change's design.md: 4 core, 8 carried bodies, 6 mechanisms already standing, 1 needing a check that does not exist.",
         "The mapping stands in this change's design.md decision 3, and the reading that prices it exists: measure/rules-length-budget.mjs answers, per rule of the live text, whether a test in this repository says the rule back. Today: 18 rules, 12,171 characters, 7 guarded, 11 carrying 9,580 characters with no check beside them.",
         "What still waits is the reader's word, not the mapping: the rules this table marks as mechanism or trigger can leave the standing text only when he agrees the text shrinks - his rule of 2026-11-29 says a rule he proposes goes into the one rules text, and he chose reminder lines over emptying that text. Row 1.4 stays open until that word is given, and when it is, each move gets its own row naming the trigger or mechanism that answers it and the character drop measure/rules-length-budget.mjs prints before and after."
+      ]
+    },
+    "1.5": {
+      "files": [
+        "~/.pi/agent/RULES.md",
+        "skills/openspec-pipeline/SKILL.md",
+        "skills/openspec-artifact-writing/SKILL.md"
+      ],
+      "notes": [
+        "The reader's word of 2026-11-29: what can be moved out unambiguously as a skill with a trigger is moved out; the rest stays in the rules.",
+        "Measured 2026-11-29 before the carrying was wired: the two shipped OpenSpec skill bodies together are 24,959 characters (openspec-pipeline 13,171, openspec-artifact-writing 11,788) against the 909 characters the rules text gave up.",
+        "change-open holds in nearly every run of this project, so carrying both bodies would pay about twenty-seven times what the move saved; the trigger declaration was withdrawn and the prose stays in the skills a run opens for pipeline work and in the tool descriptions that name the order.",
+        "The two small moves stand: answer-the-reader-before-going-on (1,084 characters on reader-message, replacing a 540-character rule) and long-steps-go-to-the-background (1,069 on step-over-bound, replacing a 700-character rule)."
+      ]
+    },
+    "1.6": {
+      "files": [
+        "~/.pi/agent/RULES.md",
+        "skills/answer-the-reader-before-going-on/SKILL.md"
+      ],
+      "notes": [
+        "reader-message is computed from the reader messages the work state already counts."
+      ]
+    },
+    "1.7": {
+      "files": [
+        "~/.pi/agent/RULES.md",
+        "skills/long-steps-go-to-the-background/SKILL.md"
+      ],
+      "notes": [
+        "step-over-bound became computable when the shell bound of no-foreground-shell-step-runs-unbounded landed."
       ]
     }
   }
