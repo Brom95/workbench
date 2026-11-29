@@ -1,5 +1,16 @@
 {
-  "goal": null,
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-29",
+    "set_at": "2026-11-29T17:19:08Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
   "tasks": {
     "1.1": {
       "files": [
@@ -28,6 +39,17 @@
       ],
       "notes": [
         "Setting names this unit reads are all WORKBENCH_-prefixed; AGENTS.md lists them and must carry the new one."
+      ]
+    },
+    "1.4": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js",
+        "units/workbench/shell-call-bound.test.mjs"
+      ],
+      "notes": [
+        "The spec delta of this change carries the scenario - a cut step says it was cut - and no row of the checklist did until 2026-11-29.",
+        "The harness answers a killed shell step with the message `timeout:<seconds>` (dist/core/tools/bash.js, ShellTimeoutError), so the fact is detectable from the result beside a call id this extension bounded; the bounded ids live in the activation closure and are cleared when the run settles."
       ]
     }
   }

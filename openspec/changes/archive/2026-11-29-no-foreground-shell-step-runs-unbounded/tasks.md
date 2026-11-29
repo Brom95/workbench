@@ -1,0 +1,17 @@
+# Tasks
+
+## 1. A shell call with no stop time gets the bound
+
+
+- [x] 1.1 A shell call with no stop time gets the bound
+  Verify: a test that fires the tool-call event over a shell call naming no timeout is red until the input carries 120 seconds and the journal names the call it bounded
+  Measured 2026-11-29: Red first before the code existed, at 54e5cc7 with the new file units/workbench/shell-call-bound.test.mjs in the tree: AssertionError: the call that named no stop time was not given the bound of 120 seconds: {"command":"sleep 5"} / (fail) a shell call that names no stop time is given the machine's bound [2.89ms] / 1 pass 3 fail. Green at e387e4e: that file 4 pass 0 fail, bun test over the unit 568 pass 0 fail across 64 files. The bound is written into event.input in place by kernel.js shellCallBound before the guard chain runs, and the journal line names the call id and the value.
+- [x] 1.2 A call that names its own bound is left alone
+  Verify: a test firing the same event over a call that names 300 seconds is red when the handler rewrites it to the bound
+  Measured 2026-11-29: This case cannot be red before the code, because nothing existed to rewrite the call - so its red state was demonstrated by planting the defect: detached worktree at e387e4e (/tmp/plant12) with one line of kernel.js changed so a named stop time is overwritten, which printed AssertionError: the bound was written over a stop time the call named itself: {"command":"sleep 240","timeout":120} / (fail) a call that names its own stop time keeps it, however long it is [0.55ms] / 3 pass 1 fail. The planted worktree was removed, the tree was untouched, and at e387e4e the same file is 4 pass 0 fail: a call naming 300 seconds keeps 300.
+- [x] 1.3 The bound is read from one setting and said in the journal
+  Verify: a test with WORKBENCH_SHELL_BOUND_SECONDS set to 30 bounds a call at 30 seconds, and the journal line names the setting and the value; removing the setting leaves 120
+  Measured 2026-11-29: Red first with the same first run of the new file at 54e5cc7: AssertionError: the setting WORKBENCH_SHELL_BOUND_SECONDS=30 did not bound the call at 30 seconds: {"command":"sleep 9"} / (fail) the bound is read from one setting and the journal names it [0.42ms]. Green at e387e4e: 4 pass 0 fail - with the setting at 30 the call is bounded at 30 and the journal line names WORKBENCH_SHELL_BOUND_SECONDS and 30; with the setting removed the bound is 120. One knob: index.ts defaultDeps reads it through envInt and holds it as deps.shellBoundSeconds, the only place the value enters.
+- [x] 1.4 A step stopped by the bound says it was stopped
+  Verify: a test over a bounded call whose result carries the harness timeout is red until the result the run receives names the bound that stopped it and the journal carries the same fact; a bounded call that returned normally gains no such sentence
+  Measured 2026-11-29: Red first in the same first run at 54e5cc7: AssertionError: a step cut by the bound was handed back without naming the bound that stopped it: [null] / (fail) a step the bound stopped says so in the answer and the journal [0.43ms]. Green at e387e4e: 4 pass 0 fail - the result of a bounded bash call whose content carries the harness timeout text gains the sentence naming the bound and its seconds, the journal gains the stopped line, and a bounded call that returned normally gains nothing. The bounded ids are forgotten at agent_end.
