@@ -146,6 +146,10 @@ export const RULES_MARK_CLOSE = "[[/pi-workbench:rules]]";
 // count before and after is what keeps it or takes it back out.
 export const RULES_REMINDER_LINE = "Check this rulebook against the step you are about to take, before you take it.";
 
+// The closing section of the run prompt: the same reminder, standing where a run reads last.
+export const RULES_CHECK_SECTION = "rules_check";
+export const RULES_CHECK_LINE = RULES_REMINDER_LINE + " The standing rulebook stands in the machine_rules section of this prompt.";
+
 export function markedRulesBlock(deps) {
 	const reading = rulesReading(deps || defaultRulesSource());
 	if (reading.text === "") return "";
@@ -445,8 +449,13 @@ export function machineRulesSection(deps) {
 			return "skipped";
 		}
 		const standing = sections[MACHINE_RULES_SECTION];
-		if (standing === section) return "already right";
+		const closing = sections[RULES_CHECK_SECTION];
+		if (standing === section && closing === RULES_CHECK_LINE) return "already right";
 		sections[MACHINE_RULES_SECTION] = section;
+		// Row 1.5 of the-standing-rules-block-is-placed-and-counted: the reminder closes the prompt as well as the
+		// rules block, so the last text a run reads before its work is the instruction to check the rulebook. It is
+		// one line, not a second copy of the rules.
+		sections[RULES_CHECK_SECTION] = RULES_CHECK_LINE;
 		// Row 2.2 of the-machine-rules-come-from-the-extension: this is the only trace, per process, that the standing text
 		// was sent. pibot pipes pi's stderr into the journal (internal/agent/pi/stderr_journal_test.go), so a later
 		// review asks the journal for this line and the character count instead of trying to read a prompt.

@@ -40,7 +40,9 @@
       ],
       "notes": [
         "Cost figures the row must carry: the standing block is 12,170 characters - repeating it whole costs that per injection, the pointer line costs tens of characters.",
-        "Local evidence that being present is not being used: measure/skill-offer-and-use.mjs names skills offered every request and never opened (four of them, 2026-11-29), and tool_search was used 0 times though it was declared."
+        "Local evidence that being present is not being used: measure/skill-offer-and-use.mjs names skills offered every request and never opened (four of them, 2026-11-29), and tool_search was used 0 times though it was declared.",
+        "Implemented 2026-11-29 on the reader's word to try the reminder always: the last line of the marked rules block is now the sentence Check this rulebook against the step you are about to take, before you take it. - 79 characters, written once in units/workbench/kernel.js as RULES_REMINDER_LINE, so it reaches both the composed prompt section and the request rewrite. Test red first: AssertionError: the rules section reaches this run without the reminder to check it against the step being taken - then 3 pass 0 fail in units/workbench/rules-stand-in-every-request.test.mjs [35ms] and 562 pass 0 fail across the suite [5.99s]. Installed copy refreshed (commit ffec09c).",
+        "What this row still waits on is its own second half: the refused-and-omitted call count read before and after the line stands. The before reading exists in the session records of 2026-11-29 (measure/tool-call-friction.mjs and measure/wrapper-call-scan.py); the after reading needs sessions run by a process carrying the line, so the row stays open and the comparison is its evidence."
       ]
     },
     "1.5": {
@@ -50,6 +52,18 @@
       ],
       "notes": [
         "The rules watch and the request guard already do the moved-text case (payloadWithRules); the compaction case is what this row adds to the same route."
+      ]
+    },
+    "1.6": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts",
+        "units/workbench/rules-stand-in-every-request.test.mjs"
+      ],
+      "notes": [
+        "Reader's word of 2026-11-29: the block should sit closer to the system prompt and be wrapped in rules tags.",
+        "Read of the harness (docs/extensions.md, before_agent_start): systemPromptOptions carries toolGuidelines and promptGuidelines, and the harness composes its own rules section from them; a custom section named rules overwrites that section, and at before_agent_start the extension cannot read the harness's composed rules text to merge with it. The route that keeps both is to carry the standing block through promptGuidelines, which the harness renders inside its rules section.",
+        "Coupled piece: the request guard (payloadWithRules, replaceSectionOfSystemText) finds the block by its machine_rules tag today; moving the carrier moves the tag and that lookup with it."
       ]
     }
   }

@@ -116,3 +116,17 @@ test("the held reading answers several requests and is read again only when the 
 	const said = f.logs.join(" | ");
 	assert(/added|replaced/.test(said), "the journal never says whether the rules text was added to a request or replaced inside it: " + said.slice(0, 300));
 });
+
+// Row 1.5 of the-standing-rules-block-is-placed-and-counted: the reader's word of 2026-11-29 is that the
+// reminder is put in as often as the machine can put it in without paying twice for the rules. It stands
+// inside the rules block and again as the closing section of the composed prompt, at the end of what a run
+// reads last.
+test("the reminder closes the composed prompt as well as closing the rules block", async () => {
+	const f = host();
+	await f.fire("session_start", { reason: "startup" });
+	const sections = {};
+	await f.fire("before_agent_start", { systemPromptOptions: { sections } });
+	const names = Object.keys(sections);
+	assert(names[names.length - 1] === "rules_check", "the composed prompt does not close with the section carrying the reminder: " + JSON.stringify(names));
+	assert(/rulebook/.test(String(sections.rules_check || "")), "the closing section carries no reminder to check the rulebook: " + String(sections.rules_check || "(absent)").slice(0, 240));
+});
