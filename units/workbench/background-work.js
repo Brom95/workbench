@@ -35,6 +35,14 @@ function makeTimeoutOf(configured, fallbackMs) {
   };
 }
 
+// Row 5.6 of the-rules-and-tools-are-measured-then-cut. Measured 2026-11-28: two gate runs (bg20, bg22) were cut
+// at their window and the session was never told - the queue woke the run only for finished tasks, so the run
+// waited and the empty figures looked like nothing had happened. A task that ended wakes the run with its note.
+function endedWords(task) {
+  return "ended without a result: " + (task.note || "killed before it finished") +
+    (task.outputPath ? " - what it printed before it ended stands in " + task.outputPath : "");
+}
+
 function describe(task) {
   return {
     id: task.id,
@@ -43,7 +51,7 @@ function describe(task) {
     state: task.state,
     pid: task.pid,
     outputPath: task.outputPath,
-    output: task.state === STATE_FINISHED && !task.taken ? task.output : task.taken ? undefined : undefined,
+    output: (task.state === STATE_FINISHED || task.state === STATE_ENDED) && !task.taken ? (task.output ?? endedWords(task)) : undefined,
     note: task.note,
     taken: task.taken === true,
     delivered: task.delivered === true,
@@ -128,15 +136,17 @@ export function createBackgroundQueue(options) {
     return taken;
   }
 
-  // Delivery: one message per finished task, never the same task twice. A run in flight is met between its turns;
-  // an idle run is started by the message.
+
+  // Delivery: one message per task that stopped - finished or ended - and never the same task twice. A run in
+  // flight is met between its turns; an idle run is started by the message.
   function deliverFinished() {
     const sent = [];
     for (const task of tasks) {
-      if (task.state !== STATE_FINISHED || task.delivered || task.taken) continue;
+      if (task.state === STATE_RUNNING || task.state === STATE_QUEUED) continue;
+      if (task.delivered || task.taken) continue;
       const mode = isInFlight() ? "in-flight" : "idle";
       task.delivered = true;
-      deliver(describe({ ...task, output: task.output }), mode);
+      deliver(describe({ ...task, output: task.state === STATE_FINISHED ? task.output : endedWords(task) }), mode);
       sent.push(task.id);
     }
     return sent;
@@ -148,6 +158,8 @@ export function createBackgroundQueue(options) {
     const handle = handles.get(task.id);
     if (handle && handle.kill) handle.kill();
     recordEnd(task, { outcome: STATE_ENDED, note: "killed by the run that asked for it" });
+    // The run that asked for the kill already holds the answer - announcing it back would be noise.
+    task.delivered = true;
     return true;
   }
 

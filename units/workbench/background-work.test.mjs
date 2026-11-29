@@ -387,3 +387,18 @@ test("TestAWindowWiderThanTheMachineKeepsIsRefusedOutLoud", async () => {
   assert(built.runner.started.length === 0, `a task was started for a window the machine does not keep: ${JSON.stringify(built.runner.started)}`);
   assert(/3600|1\s?hour|ceiling/.test(said(answer)), `the refusal does not name the window the machine keeps: ${said(answer)}`);
 });
+
+// Row 5.6 of the-rules-and-tools-are-measured-then-cut. Measured 2026-11-28: two gate runs (bg20, bg22) were cut
+// at their window and the session was never told - it waited for a wake-up that the queue does not send for a
+// task that ended, and the reader had to notice it. A task that ended has to wake the run with its note.
+test("TestATaskThatEndedIsAnnouncedToTheRun", async () => {
+  const built = queue();
+  const tools = buildBackgroundTools(built.q);
+  const started = await tools.start.execute("t11", { kind: "command", command: "sleep 9", name: "cut off" });
+  const id = built.runner.started[0].id;
+  built.runner.started[0].handle.kill();
+  built.q.deliverFinished();
+  const sent = built.harness.sent.filter((row) => row.id === id);
+  assert(sent.length > 0, `a task that ended was never announced: ${said(started)} / sent ${JSON.stringify(built.harness.sent.map((row) => row.id))}`);
+  assert(String(sent[0].output).indexOf("test") >= 0, `the announcement carries no word about how the task ended: ${JSON.stringify(sent[0])}`);
+});

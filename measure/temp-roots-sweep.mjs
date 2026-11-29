@@ -40,8 +40,15 @@ export function sweepTempRoots(options) {
 	const prefixes = Array.isArray(opts.prefixes) ? opts.prefixes.slice().sort() : tempRootPrefixes(String(opts.root || "."));
 	const dryRun = opts.dryRun === true;
 	const names = (() => { try { return readdirSync(where); } catch { return []; } })();
+
 	let removed = 0;
 	const byPrefix = {};
+	// Row 5.7 of the-rules-and-tools-are-measured-then-cut. Measured 2026-11-28: the suite ran its sweep while a gate
+	// chain was mid-flight and removed the scratch root the gate process was standing in; the gate died with ENOENT
+	// inside its own directory walk and its figures were never written. A scratch directory that was touched within
+	// this bound may belong to a run that is still working in it, so it is left alone. Thirty minutes is longer than
+	// any single measured run of the gate or of the suite.
+	const keepYoungerThanMs = typeof opts.keepYoungerThanMs === "number" ? opts.keepYoungerThanMs : 30 * 60 * 1000;
 	for (const name of names) {
 		const hit = prefixes.find((prefix) => name.startsWith(prefix));
 		if (!hit) continue;
@@ -49,6 +56,7 @@ export function sweepTempRoots(options) {
 		let st = null;
 		try { st = statSync(full); } catch { continue; }
 		if (!st.isDirectory() || st.isSymbolicLink()) continue;
+		if (Date.now() - st.mtimeMs < keepYoungerThanMs) continue;
 		if (dryRun) { removed += 1; byPrefix[hit] = (byPrefix[hit] || 0) + 1; continue; }
 		try { rmSync(full, { recursive: true, force: true }); } catch { continue; }
 		removed += 1;
