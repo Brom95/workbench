@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change the-rules-and-tools-are-measured-then-cut. Update Purpose after archive.
+The workbench measures its own runs instead of guessing about them: which tools a session called, how those answers came back, how often the same call was repeated, and what the standing rules cost on every request. The figures are what a decision about a rule or a tool is made from, so that a cut is proposed against what a run actually did rather than against what it was expected to do.
 
 ## Requirements
 
