@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { buildMeasureTools } from "./measure-tools.js";
-import { MACHINE_RULES_SECTION, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, movedRuleLines, movedRulesOf, payloadWithRules, rulesMovedNotice, rulesReading, standingMachineRules, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, rulesReading, standingMachineRules, defaultRulesSource };
 // One source, installed as a byte-identical copy into each extension unit (decision 2 of
 // bridge-tools-and-session-handoff): the child process that answers a machine question, the key of the marker an
@@ -4485,14 +4485,22 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			let fresh = "";
 			try { fresh = rulesReading(deps).text; } catch { fresh = ""; }
 			if (fresh === "") return undefined;
+			const instructionsBefore = systemTextOfPayload(event && event.payload);
 			const rewritten = payloadWithRules(event && event.payload, fresh);
 			if (!rewritten.patched) return undefined;
 			work.rulesOutOfDate = false;
 			// What was rewritten is worth one line. On 2026-11-27 the rewrite was followed three times in a row by the
 			// provider answering that the request carried no messages, and the line written then named only how long the
 			// rules text was - it could not say which part of the payload it had touched or what the payload still held.
+			// Row 1.2 of moved-rules-reach-the-request-a-run-actually-sends adds the other half: a reading of a live
+			// session showed that a probe standing on this same hook sees the payload before this rewrite runs, so the
+			// line has to say what the instruction text was, what it became, and whether a piece of the moved rule
+			// stands in it now.
+			const instructionsAfter = systemTextOfPayload(rewritten.payload);
+			const probe = movedTextProbe(work.rulesMovedEntries, work.rulesMovedText);
+			const movedStands = probe !== "" && instructionsAfter.found && instructionsAfter.text.includes(probe);
 			const carried = Array.isArray(rewritten.payload && rewritten.payload.messages) ? rewritten.payload.messages.length + " message(s)" : "no messages field of its own";
-			deps.log("rules watch: the request this run is sending was rewritten with the live rules text (" + fresh.length + " characters, in its " + rewritten.where + " part; the request carries " + carried + ")");
+			deps.log(`rules watch: the request this run is sending was rewritten with the live rules text (${fresh.length} characters, in its ${rewritten.where} part; the request carries ${carried}; instruction text ${instructionsBefore.found ? instructionsBefore.text.length : 0} -> ${instructionsAfter.found ? instructionsAfter.text.length : 0} characters, ${movedStands ? "it now carries the moved text" : "the moved text was not found in it"})`);
 			// Row 2.2 of a-rules-rewrite-hands-back-a-wrapper-not-a-request: pi assigns the value a handler returns
 			// AS the payload (dist/core/extensions/runner.js, emitBeforeProviderRequest: currentPayload =
 			// handlerResult), so the answer to this hook is the request itself. An answer shaped { payload: ... }

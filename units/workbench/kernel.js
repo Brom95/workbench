@@ -308,6 +308,20 @@ export function movedRuleLines(before, after) {
 	return { added: added.slice(0, bound), gone: gone.slice(0, bound), truncated: added.length > bound || gone.length > bound };
 }
 
+// A piece of the moved text to look for in an instruction text: the tail of a moved rule's body, or of a line that
+// moved outside any numbered entry. The tail rather than the head because a heading repeats the shape of other rules,
+// and a tail is the part a rewritten instruction text has to hold if the rule really arrived.
+export function movedTextProbe(moved, movedText) {
+	const list = Array.isArray(moved) ? moved : [];
+	const bodies = list.map((rule) => String((rule && rule.body) || "")).filter((body) => body.trim() !== "");
+	const lines = movedText && Array.isArray(movedText.added) ? movedText.added : [];
+	for (const piece of bodies.concat(lines)) {
+		const tail = piece.length > 48 ? piece.slice(piece.length - 48) : piece;
+		if (tail.trim() !== "") return tail;
+	}
+	return "";
+}
+
 // The text a run is given when the standing rules moved: each moved rule once, in the order its number stands.
 // It names no file and asks for no reading - the reader's word of 2026-11-29 is that a rule arrives immediately,
 // and a sentence that sends the run to the rules file reads as a wait.

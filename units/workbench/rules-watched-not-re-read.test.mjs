@@ -200,6 +200,23 @@ test("a rule written while the agent is working stands in the request that agent
 	assert(systemTextOf(repeated) === requestPayload(before).messages[0].content, "the same rule change was patched into a second request too: the patch is not once per change");
 });
 
+// Row 1.2 of moved-rules-reach-the-request-a-run-actually-sends: a reading of a live session showed that a probe
+// standing on this same hook sees the payload before the rewrite does, so the proof that the moved text stands in
+// the instructions has to come from the rewrite line itself.
+test("the rewrite line names the instruction text it changed and says the moved text stands in it", async () => {
+	const f = host();
+	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
+	const before = rulesReading(f.deps).text;
+	const payload = requestPayload(before);
+	mkdirSync(dirname(f.live), { recursive: true });
+	writeFileSync(f.live, readFileSync(f.live, "utf8").replace(/\s+$/, "") + "\n\n13. **A watched rule is named in the rewrite line.**\n");
+	f.watches[0].onChange(basename(f.live));
+	await sentByPiRunner(f.handlers["before_provider_request"] || [], payload);
+	const line = (f.logs.filter((entry) => /rewritten with the live rules text/.test(String(entry)))[0]) || "";
+	console.log("rewrite line: " + line);
+	assert(/instruction text \d+ -> \d+ characters/.test(line), "the rewrite line does not name the instruction text before and after: " + line.slice(0, 300));
+	assert(/it now carries the moved text/.test(line), "the rewrite line does not say the moved text stands in the instructions: " + line.slice(0, 300));
+});
 test("a request whose rules never changed is sent exactly as it was composed", async () => {
 	const f = host();
 	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });

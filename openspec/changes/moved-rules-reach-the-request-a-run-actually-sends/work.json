@@ -1,0 +1,31 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "measure/rules-mid-run-probe.mjs",
+        "measure/rules-mid-run-probe.extension.mjs"
+      ],
+      "notes": [
+        "The reading runs in a scratch agent home with the workbench package declared and the rules file under it; the marker rule is written at a turn boundary, so no live rules text of the machine is touched."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/rules-watched-not-re-read.test.mjs"
+      ],
+      "notes": [
+        "The reading of the live session showed why this is needed: a probe that inspects the payload sees it before this rewrite runs, so the proof has to come from the rewrite itself."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "openspec/specs/rules-reach-a-running-session/spec.md"
+      ],
+      "notes": [
+        "The placeholder arrived with the archive of the previous change; a capability that does not say what it covers is not readable by the next run."
+      ]
+    }
+  }
+}

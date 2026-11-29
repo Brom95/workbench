@@ -2,7 +2,9 @@
 
 ## Purpose
 
-TBD - created by archiving change a-moved-rule-is-handed-to-the-run-in-its-own-words. Update Purpose after archive.
+This capability is about a session that is already running when the standing rules move. It says the moved rule is
+handed to that session in its own words, and that the path it travels is followed into the request the run actually
+sends.
 
 ## Requirements
 
