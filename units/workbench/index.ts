@@ -1065,7 +1065,9 @@ export function makeWorkState(): WorkState {
  * reads - the session's own tool use and the rules it worked under - and what it may propose, with starting it
  * left to the reader. The archived change's own paperwork is named as where it moved and not as the subject.
  * The marks are spent here - one archive buys one offer, the boundary asks for no further turn after it, and a
- * later archive offers again.
+ * later archive offers again. The offer states what the analysis is for - a harness that works faster and fails
+ * less - and names the skill the run reads before analysing, so the method is read from a file rather than
+ * recalled mid-analysis.
  */
 export function sessionAnalysisOffer(deps: Deps, work: WorkState): Record<string, unknown> | null {
 	if (work.archives.length === 0) return null;
@@ -1080,6 +1082,8 @@ export function sessionAnalysisOffer(deps: Deps, work: WorkState): Record<string
 		lines.push("- " + a.change + " moved to " + relative(a.root, a.dir) + " in " + a.root + ".");
 	}
 	lines.push("What the analysis reads: this session's own use of its tools - which tools it called, how each call went, what it cost - and the rules it worked under in " + liveRulesPathOf(deps) + ". What it does not read: the archived change's checklist or its work record; that change is finished work, already written, and it is not the subject.");
+	lines.push("What the analysis is for: that the harness this session ran in works faster and fail less - fewer steps, fewer calls that end in error, less time spent waiting. Every finding is judged against that aim.");
+	lines.push("Read the workbench skill session-harness-analysis before analysing: it carries how the reading is done and what an outcome may be. The method is held there and in this kernel, not in " + liveRulesPathOf(deps) + ".");
 	lines.push("What an analysis may propose, in one of those shapes or in none of them: an extension, a change to an extension, a rule, a change to a rule, or nothing.");
 	lines.push("Starting it is the reader's word alone. This session started nothing while it waited for that word: it opened no change and wrote no rules text, and it will not until he names the analysis.");
 	lines.push("Say the offer to the reader in the closing words of this run and take no further step on it.");

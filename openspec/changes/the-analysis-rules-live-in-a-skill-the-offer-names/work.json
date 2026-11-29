@@ -1,0 +1,44 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1",
+    "at": "2026-11-29",
+    "set_at": "2026-11-29T15:30:28Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/archive-offers-analysis.test.mjs"
+      ],
+      "notes": [
+        "The offer is composed by sessionAnalysisOffer at the settle boundary and handed once per archive; the test fires agent_before_settle over a temp ground with a planted change.",
+        "Red first: the composed message lacked both the skill name and the aim line, so the new asserts failed against the tree this change starts from."
+      ]
+    },
+    "2": {
+      "files": [
+        "skills/session-harness-analysis/SKILL.md",
+        "measure/skill-structure-scan.mjs"
+      ],
+      "notes": [
+        "The installer ships every file under skills/, so no manifest edit was needed.",
+        "The standing skill measure holds a shipped skill to activation, procedure and end; the new skill gained a Where this skill ends section for that."
+      ]
+    },
+    "3": {
+      "files": [
+        "~/.pi/agent/RULES.md"
+      ],
+      "notes": [
+        "No rules text was written for this change: the reader's word is that the analysis rules live in the workbench, and the rules text is paid in every request."
+      ]
+    }
+  }
+}

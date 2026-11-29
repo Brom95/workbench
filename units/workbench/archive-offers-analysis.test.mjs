@@ -6,9 +6,10 @@
 // Run: bun test units/workbench/archive-offers-analysis.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { makeDeps, default as activate } from "./index.ts";
 
 const CAP = "planning-tools";
@@ -123,6 +124,10 @@ test("the offer names the run's tool and rule use, not the change's own record, 
 	assert(/tool/i.test(body) && /rule/i.test(body), "the offer does not name the run's tool use and the rules it worked under as what the analysis reads: " + body.slice(0, 400));
 	assert(/not the subject/.test(body), "the offer does not say the change's own paperwork is not the subject: " + body.slice(0, 400));
 	assert(/only on the reader|reader's word/.test(body), "the offer says the analysis starts only on the reader's word: " + body.slice(0, 400));
+	// Row 1 of the-analysis-rules-live-in-a-skill-the-offer-names: the offer states what the
+	// analysis is for and names the skill that carries how it is run.
+	assert(/session-harness-analysis/.test(body), "the offer does not name the skill that carries how an analysis is run: " + body.slice(0, 500));
+	assert(/works faster and fail less/.test(body), "the offer does not state what the analysis is for: " + body.slice(0, 500));
 
 	// Declining it costs nothing, and the kernel started nothing while waiting for his word: no new change, no
 	// analysis of its own, and no second ask at the next settle.
@@ -139,4 +144,17 @@ test("the offer names the run's tool and rule use, not the change's own record, 
 	const later = await run.fire("agent_before_settle", {}, { cwd: root });
 	const named = later.filter((e) => /analysis/i.test(String((e && e.content) || "")) && String((e && e.content) || "").indexOf(SECOND) !== -1)[0];
 	assert(named !== undefined, "the next archive offers again, naming its own change: " + JSON.stringify(later.map((e) => e && e.customType)).slice(0, 300));
+});
+// Row 2 of the-analysis-rules-live-in-a-skill-the-offer-names: the method the offer points at is a file the
+// workbench ships, and its aim is the first thing it states. This reads the checkout's own skill directory -
+// not a temp ground - because the shipped bytes are what the installer copies.
+test("the shipped analysis skill states its aim in its first lines", () => {
+	const here = dirname(fileURLToPath(import.meta.url));
+	const skill = join(here, "..", "..", "skills", "session-harness-analysis", "SKILL.md");
+	const text = readFileSync(skill, "utf8");
+	const head = text.split("\n").slice(0, 14).join("\n");
+	assert(/session-harness-analysis/.test(text.slice(0, 200)), "the skill file does not carry its own name: " + text.slice(0, 120));
+	assert(/faster/i.test(head) && /fail less/i.test(head), "the skill does not state its aim of a harness that works faster and fails less in its first lines: " + head.slice(0, 300));
+	assert(/session's own record|its own record/i.test(text), "the skill does not name the session's own record as what the analysis reads: " + text.slice(0, 300));
+	assert(/rule|extension/.test(text), "the skill does not name the shapes an outcome takes: " + text.slice(0, 300));
 });
