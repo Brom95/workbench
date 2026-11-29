@@ -1,5 +1,16 @@
 {
-  "goal": null,
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-29",
+    "set_at": "2026-11-29T20:03:33Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
   "tasks": {
     "1.1": {
       "files": [
@@ -31,7 +42,9 @@
         "units/workbench/rules-moved-onto-triggers.test.mjs"
       ],
       "notes": [
-        "Cases that read the directory they happen to sit in pass on this machine and say nothing on another one."
+        "Cases that read the directory they happen to sit in pass on this machine and say nothing on another one.",
+        "Measured 2026-11-29 with the suite run against a foreign rig (env -u PI_AGENT_HOME HOME=/tmp/foreign-rig bun test units/workbench): 480 pass, 16 fail, and every failure reads this machine's live agent home - the declared extension packages in settings.json, the one live rules text, and the content the standing rules carry on this machine.",
+        "The mend named while the row was worked: cases whose subject is the extension's behaviour plant their own scratch agent home and read it through the resolver the extension ships; cases whose subject is this machine's rig move to a standing measure the operator runs, because a published suite must not fail on a machine that simply has no such rig."
       ]
     },
     "1.4": {
