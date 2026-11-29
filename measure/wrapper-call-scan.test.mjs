@@ -97,3 +97,22 @@ test("the same reading answers a window of days and keeps the days apart (1.3)",
 		assert(/script did not parse\s*\n?\s*\d|\d+\s+script did not parse/.test(body) || /deaths by class:\n\s+\d+\s+script did not parse/.test(body), "the day " + section.day + " names no class beside its counts: " + body.slice(0, 400));
 	}
 });
+
+// Row 1.4 of the-standing-rules-block-is-placed-and-counted asks this reading for its numbers in a form
+// another reading can consume: --json answers each record as data instead of printed lines.
+test("the reading answers as data when asked (--json)", () => {
+	const planted = [
+		callLine("j1", "await tools.bash({ command: 'ls' })"),
+		resultLine("j1", 2, true, "Script error:\nSyntaxError: Unexpected token ')'"),
+		callLine("j2", "await tools.read({ path: 'x.md' })"),
+		resultLine("j2", 1, false, "file contents"),
+	];
+	const file = scratchFile("one.jsonl", planted);
+	const out = run([file, "--json"]);
+	const answer = JSON.parse(out);
+	assert(Array.isArray(answer) && answer.length === 1, "one window per record: " + out.slice(0, 300));
+	const one = answer[0];
+	assert(one.calls >= 2, "the window names no call count: " + JSON.stringify(one).slice(0, 300));
+	assert(one.classes && one.classes["script did not parse"] >= 1, "the window names no death class: " + JSON.stringify(one).slice(0, 300));
+	assert(one.sessions === 1, "the window does not say how many records it read: " + JSON.stringify(one).slice(0, 200));
+});

@@ -1,0 +1,93 @@
+#!/usr/bin/env bun
+// Row 1.4 of the-standing-rules-block-is-placed-and-counted: a reminder line is introduced only beside a
+// before-and-after reading. The reading splits the machine's own session records into the runs that carried
+// the standing-rules reminder in the reader's message and the runs that did not, and answers what each paid
+// in refused work.
+//
+//   bun run measure/reminder-before-after.mjs [--store DIR] [--since YYYY-MM-DD]
+//
+// The failure numbers come from measure/wrapper-call-scan.py --json, the reading this repository already
+// keeps for how runs fail; this measure only sorts its windows by whether the reminder stood in them. The
+// classes counted as refused-and-omitted are the two the machine refuses a step for: the tool refusing an
+// argument, and an edit that changed nothing. Reads only.
+
+import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { RULES_REMINDER_LINE } from "../units/workbench/kernel.js";
+
+const STORE_DEFAULT = "~/.pi/agent/sessions";
+const SCANNER = join(import.meta.dir, "wrapper-call-scan.py");
+const REFUSED_CLASSES = ["tool refused the argument", "edit changed nothing"];
+
+function walk(dir, out) {
+	if (!existsSync(dir)) return out;
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const at = join(dir, entry.name);
+		if (entry.isDirectory()) { walk(at, out); continue; }
+		if (entry.name.endsWith(".jsonl")) out.push(at);
+	}
+	return out;
+}
+
+function startedAt(file) {
+	try { return Date.parse(String(JSON.parse(readFileSync(file, "utf8").split("\n")[0]).timestamp)); } catch { return NaN; }
+}
+
+// The reminder rides at the end of a reader message; a record carrying it anywhere carried it.
+export function carriesReminder(file) {
+	const body = readFileSync(file, "utf8");
+	return body.indexOf(RULES_REMINDER_LINE) !== -1;
+}
+
+function scanWindows(files) {
+	if (files.length === 0) return { windows: [], calls: 0, refused: 0, deaths: 0 };
+	const started = spawnSync("python3", [SCANNER, ...files, "--json"], { encoding: "utf8" });
+	if (started.status !== 0) throw new Error("the failure reading answered " + String(started.status) + ": " + String(started.stderr || started.stdout).slice(0, 300));
+	const windows = JSON.parse(started.stdout);
+	const calls = windows.reduce((sum, one) => sum + Number(one.calls || 0), 0);
+	const deaths = windows.reduce((sum, one) => sum + Object.values(one.classes || {}).reduce((a, b) => a + Number(b), 0), 0);
+	const refused = windows.reduce((sum, one) => sum + REFUSED_CLASSES.reduce((a, name) => a + Number((one.classes || {})[name] || 0), 0), 0);
+	return { windows, calls, refused, deaths };
+}
+
+export function reminderComparison(options) {
+	const store = (options && options.store) || STORE_DEFAULT;
+	const since = options && options.since !== undefined ? options.since : Date.parse("2026-11-18");
+	const files = walk(store, []).filter((file) => { const at = startedAt(file); return Number.isFinite(since) ? at >= since : true; });
+	const present = files.filter((file) => carriesReminder(file));
+	const absent = files.filter((file) => !carriesReminder(file));
+	// Each window is scanned once: a comparison whose numbers are computed twice can disagree with itself.
+	const rate = (window) => (window.calls ? (100 * window.refused) / window.calls : 0);
+	const absentWindow = scanWindows(absent);
+	const presentWindow = scanWindows(present);
+	return {
+		store,
+		since,
+		absent: { sessions: absent.length, ...absentWindow, rate: rate(absentWindow) },
+		present: { sessions: present.length, ...presentWindow, rate: rate(presentWindow) },
+		rateAbsent: rate(absentWindow),
+		ratePresent: rate(presentWindow),
+	};
+}
+
+export function reminderComparisonReport(comparison) {
+	const line = (name, window) => name + ": " + window.sessions + " runs, " + window.calls + " tool calls, refused-and-omitted " + window.refused +
+		" (" + window.rate.toFixed(2) + " per 100 calls), all deaths " + window.deaths;
+	return [
+		"REMINDER BEFORE AND AFTER - store " + comparison.store + ", window since " + new Date(comparison.since).toISOString().slice(0, 10),
+		"reminder absent from the reader's message - " + line("absent", comparison.absent),
+		"reminder present in the reader's message - " + line("present", comparison.present),
+		"the difference the reminder has to answer for: " + (comparison.ratePresent - comparison.rateAbsent).toFixed(2) + " refused-and-omitted calls per 100 calls (present minus absent)",
+	].join("\n");
+}
+
+if (process.argv[1] && process.argv[1].endsWith("reminder-before-after.mjs")) {
+	const args = { store: STORE_DEFAULT, since: Date.parse("2026-11-18") };
+	const argv = process.argv.slice(2);
+	for (let i = 0; i < argv.length; i += 1) {
+		if (argv[i] === "--store") { args.store = argv[i + 1]; i += 1; }
+		else if (argv[i] === "--since") { args.since = Date.parse(String(argv[i + 1])); i += 1; }
+	}
+	console.log(reminderComparisonReport(reminderComparison(args)));
+}

@@ -222,6 +222,22 @@ def report(stats, top, show_failures, slow_bound, label=""):
         print("  %4d calls, %2d died, cacheRead %s" % (window["calls"], window["died"], window["tokens"]["cacheRead"]))
 
 
+def json_window(path):
+    """One record as data: what it cost, what died, and under which class."""
+    stats = collect(path)
+    return {
+        "record": os.path.basename(path),
+        "day": day_of(path),
+        "sessions": len(stats["files"]),
+        "calls": stats["calls"],
+        "wrapper_calls": stats["wrapper_calls"],
+        "wrapper_died": stats["wrapper_died"],
+        "inner": dict(stats["inner"]),
+        "classes": dict(stats["classes"]),
+        "seconds": round(stats["seconds"], 1),
+    }
+
+
 def main():
     doc = __doc__ or ""
     parser = argparse.ArgumentParser(description=doc.splitlines()[0] if doc else "")
@@ -230,7 +246,14 @@ def main():
     parser.add_argument("--show-failures", action="store_true", help="print every death under its class")
     parser.add_argument("--slow-bound", type=float, default=DEFAULT_SLOW_BOUND_SECONDS,
                         help="the bound a call must exceed to count as the tail of the waiting, in seconds")
+    # Row 1.4 of the-standing-rules-block-is-placed-and-counted: a comparison of two windows has to be made by
+    # another reading, so the numbers are also answerable as data - one window per record, in the order named.
+    parser.add_argument("--json", action="store_true", help="answer each record as one JSON object instead of printed lines")
     args = parser.parse_args()
+
+    if args.json:
+        print(json.dumps([json_window(path) for path in args.session]))
+        return 0
 
     if len(args.session) == 1:
         report(collect(args.session[0]), args.top, args.show_failures, args.slow_bound)
