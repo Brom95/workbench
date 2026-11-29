@@ -7,7 +7,9 @@
         "units/workbench/rules-stand-in-every-request.test.mjs"
       ],
       "notes": [
-        "Ground: arXiv 2307.03172 - a model uses the start and the end of a long context best; what sits in the middle is read measurably worse."
+        "Ground: arXiv 2307.03172 - a model uses the start and the end of a long context best; what sits in the middle is read measurably worse.",
+        "Measured 2026-11-29 in the harness's own composition (dist/core/system-prompt.js, buildSystemPromptSections): sections are emitted preamble, tools, rules, docs, addendum, project_context, skills, cwd, then the sections an extension adds - so the standing rules block already lands last, one of the two positions arXiv 2307.03172 reports a model uses best.",
+        "Row 1.1 therefore holds a position rather than moving it: the test asserts the block stands last in the composed prompt, and moving it earlier is not what this change claims."
       ]
     },
     "1.2": {
