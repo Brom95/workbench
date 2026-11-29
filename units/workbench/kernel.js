@@ -159,6 +159,58 @@ export const RULES_CHECK_LINE = RULES_REMINDER_LINE + " The standing rulebook st
 // given the machine's bound, in place, before any guard reads its command text. A step that planned a bound keeps
 // it however long it is - the bound is a floor under the forgotten case, not a ceiling on a planned one. The value
 // comes from one setting, WORKBENCH_SHELL_BOUND_SECONDS, and every call it bounds is named in the journal.
+// Rows 1.1-1.3 of a-skill-is-carried-when-its-trigger-holds: a trigger is a fact the kernel already holds,
+// never a phrase a model judges. The list is closed - a skill that names a trigger outside it is refused at
+// load, because an open list would let a skill decide when it is carried.
+//
+// Which of these the kernel computes today, and where it says so: change-open and change-archived come from
+// the OpenSpec roots and the archives of the session; rules-file-moved from the rules watch and the rule-write
+// path; session-compacted from session_compact; reader-message from message_end; step-over-bound from the shell
+// bound this kernel already applies. The rest are named so a skill can declare them and stay uncarried until
+// the state beside them is computed - a declared trigger is not a carried body.
+export const SKILL_TRIGGERS = Object.freeze([
+	"change-open", "change-archived", "rules-file-moved", "session-compacted", "test-run-red", "edit-targeted",
+	"shell-over-source", "argument-refused", "workbench-tool-fault", "reader-message", "reader-rule-proposed",
+	"artifact-stale", "step-over-bound", "draft-due",
+]);
+
+// The triggers line of a skill's own frontmatter, split into the names it declares and the names this
+// machine does not accept.
+export function skillTriggersOf(frontmatter) {
+	const line = String(frontmatter || "").split("\n").find((row) => /^\s*triggers\s*:/.test(row));
+	if (!line) return { declared: [], unknown: [] };
+	const named = line.split(":").slice(1).join(":").split(",").map((part) => part.trim()).filter((part) => part !== "");
+	return { declared: named.filter((name) => SKILL_TRIGGERS.indexOf(name) !== -1), unknown: named.filter((name) => SKILL_TRIGGERS.indexOf(name) === -1) };
+}
+
+// The skills held in these directories, split three ways: bodies to carry (a declared trigger holds), skills
+// offered by their description only (no trigger declared, or none holding), and skills refused at load for
+// naming a trigger the closed list does not carry. A body is the text under the frontmatter, read whole.
+export function skillBodiesFor(source, dirs, holds) {
+	const carried = [];
+	const refused = [];
+	const offered = [];
+	for (const dir of dirs) {
+		let names = [];
+		try { names = source.listDir(dir) || []; } catch { continue; }
+		for (const name of names) {
+			const file = join(dir, name, "SKILL.md");
+			let text = "";
+			try { text = String(source.readFile(file)); } catch { continue; }
+			const at = text.startsWith("---") ? text.indexOf("\n---", 3) : -1;
+			if (at < 0) { offered.push({ name, declared: [] }); continue; }
+			const front = text.slice(0, at);
+			const body = text.slice(at + 4);
+			const triggers = skillTriggersOf(front);
+			if (triggers.unknown.length > 0) { refused.push({ name, unknown: triggers.unknown }); continue; }
+			const holding = triggers.declared.filter((trigger) => holds[trigger] === true);
+			if (holding.length === 0) { offered.push({ name, declared: triggers.declared }); continue; }
+			carried.push({ name, triggers: holding, body: body.trim() });
+		}
+	}
+	return { carried, refused, offered };
+}
+
 export const DEFAULT_SHELL_BOUND_SECONDS = 120;
 
 export function shellCallBound(deps, event) {

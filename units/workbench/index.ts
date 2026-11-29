@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { buildMeasureTools } from "./measure-tools.js";
-import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, DEFAULT_SHELL_BOUND_SECONDS, SKILL_TRIGGERS, shellBoundNotice, shellCallBound, skillBodiesFor, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, markedRulesBlock, rulesReading, standingMachineRules, defaultRulesSource };
 
 /**
@@ -1080,10 +1080,10 @@ export type MovedRule = { number: string; state: string; body: string };
 
 export type MovedRuleText = { added: string[]; gone: string[]; truncated: boolean };
 
-export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[]; rulesTextLast: string; rulesMoved: string[] | null; rulesMovedEntries: MovedRule[] | null; rulesMovedText: MovedRuleText | null; rulesOutOfDate: boolean };
+export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[]; rulesTextLast: string; rulesMoved: string[] | null; rulesMovedEntries: MovedRule[] | null; rulesMovedText: MovedRuleText | null; rulesOutOfDate: boolean; readerMessages: number; steppedOverBound: boolean };
 
 export function makeWorkState(): WorkState {
-	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [], rulesTextLast: "", rulesMoved: null, rulesMovedEntries: null, rulesMovedText: null, rulesOutOfDate: false };
+	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [], rulesTextLast: "", rulesMoved: null, rulesMovedEntries: null, rulesMovedText: null, rulesOutOfDate: false, readerMessages: 0, steppedOverBound: false };
 }
 
 /**
@@ -4035,6 +4035,26 @@ export function codemodeModeNotice(deps: Deps, work: WorkState) {
 // which moment is coming.
 const SKILL_SELECTION_MARK = "Skills in play for this session:";
 const PIPELINE_SKILLS = ["openspec-pipeline", "openspec-artifact-writing"];
+const SKILL_CARRIED_MARK = "Carried by trigger:";
+
+// Which triggers hold in this run, computed only from state the extension already sees (Decision 1 of the
+// change's design). A trigger the kernel cannot compute is absent rather than guessed, so its body stays
+// uncarried and the offer stands by its description alone.
+function skillTriggerStateOf(deps: Deps, work: WorkState): { holds: Record<string, boolean>; computed: string[] } {
+	const holds: Record<string, boolean> = {};
+	const computed: string[] = [];
+	const mark = (name: string, value: boolean) => {
+		holds[name] = value;
+		computed.push(name);
+	};
+	const where = locateRoot(deps, deps.cwd());
+	mark("change-open", where.reason === "" && activeChanges(deps, where.root).length > 0);
+	mark("change-archived", work.archives.length > 0);
+	mark("rules-file-moved", work.rulesMoved !== null);
+	mark("reader-message", work.readerMessages > 0);
+	mark("step-over-bound", work.steppedOverBound);
+	return { holds, computed };
+}
 
 export function skillSelectionOf(deps: Deps, dir: string): { carrying: string[]; because: string } {
 	const where = locateRoot(deps, dir);
@@ -4044,7 +4064,7 @@ export function skillSelectionOf(deps: Deps, dir: string): { carrying: string[];
 	return { carrying: PIPELINE_SKILLS, because: "an active change stands in " + where.root + ": " + open[0] };
 }
 
-export function skillSelectionSection(deps: Deps) {
+export function skillSelectionSection(deps: Deps, work?: WorkState) {
 	return async function onRunStart(event: any, ctx: any): Promise<void> {
 		const options = event && event.systemPromptOptions;
 		const sections = options && options.sections;
@@ -4062,6 +4082,21 @@ export function skillSelectionSection(deps: Deps) {
 		const kept = (at >= 0 ? base.slice(0, at) : base).replace(/\s+$/, "");
 		sections.skills = kept + "\n" + SKILL_SELECTION_MARK + " " + said + ". The rest of the list stands for the moment its own description names.";
 		deps.log("skill-selection: " + (chosen.carrying.length ? chosen.carrying.join(", ") : "none") + " - " + chosen.because);
+		// Rows 1.1-1.3 of a-skill-is-carried-when-its-trigger-holds: a skill whose declared trigger holds is
+		// carried as its body text, with the trigger named; a skill naming a trigger the closed list does not
+		// hold is refused at load and says which triggers exist. Nothing is carried for a trigger this kernel
+		// cannot compute yet - a declared trigger is not a carried body.
+		const state = skillTriggerStateOf(deps, work || makeWorkState());
+		const bodies = skillBodiesFor(deps, [join(deps.agentHome(), "skills"), join(deps.sourceRoot(), "skills")], state.holds);
+		for (const refusal of bodies.refused) {
+			sections.skills += "\n" + SKILL_CARRIED_MARK + " the skill " + JSON.stringify(refusal.name) + " names a trigger this machine does not carry: " +
+				refusal.unknown.map((name: string) => JSON.stringify(name)).join(", ") + ". The triggers a skill may declare: " + SKILL_TRIGGERS.join(", ") + ". Nothing was carried from it.";
+			deps.log("skill-triggers: " + refusal.name + " refused at load for " + refusal.unknown.join(", "));
+		}
+		for (const carried of bodies.carried) {
+			sections.skills += "\n" + SKILL_CARRIED_MARK + " " + JSON.stringify(carried.name) + " is carried, not offered, because the trigger " + carried.triggers.join(", ") + " holds in this run.\n" + carried.body;
+			deps.log("skill-triggers: " + carried.name + " carried by " + carried.triggers.join(", ") + " (" + carried.body.length + " characters)");
+		}
 	};
 }
 // The longest directory path shared by every recorded source. For a one-line record that is the directory of that
@@ -4485,7 +4520,13 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		pi.on("tool_result", callAdvice);
 		// Row 1.4 of no-foreground-shell-step-runs-unbounded: a step the bound stopped says so in the answer the run
 		// reads back and in the journal line.
-		pi.on("tool_result", async (event: any) => shellBoundNotice(deps, boundedCalls)(event));
+		pi.on("tool_result", async (event: any) => {
+			// step-over-bound is the trigger the shell bound of rows 1.1-1.4 of no-foreground-shell-step-runs-unbounded
+			// computes: a call this extension bounded came back cut.
+			const cut = shellBoundNotice(deps, boundedCalls)(event);
+			if (cut !== undefined) work.steppedOverBound = true;
+			return cut;
+		});
 		pi.on("agent_end", async () => { boundedCalls.clear(); });
 		// A session's first run in a project holding an open change is handed the state of that work, unasked, so
 		// a fresh context window does not spend its first turns rediscovering what the checklist already says.
@@ -4526,7 +4567,12 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// handler is later in the chain and receives the message this one returned (docs/extensions.md:
 		// message_end handlers can return { message }).
 		const userReminder = rulesUserMessageReminder(deps);
-		pi.on("message_end", async (event: any) => userReminder.onMessageEnd(event));
+		// Rows 1.1-1.3 of a-skill-is-carried-when-its-trigger-holds: reader-message is a trigger the extension
+		// computes from the same event it stamps the reminder on.
+		pi.on("message_end", async (event: any) => {
+			if (event && event.message && event.message.role === "user") work.readerMessages += 1;
+			return userReminder.onMessageEnd(event);
+		});
 		const correctWrittenCall = writtenCallCorrection(deps, declaredNames);
 		pi.on("agent_start", async () => correctWrittenCall.reset());
 		pi.on("message_end", async (event: any) => correctWrittenCall.onMessageEnd(event));
@@ -4723,7 +4769,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// Rows 1.2-1.3 of a-run-is-told-the-skills-it-chose: the same section mechanism, used to state which of the
 		// machine's skills carry the work in front of this run. Mutated rather than injected, for the same reason the
 		// standing rules are.
-		const skillsSection = skillSelectionSection(deps);
+		const skillsSection = skillSelectionSection(deps, work);
 		pi.on("before_agent_start", async (event: any, ctx: any) => { await skillsSection(event, ctx); });
 		const brief = workBriefing(deps, work);
 		pi.on("before_agent_start", async (event: any, ctx: any) => {
