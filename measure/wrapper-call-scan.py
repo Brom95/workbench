@@ -14,9 +14,11 @@ Reads only. Writes nothing.
 
 import argparse
 import json
+import os
 import re
 import sys
 from collections import Counter
+from datetime import datetime
 
 INNER_CALL = re.compile(r"\btools\.([A-Za-z_][A-Za-z0-9_]*)\s*\(")
 SCRIPT_ERROR = re.compile(r"Script error:\s*(.{0,90})", re.S)
@@ -58,108 +60,193 @@ def result_text(message):
     return '\n'.join(parts)
 
 
-def scan(path, top, show_failures):
-    outer = Counter()
-    inner = Counter()
-    inner_died = Counter()
-    failures = Counter()
-    slowest = []
-    windows = []
-    tokens = Counter()
-    calls = 0
-    wrapper_calls = 0
-    wrapper_died = 0
-    seconds = 0.0
-    in_window = {'calls': 0, 'died': 0, 'tokens': Counter()}
+# Rows 1.1-1.3 of the-machine-counts-how-its-runs-fail: a death is reported under one of a fixed set of
+# class names, in the order listed here, so two readings of two windows can be compared; the tail of the
+# waiting is printed as seconds beside the total; and several session records are answered day by day
+# rather than blended into one total.
+DEATH_CLASSES = (
+    ("script did not parse", re.compile(r"SyntaxError|Expected .*? but found|did not parse|invalid syntax", re.I)),
+    ("script ran and faulted", re.compile(r"TypeError|ReferenceError|RangeError|is not a function|is not defined|not a function", re.I)),
+    ("tool refused the argument", re.compile(r"Validation failed|refused|must be a string|no file matches|Invalid argument", re.I)),
+    ("call cancelled or cut by its bound", re.compile(r"timeout:|timed out|killed|cancelled|canceled|abort", re.I)),
+    ("edit changed nothing", re.compile(r"oldText was not found|Edit target not found|nothing was replaced|changed nothing|no match", re.I)),
+)
+UNCLASSIFIED = "unclassified"
+DEFAULT_SLOW_BOUND_SECONDS = 60.0
+
+
+def death_class(text):
+    for name, pattern in DEATH_CLASSES:
+        if pattern.search(text or ""):
+            return name
+    return UNCLASSIFIED
+
+
+def empty_stats():
+    return {
+        "files": [],
+        "outer": Counter(),
+        "inner": Counter(),
+        "inner_died": Counter(),
+        "classes": Counter(),
+        "class_examples": {},
+        "durations": [],
+        "calls": 0,
+        "wrapper_calls": 0,
+        "wrapper_died": 0,
+        "seconds": 0.0,
+        "tokens": Counter(),
+        "windows": [],
+    }
+
+
+def merge(stats, other):
+    for key in ("outer", "inner", "inner_died", "classes", "tokens"):
+        stats[key].update(other[key])
+    for name, examples in other["class_examples"].items():
+        stats["class_examples"].setdefault(name, []).extend(examples)
+    stats["files"].extend(other["files"])
+    stats["durations"].extend(other["durations"])
+    for key in ("calls", "wrapper_calls", "wrapper_died"):
+        stats[key] += other[key]
+    stats["seconds"] += other["seconds"]
+    stats["windows"].extend(other["windows"])
+    return stats
+
+
+def collect(path):
+    stats = empty_stats()
+    stats["files"].append(path)
+    in_window = {"calls": 0, "died": 0, "tokens": Counter()}
     script_of = {}
 
     for entry in read_entries(path):
-        message = entry.get('message') or entry
-        role = message.get('role')
-        usage = message.get('usage') or {}
-        for key in ('input', 'output', 'cacheRead', 'cacheWrite'):
+        message = entry.get("message") or entry
+        role = message.get("role")
+        usage = message.get("usage") or {}
+        for key in ("input", "output", "cacheRead", "cacheWrite"):
             value = usage.get(key) or 0
-            tokens[key] += value
-            in_window['tokens'][key] += value
+            stats["tokens"][key] += value
+            in_window["tokens"][key] += value
 
-        if role == 'user':
-            text = ' '.join(block.get('text', '') for block in blocks_of(message)).strip()
+        if role == "user":
+            text = " ".join(block.get("text", "") for block in blocks_of(message)).strip()
             if text:
-                windows.append(in_window)
-                in_window = {'calls': 0, 'died': 0, 'tokens': Counter()}
-        elif role == 'assistant':
+                stats["windows"].append(in_window)
+                in_window = {"calls": 0, "died": 0, "tokens": Counter()}
+        elif role == "assistant":
             for block in blocks_of(message):
-                if block.get('type') != 'toolCall':
+                if block.get("type") != "toolCall":
                     continue
-                name = block.get('name', '?')
-                outer[name] += 1
-                calls += 1
-                in_window['calls'] += 1
+                name = block.get("name", "?")
+                stats["outer"][name] += 1
+                stats["calls"] += 1
+                in_window["calls"] += 1
                 if name != WRAPPER:
                     continue
-                wrapper_calls += 1
-                source = json.dumps(block.get('arguments') or {})
+                stats["wrapper_calls"] += 1
+                source = json.dumps(block.get("arguments") or {})
                 doors = INNER_CALL.findall(source)
                 for door in doors:
-                    inner[door] += 1
-                script_of[block.get('id', '')] = doors
-        elif role == 'toolResult':
-            call_id = message.get('toolCallId', '')
-            if message.get('toolName') != WRAPPER or call_id not in script_of:
+                    stats["inner"][door] += 1
+                script_of[block.get("id", "")] = doors
+        elif role == "toolResult":
+            call_id = message.get("toolCallId", "")
+            if message.get("toolName") != WRAPPER or call_id not in script_of:
                 continue
-            duration = (message.get('durationMs') or 0) / 1000.0
-            seconds += duration
+            duration = (message.get("durationMs") or 0) / 1000.0
+            stats["seconds"] += duration
+            stats["durations"].append(duration)
             doors = script_of[call_id]
-            slowest.append((duration, len(doors), Counter(doors).most_common(3)))
-            if message.get('isError'):
-                wrapper_died += 1
-                in_window['died'] += 1
+            if message.get("isError"):
+                stats["wrapper_died"] += 1
+                in_window["died"] += 1
                 found = SCRIPT_ERROR.search(result_text(message))
-                label = ' '.join((found.group(1) if found else 'unlabelled').split())[:90]
-                failures[label] += 1
+                raw = found.group(1) if found else result_text(message)
+                label = " ".join(raw.split())[:90]
+                name = death_class(label)
+                stats["classes"][name] += 1
+                stats["class_examples"].setdefault(name, []).append((label, doors))
                 for door in doors:
-                    inner_died[door] += 1
-    windows.append(in_window)
+                    stats["inner_died"][door] += 1
+    stats["windows"].append(in_window)
+    return stats
 
-    print(f'file: {path}')
-    print(f'tool calls the model made: {calls}  of which the wrapper: {wrapper_calls}')
-    for name, count in outer.most_common(top):
+
+def day_of(path):
+    """The day a record belongs to: the date its own file name carries, else the day it was written."""
+    named = re.match(r"(\d{4}-\d{2}-\d{2})", os.path.basename(path))
+    if named:
+        return named.group(1)
+    return datetime.fromtimestamp(os.path.getmtime(path)).strftime("%Y-%m-%d")
+
+
+def report(stats, top, show_failures, slow_bound, label=""):
+    print(("day %s " % label) if label else ("file: %s" % (stats["files"][0] if len(stats["files"]) == 1 else "%d records" % len(stats["files"]))))
+    print("tool calls the model made: %d  of which the wrapper: %d  (this day)" % (stats["calls"], stats["wrapper_calls"]) if label
+          else "tool calls the model made: %d  of which the wrapper: %d" % (stats["calls"], stats["wrapper_calls"]))
+    for name, count in stats["outer"].most_common(top):
         if name != WRAPPER:
-            print(f'  outside the wrapper: {name} {count}')
-    print(f'door calls read out of the wrapper scripts: {sum(inner.values())}')
-    for name, count in inner.most_common(top):
-        died = inner_died.get(name, 0)
-        print(f'  {name:22} {count:4}   in scripts that died: {died}')
-    print(f'wrapper scripts that died: {wrapper_died} of {wrapper_calls}', end='')
-    print(f'  ({100.0 * wrapper_died / wrapper_calls:.1f}%)' if wrapper_calls else '')
-    for text, count in failures.most_common(top):
-        print(f'  {count:3}  {text}')
+            print("  outside the wrapper: %s %d" % (name, count))
+    print("door calls read out of the wrapper scripts: %d" % sum(stats["inner"].values()))
+    for name, count in stats["inner"].most_common(top):
+        print("  %-22s %4d   in scripts that died: %d" % (name, count, stats["inner_died"].get(name, 0)))
+    rate = ("  (%.1f%%)" % (100.0 * stats["wrapper_died"] / stats["wrapper_calls"])) if stats["wrapper_calls"] else ""
+    print("wrapper scripts that died: %d of %d%s" % (stats["wrapper_died"], stats["wrapper_calls"], rate))
+    # Row 1.1: the deaths are named by class, in the order DEATH_CLASSES lists them, and a death no class
+    # covers is printed under its own name rather than dropped.
+    print("deaths by class:")
+    for name in [entry[0] for entry in DEATH_CLASSES] + [UNCLASSIFIED]:
+        count = stats["classes"].get(name, 0)
+        if not count:
+            continue
+        print("  %3d  %s" % (count, name))
     if show_failures:
-        for text, count in failures.most_common():
-            print(f'  failure x{count}: {text}')
-    print(f'wrapper wall time: {seconds:.0f}s total')
-    slowest.sort(reverse=True)
-    print('the ten scripts that held the run longest:')
-    for duration, door_count, common in slowest[:10]:
-        carried = ', '.join(f'{name} {count}' for name, count in common)
-        print(f'  {duration:7.1f}s  {door_count:3} door call(s)  {carried}')
-    print('tokens: ' + '  '.join(f'{key} {tokens[key]}' for key in ('input', 'output', 'cacheRead', 'cacheWrite')))
-    print('windows between reader messages: calls, died, cache read')
-    for window in windows:
-        print(f"  {window['calls']:4} calls, {window['died']:2} died, cacheRead {window['tokens']['cacheRead']}")
-    return 0
+        for name in [entry[0] for entry in DEATH_CLASSES] + [UNCLASSIFIED]:
+            for label_text, doors in stats["class_examples"].get(name, []):
+                print("  %s: %s  doors: %s" % (name, label_text, ", ".join(sorted(set(doors))) or "none"))
+    print("wrapper wall time: %.0fs total" % stats["seconds"])
+    # Row 1.2: the tail of the waiting, as numbers - the seconds held by calls over the bound named here,
+    # the longest call, and its share of what the run waited inside tools.
+    slow = [duration for duration in stats["durations"] if duration > slow_bound]
+    held = sum(slow)
+    longest = max(stats["durations"]) if stats["durations"] else 0.0
+    share = (100.0 * longest / stats["seconds"]) if stats["seconds"] > 0 else 0.0
+    print("the tail of the waiting (over %.0f s, --slow-bound): %d call(s) holding %.0fs of %.0fs"
+          % (slow_bound, len(slow), held, stats["seconds"]))
+    print("  the tail holds %.0f%% of what the run waited inside tools" % ((100.0 * held / stats["seconds"]) if stats["seconds"] > 0 else 0.0))
+    print("  longest call: %.1fs  (%.0f%% of the wrapper wall time)" % (longest, share))
+    print("tokens: " + "  ".join("%s %s" % (key, stats["tokens"][key]) for key in ("input", "output", "cacheRead", "cacheWrite")))
+    print("windows between reader messages: calls, died, cache read")
+    for window in stats["windows"]:
+        print("  %4d calls, %2d died, cacheRead %s" % (window["calls"], window["died"], window["tokens"]["cacheRead"]))
 
 
 def main():
-    doc = __doc__ or ''
-    parser = argparse.ArgumentParser(description=doc.splitlines()[0] if doc else '')
-    parser.add_argument('session', help='a pi session JSONL file')
-    parser.add_argument('--top', type=int, default=12, help='how many names to print per section')
-    parser.add_argument('--show-failures', action='store_true', help='print every failure label, not the top ones')
+    doc = __doc__ or ""
+    parser = argparse.ArgumentParser(description=doc.splitlines()[0] if doc else "")
+    parser.add_argument("session", nargs="+", help="one or more pi session JSONL files; several are answered day by day")
+    parser.add_argument("--top", type=int, default=12, help="how many names to print per section")
+    parser.add_argument("--show-failures", action="store_true", help="print every death under its class")
+    parser.add_argument("--slow-bound", type=float, default=DEFAULT_SLOW_BOUND_SECONDS,
+                        help="the bound a call must exceed to count as the tail of the waiting, in seconds")
     args = parser.parse_args()
-    return scan(args.session, args.top, args.show_failures)
+
+    if len(args.session) == 1:
+        report(collect(args.session[0]), args.top, args.show_failures, args.slow_bound)
+        return 0
+
+    # Row 1.3: several records are answered per day, each day with its own call counts and its own class
+    # numbers. The days are printed in date order, not in the order the files were named.
+    days = {}
+    for path in args.session:
+        key = day_of(path)
+        stats = collect(path)
+        days[key] = merge(days[key], stats) if key in days else stats
+    for key in sorted(days):
+        report(days[key], args.top, args.show_failures, args.slow_bound, label=key)
+    return 0
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(main())
-
