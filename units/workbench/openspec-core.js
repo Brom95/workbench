@@ -759,8 +759,14 @@ const ARTIFACT_FILES = { proposal: "proposal.md", design: "design.md", tasks: "t
 function specsDeltaFile(args, facts) {
 	const cap = String((args && args.capability) || "").trim();
 	if (!cap) {
+		// Row 1.3 of the-workbench-tools-take-the-shape-they-name: the refusal carries what the store holds, so
+		// the call is written again with a name that exists instead of one guessed at.
+		const held = ((facts && facts.capabilities) || []).map(function (c) { return JSON.stringify(c); });
 		return { error: "a specs delta names the capability it changes: the `capability` argument is missing. It is one"
-			+ " directory name under openspec/specs/, and the delta goes to specs/<capability>/spec.md." };
+				+ " directory name under openspec/specs/, and the delta goes to specs/<capability>/spec.md."
+				+ (held.length
+					? " The capabilities this store holds: " + held.join(", ") + "."
+					: " This store holds no capabilities yet - only ADDED requirements open one.") };
 	}
 	if (/[/\\]/.test(cap) || cap === "." || cap === "..") {
 		return { error: "the capability " + JSON.stringify(cap) + " is not one directory name: it holds no path separator"
