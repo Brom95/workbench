@@ -1,0 +1,23 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/rules-stand-in-every-request.test.mjs"
+      ],
+      "notes": [
+        "Ground: arXiv 2307.03172 - a model uses the start and the end of a long context best; what sits in the middle is read measurably worse."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "measure/rules-length-budget.json",
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "Today the bound is 12,300 characters and the rule count is uncounted. Ground: arXiv 2311.07911 scores only instructions whose satisfaction is checkable by code."
+      ]
+    }
+  }
+}
