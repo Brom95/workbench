@@ -95,7 +95,21 @@
       ],
       "notes": [
         "Reader's word of 2026-11-29: stamp only the message that opens a run, not every message of his. The session record read the same day held 124 of his messages against 2982 model steps, so a stamp on each message would sit in the history and be re-paid by every later request, while one stamp per run costs a line.",
-        "The stamping handler is registered before the written-call correction, because a later message_end handler receives the message an earlier one returned (docs/extensions.md); the agent_start subscription arms the stamp so a run that opens with a custom message stamps nothing."
+        "The stamping handler is registered before the written-call correction, because a later message_end handler receives the message an earlier one returned (docs/extensions.md); the agent_start subscription arms the stamp so a run that opens with a custom message stamps nothing.",
+        "Its shape was widened by row 1.8 on the reader's word of 2026-11-29: the reminder now rides every user message, not only the one that opens a run. What this row established - the stamping handler at message_end and the chain order before the written-call correction - is what row 1.8 widened."
+      ]
+    },
+    "1.8": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts",
+        "units/workbench/rules-stand-in-every-request.test.mjs",
+        "units/workbench/workbench.wiring.test.mjs"
+      ],
+      "notes": [
+        "Restates row 1.7 on the reader's word of 2026-11-29: he took the cost of the stored copies after it was named - the session record read the same day held 124 of his messages against 2982 model steps, and each stamped message is re-read by every later request.",
+        "Idempotence is by the exact reminder line: a message whose content already carries it - a replayed, resumed or forked history - returns unchanged, so no message ever holds two copies. Messages whose role is not user are passed through untouched, which is what keeps assistant text and tool results clean.",
+        "The agent_start subscription row 1.7 added to arm a single stamp is removed; the wiring test went back to two agent_start entries and keeps two message_end ones."
       ]
     }
   }
