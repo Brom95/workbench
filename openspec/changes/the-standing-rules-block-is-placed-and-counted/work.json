@@ -51,7 +51,9 @@
         "units/workbench/index.ts"
       ],
       "notes": [
-        "The rules watch and the request guard already do the moved-text case (payloadWithRules); the compaction case is what this row adds to the same route."
+        "The rules watch and the request guard already do the moved-text case (payloadWithRules); the compaction case is what this row adds to the same route.",
+        "Reader's word of 2026-11-29: inject per step rather than per call. Measured over this session's record in one pass: 2982 assistant messages (model steps) against 2835 tool calls - in this harness a step is usually one tool call, so per-step and per-call are nearly the same count. The two reminder lines ride the instruction text, which is re-sent per model request: they are already per step and cost nothing per call. The channel that would cost per call is a reminder written beside each tool result, which then sits in the history and is re-paid by every later request.",
+        "Decision of the reader on 2026-11-29: the reminder lives only in the instruction text - the closing section of the run prompt and the last line of the rules block. No copy is carried beside tool results, so nothing reminder-shaped accumulates in the message history. Any further narrowing (one copy instead of two) is a separate word from him, not an assumption of this run."
       ]
     },
     "1.6": {
