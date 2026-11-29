@@ -1022,7 +1022,7 @@ async function upstreamFacts(deps: Deps) {
  */
 // One change this session archived: the directory the archive moved it into, read back off the filesystem, and
 // the two files an analysis would start from there.
-export type SessionArchive = { change: string; root: string; dir: string; record: string; checklist: string };
+export type SessionArchive = { change: string; root: string; dir: string };
 
 export type MovedRule = { number: string; state: string; body: string };
 
@@ -1035,8 +1035,10 @@ export function makeWorkState(): WorkState {
 }
 
 /**
- * The offer an archive earns (row 2 of the-analysis-run-and-the-readers-words-are-kernel-work): one message for
- * this session, naming what an analysis would read and what it may propose, with starting it left to the reader.
+ * The offer an archive earns (row 2 of the-analysis-run-and-the-readers-words-are-kernel-work, restated by
+ * the-analysis-reads-the-tools-and-rules-the-run-used): one message for this session, naming what the analysis
+ * reads - the session's own tool use and the rules it worked under - and what it may propose, with starting it
+ * left to the reader. The archived change's own paperwork is named as where it moved and not as the subject.
  * The marks are spent here - one archive buys one offer, the boundary asks for no further turn after it, and a
  * later archive offers again.
  */
@@ -1050,8 +1052,9 @@ export function sessionAnalysisOffer(deps: Deps, work: WorkState): Record<string
 			lines.push("- " + a.change + " was archived in " + a.root + ", and this reading found no single archive directory ending with that name; ask openspec_read { action: \"changes\", args: { archived: true } } for the directory it moved into.");
 			continue;
 		}
-		lines.push("- " + a.change + " moved to " + relative(a.root, a.dir) + " in " + a.root + ". What an analysis would read there: the checklist " + relative(a.root, a.checklist) + ", with the evidence each closed row of it carries, and the work record " + relative(a.root, a.record) + ".");
+		lines.push("- " + a.change + " moved to " + relative(a.root, a.dir) + " in " + a.root + ".");
 	}
+	lines.push("What the analysis reads: this session's own use of its tools - which tools it called, how each call went, what it cost - and the rules it worked under in " + liveRulesPathOf(deps) + ". What it does not read: the archived change's checklist or its work record; that change is finished work, already written, and it is not the subject.");
 	lines.push("What an analysis may propose, in one of those shapes or in none of them: an extension, a change to an extension, a rule, a change to a rule, or nothing.");
 	lines.push("Starting it is the reader's word alone. This session started nothing while it waited for that word: it opened no change and wrote no rules text, and it will not until he names the analysis.");
 	lines.push("Say the offer to the reader in the closing words of this run and take no further step on it.");
@@ -2505,11 +2508,9 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 						change: name,
 						root: where.root,
 						dir: moved.dir,
-						record: moved.dir === "" ? "" : join(moved.dir, core.WORK_FILE),
-						checklist: moved.dir === "" ? "" : join(moved.dir, "tasks.md"),
 				});
 				deps.log("session-analysis: the archive of " + name + " in " + where.root + " is marked for this session's settle boundary; the analysis starts only on the reader's word");
-				const analysisNote = "\n\nthe analysis offer for this archive stands at the end of this run, naming " + (moved.dir === "" ? archiveDir(deps, where.root) : relative(where.root, moved.dir)) + " as the directory an analysis would read; the analysis itself starts only on the reader's word.";
+				const analysisNote = "\n\nthe analysis offer for this archive stands at the end of this run, naming " + (moved.dir === "" ? archiveDir(deps, where.root) : relative(where.root, moved.dir)) + " as where the change moved; the analysis reads this session's own tool and rule use rather than that directory, and it starts only on the reader's word.";
 				return textResult(clip(answer.stdout, deps.maxAnswerChars) + unpromisedNote + purposeNote + analysisNote, { moved: true, change: name, argv: built.argv, unpromised: promised.unpromised, placeholderPurposes: placeholderSpecs.map((p: { cap: string; at: string }) => p.cap), archivedDir: moved.dir, analysisOffered: true });
 			}
 			return textResult("openspec_change: action is new or archive, not " + JSON.stringify(action), { refused: true, ran: false });

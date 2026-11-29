@@ -104,7 +104,7 @@ test("a change archived during a run leaves an analysis offer in the session tha
 	assert(/extension/i.test(body) && /rule/i.test(body), "the offer does not name what an analysis may change: " + body.slice(0, 400));
 });
 
-test("the offer names the record and the checklist the analysis would read, and the kernel starts nothing itself", async () => {
+test("the offer names the run's tool and rule use, not the change's own record, and the kernel starts nothing itself", async () => {
 	const root = fixture();
 	const logs = [];
 	const run = session(root, logs);
@@ -119,7 +119,9 @@ test("the offer names the record and the checklist the analysis would read, and 
 	const handed = await run.fire("agent_before_settle", {}, { cwd: root });
 	assert.equal(handed.length, 1, "the archive hands one message and nothing beside it: " + JSON.stringify(handed.map((e) => e && e.customType)).slice(0, 300));
 	const body = String(handed[0].content);
-	assert(body.indexOf("tasks.md") !== -1 && body.indexOf("work.json") !== -1, "the offer names the checklist and the record an analysis would read: " + body.slice(0, 400));
+	assert(body.indexOf("tasks.md") === -1 && body.indexOf("work.json") === -1, "the offer still hands the analysis the change's own checklist and record: " + body.slice(0, 400));
+	assert(/tool/i.test(body) && /rule/i.test(body), "the offer does not name the run's tool use and the rules it worked under as what the analysis reads: " + body.slice(0, 400));
+	assert(/not the subject/.test(body), "the offer does not say the change's own paperwork is not the subject: " + body.slice(0, 400));
 	assert(/only on the reader|reader's word/.test(body), "the offer says the analysis starts only on the reader's word: " + body.slice(0, 400));
 
 	// Declining it costs nothing, and the kernel started nothing while waiting for his word: no new change, no
