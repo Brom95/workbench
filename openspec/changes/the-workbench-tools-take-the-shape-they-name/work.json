@@ -1,0 +1,33 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/workbench.wiring.test.mjs"
+      ],
+      "notes": [
+        "The refusal seen on 2026-11-29: openspec_change with root, then the same call resent with store. The tool's own answer already uses both words."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/openspec-core.js",
+        "units/workbench/index.ts",
+        "units/workbench/workbench.wiring.test.mjs"
+      ],
+      "notes": [
+        "Seen on 2026-11-29: openspec_write refused for a missing action while carrying kind and content."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/openspec-core.js",
+        "units/workbench/workbench.wiring.test.mjs"
+      ],
+      "notes": [
+        "Cost measured on one record: 17 calls refused on arguments and 15 on unknown tool name or action, out of 218 failures."
+      ]
+    }
+  }
+}

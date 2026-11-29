@@ -157,4 +157,8 @@ test("the shipped analysis skill states its aim in its first lines", () => {
 	assert(/faster/i.test(head) && /fail less/i.test(head), "the skill does not state its aim of a harness that works faster and fails less in its first lines: " + head.slice(0, 300));
 	assert(/session's own record|its own record/i.test(text), "the skill does not name the session's own record as what the analysis reads: " + text.slice(0, 300));
 	assert(/rule|extension/.test(text), "the skill does not name the shapes an outcome takes: " + text.slice(0, 300));
+	// Row 1 of an-analysis-says-what-stops-happening: a finding is reported by what stops
+	// happening once it is worked, and a mechanism left alone is named as such.
+	assert(/stops happening/i.test(text), "the skill does not state that a finding is reported by what stops happening once it is worked: " + text.slice(-400));
+	assert(/left alone|deliberately not proposed/i.test(text), "the skill does not say that a mechanism considered and not changed is reported as such: " + text.slice(-400));
 });

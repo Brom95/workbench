@@ -58,6 +58,10 @@ guards against.
 
 ## Shape of the answer
 
-Continuous prose in the reader's language: what was measured, from where, what the
-measurement says about the harness, and what is proposed or deliberately not proposed.
-No counts of steps for their own sake, no list of which rules the run obeyed.
+A finding is reported by what stops happening in the harness once it is worked - that a
+step can no longer hang, that a call whose meaning is clear is no longer refused, that a
+class of failure now has a number beside it - rather than by the reading that produced
+it. Name the record each finding came from in the same breath, and carry a figure only
+where it prices a choice. Where a mechanism was looked at and left alone, say that it was
+considered and why it stands. Continuous prose in the reader's language; no counts of
+steps for their own sake, and no list of which rules the run obeyed.
