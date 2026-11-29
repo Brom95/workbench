@@ -130,3 +130,21 @@ test("the reminder closes the composed prompt as well as closing the rules block
 	assert(names[names.length - 1] === "rules_check", "the composed prompt does not close with the section carrying the reminder: " + JSON.stringify(names));
 	assert(/rulebook/.test(String(sections.rules_check || "")), "the closing section carries no reminder to check the rulebook: " + String(sections.rules_check || "(absent)").slice(0, 240));
 });
+
+// Row 1.7 of the-standing-rules-block-is-placed-and-counted: the reader's word of 2026-11-29 is that the
+// reminder is stamped onto the message that opens a run, and onto no other message - a copy in every
+// message would sit in the history and be re-paid by every later request.
+test("the message that opens a run carries the reminder and later messages do not", async () => {
+	const f = host();
+	await f.fire("session_start", { reason: "startup" });
+	await f.fire("agent_start", {});
+	const first = await f.fire("message_end", { message: { role: "user", content: "make the change" } });
+	const stamped = first.filter((out) => out && out.message && JSON.stringify(out.message.content).indexOf("rulebook") !== -1)[0];
+	assert(stamped !== undefined, "the message that opened the run was passed through without the reminder: " + JSON.stringify(first).slice(0, 240));
+	const second = await f.fire("message_end", { message: { role: "user", content: "keep going" } });
+	const again = second.filter((out) => out && out.message && JSON.stringify(out.message.content).indexOf("rulebook") !== -1)[0];
+	assert(again === undefined, "a later message in the same run was stamped with the reminder too: " + JSON.stringify(second).slice(0, 240));
+	const assistant = await f.fire("message_end", { message: { role: "assistant", content: "here is the step" } });
+	const stampedAssistant = assistant.filter((out) => out && out.message && JSON.stringify(out.message.content).indexOf("rulebook") !== -1)[0];
+	assert(stampedAssistant === undefined, "the reminder was written into an assistant message: " + JSON.stringify(assistant).slice(0, 240));
+});
