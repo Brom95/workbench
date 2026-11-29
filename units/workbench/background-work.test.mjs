@@ -402,3 +402,17 @@ test("TestATaskThatEndedIsAnnouncedToTheRun", async () => {
   assert(sent.length > 0, `a task that ended was never announced: ${said(started)} / sent ${JSON.stringify(built.harness.sent.map((row) => row.id))}`);
   assert(String(sent[0].output).indexOf("test") >= 0, `the announcement carries no word about how the task ended: ${JSON.stringify(sent[0])}`);
 });
+
+// Row 5.8 of the-rules-and-tools-are-measured-then-cut. Measured 2026-11-29: a gate task was asked for a 1000s
+// window and the answer said "Its window is 600s", while the runner applied the asked window - the answer read the
+// runner's default instead of the window the task holds. A run that believes the answer splits its work at the
+// wrong line.
+test("TestTheWindowNamedInTheAnswerIsTheWindowTheTaskGets", async () => {
+  const built = queue();
+  const tools = buildBackgroundTools(built.q);
+  const answer = await tools.start.execute("t12", { kind: "command", command: "sleep 5", name: "wide window", timeout: 1000 });
+  const words = said(answer);
+  assert(words.indexOf("Its window is 1000s") >= 0, `the answer does not name the window the task was given: ${words}`);
+  const held = built.q.stateOf().find((task) => task.name === "wide window");
+  assert(held && Number(held.windowMs) === 1000000, `the task does not carry the window the answer names: ${JSON.stringify(held)}`);
+});

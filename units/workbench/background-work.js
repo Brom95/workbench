@@ -55,6 +55,7 @@ function describe(task) {
     note: task.note,
     taken: task.taken === true,
     delivered: task.delivered === true,
+    windowMs: task.timeoutMs,
   };
 }
 
@@ -106,7 +107,7 @@ export function createBackgroundQueue(options) {
     task.pid = handle.pid;
     task.outputPath = handle.outputPath;
     handles.set(task.id, handle);
-    return { ok: true, id: task.id, state: task.state, outputPath: task.outputPath };
+    return { ok: true, id: task.id, state: task.state, outputPath: task.outputPath, windowMs: task.timeoutMs };
   }
 
   function recordEnd(task, end) {
@@ -389,7 +390,8 @@ export function buildBackgroundTools(queue) {
       if (!started.ok) {
         return textResult("bg_start: " + started.reason, { refused: true, bound: queue.bound(), figures: queue.figures() });
       }
-      const heldMs = Number(started.timeoutMs) || (kind === "script" ? 120000 : 600000);
+      // Row 5.8: the window the answer names is the window the task carries, not the runner's default.
+      const heldMs = Number(started.windowMs) || (kind === "script" ? 120000 : 600000);
       return textResult(
         "bg_start: started " + started.id + " as " + kind + " (" + started.state + ")" + (started.outputPath ? ", its output will stand in " + started.outputPath : "") + " - ask bg_status for its state, bg_take for a finished result. Its window is " + Math.round(heldMs / 1000) + "s.",
         { id: started.id, state: started.state, bound: queue.bound(), windowSeconds: Math.round(heldMs / 1000) },
