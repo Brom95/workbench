@@ -20,7 +20,7 @@ symlinkSync(join(AGENT_HOME, "packages"), join(agentDir, "packages"));
 for (const file of ["auth.json", "models.json"]) {
   if (existsSync(join(AGENT_HOME, file))) copyFileSync(join(AGENT_HOME, file), join(agentDir, file));
 }
-writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ packages: ["packages/pi-workbench"], codemode: { mode: "only" } }, null, 2));
+writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ packages: ["packages/pi-workbench"], defaultTools: ["+codemode", "+tool_search"], codemode: { mode: "only" } }, null, 2));
 const rulesPath = join(agentDir, "RULES.md");
 const rulesBefore = ["# Rules", "", "1. **Standing rule one.** Do the work in small steps.", "", "2. **Standing rule two.** Write the finding down.", ""].join("\n");
 writeFileSync(rulesPath, rulesBefore);
