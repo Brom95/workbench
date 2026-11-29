@@ -7,7 +7,8 @@
         "units/workbench/workbench.wiring.test.mjs"
       ],
       "notes": [
-        "The harness event is tool_call and it may mutate event.input (docs/extensions.md). Shell steps made from codemode scripts reach this handler today - the ast-grep redirect answers them there."
+        "The harness event is tool_call and it may mutate event.input (docs/extensions.md). Shell steps made from codemode scripts reach this handler today - the ast-grep redirect answers them there.",
+        "Read 2026-11-29: the session already has one tool_call subscription at units/workbench/index.ts:4404, a chain of guards (shellPointer, rowTickGuard, markerGuard, sourceSearchGuard) whose handlers answer only {block, reason}. The bound is not a block: it is written into event.input in place, and docs/extensions.md lists tool_call.input among the in-place mutations later handlers see. The row's code belongs in that chain, before the guards that read the command text."
       ]
     },
     "1.2": {
