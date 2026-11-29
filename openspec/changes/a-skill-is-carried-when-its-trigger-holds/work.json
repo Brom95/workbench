@@ -1,5 +1,16 @@
 {
-  "goal": null,
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-29",
+    "set_at": "2026-11-29T17:45:17Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
   "tasks": {
     "1.1": {
       "files": [
@@ -19,7 +30,9 @@
         "measure/skill-offer-and-use.test.mjs"
       ],
       "notes": [
-        "The existing measure already names an offer never opened with its cost; the pair is what decides whether a rule should move into a triggered body."
+        "The existing measure already names an offer never opened with its cost; the pair is what decides whether a rule should move into a triggered body.",
+        "The carrying exists (rows 1.1 and 1.3, closed 2026-11-29), so the price can be read: kernel.js skillBodiesFor already answers carried / offered / refused, and the journal line for a carried body names its character count.",
+        "measure/skill-offer-and-use.mjs is the reading this row extends; it currently measures offered skills that were never opened and nothing beside them."
       ]
     },
     "1.3": {

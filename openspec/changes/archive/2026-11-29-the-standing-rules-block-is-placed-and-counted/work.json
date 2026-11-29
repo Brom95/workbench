@@ -80,11 +80,7 @@
         "Reader's word of 2026-11-29: the block should sit closer to the system prompt and be wrapped in rules tags.",
         "Read of the harness (docs/extensions.md, before_agent_start): systemPromptOptions carries toolGuidelines and promptGuidelines, and the harness composes its own rules section from them; a custom section named rules overwrites that section, and at before_agent_start the extension cannot read the harness's composed rules text to merge with it. The route that keeps both is to carry the standing block through promptGuidelines, which the harness renders inside its rules section.",
         "Coupled piece: the request guard (payloadWithRules, replaceSectionOfSystemText) finds the block by its machine_rules tag today; moving the carrier moves the tag and that lookup with it."
-      ],
-      "block": {
-        "reason": "Merging the standing block into the harness's own rules section waits on the reader's word: at compose time the extension cannot see the harness block to merge into it, and the request guard rewrites the block by finding the machine_rules mark, so the mark has to move together with the guard. The choice is between the promptGuidelines route, where the harness prints the block inside its own rules section, and keeping the block as a section of its own at the end.",
-        "whose": "the reader"
-      }
+      ]
     },
     "1.7": {
       "files": [
