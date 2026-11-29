@@ -177,8 +177,10 @@ Archiving is the reader's word, not a judgement call - it moves files and rewrit
 ## If a rule here is unclear
 
 Do not guess from this file alone. Read a real artifact that already went through the cycle:
-`ls -1 openspec/changes/archive | tail -3` and read its `proposal.md` and `specs/` delta. If the
-repository has its own glossary or its own pipeline skill, that one wins over the wording here.
+`ls -1 openspec/changes/archive | tail -3` and read its `proposal.md` and `specs/` delta. This skill's own side
+files stand beside it and are read when needed: `examples.md` holds a task row and a Verify line written out,
+`glossary.md` the words of the workflow. If the repository has its own glossary or its own pipeline skill,
+that one wins over the wording here.
 
 
 ## Where this skill ends

@@ -1,0 +1,66 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-29",
+    "set_at": "2026-11-29T14:48:34Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "measure/checkout-sweep.mjs",
+        "measure/checkout-sweep.test.mjs"
+      ],
+      "notes": [
+        "Two scans were measured before this row was written: 153 tracked files in pi-workbench with 20 candidates, and 633 tracked files in the bridge root with 549 Go functions unnamed elsewhere (the bridge's own change).",
+        "The scan is a name search: it misses a file reached through a computed path and counts a mention in a comment as use; both limits are printed with the answer (design decision 2)."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "measure/rules-mid-run-probe.mjs",
+        "measure/sendback-probe.mjs",
+        "measure/steer-boundary-wait.py",
+        "measure/surface-map-live.mjs",
+        "measure/archive-delta-audit.mjs",
+        "measure/mode-notice-sentences.mjs",
+        "measure/moved-delta-difference.mjs",
+        "measure/openspec-tool-call.mjs",
+        "measure/requirement-shape-reshape.mjs",
+        "measure/spec-delta-copy.mjs",
+        "units/workbench/probe-background-runners.mjs",
+        "units/workbench/probe-background-call-survival.mjs",
+        "units/workbench/pi-jiti.mjs",
+        "units/workbench/rules-cost-measured.mjs",
+        "units/gates/candidate-rules.md"
+      ],
+      "notes": [
+        "Each of these was named by the sweep and by nothing else; several of them were written for a row of a change now under archive, where the number they printed is quoted in that row's evidence.",
+        "rules-mid-run-probe.extension.mjs is the partner of rules-mid-run-probe.mjs: a partner with no owner goes with its owner."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "measure/skill-offer-and-use.mjs",
+        "measure/skill-offer-and-use.test.mjs"
+      ],
+      "notes": [
+        "Measured today from the standing measure: 53 sessions, 8.58 skills offered per session, 4775 characters of prompt per run, 83 skill files opened, and four code-navigation skills named to all 53 sessions and opened in none."
+      ]
+    },
+    "1.4": {
+      "files": [
+        "AGENTS.md"
+      ],
+      "notes": [
+        "Written as a repository rule, not a machine rule: it holds for this checkout's files, not for every project a run works in."
+      ]
+    }
+  }
+}

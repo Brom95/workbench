@@ -98,3 +98,14 @@ A message the reader sends during work becomes one of three things before the ru
 ## What a habit every project's runs must follow rides in
 
 A behaviour every project's runs must follow ships in the extension the harness loads - the standing rules it composes and the text its tools carry - because that text reaches a run in any project. A repository's own rules file carries what belongs to that repository, and never a second copy of a habit the composed rules already carry.
+
+## A probe or a one-off measure dies with the row that used it
+
+A script written to see one fact for one row is removed by the row that closes it. The number it printed is already
+quoted in that row's evidence, and a kept probe reads to the next run as standing machinery: `measure/rules-mid-run-
+probe.mjs` looked like a standing probe of the rules path until 2026-11-29, when the sweep named it as a file nothing
+but archived records mention. `bun measure/checkout-sweep.mjs` answers which tracked files nothing in the repository
+names - per file its size, the kind the sweep inferred, and the reason no name was found - reads bounded, never walks
+a directory it was not given, and deletes nothing: a candidate is removed by the row that judges it, and a file the
+sweep cannot see because its path is built rather than named is kept with that reason said.
+
