@@ -18,7 +18,19 @@
         "units/workbench/kernel.js"
       ],
       "notes": [
-        "Today the bound is 12,300 characters and the rule count is uncounted. Ground: arXiv 2311.07911 scores only instructions whose satisfaction is checkable by code."
+        "Today the bound is 12,300 characters and the rule count is uncounted. Ground: arXiv 2311.07911 scores only instructions whose satisfaction is checkable by code.",
+        "Asked 2026-11-29 whether the block drifts toward the middle as the context grows. Read of the mechanism (kernel.js systemTextOfPayload and payloadWithRules): the rewrite targets the payload's system text - payload.system for an Anthropic-shaped request, a role system message for an OpenAI-shaped one - and replaces or appends the machine_rules block inside that same holder. The system text stands outside the message list, so a growing conversation lengthens what follows it and never pushes the block toward the middle; the request seen on 2026-11-29 carried 310 messages and the rules still stood in the system text.",
+        "What growth does change is proportion: the same 12,170 characters become a smaller share of what the model reads, while the newest turns hold the recency edge. That is the case for the rule-count bound rather than for a placement change."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "measure/rules-length-budget.json",
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "Reader's point of 2026-11-29: rules are dynamic, so deterministic injection of all of them either misses some or bloats the context. Searched the same step (pi's search tool, three queries): the shape practice reports is progressive disclosure - a small always-true core, a one-line pointer per deeper body, and the body read only when the situation appears (GitHub agent-skills README: name and description at startup, SKILL.md body on activation; learn.agentpatterns.ai on just-in-time retrieval, which also names the trade).",
+        "This machine already has the carrier: a skill costs one description line in every request and its body is read by the run that loads it - the analysis method moved there on the reader's word. The row's report is the triage that decides which standing rules leave the block for a body or a mechanism."
       ]
     }
   }
