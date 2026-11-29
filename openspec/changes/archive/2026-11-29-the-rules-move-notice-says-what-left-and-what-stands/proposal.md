@@ -23,8 +23,9 @@ None.
 
 ### Modified Capabilities
 
-- `rules-reach-a-running-session` - the requirement that hands a running session the rule that moved is restated
-  whole, with the added demand that the notice name which moved text left and which now stands.
+- `rules-reach-a-running-session` - a requirement is added: the notice written for a move of plain text names
+  which moved lines left the standing rules and which stand in them now. The requirement that hands a running
+  session the rule that moved is untouched.
 
 ## Impact
 
