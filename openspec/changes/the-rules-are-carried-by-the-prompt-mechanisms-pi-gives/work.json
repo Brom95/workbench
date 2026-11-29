@@ -1,0 +1,61 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-29",
+    "set_at": "2026-11-29T13:43:05Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "pi builds the prompt from event.systemPromptOptions at before_agent_start; .sections is the mutable map of named XML blocks and <machine_rules> already lives there. ctx.getSystemPromptOptions() answers the same base inputs.",
+        "The held reading is rulesReading(deps) - cached per deps and re-read only when the file stamp moves (units/workbench/kernel.js)."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "pi's hooks: session_start, session_before_compact, session_compact_failed, session_before_tree/session_tree, context (conversation rewrite), context_with_system (full transcript including the system text, chained transformation), before_provider_request (assembled payload)."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "The reader's word of 2026-11-29: an invalidated prompt cache is the right cost. pi's cache_warming_decision hook is where the machine says what text it asks the provider to keep warm."
+      ]
+    },
+    "1.4": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "session_before_compact can return { compaction: { summary, firstKeptEntryId, tokensBefore } }; session_compact reports event.fromExtension. Compaction summarizes everything older than keepRecentTokens (20000 default) and a repeat compaction starts at the previous kept boundary."
+      ]
+    },
+    "1.5": {
+      "files": [
+        "units/workbench/index.ts",
+        "measure/"
+      ],
+      "notes": [
+        "Today the extension writes a journal line only when it changes something: 17 rewrite lines on 2026-11-29 and no line about requests that needed nothing, so the share of requests arriving without the block is not measurable."
+      ]
+    }
+  }
+}

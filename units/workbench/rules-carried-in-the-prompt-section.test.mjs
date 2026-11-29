@@ -1,0 +1,121 @@
+// Rows 1.1, 1.2 and 1.5 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives: the standing rules ride the
+// named prompt section pi rebuilds for every request (docs/extensions.md, before_agent_start: systemPromptOptions is
+// mutable and pi answers a changed section with a patch for that section alone), a request whose system text already
+// carries the section is not rewritten, the named moments each ask for a fresh look without reading the rules file
+// again, and the window says how many requests it examined.
+//
+// Red first: at commit b381b53 the extension rewrites the payload of every request it sends and subscribes none of
+// the named moments, so these cases fail before any of this change's code stands in the tree.
+//
+// Run: bun test units/workbench/rules-carried-in-the-prompt-section.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { makeDeps, liveRulesPathOf, rulesReading, default as activate } from "./index.ts";
+
+const HERE = dirname(new URL(import.meta.url).pathname);
+const SOURCE_ROOT = join(HERE, "..", "..");
+const MARK_OPEN = "[[pi-workbench:rules";
+
+function host() {
+	const handlers = {};
+	const logs = [];
+	const dataHome = mkdtempSync(join(tmpdir(), "workbench-rules-carrier-"));
+	const agentHome = mkdtempSync(join(tmpdir(), "workbench-rules-carrier-agent-"));
+	const live = liveRulesPathOf(makeDeps({ cwd: () => SOURCE_ROOT, dataHome: () => dataHome, agentHome: () => agentHome }));
+	let fileReads = 0;
+	const pi = {
+		registerTool: () => undefined,
+		on: (name, handler) => { (handlers[name] = handlers[name] || []).push(handler); },
+		getSettings: () => ({ codemode: { mode: "only" } }),
+		getAllTools: () => [{ name: "codemode", exposure: "model-only" }],
+		getActiveTools: () => ["codemode"],
+		setActiveTools: () => undefined,
+	};
+	const deps = makeDeps({
+		cwd: () => SOURCE_ROOT,
+		log: (line) => logs.push(String(line)),
+		dataHome: () => dataHome,
+		agentHome: () => agentHome,
+		stat: (p) => { try { const s = statSync(p); return { size: s.size, mtimeMs: s.mtimeMs }; } catch { return null; } },
+		readFile: (p) => { if (String(p) === live) fileReads += 1; return readFileSync(p, "utf8"); },
+		watchHome: () => ({ close: () => undefined }),
+	});
+	mkdirSync(dirname(live), { recursive: true });
+	writeFileSync(live, "1. **A rule the fixture writes.** The words a later run can verify.\n\n2. **A rule that moved mid-run is named to the run.**\n");
+	activate(pi, deps);
+	const fire = async (name, event, ctx) => {
+		const results = [];
+		for (const h of handlers[name] || []) results.push(await h(event || {}, ctx || { cwd: SOURCE_ROOT }));
+		return results;
+	};
+	const promptEvent = (sectionText) => ({
+		type: "before_agent_start",
+		messageType: "user",
+		prompt: "do the work",
+		systemPrompt: "<machine_rules>\n" + (sectionText === null ? "" : sectionText) + "\n</machine_rules>",
+		systemPromptOptions: { sections: sectionText === null ? {} : { machine_rules: sectionText }, contextFiles: [] },
+	});
+	return { handlers, logs, deps, live, fire, promptEvent, readCount: () => fileReads, held: () => rulesReading(deps).text };
+}
+
+test("a run is met with the section holding the held text", async () => {
+	const f = host();
+	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
+	const event = f.promptEvent("AN OLD RULE TEXT THAT STOOD IN THE SECTION");
+	await f.fire("before_agent_start", event, { cwd: SOURCE_ROOT });
+	const section = event.systemPromptOptions.sections.machine_rules || "";
+	assert(section.includes("A rule the fixture writes"), "the section the run was met with does not hold the held rules text: " + section.slice(0, 120));
+	assert(section.includes(MARK_OPEN), "the section carries no marked block naming the file and the moment it was read: " + section.slice(0, 120));
+	assert(section.includes(f.live), "the marked block does not name the rules file " + f.live);
+});
+
+test("a request whose system text already carries the held section is not rewritten", async () => {
+	const f = host();
+	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
+	const event = f.promptEvent(null);
+	await f.fire("before_agent_start", event, { cwd: SOURCE_ROOT });
+	const section = event.systemPromptOptions.sections.machine_rules || "";
+	const payload = { model: "m", messages: [{ role: "user", content: "go" } ], system: "<machine_rules>\n" + section + "\n</machine_rules>" };
+	const answers = await f.fire("before_provider_request", { type: "before_provider_request", payload }, { cwd: SOURCE_ROOT });
+	const rewrote = f.logs.some((line) => /was rewritten with the live rules text/.test(line));
+	assert(!rewrote, "a request carrying the held section was still rewritten: " + f.logs.filter((l) => /rules/.test(l)).join(" | ").slice(0, 300));
+	assert(answers.every((answer) => answer === undefined), "a handler handed back a payload for a request that needed nothing");
+});
+
+test("a request carrying no rules section is still guarded", async () => {
+	const f = host();
+	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
+	const payload = { model: "m", messages: [{ role: "user", content: "go" }], system: "a prompt with no rules section in it" };
+	await f.fire("before_provider_request", { type: "before_provider_request", payload }, { cwd: SOURCE_ROOT });
+	assert(String(payload.system).includes("<machine_rules>"), "the guard left a request without a rules section standing: " + String(payload.system).slice(0, 120));
+});
+
+test("a named moment asks for a fresh look and reads no rules file for it", async () => {
+	const f = host();
+	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
+	await f.fire("before_agent_start", f.promptEvent("AN OLD RULE TEXT"), { cwd: SOURCE_ROOT });
+	const readsBefore = f.readCount();
+	for (const [name, event] of [["session_tree", { type: "session_tree", fromEntryId: "x" }], ["session_compact_failed", { type: "session_compact_failed", reason: "overflow" }], ["session_start", { reason: "resume" }]]) {
+		await f.fire(name, event, { cwd: SOURCE_ROOT });
+	}
+	const looked = f.logs.filter((line) => /rules check at /.test(line));
+	assert(looked.length >= 2, "the named moments left no trace of a fresh look: " + looked.join(" | ") + " (all rules lines: " + f.logs.filter((l) => /rules/.test(l)).length + ")");
+	assert(f.readCount() === readsBefore, "the fresh look read the rules file " + (f.readCount() - readsBefore) + " time(s); the held reading is what should be compared");
+});
+
+test("the window says how many requests it examined", async () => {
+	const f = host();
+	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
+	await f.fire("before_agent_start", f.promptEvent("AN OLD RULE TEXT"), { cwd: SOURCE_ROOT });
+	for (let i = 0; i < 2; i += 1) {
+		const again = f.promptEvent(null);
+		await f.fire("before_agent_start", again, { cwd: SOURCE_ROOT });
+		assert(again.systemPromptOptions.sections.machine_rules, "the second look handed the run no section at all");
+	}
+	await f.fire("agent_end", { type: "agent_end", messages: [] }, { cwd: SOURCE_ROOT });
+	const counts = f.logs.find((line) => /rules carrier: examined \d+, rewritten \d+, already right \d+/.test(line));
+	assert(counts, "the window closed without naming its counts: " + f.logs.filter((l) => /rules/.test(l)).slice(-3).join(" | ").slice(0, 300));
+});

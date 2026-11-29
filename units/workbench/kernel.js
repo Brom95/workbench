@@ -108,7 +108,7 @@ export function rulesReading(deps) {
 	const heldEntry = heldReadings.get(deps);
 	if (heldEntry && heldEntry.livePath === livePath && heldEntry.stamp === stamp) {
 		const kept = heldEntry.answer;
-		return { livePath: kept.livePath, liveChars: kept.liveChars, seeded: false, reRead: false, problem: kept.problem, text: kept.text };
+		return { livePath: kept.livePath, liveChars: kept.liveChars, seeded: false, reRead: false, problem: kept.problem, text: kept.text, readAt: kept.readAt };
 	}
 	let text = "";
 	try {
@@ -118,17 +118,59 @@ export function rulesReading(deps) {
 		deps.log("[workbench] " + problem);
 		return { livePath: livePath, liveChars: 0, seeded: false, reRead: true, problem: problem, text: "" };
 	}
-	const answer = { livePath: livePath, liveChars: text.length, problem: "", text: text };
+	// The moment of the reading travels with the text: the marked block names it, and a later run can tell a
+	// carried block from a stale one (row 1.4 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives).
+	const answer = { livePath: livePath, liveChars: text.length, problem: "", text: text, readAt: new Date().toISOString() };
 	// A reading that could not read anything is not held: the next composition has to try the file again rather
 	// than answer from an empty text it failed to read.
 	// The stamp is taken again after the reading: a composition that had to seed the file wrote it on the way
 	// in, and holding the stamp of a file that was not there yet would make the very next composition read it twice.
 	heldReadings.set(deps, { livePath: livePath, stamp: rulesStampOf(deps, livePath), answer: answer });
-	return { seeded: false, reRead: true, livePath: answer.livePath, liveChars: answer.liveChars, problem: answer.problem, text: answer.text };
+	return { seeded: false, reRead: true, livePath: answer.livePath, liveChars: answer.liveChars, problem: answer.problem, text: answer.text, readAt: answer.readAt };
 }
 
 export function standingMachineRules(deps) {
 	return rulesReading(deps || defaultRulesSource()).text;
+}
+
+// The mark the standing rules stand in. It is written by this extension and by nothing else, it names the file the
+// text was read from and the moment of that reading, and it is what a later look searches a context for: a block
+// that survived a compaction or a rewrite can be told from the current reading by the moment it names
+// (the-rules-are-carried-by-the-prompt-mechanisms-pi-gives, rows 1.1 and 1.4).
+export const RULES_MARK_OPEN = "[[pi-workbench:rules";
+export const RULES_MARK_CLOSE = "[[/pi-workbench:rules]]";
+
+export function markedRulesBlock(deps) {
+	const reading = rulesReading(deps || defaultRulesSource());
+	if (reading.text === "") return "";
+	return RULES_MARK_OPEN + " file=" + reading.livePath + " read=" + String(reading.readAt || "unknown") + "]]\n"
+		+ reading.text + "\n" + RULES_MARK_CLOSE;
+}
+
+// True when a text already carries the marked block - how a look tells the current block from a piece of an older
+// prompt that survived a compaction or a rewrite (row 1.4 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives).
+export function carriesRulesMark(text) {
+	return String(text || "").includes(RULES_MARK_OPEN);
+}
+
+// The summary this extension writes when a compaction folds a conversation. pi replaces the folded messages with
+// the summary it is handed (dist/core/extensions/types.d.ts SessionBeforeCompactResult), so the rules text has to
+// stand in the summary itself or it is gone from that moment on. What the compaction before this one remembered is
+// carried along: pi keeps the earlier summary in the preparation precisely so a repeat compaction does not lose it
+// (docs/compaction.md, repeated compilations).
+export function rulesCompactionSummary(deps, preparation, reason) {
+	const block = markedRulesBlock(deps);
+	if (block === "") return null;
+	const kept = preparation && preparation.firstKeptEntryId;
+	const tokensBefore = preparation && preparation.tokensBefore;
+	if (typeof kept !== "string" || kept === "" || typeof tokensBefore !== "number") return null;
+	const folded = Array.isArray(preparation.messagesToSummarize) ? preparation.messagesToSummarize.length : 0;
+	const earlier = String((preparation && preparation.previousSummary) || "").replace(/\s+$/, "");
+	const summary = "Workbench rules block, carried across the compaction that folded " + folded
+		+ " earlier message(s) (" + String(reason || "unspecified") + "). It was written by the workbench extension,"
+		+ " read from the file named in it, and it is restated for every request the run goes on to send.\n\n" + block
+		+ (earlier === "" ? "" : "\n\nWhat the compaction before this one remembered:\n" + earlier);
+	return { summary: summary, firstKeptEntryId: kept, tokensBefore: tokensBefore };
 }
 
 // A watcher noticed the file. The stamp usually catches a write on its own, but a rule replaced by text of the same
@@ -375,7 +417,7 @@ export function machineRulesSection(deps) {
 		const sections = options && options.sections;
 		if (!sections) {
 			deps.log("machine-rules-section: the run hands no mutable systemPromptOptions.sections, so the standing rules are not sent to this run");
-			return;
+			return "skipped";
 		}
 		// The transition, until the row that withdraws the installed copy lands: a machine that still reads these rules
 		// as a context file (the installer wrote it at the agent directory) is sent the same text once, not twice -
@@ -386,14 +428,24 @@ export function machineRulesSection(deps) {
 		const carried = (options.contextFiles || []).find((f) => String((f && f.content) || "").includes(RULE_HEADS_FOR_DUPLICATE_CHECK));
 		if (carried) {
 			deps.log("machine-rules-section: this run already reads the standing rules as a context file at " + String(carried.path || "(unnamed)") + ", so no section is added on top of it");
-			return;
+			return "skipped";
 		}
-		const section = standingMachineRules(deps);
+		// Row 1.1 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives: the section is met with the marked block of
+		// the held reading, and a section that already holds that same block is left standing - restating identical text
+		// is what made every request of every run look like a rewrite.
+		const section = markedRulesBlock(deps);
+		if (section === "") {
+			deps.log("machine-rules-section: no rules text was read, so this run is met with no rules section");
+			return "skipped";
+		}
+		const standing = sections[MACHINE_RULES_SECTION];
+		if (standing === section) return "already right";
 		sections[MACHINE_RULES_SECTION] = section;
 		// Row 2.2 of the-machine-rules-come-from-the-extension: this is the only trace, per process, that the standing text
 		// was sent. pibot pipes pi's stderr into the journal (internal/agent/pi/stderr_journal_test.go), so a later
 		// review asks the journal for this line and the character count instead of trying to read a prompt.
-		deps.log("machine-rules-section: added " + section.length + " characters of standing rules as the \"" + MACHINE_RULES_SECTION + "\" part of this run's prompt");
+		deps.log("machine-rules-section: " + (standing ? "replaced" : "added") + " " + section.length + " characters of standing rules as the \"" + MACHINE_RULES_SECTION + "\" part of this run's prompt");
+		return standing ? "replaced" : "added";
 	};
 }
 

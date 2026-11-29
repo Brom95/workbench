@@ -23,8 +23,8 @@ import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { buildMeasureTools } from "./measure-tools.js";
-import { MACHINE_RULES_SECTION, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
-export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, rulesReading, standingMachineRules, defaultRulesSource };
+import { MACHINE_RULES_SECTION, carriesRulesMark, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
+export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, markedRulesBlock, rulesReading, standingMachineRules, defaultRulesSource };
 
 /**
  * The machine's rules stand in one file, and a second one is named rather than ignored (row 1 of
@@ -4456,7 +4456,77 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// it mutates systemPromptOptions.sections in place instead of injecting a message (docs/extensions.md,
 		// before_agent_start: collections are mutable, and later handlers see the change).
 		const rulesSection = machineRulesSection(deps);
-		pi.on("before_agent_start", async (event: any, ctx: any) => { await rulesSection(event, ctx); });
+		// Rows 1.2 and 1.5 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives: the named moments - a session that
+		// starts or is replaced, a move through the tree, a compaction that failed, a conversation another handler
+		// rewrote - each ask for a look, and one look stands before every request. A look compares the held reading with
+		// the block this session was last met with and reads no rules file: the held reading is what the block is built
+		// from. What was examined, rewritten and already right is named when the run ends, so silence is not an answer.
+		const carrier = { examined: 0, rewritten: 0, right: 0 };
+		let carriedBlock = "";
+		const rulesLook = (moment: string, quiet: boolean) => {
+			let block = "";
+			try { block = markedRulesBlock(deps); } catch { block = ""; }
+			if (block === "") return;
+			const standing = carriedBlock !== "" && carriedBlock === block;
+			carriedBlock = block;
+			if (standing && quiet) return;
+			deps.log("rules check at " + moment + ": " + (standing ? "the held reading already stands in the block this session carries" : "the block is restated for the next request"));
+		};
+		pi.on("before_agent_start", async (event: any, ctx: any) => {
+			let block = "";
+			try { block = markedRulesBlock(deps); } catch { block = ""; }
+			carriedBlock = block;
+			let outcome = "skipped";
+			try { outcome = String((await rulesSection(event, ctx)) || "skipped"); } catch { outcome = "skipped"; }
+			carrier.examined += 1;
+			if (outcome === "added" || outcome === "replaced") carrier.rewritten += 1;
+			else if (outcome === "already right") carrier.right += 1;
+		});
+		pi.on("session_tree", async () => { rulesLook("session tree", false); });
+		pi.on("session_compact_failed", async () => { rulesLook("failed compaction", false); });
+		pi.on("session_start", async (event: any) => { if (event && event.reason !== "startup") rulesLook("session " + String(event.reason || "replaced"), false); });
+		pi.on("context", async () => { rulesLook("a conversation another handler rewrote", true); });
+		// Row 1.3 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives, on the reader's word of 2026-11-29:
+		// an invalidated prompt cache is the right price for the right rules text. pi asks this hook before each refresh
+		// with its own decision filled in (dist/core/cache-warmer.d.ts), and the answer here is one field: stop warming
+		// a prompt whose rules text no longer matches what this extension holds.
+		pi.on("cache_warming_decision", async (_event: any) => {
+			let block = "";
+			try { block = markedRulesBlock(deps); } catch { block = ""; }
+			if (block === "" || carriedBlock === block) return undefined;
+			deps.log("cache warming: the standing rules moved since the block this run was met with; the out-of-date prompt is not kept warm (cache_warming_decision answered stop)");
+			return { action: "stop" };
+		});
+		// Row 1.4 of the same change: the summary is written here rather than hoped for. pi's own summariser reads the
+		// conversation it is about to discard, and conversation text is where a message-injected rule used to live, so
+		// the block rides the summary; when the summary came from pi instead, the block goes back as its own entry
+		// through ctx.pi.sendMessage (docs/extensions.md, session_compact: pi's summariser is not invoked in this path).
+		pi.on("session_before_compact", async (event: any) => {
+			const compaction = rulesCompactionSummary(deps, event && event.preparation, event && event.reason);
+			if (!compaction) return undefined;
+			carriedBlock = markedRulesBlock(deps);
+			deps.log("rules carry: the compaction summary is written by the extension and carries " + compaction.summary.length + " characters with the marked rules block in it");
+			return { compaction: compaction };
+		});
+		pi.on("session_compact", async (event: any, ctx: any) => {
+			if (event && event.fromExtension) return undefined;
+			const block = markedRulesBlock(deps);
+			if (block === "") return undefined;
+			const carried = event && event.compactionEntry && carriesRulesMark(event.compactionEntry.summary);
+			if (carried) return undefined;
+			const host = ctx && ctx.pi;
+			if (!host || typeof host.sendMessage !== "function") {
+				deps.log("rules carry: the session hands no pi of its own, so the block cannot be injected after a summary written by pi");
+				return undefined;
+			}
+			host.sendMessage({ customType: "workbench-rules", content: block, display: false, details: { reason: String((event && event.reason) || "compact"), injectedAfter: "a summary the extension did not write" } }, { triggerTurn: false });
+			deps.log("rules carry: a summary written by pi left no block behind, so " + block.length + " characters of standing rules were injected as their own entry");
+		});
+		pi.on("agent_end", async () => {
+			if (carrier.examined === 0) return;
+			deps.log("rules carrier: examined " + carrier.examined + ", rewritten " + carrier.rewritten + ", already right " + carrier.right);
+			carrier.examined = 0; carrier.rewritten = 0; carrier.right = 0;
+		});
 		// Row 1.2 of the-standing-rules-are-watched-not-re-read-every-run: the live rules text is watched for the life of
 		// a session and not before it. pi forbids starting a watcher from the factory (docs/extensions.md: "Do not start
 		// background resources such as processes, sockets, file watchers, or timers from the factory"), so the watch is
@@ -4511,8 +4581,11 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// request is answered from it - replaced where a rules section stands, added where none stands. The flag that
 			// once gated this hook says only that a rule moved, and a request that arrived with no rules in it needed
 			// the same text whether or not anything had moved.
+			// Row 1.1 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives: this hook is the guard for a request
+			// that carries no rules section. The section carries the marked block, so a request met at its start answers
+			// "unchanged" here and no request is rewritten for nothing.
 			let fresh = "";
-			try { fresh = rulesReading(deps).text; } catch { fresh = ""; }
+			try { fresh = markedRulesBlock(deps); } catch { fresh = ""; }
 			if (fresh === "") return undefined;
 			const instructionsBefore = systemTextOfPayload(event && event.payload);
 			const rewritten = payloadWithRules(event && event.payload, fresh);

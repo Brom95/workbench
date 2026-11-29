@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { makeDeps, liveRulesPathOf, rulesReading, default as activate } from "./index.ts";
+import { makeDeps, liveRulesPathOf, markedRulesBlock, rulesReading, default as activate } from "./index.ts";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const SOURCE_ROOT = join(HERE, "..", "..");
@@ -223,8 +223,13 @@ test("the rewrite line names the instruction text it changed and says the moved 
 test("a request whose rules never changed is sent exactly as it was composed", async () => {
 	const f = host();
 	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
-	const payload = await sentByPiRunner(f.handlers["before_provider_request"] || [], requestPayload(rulesReading(f.deps).text));
-	const original = systemTextOf(requestPayload(rulesReading(f.deps).text));
+	// Row 1.1 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives: the request a run is met with already
+	// carries the marked block, because the section is written when the prompt is assembled. The payload this case
+	// hands the guard is composed the way pi composes it now - the marked block, not the bare rules text - and the
+	// promise the case guards is unchanged: nothing is rewritten when no rule moved.
+	const met = requestPayload(markedRulesBlock(f.deps));
+	const payload = await sentByPiRunner(f.handlers["before_provider_request"] || [], requestPayload(markedRulesBlock(f.deps)));
+	const original = systemTextOf(met);
 	assert(systemTextOf(payload) === original, "a request was rewritten although no rule was written: " + systemTextOf(payload).slice(0, 160));
 });
 
