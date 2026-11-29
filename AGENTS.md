@@ -99,6 +99,8 @@ A message the reader sends during work becomes one of three things before the ru
 
 A behaviour every project's runs must follow ships in the extension the harness loads - the standing rules it composes and the text its tools carry - because that text reaches a run in any project. A repository's own rules file carries what belongs to that repository, and never a second copy of a habit the composed rules already carry.
 
+The session analysis is one of them, and it reaches a run through the kernel rather than the live rules text: the offer states that an analysis is aimed at a harness that works faster and fails less and names the shipped skill `session-harness-analysis`, which carries how the reading is done. `~/.pi/agent/RULES.md` holds no analysis rule and is not where one is added (archived 2026-11-29 as `2026-11-29-the-analysis-rules-live-in-a-skill-the-offer-names`).
+
 ## A probe or a one-off measure dies with the row that used it
 
 A script written to see one fact for one row is removed by the row that closes it. The number it printed is already
