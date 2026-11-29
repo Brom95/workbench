@@ -1,0 +1,21 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "Measured 2026-11-29: the notice carried a removed rule under a minus and the closing sentence called it the standing text."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "The existing suite guards the numbered-entry path only; the branch that answers a text-level move has no test today."
+      ]
+    }
+  }
+}

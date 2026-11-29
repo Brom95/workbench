@@ -634,10 +634,26 @@ export function rulesMovedNotice(moved, movedText) {
 	const text = movedText && typeof movedText === "object" ? movedText : { added: [], gone: [], truncated: false };
 	if (list.length === 0 && text.added.length === 0 && text.gone.length === 0) return "";
 	if (list.length === 0) {
-		const rows = text.added.map((l) => `+ ${l}`).concat(text.gone.map((l) => `- ${l}`));
-		return `The standing machine rules changed during this run. The text that moved is here as it now stands:
-${rows.join("\n")}${text.truncated ? "\n(the move is longer than this; the standing rules carry all of it from here on)" : ""}
-This is what the standing rules say from here on.`;
+		// Row 1.1 and 1.2 of the-rules-move-notice-says-what-left-and-what-stands: the two halves of a text-level
+		// move are named as themselves. A line that left used to be printed beside a line that arrived and then
+		// the whole notice closed by calling all of it the standing text - measured 2026-11-29, that told a run to
+		// hold a rule the run itself had just moved out onto a trigger.
+		const parts = [];
+		if (text.added.length > 0) {
+			parts.push("Text that stands now, quoted whole:");
+			parts.push(...text.added.map((l) => `+ ${l}`));
+		}
+		if (text.gone.length > 0) {
+			if (parts.length > 0) parts.push("");
+			parts.push("Text that left the standing rules - it is quoted here so the move can be recognised, not because it stands:");
+			parts.push(...text.gone.map((l) => `- ${l} (gone)`));
+		}
+		const closing = text.added.length > 0
+			? "What stands from here on is the text named as standing above; text named as gone stands in the standing rules no longer."
+			: "Nothing quoted above stands: from here on the standing rules carry less text than they did.";
+		return `The standing machine rules changed during this run.
+${parts.join("\n")}${text.truncated ? "\n(the move is longer than this; the standing rules carry all of it from here on)" : ""}
+${closing}`;
 	}
 	const rows = list.map((rule) => rule && rule.state === "gone"
 		? `Rule ${rule.number || "?"} no longer stands in the standing rules.`
