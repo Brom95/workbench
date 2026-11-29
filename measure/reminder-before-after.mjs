@@ -43,7 +43,7 @@ export function carriesReminder(file) {
 function scanWindows(files) {
 	if (files.length === 0) return { windows: [], calls: 0, refused: 0, deaths: 0 };
 	const started = spawnSync("python3", [SCANNER, ...files, "--json"], { encoding: "utf8" });
-	if (started.status !== 0) throw new Error("the failure reading answered " + String(started.status) + ": " + String(started.stderr || started.stdout).slice(0, 300));
+	if (started.status !== 0) throw new Error(`the failure reading answered ${String(started.status)}: ${String(started.stderr || started.stdout).slice(0, 300)}`);
 	const windows = JSON.parse(started.stdout);
 	const calls = windows.reduce((sum, one) => sum + Number(one.calls || 0), 0);
 	const deaths = windows.reduce((sum, one) => sum + Object.values(one.classes || {}).reduce((a, b) => a + Number(b), 0), 0);
@@ -72,13 +72,12 @@ export function reminderComparison(options) {
 }
 
 export function reminderComparisonReport(comparison) {
-	const line = (name, window) => name + ": " + window.sessions + " runs, " + window.calls + " tool calls, refused-and-omitted " + window.refused +
-		" (" + window.rate.toFixed(2) + " per 100 calls), all deaths " + window.deaths;
+	const line = (name, window) => `${name}: ${window.sessions} runs, ${window.calls} tool calls, refused-and-omitted ${window.refused} (${window.rate.toFixed(2)} per 100 calls), all deaths ${window.deaths}`;
 	return [
-		"REMINDER BEFORE AND AFTER - store " + comparison.store + ", window since " + new Date(comparison.since).toISOString().slice(0, 10),
-		"reminder absent from the reader's message - " + line("absent", comparison.absent),
-		"reminder present in the reader's message - " + line("present", comparison.present),
-		"the difference the reminder has to answer for: " + (comparison.ratePresent - comparison.rateAbsent).toFixed(2) + " refused-and-omitted calls per 100 calls (present minus absent)",
+		`REMINDER BEFORE AND AFTER - store ${comparison.store}, window since ${new Date(comparison.since).toISOString().slice(0, 10)}`,
+		`reminder absent from the reader's message - ${line("absent", comparison.absent)}`,
+		`reminder present in the reader's message - ${line("present", comparison.present)}`,
+		`the difference the reminder has to answer for: ${(comparison.ratePresent - comparison.rateAbsent).toFixed(2)} refused-and-omitted calls per 100 calls (present minus absent)`,
 	].join("\n");
 }
 

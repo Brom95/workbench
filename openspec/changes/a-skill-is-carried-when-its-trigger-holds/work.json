@@ -50,7 +50,9 @@
         "units/workbench/kernel.js"
       ],
       "notes": [
-        "The mapping table is in this change's design.md: 4 core, 8 carried bodies, 6 mechanisms already standing, 1 needing a check that does not exist."
+        "The mapping table is in this change's design.md: 4 core, 8 carried bodies, 6 mechanisms already standing, 1 needing a check that does not exist.",
+        "The mapping stands in this change's design.md decision 3, and the reading that prices it exists: measure/rules-length-budget.mjs answers, per rule of the live text, whether a test in this repository says the rule back. Today: 18 rules, 12,171 characters, 7 guarded, 11 carrying 9,580 characters with no check beside them.",
+        "What still waits is the reader's word, not the mapping: the rules this table marks as mechanism or trigger can leave the standing text only when he agrees the text shrinks - his rule of 2026-11-29 says a rule he proposes goes into the one rules text, and he chose reminder lines over emptying that text. Row 1.4 stays open until that word is given, and when it is, each move gets its own row naming the trigger or mechanism that answers it and the character drop measure/rules-length-budget.mjs prints before and after."
       ]
     }
   }
