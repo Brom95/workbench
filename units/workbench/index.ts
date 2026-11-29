@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { buildMeasureTools } from "./measure-tools.js";
-import { MACHINE_RULES_SECTION, carriesRulesMark, rulesRunOpeningReminder, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, markedRulesBlock, rulesReading, standingMachineRules, defaultRulesSource };
 
 /**
@@ -4451,13 +4451,12 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 				.map((entry: any) => (typeof entry === "string" ? entry : entry && typeof entry.name === "string" ? entry.name : ""))
 				.filter((name: string) => name !== "");
 		};
-		// Row 1.7 of the-standing-rules-block-is-placed-and-counted: the message that opens a run carries the
-		// reminder as its own last line - one stamp per run, nothing written into the rest of the conversation.
-		// Registered before the written-call correction, whose handler is later in the chain and receives the
-		// message this one returned (docs/extensions.md: message_end handlers can return { message }).
-		const openingReminder = rulesRunOpeningReminder(deps);
-		pi.on("agent_start", async () => openingReminder.arm());
-		pi.on("message_end", async (event: any) => openingReminder.onMessageEnd(event));
+		// Rows 1.7-1.8 of the-standing-rules-block-is-placed-and-counted: every user message the run receives
+		// carries the reminder as its own last line, once. Registered before the written-call correction, whose
+		// handler is later in the chain and receives the message this one returned (docs/extensions.md:
+		// message_end handlers can return { message }).
+		const userReminder = rulesUserMessageReminder(deps);
+		pi.on("message_end", async (event: any) => userReminder.onMessageEnd(event));
 		const correctWrittenCall = writtenCallCorrection(deps, declaredNames);
 		pi.on("agent_start", async () => correctWrittenCall.reset());
 		pi.on("message_end", async (event: any) => correctWrittenCall.onMessageEnd(event));

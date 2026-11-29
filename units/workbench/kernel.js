@@ -150,21 +150,16 @@ export const RULES_REMINDER_LINE = "Check this rulebook against the step you are
 export const RULES_CHECK_SECTION = "rules_check";
 export const RULES_CHECK_LINE = RULES_REMINDER_LINE + " The standing rulebook stands in the machine_rules section of this prompt.";
 
-// Row 1.7 of the-standing-rules-block-is-placed-and-counted: the reader's word of 2026-11-29 is that the
-// reminder is stamped onto the message that opens a run, and onto no other message. The opening message is
-// where a run starts working, and one line per run is the whole cost; a stamp on every message would sit in
-// the history and be re-paid by every later request. The armed flag is set when a run starts, so a run that
-// opens without a user message - a continuation or a custom message - stamps nothing.
-export function rulesRunOpeningReminder(deps) {
-	let armed = false;
+// Rows 1.7-1.8 of the-standing-rules-block-is-placed-and-counted. Row 1.7 stamped the reminder onto the
+// message that opens a run; on the reader's word of 2026-11-29 row 1.8 widened it to EVERY user message the
+// run receives, once each. The cost was named before he took it: a stamped message sits in the history and is
+// re-paid by every later request, so the line is kept short and a message that already carries it is left
+// alone - a history replayed into a later request, a resumed session, or a forked one is never stamped twice.
+export function rulesUserMessageReminder(deps) {
 	return {
-		arm() { armed = true; },
-		armed: () => armed,
 		onMessageEnd(event) {
-			if (!armed) return undefined;
 			const message = event && event.message;
 			if (!message || message.role !== "user") return undefined;
-			armed = false;
 			const blocks = Array.isArray(message.content) ? message.content.slice() : [{ type: "text", text: String(message.content || "") }];
 			if (JSON.stringify(blocks).indexOf(RULES_REMINDER_LINE) !== -1) return undefined;
 			if (deps) deps.log("rules reminder: the message opening this run carries the reminder to check the rulebook");
