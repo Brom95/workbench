@@ -1,5 +1,16 @@
 {
-  "goal": null,
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.7",
+    "at": "2026-11-29",
+    "set_at": "2026-11-29T16:58:59Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
   "tasks": {
     "1.1": {
       "files": [
@@ -42,7 +53,10 @@
         "Cost figures the row must carry: the standing block is 12,170 characters - repeating it whole costs that per injection, the pointer line costs tens of characters.",
         "Local evidence that being present is not being used: measure/skill-offer-and-use.mjs names skills offered every request and never opened (four of them, 2026-11-29), and tool_search was used 0 times though it was declared.",
         "Implemented 2026-11-29 on the reader's word to try the reminder always: the last line of the marked rules block is now the sentence Check this rulebook against the step you are about to take, before you take it. - 79 characters, written once in units/workbench/kernel.js as RULES_REMINDER_LINE, so it reaches both the composed prompt section and the request rewrite. Test red first: AssertionError: the rules section reaches this run without the reminder to check it against the step being taken - then 3 pass 0 fail in units/workbench/rules-stand-in-every-request.test.mjs [35ms] and 562 pass 0 fail across the suite [5.99s]. Installed copy refreshed (commit ffec09c).",
-        "What this row still waits on is its own second half: the refused-and-omitted call count read before and after the line stands. The before reading exists in the session records of 2026-11-29 (measure/tool-call-friction.mjs and measure/wrapper-call-scan.py); the after reading needs sessions run by a process carrying the line, so the row stays open and the comparison is its evidence."
+        "What this row still waits on is its own second half: the refused-and-omitted call count read before and after the line stands. The before reading exists in the session records of 2026-11-29 (measure/tool-call-friction.mjs and measure/wrapper-call-scan.py); the after reading needs sessions run by a process carrying the line, so the row stays open and the comparison is its evidence.",
+        "Reader's objection of 2026-11-29, taken as the measure of this row: a reminder to follow the rules is not itself a change in what the harness does. It is kept as the cheap experiment it is - before and after readings decide - and the changes that actually stop something from happening are the queued ones: the shell bound (no unbounded foreground step), accepting unambiguous call shapes (no round trip for a shape the tool could take), and bodies carried by trigger instead of offers never opened. Which of those goes first is the reader's word.",
+        "The reminder line was introduced on the reader's word of 2026-11-29 before any before-and-after reading, and row 1.7 placed it: the stamp rides the message that opens a run.",
+        "What this row still owes is the comparison it was written for - refused-and-omitted calls per window with the line absent and present - which cannot be read until the failure counter of change the-machine-counts-how-its-runs-fail exists."
       ]
     },
     "1.5": {
@@ -66,6 +80,22 @@
         "Reader's word of 2026-11-29: the block should sit closer to the system prompt and be wrapped in rules tags.",
         "Read of the harness (docs/extensions.md, before_agent_start): systemPromptOptions carries toolGuidelines and promptGuidelines, and the harness composes its own rules section from them; a custom section named rules overwrites that section, and at before_agent_start the extension cannot read the harness's composed rules text to merge with it. The route that keeps both is to carry the standing block through promptGuidelines, which the harness renders inside its rules section.",
         "Coupled piece: the request guard (payloadWithRules, replaceSectionOfSystemText) finds the block by its machine_rules tag today; moving the carrier moves the tag and that lookup with it."
+      ],
+      "block": {
+        "reason": "Merging the standing block into the harness's own rules section waits on the reader's word: at compose time the extension cannot see the harness block to merge into it, and the request guard rewrites the block by finding the machine_rules mark, so the mark has to move together with the guard. The choice is between the promptGuidelines route, where the harness prints the block inside its own rules section, and keeping the block as a section of its own at the end.",
+        "whose": "the reader"
+      }
+    },
+    "1.7": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts",
+        "units/workbench/rules-stand-in-every-request.test.mjs",
+        "units/workbench/workbench.wiring.test.mjs"
+      ],
+      "notes": [
+        "Reader's word of 2026-11-29: stamp only the message that opens a run, not every message of his. The session record read the same day held 124 of his messages against 2982 model steps, so a stamp on each message would sit in the history and be re-paid by every later request, while one stamp per run costs a line.",
+        "The stamping handler is registered before the written-call correction, because a later message_end handler receives the message an earlier one returned (docs/extensions.md); the agent_start subscription arms the stamp so a run that opens with a custom message stamps nothing."
       ]
     }
   }
