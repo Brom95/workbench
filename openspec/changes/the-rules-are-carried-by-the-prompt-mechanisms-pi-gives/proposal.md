@@ -52,3 +52,15 @@ The shape these findings point at: the rules block keeps its marker; the extensi
 ## The reader's decision on the cost of a rewrite
 
 The reader's word of 2026-11-29, on the risk this proposal names: "если оно обнулит кеш запроса, то это хоршо, так и должно быть". Rewriting the marked rules block invalidates the provider's prompt cache, and that cost is accepted by design: a run that is met with stale rules is wrong in the way that matters, and a cache is not. A choice that keeps a cache by leaving an out-of-date block standing is refused, and the check for it belongs in the same capability's spec, not in a tuning note.
+
+## What counts as a trigger for the check (the reader's question of 2026-11-29)
+
+The reader named two: the rules file changing, and compaction having happened. What pi's own lifecycle adds, from `docs/extensions.md`:
+
+- Session start and replacement: `session_start` fires for a fresh start and for a resumed, forked or replaced session, and each of those rebuilds the prompt from the base inputs - a new process is a separate case from a moved rule inside one session.
+- Branch and tree navigation: `session_before_tree` and `session_tree` cover branch summarization, which moves the conversation to another point and builds the context again.
+- Compaction that did not succeed, and the retry that follows an overflow: `session_compact_failed` and the compact-and-retry path edit the transcript without producing the summary the extension expected.
+- A rewrite of the conversation by another handler: `context` lets any extension return a filtered transcript, so the block can disappear without pi compacting anything.
+- Every model call, through `context_with_system`, as the cheap catch-all that catches what the named triggers missed - the check is a comparison against the held text, not a re-read of the file.
+- A rule this run wrote with its own tool call, which today marks the session immediately and does not wait for a file watch noticing.
+- The cache warming decision, `cache_warming_decision`: the place where the machine says what text the provider is asked to keep warm, so a stale block cannot be preserved there either - the reader's word is that the invalidated cache is the right cost.
