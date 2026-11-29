@@ -70,7 +70,7 @@ test("a session start opens one watch over the home of the live rules text, and 
 // Row 1.3: a rule that moved while the agent was working has to reach that run, not the next one. pi patches a
 // changed section only at a run boundary (docs/extensions.md, systemPromptOptions.sections), so the notice rides
 // the settle boundary as one custom message naming the rules that moved - and nothing rides it when nothing moved.
-test("a rule that changed mid-run is named to the run that was already going, once", async () => {
+test("a rule that changed mid-run reaches the run that was already going in its own words, once", async () => {
 	const f = host();
 	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
 	const before = rulesReading(f.deps);
@@ -93,8 +93,55 @@ test("a rule that changed mid-run is named to the run that was already going, on
 	const content = String(first[0].content || "");
 	console.log("mid-run notice: " + content.slice(0, 200));
 	assert(content.includes("13"), "the notice did not name the rule that moved: " + content.slice(0, 200));
+	assert(content.includes("A rule that moved mid-run is named to the run."), "the notice did not carry the moved rule as it now stands: " + content.slice(0, 300));
+	assert(!/re-read|read the rules file/i.test(content), "the notice sends the run to the rules file instead of handing it the rule: " + content.slice(0, 300));
 	const twice = await notices();
 	assert(twice.length === 0, "the same rule change was reported twice to the same run: " + String(twice[0] && twice[0].content).slice(0, 120));
+});
+
+// Row 1.2 of a-moved-rule-is-handed-to-the-run-in-its-own-words: what moved in one run arrives once each, in the
+// order the numbers stand, and a rule that left the text is named as gone rather than quoted as standing.
+test("rules that moved before one settle arrive once each, in the order their numbers stand", async () => {
+	const f = host();
+	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
+	mkdirSync(dirname(f.live), { recursive: true });
+	const ground = readFileSync(f.live, "utf8").replace(/\s+$/, "");
+	writeFileSync(f.live, ground + "\n\n13. **A new rule arrived in this run.**\n\n14. **Another new rule arrived in this run.**\n");
+	f.watches[0].onChange(basename(f.live));
+	const out = [];
+	for (const h of f.handlers["agent_before_settle"] || []) {
+		const r = await h({ entries: [] }, { cwd: SOURCE_ROOT });
+		for (const entry of (r && r.entries) || []) {
+			if (String((entry && entry.customType) || "") === "workbench-rules-changed") out.push(String(entry.content || ""));
+		}
+	}
+	assert(out.length === 1, "the settle boundary carried " + out.length + " messages about three rules that moved, want one");
+	const content = out[0];
+	assert(content.includes("A new rule arrived in this run."), "the first moved rule is not carried as it stands: " + content.slice(0, 300));
+	assert(content.includes("Another new rule arrived in this run."), "the second moved rule is not carried as it stands: " + content.slice(0, 300));
+	assert(content.indexOf("A new rule arrived in this run.") < content.indexOf("Another new rule arrived in this run."), "the moved rules arrived out of the order their numbers stand: " + content.slice(0, 300));
+});
+
+// The case the first cut of this row broke: a rules text with no numbered entry moved at all. The numbered
+// comparison finds nothing, and the lines that moved are the only news there is.
+test("text that moves outside any numbered entry is carried as the lines that moved", async () => {
+	const f = host();
+	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
+	mkdirSync(dirname(f.live), { recursive: true });
+	writeFileSync(f.live, "Rules:\n- A rule written without a number, standing on its own.\n");
+	f.watches[0].onChange(basename(f.live));
+	const found = [];
+	for (const h of f.handlers["agent_before_settle"] || []) {
+		const out = await h({ entries: [] }, { cwd: SOURCE_ROOT });
+		for (const entry of (out && out.entries) || []) {
+			if (String((entry && entry.customType) || "") === "workbench-rules-changed") found.push(String(entry.content || ""));
+		}
+	}
+	assert(found.length === 1, "an unnumbered rules text moved and the run was handed " + found.length + " messages about it, want one");
+	const content = found[0];
+	console.log("unnumbered notice: " + content.slice(0, 200));
+	assert(content.includes("A rule written without a number, standing on its own."), "the lines that moved are not carried as they stand: " + content.slice(0, 300));
+	assert(!/re-read|read the rules file/i.test(content), "the notice sends the run to the rules file instead of handing it the text: " + content.slice(0, 300));
 });
 
 test("a run whose rules text never changed is told nothing about the rules", async () => {

@@ -1,0 +1,33 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-29",
+    "set_at": "2026-11-29T08:32:14Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js",
+        "units/workbench/rules-watched-not-re-read.test.mjs"
+      ],
+      "notes": [
+        "Paths to read: the watch (openRulesWatch), the changed-entry comparison (changedRuleNumbers in kernel.js), the payload rewrite (payloadWithRules, before_provider_request), and the settle-boundary notice (agent_before_settle, customType workbench-rules-changed)."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js",
+        "units/workbench/rules-watched-not-re-read.test.mjs"
+      ],
+      "notes": [
+        "The entry is carried whole - heading and body - because a rule cut in half is a different instruction. The bound is the moved set: nothing about an unmoved rule is sent, so the cost of the notice is the cost of the change."
+      ]
+    }
+  }
+}

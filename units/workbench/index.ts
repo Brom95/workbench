@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { buildMeasureTools } from "./measure-tools.js";
-import { MACHINE_RULES_SECTION, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, payloadWithRules, rulesReading, standingMachineRules, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, movedRuleLines, movedRulesOf, payloadWithRules, rulesMovedNotice, rulesReading, standingMachineRules, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, rulesReading, standingMachineRules, defaultRulesSource };
 // One source, installed as a byte-identical copy into each extension unit (decision 2 of
 // bridge-tools-and-session-handoff): the child process that answers a machine question, the key of the marker an
@@ -1024,10 +1024,14 @@ async function upstreamFacts(deps: Deps) {
 // the two files an analysis would start from there.
 export type SessionArchive = { change: string; root: string; dir: string; record: string; checklist: string };
 
-export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[]; rulesTextLast: string; rulesMoved: string[] | null; rulesOutOfDate: boolean };
+export type MovedRule = { number: string; state: string; body: string };
+
+export type MovedRuleText = { added: string[]; gone: string[]; truncated: boolean };
+
+export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[]; rulesTextLast: string; rulesMoved: string[] | null; rulesMovedEntries: MovedRule[] | null; rulesMovedText: MovedRuleText | null; rulesOutOfDate: boolean };
 
 export function makeWorkState(): WorkState {
-	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [], rulesTextLast: "", rulesMoved: null, rulesOutOfDate: false };
+	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [], rulesTextLast: "", rulesMoved: null, rulesMovedEntries: null, rulesMovedText: null, rulesOutOfDate: false };
 }
 
 /**
@@ -1071,8 +1075,12 @@ export function rulesWrittenDuringRun(deps: Deps, work: WorkState, after: string
 	forgetRulesReading(deps);
 	if (after === work.rulesTextLast) return;
 	const moved = changedRuleNumbers(work.rulesTextLast, after);
+	const entries = movedRulesOf(work.rulesTextLast, after);
+	const movedText = movedRuleLines(work.rulesTextLast, after);
 	work.rulesTextLast = after;
 	if (work.rulesMoved === null) work.rulesMoved = moved;
+	if (work.rulesMovedEntries === null) work.rulesMovedEntries = entries;
+	if (work.rulesMovedText === null) work.rulesMovedText = movedText;
 	work.rulesOutOfDate = true;
 	deps.log("rules write: the machine's rules text at " + liveRulesPathOf(deps) + " gained a rule in this run" + (moved.length ? " (rules " + moved.join(", ") + ")" : " (a rule's wording)") + "; the request this run sends next is rewritten with it");
 }
@@ -4450,8 +4458,12 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 				// bytes afterwards tells the run once, not twice.
 				if (after === work.rulesTextLast) return;
 				const moved = changedRuleNumbers(work.rulesTextLast, after);
+				const entries = movedRulesOf(work.rulesTextLast, after);
+				const movedText = movedRuleLines(work.rulesTextLast, after);
 				work.rulesTextLast = after;
 				if (work.rulesMoved === null) work.rulesMoved = moved;
+				if (work.rulesMovedEntries === null) work.rulesMovedEntries = entries;
+				if (work.rulesMovedText === null) work.rulesMovedText = movedText;
 				work.rulesOutOfDate = true;
 				deps.log("rules watch: the live rules text at " + liveRulesPathOf(deps) + " moved" + (moved.length ? " (rules " + moved.join(", ") + ")" : "") + "; the next composition carries it");
 			});
@@ -4491,19 +4503,28 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		});
 		pi.on("session_start", async () => { await openRulesWatch(); });
 		pi.on("session_shutdown", async () => { await closeRulesWatch(); });
-		// Row 1.3: a rule that moved while the agent was working has to reach that run. pi answers a changed section
-		// only at a run boundary, so the notice rides the settle boundary as one custom message naming the rules that
-		// moved - once per change, and nothing at all when nothing moved.
+		// Row 1.3 of the-standing-rules-are-watched-not-re-read-every-run, worked again by row 1.2 of
+		// a-moved-rule-is-handed-to-the-run-in-its-own-words: a rule that moved while the agent was working has to
+		// reach that run, and it reaches it as its own text. pi answers a changed section only at a run boundary, so
+		// the notice rides the settle boundary as one custom message carrying each moved rule once, in the order its
+		// number stands - once per change, and nothing at all when nothing moved. It names no file and asks no reading:
+		// the reader's word of 2026-11-29 is that a rule enters the context immediately, and a sentence that sends the
+		// run to the rules file reads to him as a wait.
 		pi.on("agent_before_settle", async (_event: any) => {
-			if (work.rulesMoved === null) return undefined;
-			const moved = work.rulesMoved;
+			if (work.rulesMovedEntries === null && work.rulesMovedText === null) return undefined;
+			const moved = work.rulesMovedEntries || [];
+			const movedText = work.rulesMovedText;
+			work.rulesMovedEntries = null;
+			work.rulesMovedText = null;
 			work.rulesMoved = null;
-			const named = moved.length ? "rules " + moved.join(", ") : "a rule's wording";
+			const content = rulesMovedNotice(moved, movedText);
+			if (content === "") return undefined;
+			deps.log("rules watch: the settle boundary carries " + moved.length + " moved rule(s) as their own text (" + content.length + " characters)");
 			return {
 				entries: [{
 					type: "custom_message",
 					customType: "workbench-rules-changed",
-					content: "The standing machine rules changed during this run: " + named + ". They are in the machine rules text from here on; re-read that rule before acting on it.",
+					content: content,
 					display: false,
 				}],
 				continue: true,

@@ -268,11 +268,75 @@ export function changedRuleNumbers(before, after) {
 	const now = numberedRulesOf(after);
 	const moved = [];
 	for (const [number, body] of now) {
-		if (!was.has(number)) moved.push(number + " (new)");
+		if (!was.has(number)) moved.push(`${number} (new)`);
 		else if (was.get(number) !== body) moved.push(number);
 	}
-	for (const number of was.keys()) if (!now.has(number)) moved.push(number + " (gone)");
+	for (const number of was.keys()) if (!now.has(number)) moved.push(`${number} (gone)`);
 	return moved;
+}
+
+// The rules that moved, in the words they now stand in. Row 1.2 of
+// a-moved-rule-is-handed-to-the-run-in-its-own-words: a run already going is handed the rule itself, not a number
+// it has to go and read out of a file. The number is kept as a label; the body is carried whole, with its heading,
+// because a rule cut in half is a different instruction. A rule gone from the text is named as gone - its body
+// belonged to a text that no longer stands.
+export function movedRulesOf(before, after) {
+	const was = numberedRulesOf(before);
+	const now = numberedRulesOf(after);
+	const moved = [];
+	const strip = (body) => String(body).replace(/^\s*\d+\.\s*/, "");
+	for (const [number, body] of now) {
+		if (!was.has(number)) moved.push({ number, state: "new", body: strip(body) });
+		else if (was.get(number) !== body) moved.push({ number, state: "changed", body: strip(body) });
+	}
+	for (const number of was.keys()) if (!now.has(number)) moved.push({ number, state: "gone", body: "" });
+	return moved;
+}
+
+// The text that moved outside any numbered entry: a rules file that carries no numbered rules at all, or a line
+// added beside one. Carried as lines, in the order they stand, up to a bound - a whole file rewritten mid-run is
+// not news a run can hold.
+export function movedRuleLines(before, after) {
+	const split = (t) => String(t).split("\n").map((l) => String(l).trim()).filter((l) => l !== "" && !/^#/.test(l));
+	const was = split(before);
+	const now = split(after);
+	const wasSet = new Set(was);
+	const nowSet = new Set(now);
+	const bound = 40;
+	const added = now.filter((l) => !wasSet.has(l));
+	const gone = was.filter((l) => !nowSet.has(l));
+	return { added: added.slice(0, bound), gone: gone.slice(0, bound), truncated: added.length > bound || gone.length > bound };
+}
+
+// The text a run is given when the standing rules moved: each moved rule once, in the order its number stands.
+// It names no file and asks for no reading - the reader's word of 2026-11-29 is that a rule arrives immediately,
+// and a sentence that sends the run to the rules file reads as a wait.
+export function rulesMovedNotice(moved, movedText) {
+	const list = Array.isArray(moved) ? moved : [];
+	const text = movedText && typeof movedText === "object" ? movedText : { added: [], gone: [], truncated: false };
+	if (list.length === 0 && text.added.length === 0 && text.gone.length === 0) return "";
+	if (list.length === 0) {
+		const rows = text.added.map((l) => `+ ${l}`).concat(text.gone.map((l) => `- ${l}`));
+		return `The standing machine rules changed during this run. The text that moved is here as it now stands:
+${rows.join("\n")}${text.truncated ? "\n(the move is longer than this; the standing rules carry all of it from here on)" : ""}
+This is what the standing rules say from here on.`;
+	}
+	const rows = list.map((rule) => rule && rule.state === "gone"
+		? `Rule ${rule.number || "?"} no longer stands in the standing rules.`
+		: `Rule ${rule && rule.number} (${rule && rule.state}): ${String((rule && rule.body) || "")}`);
+	// Text that moved beside the numbered entries - a line added under a rule, or a rule written without a number.
+	// A line already inside a body carried above is not repeated. Text that left the text is not quoted when a numbered
+	// entry moved, because what a run has to hold is the text that stands now, not the text that was.
+	const bodies = list.map((rule) => String((rule && rule.body) || ""));
+	const outside = text.added.filter((l) => !bodies.some((body) => body.includes(l)));
+	if (outside.length > 0) {
+		rows.push("");
+		rows.push("Text that moved outside a numbered entry:");
+		rows.push(...outside.map((l) => `+ ${l}`));
+	}
+	return `The standing machine rules changed during this run. Each rule that moved is here as it now stands:
+${rows.join("\n")}${outside.length > 0 && text.truncated ? "\n(the move is longer than this; the standing rules carry all of it from here on)" : ""}
+This is what the standing rules say from here on.`;
 }
 
 // One phrase that only the standing rules carry, used to notice that a run was already handed them as a context file.
