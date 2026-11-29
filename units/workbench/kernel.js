@@ -34,6 +34,61 @@ export function defaultRulesSource() {
 // (dist/core/system-prompt.js line 7). The empty composition below is the state row 1.1's Verify line asks to measure
 // first: a test that prints "standing text: 0 characters" says the composition was not skipped by accident.
 export const MACHINE_RULES_SECTION = "machine_rules";
+// The section pi itself renders as <rules>: the harness's own tool guidance lives there, and since row 1.6 of
+// the-standing-rules-block-is-placed-and-counted the standing rules block is carried inside it.
+export const HARNESS_RULES_SECTION = "rules";
+
+// A rules section carrying the standing block: the harness's own text with a marked block rewritten in place,
+// or the block appended after it when none stands. With no harness text at all the block is the whole section,
+// so a run is never met with no rules.
+export function carryBlockInRulesSection(harnessText, block) {
+	const body = String(harnessText || "");
+	const fresh = String(block || "").replace(/^\s+|\s+$/g, "");
+	if (fresh === "") return body;
+	const open = body.indexOf(RULES_MARK_OPEN);
+	if (open === -1) return body === "" ? fresh : body.replace(/\s+$/, "") + "\n\n" + fresh;
+	const closeAt = body.indexOf(RULES_MARK_CLOSE, open);
+	const end = closeAt === -1 ? body.length : closeAt + RULES_MARK_CLOSE.length;
+	return body.slice(0, open) + fresh + body.slice(end);
+}
+
+// The marked standing block wherever it stands in a system text, rewritten in place. This is the half the
+// request guard needs once the block lives inside another section: the wrapper around it and the text beside
+// it are not touched.
+export function replaceMarkedRulesBlock(text, fresh) {
+	const body = String(text || "");
+	const start = body.indexOf(RULES_MARK_OPEN);
+	if (start === -1) return { patched: false, text: body };
+	const closeAt = body.indexOf(RULES_MARK_CLOSE, start);
+	const end = closeAt === -1 ? body.length : closeAt + RULES_MARK_CLOSE.length;
+	const held = String(fresh || "").replace(/^\s+|\s+$/g, "");
+	const next = body.slice(0, start) + held + body.slice(end);
+	if (next === body) return { patched: false, text: body };
+	return { patched: true, text: next };
+}
+
+// Whether the composition still carries the section the extension used to add on its own.
+// A section of a composed system text, with the standing block carried inside it and the text already there
+// left in place: the harness's own guidance keeps its seat and the marked block is rewritten or appended
+// beside it. Nothing is patched when the section already carries exactly this block.
+export function carryBlockInSectionOfSystemText(text, name, fresh) {
+	const body = String(text || "");
+	const open = "<" + name + ">";
+	const close = "</" + name + ">";
+	const start = body.indexOf(open);
+	if (start < 0) return { patched: false, text: body };
+	const end = body.indexOf(close, start);
+	if (end < 0) return { patched: false, text: body };
+	const inner = body.slice(start + open.length, end);
+	const composed = carryBlockInRulesSection(inner, fresh);
+	if (composed === inner) return { patched: false, text: body };
+	return { patched: true, text: body.slice(0, start) + open + composed + close + body.slice(end + close.length) };
+}
+
+export function hasOwnRulesSection(sections) {
+	const own = sections && sections[MACHINE_RULES_SECTION];
+	return typeof own === "string" && own.trim() !== "";
+}
 // Row 1.1 of the-machine-rules-come-from-the-extension: the standing machine rules are composed here rather than
 // copied into the machine by an installer. The blocks below are the numbered rules; the two paragraphs rule 1 used
 // to carry about this machine's tool surface are gone (row 1.2), because the run-start message above reports the mode,
@@ -400,6 +455,23 @@ export function payloadWithRules(payload, fresh) {
 	const open = "<machine_rules>";
 	const close = "</machine_rules>";
 	const held = String(fresh).replace(/^\s+|\s+$/g, "");
+	// Row 1.6 of the-standing-rules-block-is-placed-and-counted: the standing block now rides inside the
+	// section the harness renders as rules, so the guard rewrites the marked block where it stands and leaves
+	// the section's own wrapper and the harness guidance beside it untouched. The section-named rewrite below
+	// still answers a prompt that carries the block as its own machine_rules section.
+	const marked = replaceMarkedRulesBlock(body, fresh);
+	if (marked.patched) {
+		found.holder[found.field] = marked.text;
+		return { patched: true, payload: payload, where: found.where, action: "replaced" };
+	}
+	// A prompt that carries the harness's rules section but no block in it yet: the block goes inside that
+	// section, beside whatever the harness wrote there.
+	const insideRules = carryBlockInSectionOfSystemText(body, HARNESS_RULES_SECTION, fresh);
+	if (insideRules.patched) {
+		found.holder[found.field] = insideRules.text;
+		return { patched: true, payload: payload, where: found.where, action: "replaced" };
+	}
+	if (body.indexOf("<" + HARNESS_RULES_SECTION + ">") !== -1) return { patched: false, payload: payload, where: found.where, action: "unchanged" };
 	const replaced = replaceSectionOfSystemText(body, "machine_rules", fresh);
 	if (replaced.patched) {
 		if (replaced.text === body) return { patched: false, payload: payload, where: found.where, action: "unchanged" };
@@ -595,10 +667,16 @@ export function machineRulesSection(deps) {
 			deps.log("machine-rules-section: no rules text was read, so this run is met with no rules section");
 			return "skipped";
 		}
-		const standing = sections[MACHINE_RULES_SECTION];
+		// Row 1.6 of the-standing-rules-block-is-placed-and-counted: the block rides inside the section the
+		// harness renders as rules, beside the guidance the harness writes there, instead of standing as its own
+		// section at the end of the prompt. Where a marked block already stands in that text it is rewritten in
+		// place, so a run is not met with the rules twice.
+		const harnessRules = typeof sections[HARNESS_RULES_SECTION] === "string" ? sections[HARNESS_RULES_SECTION] : "";
+		const composed = carryBlockInRulesSection(harnessRules, section);
 		const closing = sections[RULES_CHECK_SECTION];
-		if (standing === section && closing === RULES_CHECK_LINE) return "already right";
-		sections[MACHINE_RULES_SECTION] = section;
+		if (composed === harnessRules && closing === RULES_CHECK_LINE && !hasOwnRulesSection(sections)) return "already right";
+		sections[HARNESS_RULES_SECTION] = composed;
+		if (hasOwnRulesSection(sections)) delete sections[MACHINE_RULES_SECTION];
 		// Row 1.5 of the-standing-rules-block-is-placed-and-counted: the reminder closes the prompt as well as the
 		// rules block, so the last text a run reads before its work is the instruction to check the rulebook. It is
 		// one line, not a second copy of the rules.
@@ -606,7 +684,7 @@ export function machineRulesSection(deps) {
 		// Row 2.2 of the-machine-rules-come-from-the-extension: this is the only trace, per process, that the standing text
 		// was sent. pibot pipes pi's stderr into the journal (internal/agent/pi/stderr_journal_test.go), so a later
 		// review asks the journal for this line and the character count instead of trying to read a prompt.
-		deps.log("machine-rules-section: " + (standing ? "replaced" : "added") + " " + section.length + " characters of standing rules as the \"" + MACHINE_RULES_SECTION + "\" part of this run's prompt");
+		deps.log("machine-rules-section: " + (harnessRules ? "rewrote inside" : "created") + " the \"" + HARNESS_RULES_SECTION + "\" part of this run's prompt with " + section.length + " characters of standing rules" + (harnessRules ? ", the harness's own guidance standing beside it" : "") + (hasOwnRulesSection(sections) ? "" : " (no separate " + MACHINE_RULES_SECTION + " section is added)"));
 		return standing ? "replaced" : "added";
 	};
 }

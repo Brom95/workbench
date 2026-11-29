@@ -55,8 +55,10 @@ function host() {
 		type: "before_agent_start",
 		messageType: "user",
 		prompt: "do the work",
-		systemPrompt: "<machine_rules>\n" + (sectionText === null ? "" : sectionText) + "\n</machine_rules>",
-		systemPromptOptions: { sections: sectionText === null ? {} : { machine_rules: sectionText }, contextFiles: [] },
+		// Row 1.6 of the-standing-rules-block-is-placed-and-counted: the standing block rides inside the section
+		// the harness renders as rules, so this fixture hands the harness text and reads the same section back.
+		systemPrompt: "<rules>\n" + (sectionText === null ? "" : sectionText) + "\n</rules>",
+		systemPromptOptions: { sections: sectionText === null ? {} : { rules: sectionText }, contextFiles: [] },
 	});
 	return { handlers, logs, deps, live, fire, promptEvent, readCount: () => fileReads, held: () => rulesReading(deps).text };
 }
@@ -66,7 +68,7 @@ test("a run is met with the section holding the held text", async () => {
 	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
 	const event = f.promptEvent("AN OLD RULE TEXT THAT STOOD IN THE SECTION");
 	await f.fire("before_agent_start", event, { cwd: SOURCE_ROOT });
-	const section = event.systemPromptOptions.sections.machine_rules || "";
+	const section = event.systemPromptOptions.sections.rules || "";
 	assert(section.includes("A rule the fixture writes"), "the section the run was met with does not hold the held rules text: " + section.slice(0, 120));
 	assert(section.includes(MARK_OPEN), "the section carries no marked block naming the file and the moment it was read: " + section.slice(0, 120));
 	assert(section.includes(f.live), "the marked block does not name the rules file " + f.live);
@@ -77,8 +79,8 @@ test("a request whose system text already carries the held section is not rewrit
 	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
 	const event = f.promptEvent(null);
 	await f.fire("before_agent_start", event, { cwd: SOURCE_ROOT });
-	const section = event.systemPromptOptions.sections.machine_rules || "";
-	const payload = { model: "m", messages: [{ role: "user", content: "go" } ], system: "<machine_rules>\n" + section + "\n</machine_rules>" };
+	const section = event.systemPromptOptions.sections.rules || "";
+	const payload = { model: "m", messages: [{ role: "user", content: "go" } ], system: "<rules>\n" + section + "\n</rules>" };
 	const answers = await f.fire("before_provider_request", { type: "before_provider_request", payload }, { cwd: SOURCE_ROOT });
 	const rewrote = f.logs.some((line) => /was rewritten with the live rules text/.test(line));
 	assert(!rewrote, "a request carrying the held section was still rewritten: " + f.logs.filter((l) => /rules/.test(l)).join(" | ").slice(0, 300));
@@ -113,7 +115,7 @@ test("the window says how many requests it examined", async () => {
 	for (let i = 0; i < 2; i += 1) {
 		const again = f.promptEvent(null);
 		await f.fire("before_agent_start", again, { cwd: SOURCE_ROOT });
-		assert(again.systemPromptOptions.sections.machine_rules, "the second look handed the run no section at all");
+		assert(again.systemPromptOptions.sections.rules, "the second look handed the run no section at all");
 	}
 	await f.fire("agent_end", { type: "agent_end", messages: [] }, { cwd: SOURCE_ROOT });
 	const counts = f.logs.find((line) => /rules carrier: examined \d+, rewritten \d+, already right \d+/.test(line));
