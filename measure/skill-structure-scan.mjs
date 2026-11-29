@@ -16,7 +16,9 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const SENTENCE_MAX_CHARS = 140;
-const AGENT_DIR = "~/.pi/agent";
+import { agentHome } from "./agent-home.mjs";
+
+const AGENT_DIR = agentHome();
 const LOOSE_SKILLS_DIR = AGENT_DIR + "/skills";
 
 // Row 2.3 of each-extension-stands-in-its-own-repository: a machine skill travels inside a declared package now,

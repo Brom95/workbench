@@ -12,7 +12,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const STORE_DEFAULT = "~/.pi/agent/sessions";
+import { requireSessionsHome } from "./agent-home.mjs";
+
+const STORE_DEFAULT = requireSessionsHome();
 const PYTHON_THROUGH_SHELL = /python3?(?: -c | <<|<<-)/;
 
 function walk(dir, out) {

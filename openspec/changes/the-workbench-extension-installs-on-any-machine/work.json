@@ -1,0 +1,46 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "measure/skill-offer-and-use.mjs",
+        "measure/rules-resend-payments.mjs",
+        "measure/reminder-before-after.mjs",
+        "measure/tool-wall-time.mjs",
+        "measure/python-through-shell-count.mjs",
+        "measure/skill-structure-scan.mjs"
+      ],
+      "notes": [
+        "Measured 2026-11-29: six readings default to ~/.pi/agent/sessions and one to ~/.pi/agent."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "package.json",
+        "LICENSE"
+      ],
+      "notes": [
+        "package.json carried \"private\": true; the shipped skills state license: MIT while the repository held no license file."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/one-live-rules-text.test.mjs",
+        "units/workbench/reader-rule-write.test.mjs",
+        "units/workbench/standing-voice.test.mjs",
+        "units/workbench/rules-moved-onto-triggers.test.mjs"
+      ],
+      "notes": [
+        "Cases that read the directory they happen to sit in pass on this machine and say nothing on another one."
+      ]
+    },
+    "1.4": {
+      "files": [
+        "README.md"
+      ],
+      "notes": [
+        "The reader's ask of 2026-11-29: what the extension does must apply to any project and any build of pi."
+      ]
+    }
+  }
+}

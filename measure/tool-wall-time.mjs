@@ -15,7 +15,9 @@
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
-const DEFAULT_STORE = "~/.pi/agent/sessions";
+import { requireSessionsHome } from "./agent-home.mjs";
+
+const DEFAULT_STORE = requireSessionsHome();
 
 function entriesOf(file) {
 	const out = [];

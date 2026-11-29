@@ -16,7 +16,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { RULES_REMINDER_LINE } from "../units/workbench/kernel.js";
 
-const STORE_DEFAULT = "~/.pi/agent/sessions";
+import { requireSessionsHome } from "./agent-home.mjs";
+
+const STORE_DEFAULT = requireSessionsHome();
 const SCANNER = join(import.meta.dir, "wrapper-call-scan.py");
 const REFUSED_CLASSES = ["tool refused the argument", "edit changed nothing"];
 

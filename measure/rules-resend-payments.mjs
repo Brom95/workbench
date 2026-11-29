@@ -13,7 +13,9 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const STORE_DEFAULT = "~/.pi/agent/sessions";
+import { requireSessionsHome } from "./agent-home.mjs";
+
+const STORE_DEFAULT = requireSessionsHome();
 const MARK = "[[pi-workbench:rules";
 
 function walk(dir, out) {
@@ -89,11 +91,11 @@ function main(argv) {
 	}
 	const picked = walk(args.store, []).filter((f) => { const at = startedAt(f); return Number.isFinite(args.since) ? at >= args.since : true; });
 	const read = readResendPayments(picked);
-	console.log("RULES RE-SEND PAYMENTS - store " + args.store + ", window since " + new Date(args.since).toISOString().slice(0, 10));
-	console.log("sessions " + read.sessions + "; whole blocks re-sent " + read.payments + "; beside an event " + read.accounted + "; with no event beside them " + read.unaccounted + "; events seen " + read.events);
+	console.log(`RULES RE-SEND PAYMENTS - store ${args.store}, window since ${new Date(args.since).toISOString().slice(0, 10)}`);
+	console.log(`sessions ${read.sessions}; whole blocks re-sent ${read.payments}; beside an event ${read.accounted}; with no event beside them ${read.unaccounted}; events seen ${read.events}`);
 	for (const one of read.perSession) {
 		if (one.payments === 0 && one.events === 0) continue;
-		console.log("  run " + one.session + ": re-sent " + one.payments + " (" + one.accounted + " beside an event" + (one.unaccounted ? ", " + one.unaccounted + " with none" : "") + "), events " + one.events);
+		console.log(`  run ${one.session}: re-sent ${one.payments} (${one.accounted} beside an event${one.unaccounted ? ", " + one.unaccounted + " with none" : ""}), events ${one.events}`);
 	}
 }
 

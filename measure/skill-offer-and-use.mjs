@@ -13,7 +13,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const STORE_DEFAULT = "~/.pi/agent/sessions";
+import { requireSessionsHome } from "./agent-home.mjs";
+
+const STORE_DEFAULT = requireSessionsHome();
 const SKILL_PATH = /\/skills\/([^/\s]+)\/SKILL\.md/;
 const NESTED_SKILL_READ = /tools\.read\(\s*\{[^)]*?path:\s*"[^"]*?\/skills\/([^/\s]+)\/SKILL\.md"/g;
 

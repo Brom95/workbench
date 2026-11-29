@@ -1,7 +1,7 @@
 {
   "name": "pi-workbench",
   "version": "0.1.0",
-  "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "The workbench extension for pi processes: the tools that read a project's own planning (OpenSpec), the guards over a run's written work, the machine's own measures, and the skills that carry the pipeline. It answers without any bridge of a particular project.",
   "pi": {
