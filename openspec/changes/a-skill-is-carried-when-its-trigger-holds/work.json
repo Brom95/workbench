@@ -8,7 +8,9 @@
         "units/workbench/workbench.wiring.test.mjs"
       ],
       "notes": [
-        "Today the choice is a hardcoded pair (pipeline skills when a change is open) and what reaches the run is the description line only."
+        "Today the choice is a hardcoded pair (pipeline skills when a change is open) and what reaches the run is the description line only.",
+        "Reader objection of 2026-11-29, measured in this machine: an agent handed many tools reaches for the shell. Own records: 2145 of 4850 calls read out of this session scripts are bash (measure/wrapper-call-scan.py on the 2026-11-29 session record); measure/session-scan.mjs on the same record counts 709 planning-tool calls beside 136 shell readings of planning files. The repository priced the other lever once already: tool_search is withdrawn from a codemode-only session because a tool was reached in 1 call with it and 1 call without it, and it was used 0 times (measure/tool-discovery-probe.mjs, 2026-11-26).",
+        "Consequence for this change: what competes with the shell is not a finding call but a carried body - the knowledge arrives in the context while the trigger holds, so the run does not have to choose a tool to obtain it."
       ]
     },
     "1.2": {
