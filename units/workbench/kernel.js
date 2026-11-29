@@ -140,11 +140,17 @@ export function standingMachineRules(deps) {
 export const RULES_MARK_OPEN = "[[pi-workbench:rules";
 export const RULES_MARK_CLOSE = "[[/pi-workbench:rules]]";
 
+// Row 1.4 of the-standing-rules-block-is-placed-and-counted: the reader's word of 2026-11-29 is to try the
+// reminder always. It stands as the last line of the block a run reads, tens of characters and no second
+// copy of the rules. Whether it changes anything is measured, not assumed - the refused-and-omitted call
+// count before and after is what keeps it or takes it back out.
+export const RULES_REMINDER_LINE = "Check this rulebook against the step you are about to take, before you take it.";
+
 export function markedRulesBlock(deps) {
 	const reading = rulesReading(deps || defaultRulesSource());
 	if (reading.text === "") return "";
 	return RULES_MARK_OPEN + " file=" + reading.livePath + " read=" + String(reading.readAt || "unknown") + "]]\n"
-		+ reading.text + "\n" + RULES_MARK_CLOSE;
+		+ reading.text + "\n" + RULES_REMINDER_LINE + "\n" + RULES_MARK_CLOSE;
 }
 
 // True when a text already carries the marked block - how a look tells the current block from a piece of an older

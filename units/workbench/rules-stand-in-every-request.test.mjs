@@ -85,6 +85,10 @@ test("a request that carries no rules section is given the held rules text", asy
 	const patched = handed.filter((out) => systemOf(out).indexOf("<machine_rules>") !== -1)[0];
 	assert(patched !== undefined, "a request whose system text carried no rules section was sent out without one: " + JSON.stringify(handed.map((o) => (o === undefined || o === null ? "nothing" : Object.keys(o).join("|")))).slice(0, 300));
 	assert(systemOf(patched).indexOf("Rule 1 first") !== -1, "the rules section added to the request does not hold the held rules text: " + systemOf(patched).slice(0, 240));
+	// Row 1.4 of the-standing-rules-block-is-placed-and-counted: the reader's word of 2026-11-29
+	// is to try the reminder always first - the block reaches the run with a line telling it to check the
+	// rulebook against the step being taken.
+	assert(/rulebook against the step you are about to take/.test(systemOf(patched)), "the rules section reaches this run without the reminder to check it against the step being taken: " + systemOf(patched).slice(-260));
 });
 
 test("a request that carries the section is rewritten in place and only there", async () => {
