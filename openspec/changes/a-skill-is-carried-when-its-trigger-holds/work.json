@@ -1,0 +1,24 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js",
+        "units/workbench/workbench.wiring.test.mjs"
+      ],
+      "notes": [
+        "Today the choice is a hardcoded pair (pipeline skills when a change is open) and what reaches the run is the description line only."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "measure/skill-offer-and-use.mjs",
+        "measure/skill-offer-and-use.test.mjs"
+      ],
+      "notes": [
+        "The existing measure already names an offer never opened with its cost; the pair is what decides whether a rule should move into a triggered body."
+      ]
+    }
+  }
+}
