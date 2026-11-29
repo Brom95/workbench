@@ -25,6 +25,31 @@ import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, creat
 import { buildMeasureTools } from "./measure-tools.js";
 import { MACHINE_RULES_SECTION, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, rulesReading, standingMachineRules, defaultRulesSource };
+
+/**
+ * The machine's rules stand in one file, and a second one is named rather than ignored (row 1 of
+ * the-rules-a-run-writes-land-in-the-one-live-file, sighted 2026-11-29): a run wrote its rule into
+ * ~/.pi/agent/machine-rules.md - an older snapshot no code reads - and reported that the machine's rules carried
+ * it, while the live text every run is greeted with is ~/.pi/agent/RULES.md and never saw the write. The reading
+ * answers the live path and the files at the top level of the agent home whose names present themselves as rules
+ * texts; a copy moved into a subdirectory has been retired and stops counting, and a markdown file nobody names
+ * as rules is none of its business.
+ */
+export function secondRulesTexts(deps: Deps): { live: string; others: string[] } {
+	const live = liveRulesPathOf(deps);
+	const home = dirname(live);
+	const liveName = basename(live).toLowerCase();
+	let names: string[] = [];
+	try { names = deps.listDir(home); } catch { return { live: live, others: [] }; }
+	const others = names
+		.filter((n) => !n.startsWith("."))
+		.filter((n) => n.toLowerCase() !== liveName)
+		.filter((n) => n.toLowerCase().endsWith("rules.md"))
+		.map((n) => join(home, n))
+		.filter((p) => !deps.existsDir(p))
+		.sort();
+	return { live: live, others: others };
+}
 // One source, installed as a byte-identical copy into each extension unit (decision 2 of
 // bridge-tools-and-session-handoff): the child process that answers a machine question, the key of the marker an
 // accepted host restart leaves behind, the mode word the exposure rule answers for, and the reading of which copy
