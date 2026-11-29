@@ -184,6 +184,7 @@ test("and it subscribes to the events its guards and its settle probe need", () 
 			"agent_before_settle",
 			"agent_end",
 			"agent_end",
+			"agent_end",
 			"agent_settled",
 			"agent_settled",
 			"agent_start",
@@ -209,9 +210,10 @@ test("and it subscribes to the events its guards and its settle probe need", () 
 			"session_tree",
 			"tool_call",
 			"tool_result",
+			"tool_result",
 			"turn_end",
 		],
-		"tool_call for the two pointers and tool_result for the source-search pointer of row 1.2 of guards-declare-instead-of-refusing, which travels with the result of a search that ran rather than in front of a call it would have stopped; before_agent_start five times - the mode notice of row 3.1 and the work briefing, because one run-start handler injects one message, the standing machine rules of row 1.1 of the-machine-rules-come-from-the-extension, which mutates systemPromptOptions.sections in place instead of injecting a message, the code-pattern declaration of row 3.1 of enforced-drafts-and-mechanical-tool-choice, which widens the declared set and hands no message, and the skill selection of rows 1.2-1.3 of a-run-is-told-the-skills-it-chose, which restates the skills section in place for the same reason the standing rules do; session_compact once for the recall pointer of row 4.1 of that change, which appends one entry to the agent's own record and writes nothing into the prompt; agent_end, agent_before_settle and agent_settled for the settle events whose arrival the loop and the probe write down; and for rows 1.1-1.4 of unexecuted-calls-are-carried-back-in-the-run a second agent_before_settle, plus message_end, turn_end and agent_start - the written-call correction reads the closing assistant message at message_end, asks at both boundaries because pi dispatches turn_end only when the loop continues, and clears its own bound at agent_start; and for rows 1.2-1.3 of the-standing-rules-are-watched-not-re-read-every-run a third agent_before_settle, which names the numbered rules that moved while that run was going, together with session_start and session_shutdown - the watch over the live rules text lives exactly as long as a session does and not one moment from the factory; and before_provider_request for row 1.5, which rewrites the machine_rules block of a request the run is about to send when the watched rules text moved - once per change, and a run whose rules never moved is sent the payload it was given; and for rows 1.2-1.4 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives a second session_start, session_tree, context and session_compact_failed - the named moments each ask for a look at the block from the held reading rather than a new reading of the file - a second agent_end, which names what that look examined, and session_before_compact with a second session_compact, which carry the marked block through a summary and put it back when the summary came from pi, together with cache_warming_decision, which stops a prompt whose rules moved from being kept warm; and for rows 1.7-1.8 of the-standing-rules-block-is-placed-and-counted a second message_end, which writes the reminder onto the last line of every user message the run receives and onto no message of another role"
+		"tool_call for the two pointers and tool_result for the source-search pointer of row 1.2 of guards-declare-instead-of-refusing, which travels with the result of a search that ran rather than in front of a call it would have stopped; before_agent_start five times - the mode notice of row 3.1 and the work briefing, because one run-start handler injects one message, the standing machine rules of row 1.1 of the-machine-rules-come-from-the-extension, which mutates systemPromptOptions.sections in place instead of injecting a message, the code-pattern declaration of row 3.1 of enforced-drafts-and-mechanical-tool-choice, which widens the declared set and hands no message, and the skill selection of rows 1.2-1.3 of a-run-is-told-the-skills-it-chose, which restates the skills section in place for the same reason the standing rules do; session_compact once for the recall pointer of row 4.1 of that change, which appends one entry to the agent's own record and writes nothing into the prompt; agent_end, agent_before_settle and agent_settled for the settle events whose arrival the loop and the probe write down; and for rows 1.1-1.4 of unexecuted-calls-are-carried-back-in-the-run a second agent_before_settle, plus message_end, turn_end and agent_start - the written-call correction reads the closing assistant message at message_end, asks at both boundaries because pi dispatches turn_end only when the loop continues, and clears its own bound at agent_start; and for rows 1.2-1.3 of the-standing-rules-are-watched-not-re-read-every-run a third agent_before_settle, which names the numbered rules that moved while that run was going, together with session_start and session_shutdown - the watch over the live rules text lives exactly as long as a session does and not one moment from the factory; and before_provider_request for row 1.5, which rewrites the machine_rules block of a request the run is about to send when the watched rules text moved - once per change, and a run whose rules never moved is sent the payload it was given; and for rows 1.2-1.4 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives a second session_start, session_tree, context and session_compact_failed - the named moments each ask for a look at the block from the held reading rather than a new reading of the file - a second agent_end, which names what that look examined, and session_before_compact with a second session_compact, which carry the marked block through a summary and put it back when the summary came from pi, together with cache_warming_decision, which stops a prompt whose rules moved from being kept warm; and for rows 1.7-1.8 of the-standing-rules-block-is-placed-and-counted a second message_end, which writes the reminder onto the last line of every user message the run receives and onto no message of another role; and for rows 1.1-1.4 of no-foreground-shell-step-runs-unbounded a third agent_end, which forgets the shell calls this extension bounded so the next run starts with none, and a second tool_result, which says beside a call the bound stopped that the bound stopped it"
 	);
 });
 
@@ -515,7 +517,11 @@ test("the shell pointer runs a covered question and carries the call to make wit
 	const cli = [];
 	activate({
 		registerTool: () => undefined,
-		on: (name, h) => { handlers[name] = h; },
+			// Every subscription of this extension is kept, in registration order: the extension now
+		// holds more than one tool_result handler (the source-search pointer of row 1.2 of
+		// guards-declare-instead-of-refusing and the bound notice of row 1.4 of
+		// no-foreground-shell-step-runs-unbounded), and a fixture that kept only the last one would lose the first.
+		on: (name, h) => { (handlers[name] = handlers[name] || []).push(h); },
 	}, {
 		runCli: async (argv) => { cli.push(argv); return { code: 0, stdout: "{}", stderr: "", killed: false, failedToStart: null }; },
 		cwd: () => process.cwd(),
@@ -523,7 +529,22 @@ test("the shell pointer runs a covered question and carries the call to make wit
 		log: (line) => { lines.push(line); },
 	});
 	assert.ok(handlers["tool_call"], "the extension subscribes to tool_call");
-	const handle = handlers["tool_call"];
+	const handle = async (event) => {
+		for (const h of handlers["tool_call"]) {
+			const answer = await h(event);
+			if (answer !== undefined) return answer;
+		}
+		return undefined;
+	};
+	// tool_result handlers chain: each one receives the content the previous one returned (docs/extensions.md).
+	const carryResult = async (event, initial) => {
+		let blocks = initial;
+		for (const h of handlers["tool_result"]) {
+			const patch = await h(Object.assign({}, event, { content: blocks }));
+			if (patch && patch.content) blocks = patch.content;
+		}
+		return blocks;
+	};
 	const attempt = { toolName: "bash", toolCallId: "t1", input: { command: "cd /repo && openspec validate some-change --type change --strict --json" } };
 
 	const first = await handle(attempt);
@@ -532,7 +553,12 @@ test("the shell pointer runs a covered question and carries the call to make wit
 	// Row 1.4 of guards-declare-instead-of-refusing moved this pointer from the blocking half of tool_call to the
 	// channel beside a call that ran: tool_result can modify the result (docs/extensions.md), and the exact call
 	// to make instead travels with it.
-	const carried = await handlers["tool_result"]({ toolName: "bash", toolCallId: "t1", input: attempt.input, content: [{ type: "text", text: "the shell answered" }], isError: false });
+	let resultBlocks = [{ type: "text", text: "the shell answered" }];
+	for (const h of handlers["tool_result"]) {
+		const patch = await h({ toolName: "bash", toolCallId: "t1", input: attempt.input, content: resultBlocks, isError: false });
+		if (patch && patch.content) resultBlocks = patch.content;
+	}
+	const carried = { content: resultBlocks };
 	const text = ((carried && carried.content) || []).map((part) => (part && part.text) || "").join(" ");
 	assert.ok(text.indexOf('openspec_read({ action: "validate", args: { item: "some-change" } })') >= 0, "the result carries no call to make instead: " + text);
 	assert.equal(cli.length, 0, "the extension ran no command of its own");
@@ -558,7 +584,12 @@ test("the shell pointer runs a covered question and carries the call to make wit
 	const otherEvent = { toolName: "bash", toolCallId: "t3", input: { command: "openspec archive done-change --json --yes" } };
 	const other = await handle(otherEvent);
 	assert.equal(other, undefined, "another command was blocked on its own first attempt: " + JSON.stringify(other));
-	const otherText = (((await handlers["tool_result"]({ toolName: "bash", toolCallId: "t3", input: otherEvent.input, content: [{ type: "text", text: "the shell answered" }], isError: false }) || {}).content) || []).map((part) => (part && part.text) || "").join(" ");
+	let otherBlocks = [{ type: "text", text: "the shell answered" }];
+	for (const h of handlers["tool_result"]) {
+		const patch = await h({ toolName: "bash", toolCallId: "t3", input: otherEvent.input, content: otherBlocks, isError: false });
+		if (patch && patch.content) otherBlocks = patch.content;
+	}
+	const otherText = otherBlocks.map((part) => (part && part.text) || "").join(" ");
 	assert.ok(otherText.indexOf("openspec_change(") >= 0, "its result carries no call to make instead: " + otherText);
 	assert.ok(otherText.indexOf('openspec_change({ action: "archive", change: "done-change", confirm: "done-change" })') >= 0, "the archive pointer carries the confirm the tool asks for: " + otherText);
 
@@ -572,7 +603,7 @@ test("the shell pointer runs a covered question and carries the call to make wit
 		const command = { toolName: "bash", toolCallId: "ours-" + index, input: { command: pair[0] } };
 		const ran = await handle(command);
 		assert.equal(ran, undefined, "covered now, so run rather than blocked: " + pair[0]);
-		const carried = (((await handlers["tool_result"]({ toolName: "bash", toolCallId: "ours-" + index, input: command.input, content: [{ type: "text", text: "the shell answered" }], isError: false }) || {}).content) || []).map((part) => (part && part.text) || "").join(" ");
+		const carried = (await carryResult({ toolName: "bash", toolCallId: "ours-" + index, input: command.input, isError: false }, [{ type: "text", text: "the shell answered" }])).map((part) => (part && part.text) || "").join(" ");
 		assert.ok(carried.indexOf(pair[1]) >= 0, "the pointer names the call for " + pair[0] + ": " + carried);
 	}
 	// and the CLI's own help stays somebody's reading matter

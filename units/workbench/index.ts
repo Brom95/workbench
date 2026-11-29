@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { buildMeasureTools } from "./measure-tools.js";
-import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, markedRulesBlock, rulesReading, standingMachineRules, defaultRulesSource };
 
 /**
@@ -156,6 +156,9 @@ export type Deps = {
 	 * argument moves either (row 1.2 of the-agent-surface-tool-reads-the-machine). */
 	surfaceReadingTimeoutMs: number;
 	installerCheckTimeoutMs: number;
+	/** Seconds a shell step without its own stop time is given (rows 1.1-1.3 of
+	 * no-foreground-shell-step-runs-unbounded). One setting, no second knob. */
+	shellBoundSeconds: number;
 	/** What the harness this process runs under says about its own tools (row 3.2 of agent-tool-surface-rework):
 	 * pi.getAllTools() and pi.getActiveTools(), narrowed to the three fields the counts need. The default answers
 	 * null, and a harness that says nothing is answered with a refusal rather than a number; activate() replaces this
@@ -379,6 +382,7 @@ export function defaultDeps(): Deps {
 		startSurfaceReading: (opts) => startSurfaceReadingOf(depsRef(), opts),
 		surfaceReadingTimeoutMs: envInt("WORKBENCH_SURFACE_READING_TIMEOUT_MS", DEFAULT_SURFACE_READING_TIMEOUT_MS),
 		installerCheckTimeoutMs: envInt("WORKBENCH_INSTALLER_CHECK_TIMEOUT_MS", DEFAULT_INSTALLER_CHECK_TIMEOUT_MS),
+		shellBoundSeconds: envInt("WORKBENCH_SHELL_BOUND_SECONDS", DEFAULT_SHELL_BOUND_SECONDS),
 		sessionToolInventory: () => null,
 		sessionMode: () => "",
 		setDeclaredTools: () => false,
@@ -4398,6 +4402,9 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// two of them to the other side of a call: they no longer stop it, they carry the advice with its result,
 		// and the map below is what the tool_result subscription reads.
 		const callPointers = new Map<string, string>();
+		// Rows 1.1-1.4 of no-foreground-shell-step-runs-unbounded: the calls this extension bounded, by id, holding
+		// the value it put in so the result of one that ran into the bound can name it. Cleared when the run ends.
+		const boundedCalls = new Map<string, number>();
 		const searchAdvised = new Set<string>();
 		const callAdvice = carryCallAdvice(deps, callPointers);
 		const guards = [shellPointer(deps, callPointers), rowTickGuard(deps), markerGuard(deps), sourceSearchGuard(deps, callPointers, searchAdvised)];
@@ -4405,6 +4412,11 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// Row 6.1 keeps one memory of its own: whether the run that just finished asked the OpenSpec tools
 			// anything. A run that did already holds the state of the work, so the next one is not handed it again.
 			if (event && typeof event.toolName === "string" && event.toolName.startsWith("openspec_")) work.sawToolCall = true;
+			// Rows 1.1-1.3 of no-foreground-shell-step-runs-unbounded: the bound is written into the call in place
+			// before the guards read its command text (docs/extensions.md: tool_call.input is an in-place mutation
+			// later handlers see).
+			const boundedSeconds = shellCallBound(deps, event);
+			if (boundedSeconds > 0 && typeof event.toolCallId === "string") boundedCalls.set(event.toolCallId, boundedSeconds);
 			for (const guard of guards) {
 				const answer = await guard(event);
 				if (answer !== undefined) return answer;
@@ -4417,6 +4429,10 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// 2026-11-20). tool_result is the channel that speaks to the model beside a call that ran
 		// (docs/extensions.md: "tool_result ... Can modify result").
 		pi.on("tool_result", callAdvice);
+		// Row 1.4 of no-foreground-shell-step-runs-unbounded: a step the bound stopped says so in the answer the run
+		// reads back and in the journal line.
+		pi.on("tool_result", async (event: any) => shellBoundNotice(deps, boundedCalls)(event));
+		pi.on("agent_end", async () => { boundedCalls.clear(); });
 		// A session's first run in a project holding an open change is handed the state of that work, unasked, so
 		// a fresh context window does not spend its first turns rediscovering what the checklist already says.
 		// Rows 3.1 and 3.3: the mode reports itself at the start of a run, once per process, and pi's model-side finding

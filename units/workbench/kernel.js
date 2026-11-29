@@ -155,6 +155,45 @@ export const RULES_CHECK_LINE = RULES_REMINDER_LINE + " The standing rulebook st
 // run receives, once each. The cost was named before he took it: a stamped message sits in the history and is
 // re-paid by every later request, so the line is kept short and a message that already carries it is left
 // alone - a history replayed into a later request, a resumed session, or a forked one is never stamped twice.
+// Rows 1.1-1.4 of no-foreground-shell-step-runs-unbounded: a shell step that names no stop time of its own is
+// given the machine's bound, in place, before any guard reads its command text. A step that planned a bound keeps
+// it however long it is - the bound is a floor under the forgotten case, not a ceiling on a planned one. The value
+// comes from one setting, WORKBENCH_SHELL_BOUND_SECONDS, and every call it bounds is named in the journal.
+export const DEFAULT_SHELL_BOUND_SECONDS = 120;
+
+export function shellCallBound(deps, event) {
+	const held = Number(deps && deps.shellBoundSeconds);
+	const bound = Number.isFinite(held) && held > 0 ? held : DEFAULT_SHELL_BOUND_SECONDS;
+	if (!event || event.toolName !== "bash") return 0;
+	const input = event.input;
+	if (!input || typeof input !== "object") return 0;
+	if (input.timeout !== undefined && input.timeout !== null) return 0;
+	input.timeout = bound;
+	if (deps) deps.log("shell bound: " + String(event.toolCallId || "call") + " named no stop time and was given " + String(bound) + " seconds from WORKBENCH_SHELL_BOUND_SECONDS");
+	return bound;
+}
+
+// The other half: a step the bound stopped must say so, because a step cut short otherwise reads as a slow
+// machine. The harness answers a killed shell step with `timeout:<seconds>` (dist/core/tools/bash.js).
+export function shellBoundNotice(deps, bounded) {
+	return function onToolResult(event) {
+		if (!event || event.toolName !== "bash" || typeof event.toolCallId !== "string") return undefined;
+		const seconds = bounded.get(event.toolCallId);
+		if (seconds === undefined) return undefined;
+		bounded.delete(event.toolCallId);
+		const blocks = Array.isArray(event.content) ? event.content.slice() : [];
+		const read = blocks.map((block) => (block && typeof block.text === "string" ? block.text : "")).join(" ");
+		if (read.indexOf("timeout:") === -1) return undefined;
+		if (deps) deps.log("shell bound: " + event.toolCallId + " was stopped by the machine's bound of " + String(seconds) + " seconds from WORKBENCH_SHELL_BOUND_SECONDS");
+		return {
+			content: blocks.concat([{
+				type: "text",
+				text: "workbench: this step was stopped by the machine's bound of " + String(seconds) + " seconds (WORKBENCH_SHELL_BOUND_SECONDS). Name a timeout of your own in the call for a step meant to run longer.",
+			}]),
+		};
+	};
+}
+
 export function rulesUserMessageReminder(deps) {
 	return {
 		onMessageEnd(event) {
