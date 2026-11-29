@@ -1,0 +1,31 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The 54 script-parse deaths in the analysis record are almost all one shape: embedded text closing the script's own string literal."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "42 answers in the analysis record named \"Validation failed for tool\"; the same confusion appears today between nested and flat arguments."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "measure/wrapper-call-scan.py",
+        "measure/wrapper-call-scan.test.mjs"
+      ],
+      "notes": [
+        "The reading already counts both classes; this row makes the comparison after the mechanisms runnable without new machinery."
+      ]
+    }
+  }
+}

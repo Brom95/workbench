@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { buildMeasureTools } from "./measure-tools.js";
-import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, DEFAULT_SHELL_BOUND_SECONDS, SKILL_TRIGGERS, shellBoundNotice, shellCallBound, skillBodiesFor, rulesLimitsViolation, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, DEFAULT_SHELL_BOUND_SECONDS, SKILL_TRIGGERS, shellBoundNotice, shellCallBound, skillBodiesFor, rulesLimitsViolation, scriptParseAdvice, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, markedRulesBlock, rulesReading, standingMachineRules, defaultRulesSource };
 
 /**
@@ -700,6 +700,27 @@ export function rootsAboveAnswer(roots: { id: string; changes: number; open: num
 		". Name the one to work in with store; nothing was read or written.";
 }
 
+// Row 1.2 of the-tool-surface-answers-its-own-failures: one reading of a call's fields, whichever level the
+// action's own arguments stood at. An argument that arrived at the top used to be refused here or dropped
+// there - measured 2026-11-09, a top-level item on validate ran validate --all and a one-change check
+// reported the whole tree - and two tools of one family asked for two shapes, which cost 42 refusals in one
+// session record. Merging honours the argument at either level; what stays refused is one name standing at
+// both levels saying different things.
+export function argsOfCall(params: Record<string, unknown>): { call: Record<string, unknown>; conflict: string } {
+	const declaredShape = ["action", "args", "project", "store", "root", "calls"];
+	const nested = params && params.args && typeof params.args === "object" && !Array.isArray(params.args)
+		? Object.assign({}, params.args as Record<string, unknown>)
+		: {};
+	const conflict: string[] = [];
+	for (const [key, value] of Object.entries(params || {})) {
+		// A call-level word stays where it is: an action is not one of its own action's arguments.
+		if (key === "args" || value === undefined || declaredShape.indexOf(key) !== -1) continue;
+		if (key in nested && JSON.stringify(nested[key]) !== JSON.stringify(value)) { conflict.push(key); continue; }
+		nested[key] = value;
+	}
+	return { call: Object.assign({}, params, { args: nested }), conflict: conflict.join(", ") };
+}
+
 async function rootNamed(deps: Deps, params: Record<string, unknown>): Promise<{ root: string; reason: string; store: string; subProject: boolean }> {
 	// is how openspec_change already takes it. A repository named by path is read at either level too: measured
 	// 2026-11-27, a call carrying args.project was answered about the session's own directory (row 1.3 of
@@ -1001,6 +1022,9 @@ function changeParameters() {
 			confirm: { type: "string", description: "For archive only: the change name repeated exactly. Without it nothing runs." },
 			schema: { type: "string", description: "Optional workflow schema for new; leave it out for the project's own default." },
 			description: { type: "string", description: "Optional one-line description stored with a new change." },
+			// Row 1.2 of the-tool-surface-answers-its-own-failures: the fields are taken from beside the action or
+			// under args, so a call that nests them reaches this tool instead of being refused before it runs.
+			args: { type: "object", additionalProperties: true, description: "This tool's own fields carried under args instead of beside the action: change, confirm, schema, description, store." },
 			store: { type: "string", description: "Optional store id: a registered store is the OpenSpec root the change lives in. Both actions pass it to the CLI, which takes --store for new change and archive." },
 			root: { type: "string", description: "Accepted as the same thing as store: the OpenSpec root this call works in, named by its id. store wins when both are present (row 1.1 of the-workbench-tools-take-the-shape-they-name)." },
 			project: { type: "string", description: "Which OpenSpec project; leave it out for the working directory's own." },
@@ -2063,8 +2087,12 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			// ran `validate --all` and returned the whole tree as the answer about one change.
 			// Row 1.1 of the-workbench-tools-take-the-shape-they-name: `root` is the name this tool prints in its own
 			// answer for the store it read, so a call that names the store under it is unambiguous and is taken.
-			const declaredShape = ["action", "args", "project", "store", "root", "calls"];
-			const stray = Object.keys(params || {}).filter((k) => declaredShape.indexOf(k) === -1);
+			// Row 1.2 of the-tool-surface-answers-its-own-failures: the action's own arguments are read from
+			// whichever level the call put them at. Only a name standing at both levels with different values is
+			// refused, and the refusal below says which name and both shapes that would settle it.
+			const callFields = argsOfCall(params);
+			params = callFields.call;
+			const stray = callFields.conflict !== "" ? callFields.conflict.split(", ") : [];
 			if (stray.length > 0) {
 				// Row 1.1 of a-refused-read-question-names-the-call-and-where-it-stopped: the corrected shape has to name
 				// an action. Measured 2026-11-26, a call carrying a calls list and a top-level store was answered
@@ -2081,7 +2109,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				const named = askedList.length > 0
 					? " The list this call carries asks: " + askedList.join(", ") + "."
 					: "";
-				return textResult("openspec_read: " + stray.map((k) => JSON.stringify(k)).join(", ") + " arrived at the top level of the call; an action's own arguments belong under args, " + shape + "." + named + " No command ran.", { refused: true, stray: stray, cliRuns: 0, actions: askedList });
+				return textResult("openspec_read: " + stray.map((k) => JSON.stringify(k)).join(", ") + " stands at both levels of this call saying different things - pass it once, " + shape + "." + named + " No command ran.", { refused: true, stray: stray, cliRuns: 0, actions: askedList });
 			}
 			// Neither a question of its own nor a list: the refusal names both shapes the call could have taken,
 			// instead of reporting an unknown action the caller never wrote.
@@ -2488,8 +2516,15 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		],
 		parameters: changeParameters(),
 		async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal) {
+			// Row 1.2 of the-tool-surface-answers-its-own-failures: the fields this tool names beside the action are
+			// read from either level, and the refusal that stays quotes the shape in a form the next call copies.
+			const callFields = argsOfCall(params);
+			if (callFields.conflict !== "") {
+				return textResult('openspec_change: ' + callFields.conflict + ' stands at both levels of this call saying different things - pass it once, either beside the action or under args. Nothing was created.', { refused: true, ran: false });
+			}
+			params = callFields.call;
 			const action = String(params.action || "");
-			const name = String(params.change || "");
+			const name = String((params.change as string) || String(((params.args as Record<string, unknown>) || {}).change || ""));
 			// Rows 1.1-1.2 of the-change-tool-takes-the-root-the-other-tools-take: the root comes from the same
 			// resolver every other tool uses, so a registered store id or a sub-project name reaches this tool too.
 			// Measured 2026-11-26 before this line existed: an archive asked with store "pi-translator" was refused for
@@ -2499,7 +2534,10 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			if (where.reason !== "") return textResult("openspec_change: " + where.reason, { refused: true, ran: false });
 			if (action === "new") {
 				const problem = core.changeNameProblem(name);
-				if (problem) return textResult("openspec_change: " + problem + "; nothing was created.", { refused: true, created: false });
+				if (problem) {
+					const shape = name === "" ? ' Pass the name as { action: "new", change: "<kebab-name>" }, or the same field under args: { action: "new", args: { change: "<kebab-name>" } }.' : "";
+					return textResult("openspec_change: " + problem + ";" + shape + " Nothing was created.", { refused: true, created: false });
+				}
 				if (name === "archive") return textResult('openspec_change: "archive" names the directory finished changes move into, so it is not a change name.', { refused: true, created: false });
 				const target = join(changesDir(deps, where.root), name);
 				// Rows 1.1-1.2 of opening-a-change-claims-its-name-before-the-cli-does: what used to sit here was a look
@@ -4528,6 +4566,9 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// 2026-11-20). tool_result is the channel that speaks to the model beside a call that ran
 		// (docs/extensions.md: "tool_result ... Can modify result").
 		pi.on("tool_result", callAdvice);
+		// Row 1.1 of the-tool-surface-answers-its-own-failures: the same channel, the second guard on it - a
+		// wrapper call whose script never parsed answers with the shape that broke and the cheaper form.
+		pi.on("tool_result", scriptParseAdvice(deps));
 		// Row 1.4 of no-foreground-shell-step-runs-unbounded: a step the bound stopped says so in the answer the run
 		// reads back and in the journal line.
 		pi.on("tool_result", async (event: any) => {

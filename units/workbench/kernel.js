@@ -304,6 +304,28 @@ export function skillBodiesFor(source, dirs, holds) {
 	return { carried, refused, offered };
 }
 
+// Row 1.1 of the-tool-surface-answers-its-own-failures: a script call that never parsed says what broke and
+// what to do instead. The reading of this machine's own record found 54 dead scripts in one run and they were
+// almost all one shape - the text a run was embedding closed the script's own line - and the standing rule
+// about passing a script as written stood through every one of them. This is the mechanism beside that rule:
+// the wrapper's own failure prefix plus a parser signature, answered with one line naming the shape and the
+// cheaper form. A script that ran and faulted, and a parser message quoted inside a living answer, are left
+// alone: the guard speaks only where the script never started.
+const SCRIPT_DEAD_TEXT = /(^|\n)\s*Script error:/;
+const SCRIPT_PARSE_SIGNATURE = /SyntaxError|Unexpected token|Unexpected identifier|unexpected end of string|expecting '\s*;'|expected '\s*;'|Invalid character/i;
+export const SCRIPT_PARSE_ADVICE_LINE = "workbench: the script never parsed - the text it was carrying closed the script's own line (an apostrophe inside a single-quoted string, a backtick ending a template literal, a here-document ending at its own name, or an escape left over from a nested literal). Write that text into a file and pass the path, or hand it to a tool that takes it as its own value; no work ran here, so rewriting the payload costs less than guessing at the parser.";
+
+export function scriptParseAdvice(deps) {
+	return async function onToolResult(event) {
+		if (!event || event.toolName !== "codemode" || !Array.isArray(event.content)) return undefined;
+		const text = event.content.map((block) => String((block && (block.text || block.content)) || "")).join("\n");
+		if (!SCRIPT_DEAD_TEXT.test(text) || !SCRIPT_PARSE_SIGNATURE.test(text)) return undefined;
+		const content = event.content.slice().concat([{ type: "text", text: SCRIPT_PARSE_ADVICE_LINE }]);
+		deps.log("script never parsed: the answer to " + String(event.toolCallId || "a codemode call") + " carries the shape that broke and the file-and-path form beside it");
+		return { content };
+	};
+}
+
 export const DEFAULT_SHELL_BOUND_SECONDS = 120;
 
 export function shellCallBound(deps, event) {

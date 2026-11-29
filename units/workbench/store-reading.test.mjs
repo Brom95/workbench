@@ -157,14 +157,27 @@ test("a batch entry keeps its own store and the call-level store fills the entri
 	assert.ok(!answer.includes("the-sessions-own-change"), "an entry was answered from the session's own directory: " + answer.slice(0, 700));
 });
 
-test("an argument that belongs to one action is still refused at the top of the call (1.3)", async () => {
+test("an argument that arrives at the top of the call is read there, not dropped (1.3, superseded by row 1.2 of the-tool-surface-answers-its-own-failures)", async () => {
 	const stored = scratchRepo(mkdtempSync(join(tmpdir(), "store-refuse-")), "the-stored-repos-change");
 	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
 
+	// What this case measured on 2026-11-09 was the hazard of a top-level argument dropped on the floor: validate
+	// given an item there ran validate --all and a one-change check reported the whole tree. The hazard is closed
+	// by reading the argument wherever it stands rather than refusing its position, so the same call now answers
+	// the question that was asked.
 	const answer = textOf(await tool(h, "openspec_read").execute("q6", { action: "validate", item: "the-stored-repos-change", store: "pi-workbench" }));
-	assert.match(answer, /arrived at the top level of the call/, "the refusal did not fire for a top-level item: " + answer.slice(0, 400));
-	assert.match(answer, /the arguments this action reads|as \{ action: "validate"/, "the refusal does not name the action's own arguments: " + answer.slice(0, 400));
-	assert.equal(h.calls.cli.length, 0, "a refused call ran a command: " + JSON.stringify(h.calls.cli));
+	const asked = h.calls.cli.filter((argv) => argv[0] === "validate");
+	// The host lists its stores before the read resolves a store id, so the question is what the validate ran on.
+	assert.equal(asked.length, 1, "the call that named its argument at the top ran no validate: " + JSON.stringify(h.calls.cli));
+	assert.ok(asked[0].indexOf("the-stored-repos-change") !== -1, "the named item did not reach the command: " + JSON.stringify(asked[0]));
+	assert.ok(asked[0].indexOf("--all") === -1, "the whole tree was checked instead of the item named: " + JSON.stringify(asked[0]));
+	assert.ok(answer.indexOf("the-stored-repos-change") !== -1, "the answer is not about the change named: " + answer.slice(0, 300));
+
+	// One name standing at both levels saying different things is still refused, and the refusal names both shapes.
+	const clash = textOf(await tool(h, "openspec_read").execute("q7", { action: "validate", item: "the-stored-repos-change", args: { item: "a-different-change" }, store: "pi-workbench" }));
+	assert.match(clash, /both levels/, "a disagreement between the two levels was answered instead of refused: " + clash.slice(0, 300));
+	assert.match(clash, /item/, "the refusal does not name the field that disagrees: " + clash.slice(0, 300));
+	assert.equal(h.calls.cli.filter((argv) => argv[0] === "validate").length, 1, "the refused call ran a second validate: " + JSON.stringify(h.calls.cli));
 });
 
 // Rows 1.1, 1.2 and 2.1 of the-read-tool-reads-the-root-every-argument-level-names: the repository a call names is

@@ -18,8 +18,10 @@ function callLine(id, code) {
 	return JSON.stringify({ message: { role: "assistant", content: [{ type: "toolCall", name: "codemode", id, arguments: { code } }] } });
 }
 
-function resultLine(id, seconds, died, text) {
-	return JSON.stringify({ message: { role: "toolResult", toolCallId: id, toolName: "codemode", durationMs: Math.round(seconds * 1000), isError: died, content: [{ type: "text", text }] } });
+function resultLine(id, seconds, died, text, extraBlocks) {
+	const content = [{ type: "text", text }];
+	for (const block of (extraBlocks || [])) content.push({ type: "text", text: block });
+	return JSON.stringify({ message: { role: "toolResult", toolCallId: id, toolName: "codemode", durationMs: Math.round(seconds * 1000), isError: died, content } });
 }
 
 function scratchFile(name, lines) {
@@ -115,4 +117,38 @@ test("the reading answers as data when asked (--json)", () => {
 	assert(one.calls >= 2, "the window names no call count: " + JSON.stringify(one).slice(0, 300));
 	assert(one.classes && one.classes["script did not parse"] >= 1, "the window names no death class: " + JSON.stringify(one).slice(0, 300));
 	assert(one.sessions === 1, "the window does not say how many records it read: " + JSON.stringify(one).slice(0, 200));
+});
+
+// Row 1.3 of the-tool-surface-answers-its-own-failures: the two classes the analysis counted - scripts that
+// never parsed, and workflow calls refused for the shape of their arguments - are re-counted over records that
+// carry the mechanisms beside them, so the comparison is a reading and not a memory.
+//
+// Red first (2026-11-29, before the flag existed): the reading answered
+//   usage: wrapper-call-scan.py [-h] [--json] [--days DAYS] [--stdin] [dir_or_file ...]
+// and exited 2 for the planted records - the mode this row asks for was not there.
+test("the mechanisms mode counts the two classes over the records it is given (1.3)", async () => {
+	const before = plantedLines([["p1", 3]]);
+	before.push(resultLine("p1", 3, true, "Script error:\nSyntaxError: Unexpected identifier 's'\n    at codemode.js:3:60"));
+	before.push(resultLine("p2", 1, true, 'Validation failed for tool "openspec_change":\n  - change: missing'));
+	const after = plantedLines([["q1", 3]]);
+	// The workbench appends its line as its own block at the end of the answer, so the planted record holds it
+	// the same way; a record that only quotes the phrase inside the parser's text is not an advised death.
+	after.push(resultLine("q1", 3, true, "Script error:\nSyntaxError: Unexpected identifier 's'\n    at codemode.js:3:60", ["workbench: the script never parsed - the text it was carrying closed the script's own line"]));
+	after.push(resultLine("q2", 1, true, 'openspec_change: the change name is missing - pass the name as { action: "new", change: "<kebab-name>" }'));
+	const first = scratchFile("2026-11-28T09-00-00-000Z_before.jsonl", before);
+	const second = scratchFile("2026-11-29T09-00-00-000Z_after.jsonl", after);
+	const out = run(["--mechanisms", first, second]);
+	const numbers = JSON.parse(out);
+	for (const record of numbers.records) {
+		assert(typeof record.scripts_never_parsed === "number", "the record names no count of scripts that never parsed: " + out.slice(0, 400));
+		assert(typeof record.scripts_never_parsed_advised === "number", "the record names no count of those answered with the shape: " + out.slice(0, 400));
+		assert(typeof record.shape_refusals === "number", "the record names no count of calls refused for their shape: " + out.slice(0, 400));
+	}
+	const byName = {};
+	for (const record of numbers.records) byName[record.file.split("/").pop().slice(0, 10)] = record;
+	assert.equal(byName["2026-11-28"].scripts_never_parsed >= 1, true, "the planted parse death was not counted: " + JSON.stringify(byName["2026-11-28"]));
+	assert.equal(byName["2026-11-28"].scripts_never_parsed_advised, 0, "a record from before the mechanism reported advice it does not hold: " + JSON.stringify(byName["2026-11-28"]));
+	assert.equal(byName["2026-11-28"].shape_refusals >= 1, true, "the planted shape refusal was not counted: " + JSON.stringify(byName["2026-11-28"]));
+	assert(byName["2026-11-29"].scripts_never_parsed_advised >= 1, "the record carrying the added line was not seen as advised: " + JSON.stringify(byName["2026-11-29"]));
+	assert(numbers.total && typeof numbers.total.scripts_never_parsed === "number", "the reading prints no total across the records: " + out.slice(0, 400));
 });
