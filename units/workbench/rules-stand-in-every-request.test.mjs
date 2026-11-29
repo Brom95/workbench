@@ -7,7 +7,7 @@
 // Run: bun test units/workbench/rules-stand-in-every-request.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { makeDeps, liveRulesPathOf, default as activate } from "./index.ts";
@@ -111,6 +111,11 @@ test("the held reading answers several requests and is read again only when the 
 	}
 	assert.equal(f.reads(), before, "the rules file was read " + String(f.reads() - before) + " more times while three requests were served from the held text");
 	writeFileSync(f.live, rulesText("moved"));
+	// The move has to be a fact the file itself carries, not a millisecond the run happens to
+	// land in: the held reading is keyed on size and modification time, and in a full-suite run the
+	// rewrite can fall in the same millisecond as the read that first stat-ed it. Setting the
+	// modification time to a date the run cannot confuse with the original makes the check order-proof.
+	utimesSync(f.live, 1577923200, 1577923200);
 	await f.fire("before_provider_request", { payload: { system: "Instructions with no rules in them.", messages: [{ role: "user", content: "after the move" }] } });
 	assert(f.reads() > before, "the rules file moved and the held text was never refreshed: reads stayed at " + String(f.reads()));
 	const said = f.logs.join(" | ");
