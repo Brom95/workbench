@@ -32,6 +32,25 @@
         "Reader's point of 2026-11-29: rules are dynamic, so deterministic injection of all of them either misses some or bloats the context. Searched the same step (pi's search tool, three queries): the shape practice reports is progressive disclosure - a small always-true core, a one-line pointer per deeper body, and the body read only when the situation appears (GitHub agent-skills README: name and description at startup, SKILL.md body on activation; learn.agentpatterns.ai on just-in-time retrieval, which also names the trade).",
         "This machine already has the carrier: a skill costs one description line in every request and its body is read by the run that loads it - the analysis method moved there on the reader's word. The row's report is the triage that decides which standing rules leave the block for a body or a mechanism."
       ]
+    },
+    "1.4": {
+      "files": [
+        "measure/tool-call-friction.mjs",
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "Cost figures the row must carry: the standing block is 12,170 characters - repeating it whole costs that per injection, the pointer line costs tens of characters.",
+        "Local evidence that being present is not being used: measure/skill-offer-and-use.mjs names skills offered every request and never opened (four of them, 2026-11-29), and tool_search was used 0 times though it was declared."
+      ]
+    },
+    "1.5": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The rules watch and the request guard already do the moved-text case (payloadWithRules); the compaction case is what this row adds to the same route."
+      ]
     }
   }
 }
