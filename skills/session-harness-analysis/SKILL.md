@@ -21,9 +21,17 @@ is not a quota.
 ## What is read
 
 The session's own record, read once: which tools the run called, how each call ended,
-what each cost in wall time, and how many calls failed. The rules the run worked under
-are read as the setting the run acted in, never as a conduct report - the reader's word
-is that a compliance summary is not what an analysis is for.
+what each cost in wall time, and how many calls failed.
+
+What the machine gave the run is part of the record, and is read beside the calls: which
+skill triggers held, which skill bodies were carried into the run with them, what those
+bodies cost in characters, and what the offered skills cost when no run opened them. The
+standing reading `measure/skill-offer-and-use.mjs` answers these over a named record;
+the analysis quotes that reading rather than remembering its numbers.
+
+The rules the run worked under are read as the setting the run acted in, never as a
+conduct report - the reader's word is that a compliance summary is not what an analysis
+is for.
 
 What is not the subject: an archived change's checklist or its work record. That change
 is finished work, already written.
@@ -42,16 +50,30 @@ is finished work, already written.
 ## What an outcome is
 
 An outcome is one of: a rule, a change to a rule, an extension, a change to an
-extension, or nothing. Each carries the number it expects to move and how the next
+extension, a skill carried by a named trigger, an extension prepared so another machine
+can install it, or nothing. Each carries the number it expects to move and how the next
 analysis re-measures it. Where a rule and an extension both reach the same friction,
 the extension is chosen when the behaviour can be enforced by code and checked by a
 test; the rules file is paid in every request, so it gains a sentence only when no
 mechanism can hold the behaviour.
 
+A behaviour that belongs to a run only while a situation stands is offered as a skill
+with the trigger that carries it. The choice is priced, not felt: the characters the body
+pays while the trigger holds are set beside the characters the rule it replaces paid in
+every request, the cheaper side is taken, and the reading that decided it is named. Where
+the trigger the finding needs is not computed by the machine, that is said, and the rule
+stays until the vocabulary grows.
+
+An extension is prepared for another machine when the finding is about what the extension
+assumes about the rig it runs on - the paths it names, the agent home it expects, the
+build of pi it is loaded into. The outcome then says what a stranger's install has to be
+able to do, and what it currently cannot.
+
 ## Where this skill ends
 
 It ends when every finding has an outcome named for it - a rule, a change to a rule, an
-extension, a change to an extension, or an explicit nothing - and each outcome carries the
+extension, a change to an extension, a skill carried by a named trigger, an extension
+prepared for another machine, or an explicit nothing - and each outcome carries the
 number it is meant to move. It ends early when the record holds nothing worth changing:
 saying so is a complete result, and opening a change to have one is the failure this skill
 guards against.

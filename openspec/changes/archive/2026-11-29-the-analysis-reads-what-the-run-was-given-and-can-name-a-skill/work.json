@@ -1,0 +1,33 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-29",
+    "set_at": "2026-11-29T19:48:28Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "skills/session-harness-analysis/SKILL.md",
+        "measure/skill-offer-and-use.mjs"
+      ],
+      "notes": [
+        "The reader's word of 2026-11-29: the analysis has to be adapted to the new structure - skills with triggers, the rules text, and the possibility of creating an extension."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "skills/session-harness-analysis/SKILL.md"
+      ],
+      "notes": [
+        "A rule paid in every request and a body paid only when its situation stands are different prices; the analysis has to be able to choose between them and to say which it chose."
+      ]
+    }
+  }
+}
