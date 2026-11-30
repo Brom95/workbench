@@ -1734,6 +1734,11 @@ function wireBackgroundWork(pi: any, deps: Deps, mode: string) {
 	return { queue, tools };
 }
 
+// The price of one step reminder line, named where the line is written (rules-are-kept-by-reminders-at-the-step,
+// row 2.2): a guard compares a composed line against this number, and a line that cannot carry every rule it
+// found says how many it left out.
+export const STEP_REMINDER_BOUND_CHARACTERS = 800;
+
 export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: string = SCRIPT_ONLY_MODE) {
 	// The lines about the record itself that every answer reading it says in the same words: whether it is
 	// there, what it complains about, which of its entries name no row of the checklist.
@@ -2259,6 +2264,46 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 // The calls that pay what a step owes, named by the tools that perform the step (rules-are-kept-by-reminders-at-
 // the-step, row 2.1). The kernel names the debt; the tool that carries it names the payment, because this file is
 // the half that owns the planning tools.
+const STEP_REMINDER_RULES_NAMED = 12;
+
+// The reminder line, with its price named (row 2.2). Rules are grouped by the action they govern so one line
+// says what the step owes once instead of once per rule; a group names at most STEP_REMINDER_RULES_NAMED of them,
+// and whatever the bound cannot carry is counted in the line that says so.
+function stepReminderLineOf(owed: { action: string; owes: string; rule: number }[]): string {
+	const byAction = new Map<string, { owes: string; rules: number[] }>();
+	for (const entry of owed) {
+		const group = byAction.get(entry.action) || { owes: entry.owes, rules: [] };
+		group.rules.push(entry.rule);
+		byAction.set(entry.action, group);
+	}
+	const parts: { rules: number[]; text: string }[] = [];
+	let cutRules = 0;
+	for (const entry of byAction.entries()) {
+		const action = entry[0];
+		const group = entry[1];
+		const named = group.rules.slice(0, STEP_REMINDER_RULES_NAMED);
+		const unnamed = group.rules.length - named.length;
+		cutRules += unnamed;
+		const pays = STEP_PAYS[action] || "the step's own tool";
+		const heading = named.length > 1 ? "rules " : "rule ";
+		const text = action + " (" + heading + named.join(", ") + "): " + group.owes + " - paid by " + pays;
+		parts.push({ rules: group.rules, text: text });
+	}
+	const head = STEP_REMINDER_MARK + " ";
+	const compose = (kept: string[], leftOut: number) =>
+		head + kept.join("; ") + (leftOut > 0 ? " - " + String(leftOut) + " more rules left out at the " + String(STEP_REMINDER_BOUND_CHARACTERS) + "-character bound." : ".");
+	let kept = parts.map((part) => part.text);
+	let leftOut = cutRules;
+	let line = compose(kept, leftOut);
+	while (line.length > STEP_REMINDER_BOUND_CHARACTERS && kept.length > 1) {
+		const dropped = parts[kept.length - 1];
+		kept.pop();
+		leftOut += dropped.rules.length;
+		line = compose(kept, leftOut);
+	}
+	return line;
+}
+
 const STEP_PAYS: Record<string, string> = {
 	"write-planning-record": "openspec_close with measured evidence, or openspec_write action \"row\" for a new row",
 	"research-step": "web_search or web_fetch naming the engine and the day, run_measure, journal, agent_files, vcc_recall - recorded with openspec_work action \"note\"",
@@ -2323,9 +2368,9 @@ const STEP_PAYS: Record<string, string> = {
 			// The rules of this run's own rules text that govern the step this call is (rules-are-kept-by-reminders-at-
 			// the-step, row 2.1): the line names the rule number, the action, what the step owes, and the call that pays
 			// it. It quotes no rule wording and stops nothing - the row is ticked before the run reads it.
-			const stepLines = stepReminderOf(rulesReading(deps).text, gate.found.length ? ["write-planning-record"] : ["write-planning-record", "research-step"]).map((entry) => "rule " + entry.rule + " (" + entry.action + "): " + entry.owes + " - paid by " + (STEP_PAYS[entry.action] || "the step's own tool"));
+			const stepOwed = stepReminderOf(rulesReading(deps).text, gate.found.length ? ["write-planning-record"] : ["write-planning-record", "research-step"]);
 			const readingLine = [
-				stepLines.length ? STEP_REMINDER_MARK + " " + stepLines.join("; ") + "." : "",
+				stepOwed.length ? stepReminderLineOf(stepOwed) : "",
 				gate.found.length ? "" : "change " + JSON.stringify(change) + " names no reading beyond its own checkout. The calls that pay one are web_search or web_fetch (naming the engine and the day it was read), run_measure, journal, agent_files, vcc_recall; record it with openspec_work { action: \"note\", change: " + JSON.stringify(change) + ", row: " + JSON.stringify(String(params.row)) + ", notes: [\"<what was read, where it came from, and the day>\"] }. Read for it in: " + gateFiles.map((entry) => entry.file + (entry.text === "" ? " (absent)" : "")).join(", ") + "; looked for: " + gate.looked.join("; ") + ".",
 			].filter((line) => line !== "").map((line) => "  " + line).join("\n");
 			// SAFETY: renderClose answers with the refusal shape or with this whole shape, never a mix, and the

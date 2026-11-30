@@ -12,8 +12,8 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ruleVocabularyOf, stepReminderOf, STEP_REMINDER_MARK } from "./kernel.js";
-import { buildTools, makeDeps, makeWorkState } from "./index.ts";
+import { ruleVocabularyOf, STEP_REMINDER_MARK, stepReminderOf } from "./kernel.js";
+import { buildTools, makeDeps, makeWorkState, STEP_REMINDER_BOUND_CHARACTERS } from "./index.ts";
 
 const NL2 = String.fromCharCode(10);
 const CHANGE = "the-planted-change-of-row-2-1";
@@ -84,10 +84,37 @@ test("a change that paid the research reading is reminded of the research rule n
 });
 
 test("a rules text no step reaches leaves the close untouched (2.1)", async () => {
-	const f = planted({ rules: "1. **A rule about the workstation at night.** The workstation is switched off when nobody works at it." + NL2 });
+	const f = planted({ rules: "- **A rule about the workstation at night.** The workstation is switched off when nobody works at it." + NL2 });
 	const answer = await f.close.execute("close-3", { change: CHANGE, row: "1.1", evidence: EVIDENCE });
 	const text = bodyOf(answer);
 	assert(text.indexOf(STEP_REMINDER_MARK) === -1, "a reminder was composed for a rule no action reaches: " + text.slice(0, 700));
 	const tasks = readFileSync(join(f.change, "tasks.md"), "utf8");
 	assert(tasks.indexOf("- [x] 1.1") !== -1, "the row was not ticked: " + tasks.slice(0, 300));
+});
+
+// Row 2.2: the reminder is a line with a price, and the price is named where the line is written.
+function reminderLineOf(text) {
+	const at = text.indexOf(STEP_REMINDER_MARK);
+	assert(at !== -1, "no step reminder stands in the answer: " + text.slice(0, 600));
+	const rest = text.slice(at);
+	const end = rest.indexOf("\n");
+	return (end === -1 ? rest : rest.slice(0, end)).trim();
+}
+
+test("the reminder line a close composes stays inside the bound it names (2.2)", async () => {
+	const f = planted();
+	const answer = await f.close.execute("bound-1", { change: CHANGE, row: "1.1", evidence: EVIDENCE });
+	const line = reminderLineOf(bodyOf(answer));
+	assert(line.length <= STEP_REMINDER_BOUND_CHARACTERS, "the reminder line costs " + line.length + " characters against a bound of " + STEP_REMINDER_BOUND_CHARACTERS + ": " + line);
+	assert(line.indexOf("left out") === -1, "a short rules text was cut anyway: " + line);
+});
+
+test("a rules text that would outgrow the line is cut and says how much it left out (2.2)", async () => {
+	const many = [];
+	for (let i = 1; i <= 60; i += 1) many.push("- **Rule " + i + " of the planning record.** A row of the checklist enters the change through the recording tool that writes it.");
+	const f = planted({ rules: many.join(NL2) + NL2 });
+	const answer = await f.close.execute("bound-2", { change: CHANGE, row: "1.1", evidence: EVIDENCE });
+	const line = reminderLineOf(bodyOf(answer));
+	assert(line.length <= STEP_REMINDER_BOUND_CHARACTERS, "the reminder line grew to " + line.length + " characters against a bound of " + STEP_REMINDER_BOUND_CHARACTERS);
+	assert(line.indexOf("left out at the ") !== -1, "the cut did not say what it left out: " + line);
 });
