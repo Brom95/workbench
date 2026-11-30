@@ -761,7 +761,7 @@ export function boundaryReconciliationOf(deps, input) {
 	});
 	const broken = reading.answers.filter((answer) => answer.verdict === "broken");
 	const say = "rules reconciliation at " + (boundaries.join(", ") || "no boundary") + ": broken " + reading.totals.broken + " of " + reading.answers.length + " rules (kept " + reading.totals.kept + ", untraceable " + reading.totals.untraceable + ", unmeasured " + reading.totals.unmeasured + ")";
-	if (broken.length === 0) return { entry: null, reading: reading, boundaries: boundaries, omitted: 0, characters: 0, say: say + " - nothing to close, nothing handed" };
+	if (broken.length === 0) return { entry: null, reading: reading, boundaries: boundaries, omitted: 0, characters: 0, say: say + " - nothing stands to be closed" };
 	const lead = [
 		"RULES RECONCILIATION AT THIS BOUNDARY (" + boundaries.join(", ") + ").",
 		"The rules you worked under, answered against what this run did. The reading quotes the trace it ran and names a rule by its number and its cost - it restates no rule's wording, because your rules text already stands in this request.",
@@ -798,7 +798,7 @@ export function boundaryReconciliationOf(deps, input) {
 		boundaries: boundaries,
 		omitted: omitted,
 		characters: content.length,
-		say: say + " - the entry was handed (" + content.length + " characters, " + omitted + " rules left out)",
+		say: say + " - an entry of " + content.length + " characters stands ready (" + omitted + " rules left out)",
 	};
 }
 

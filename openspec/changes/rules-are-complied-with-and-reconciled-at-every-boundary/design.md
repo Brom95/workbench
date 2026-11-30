@@ -96,3 +96,26 @@
     `RULES_LIMITS.characters`, and an entry that had to cut says how many rules it left out. The ask is spent
     once per session and only when a rule broke: a run with nothing to close is not asked to invent one,
     and the counts it was answered with still go to the journal, where a later reading can find them.
+
+12. **The ask is handed only where the machine marks the boundary; the reading is stated everywhere it can be
+    computed** (row 1.3). Measured on this machine's own 14 most recent session records (scratch reading
+    `/dev/shm/boundary-per-run-probe.mjs`, 2026-11-30): 11 of the 14 runs break at least one rule of the live
+    rules text - 2 to 7 rules each, and rules 1, 4, 5, 6, 10 and 16 in most of them. Handing the entry and its
+    further turn at every settle boundary would therefore tax almost every run on this machine, including every
+    turn the bridge answers a reader message with, and it would ask a run that worked nothing to close rules it
+    never touched. The boundary `run-ending` already earned by working a planning document, and
+    `change-archived`, decide whether the run is *asked*. What every settle boundary does is state the reading in
+    the journal - `runTraceEventsOf` over the messages pi hands the boundary costs milliseconds over a run of a
+    thousand messages, so a run nobody marked is still measured and the counts stay readable afterwards.
+    A first cut of the wiring (`boundaries.length === 0 ? null : ...`) skipped the reading entirely for such runs;
+    that was sighted live and is what the second test named *a run that met no marked boundary is still read, and
+    is asked for nothing* was written to fix.
+13. **The journal line states the hand it actually made** (row 1.3). A scratch `pi -p` run started in `/tmp` on
+    2026-11-30 (session record `2026-11-30T09-53-23-289Z_01a22bdf-9758-73fd-a0f7-8f2cf3544ad2` under the `--tmp--`
+    sessions home) settled twice, and both lines read `- the entry was handed (3899 characters, 0 rules left out)`
+    while the once-per-session mark had withheld the second entry - the record holds exactly one
+    `workbench-rules-reconciliation` message. The claim was composed in `boundaryReconciliationOf`, which cannot
+    know whether the boundary carries it. The kernel now states only what it computed (`an entry of N characters
+    stands ready`), and the boundary that carries the entry states the hand: `handed to the run`, `not handed:
+    the run met no boundary this machine marks`, or `not handed: this session was asked once already`. Re-run of
+    the same scratch shape after the fix printed both halves of that pair in one settle.

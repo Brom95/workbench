@@ -28,6 +28,7 @@ of what a run does, and a rule no trace can reach SHALL be named untraceable wit
 
 - **WHEN** the trace a rule was matched to produced no event in the window the reading covered
 - **THEN** the rule is named not measured, beside the shape it reached, and not as kept
+
 ### Requirement: The reconciliation meets the run at its boundaries
 
 The answer about the rules SHALL reach the run at the boundaries the machine already fires - the end of a run and
@@ -41,12 +42,26 @@ own text.
 - **THEN** the run answers which outcome it took - a check, a gate at the step, or a proposal to drop the rule - and
   the answer carries the count the repair is meant to move
 
-#### Scenario: The reading is handed at the boundary, not asked for afterwards
+#### Scenario: The reading is handed at a boundary the machine marks, not asked for afterwards
 
-- **WHEN** a session settles after calling the tools of this machine, or after moving a change into the archive
-- **THEN** the session is handed the reading over the trace of its own run - each rule named by number with its
-  verdict and the trace quoted - beside the ask that it name the outcome it took, and one further turn is asked
-  for to answer it
+- **WHEN** a session settles at a boundary this machine marks - it worked a planning document, or it moved a change
+  into the archive - and the reading over the trace of its own run names a rule that broke
+- **THEN** the session is handed the reading over that trace - each rule named by number with its verdict and the
+  trace quoted - beside the ask that it name the outcome it took, one further turn is asked for to answer it, and
+  the ask is spent once per session
+
+#### Scenario: A settle that marks no boundary is still read, and is asked for nothing
+
+- **WHEN** a session settles having worked no planning document and archived no change, and its own trace broke a
+  rule
+- **THEN** the counts and the verdicts are written where the machine's own journal can be read afterwards, the line
+  says that nothing was handed and which boundary was missing, and no further turn is asked of that run
+
+#### Scenario: The line says the hand it actually made
+
+- **WHEN** the boundary states its reading in the journal
+- **THEN** the line says whether the entry was handed, and when it was not, says why - the boundary was unmarked,
+  or the session had already been asked once
 
 #### Scenario: A run that broke nothing is not asked to close anything
 

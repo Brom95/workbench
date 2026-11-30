@@ -255,8 +255,26 @@ test("the settle boundary hands the reading once per session and asks for the tu
 	const lines = run.logs.filter((line) => /rules reconciliation/.test(line));
 	assert(lines.length > 0, "the hand is not nameable in the journal afterwards: " + run.logs.slice(0, 8).join(" | "));
 	assert(lines.some((line) => /broken 2/.test(line)), "the journal line carries no counts: " + lines.join(" | "));
+	assert(lines[0].indexOf("handed to the run") !== -1, "the first settle line does not say the hand it made: " + lines.join(" | "));
+	assert(lines[lines.length - 1].indexOf("asked once already") !== -1, "the second settle line claims a hand this session already spent: " + lines.join(" | "));
 });
 
+// The scratch run that showed this (2026-11-30: one pi process started in /tmp by this session, pid 3663679 of
+// the journal): it called the measure tool, its agent_before_settle handler spoke, and no reading of the run
+// own rules was ever stated, because the boundary this machine marks for a run is earned by working a planning
+// document. The reading is what should stand everywhere; the ask belongs at a marked boundary - measured on
+// this machine last 14 session records, where 11 of them break at least one rule.
+test("a run that met no marked boundary is still read, and is asked for nothing", async () => {
+	const run = runMachine(RULES_TEXT);
+	await run.fire("session_start", { reason: "startup" }, { cwd: run.root });
+	await run.fire("tool_call", { toolName: "bash", toolCallId: "t3", input: { command: "ls" } }, { cwd: run.root });
+	const settled = await run.settle(brokenRun());
+	assert(reconciliationOf(settled.handed) === undefined, "a run that worked no planning document was asked to close its rules: " + kindsOf(settled.handed));
+	const lines = run.logs.filter((line) => /rules reconciliation/.test(line));
+	assert(lines.length > 0, "the reading of a run that met no marked boundary was never stated: " + run.logs.slice(0, 8).join(" | "));
+	assert(/no boundary/.test(lines.join(NL)), "the line names no boundary it stood at: " + lines.join(" | "));
+	assert(lines[lines.length - 1].indexOf("not handed") !== -1, "a run that met no marked boundary was not told the reading was kept from it: " + lines.join(" | "));
+});
 test("the archive boundary is met too, and the entry names the boundary it stands at", async () => {
 	const run = runMachine(RULES_TEXT);
 	plantChange(run.root, CHANGED);

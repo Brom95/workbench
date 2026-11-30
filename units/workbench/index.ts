@@ -5035,7 +5035,11 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// offer spends the archive marks, so the archive boundary is still standing when it is asked about.
 			const holds = boundaryTriggersOf(deps, work);
 			const boundaries = Object.keys(holds).filter((name) => holds[name]);
-			const reconciliation = boundaries.length === 0 ? null : boundaryReconciliationOf(deps, {
+			// The reading is computed and stated whatever the marks say, because a run that worked no planning
+			// document still broke rules: measured on this machine's own 14 last session records, 11 of them break at
+			// least one. What a marked boundary decides is whether the run is asked for anything - the entry and the
+			// further turn it asks for are handed only where this machine marks the boundary the run stands at.
+			const reconciliation = boundaryReconciliationOf(deps, {
 				boundaries: boundaries,
 				messages: (event && event.context && event.context.contextMessages) || [],
 				startedAt: work.sessionStartedAt,
@@ -5046,12 +5050,13 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			if (got.kind === "continue" && got.entry) added.push(got.entry);
 			if (offer !== null) added.push(offer);
 			if (carry.entry !== null) added.push(carry.entry);
-			if (reconciliation !== null) {
-				deps.log("openspec-settle: " + reconciliation.say);
-				if (reconciliation.entry !== null && !work.reconciliationCarried) {
-					work.reconciliationCarried = true;
-					added.push(reconciliation.entry);
-				}
+			const handPhrase = boundaries.length === 0
+				? " - not handed: the run met no boundary this machine marks"
+				: (reconciliation.entry === null ? "" : (work.reconciliationCarried ? " - not handed: this session was asked once already" : " - handed to the run"));
+			deps.log("openspec-settle: " + reconciliation.say + handPhrase);
+			if (boundaries.length > 0 && reconciliation.entry !== null && !work.reconciliationCarried) {
+				work.reconciliationCarried = true;
+				added.push(reconciliation.entry);
 			}
 			if (added.length === 0) return undefined;
 			// The decider writes the one line this decision deserves; the handler adds nothing else, so a quiet run
