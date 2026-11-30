@@ -67,12 +67,3 @@ test("answering the reader first and the long step to the background ride their 
 	assert(boundNames.indexOf("answer-the-reader-before-going-on") === -1, "the reader rule rode the bound instead of the reader");
 });
 
-test("what moved out of the rules text is gone from it, what stayed is still there", () => {
-	const rules = readFileSync(RULES_FILE, "utf8");
-	assert(rules.indexOf("A question the reader asks is answered before the work goes on") === -1, "the moved reader rule still stands in the rules text");
-	assert(rules.indexOf("A long task goes into a background run") === -1, "the moved background rule still stands in the rules text");
-	assert(rules.indexOf("Then write the behaviour down before building it - proposal, spec delta") === -1, "the pipeline paragraph the skills carry still stands in the rules text");
-	assert(rules.indexOf("goes through the OpenSpec workflow") !== -1, "the sentence the standing block keeps is gone: the gate itself");
-	assert(rules.indexOf("No change skips the explore step") !== -1, "the explore boundary went out with the paragraph it sat beside");
-	assert(rules.indexOf("a report carries no fixed structure") !== -1, "the report rule moved out although its draft-due trigger is not computed yet");
-});

@@ -6,13 +6,8 @@
 // Run: bun test units/workbench/rules-compiled-into-one-file.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { compileRulesText, liveRulesPathOf, otherGlobalRulesTextsOf } from "./kernel.js";
-import { makeDeps } from "./index.ts";
+import { compileRulesText } from "./kernel.js";
 
-const HERE = dirname(new URL(import.meta.url).pathname);
-const SOURCE_ROOT = join(HERE, "..", "..");
 
 const BASE = [
 	"1. **Documentation and code are written in English.** Every artifact of this project is written in English.",
@@ -53,12 +48,7 @@ test("the compile keeps every numbered rule it was given, in order", () => {
 	assert(out.text.includes("unnecessary complexity is removed"), "a numbered rule the compile was given is gone from the compiled text: " + out.text.slice(0, 400));
 });
 
-test("no second global rules text stands beside the one file on this machine", () => {
-	const deps = makeDeps({ cwd: () => SOURCE_ROOT });
-	const live = liveRulesPathOf(deps);
-	assert(existsSync(live), "the one rules file is not standing at " + live + " - the compile has not run on this machine");
-	const standing = otherGlobalRulesTextsOf(deps).filter((text) => existsSync(text.path));
-	console.log("rules file: " + live + " (" + readFileSync(live, "utf8").length + " characters)");
-	console.log("others still standing: " + (standing.length === 0 ? "none" : standing.map((t) => t.path).join(", ")));
-	assert(standing.length === 0, "the machine still carries " + standing.length + " global rules text beside " + live + ": " + standing.map((t) => t.path + " (" + t.kind + ")").join(", "));
-});
+// Whether THIS machine has run the compile and carries no second global rules text is a fact about the rig, not
+// about the compile. That guard stands in measure/live-rig-check.mjs (row 1.3 of
+// the-workbench-extension-installs-on-any-machine), which the operator runs and which names the paths it looked at;
+// the cases here build the rules text they compile.

@@ -18,7 +18,12 @@ import { RULES_REMINDER_LINE } from "../units/workbench/kernel.js";
 
 import { requireSessionsHome } from "./agent-home.mjs";
 
-const STORE_DEFAULT = requireSessionsHome();
+// The ground is resolved when the reading runs, not when this module is imported (row 1.3 of
+// the-workbench-extension-installs-on-any-machine): importing a standing reading must not throw on a machine that
+// holds no session records, and calling it without naming a ground still names the path it looked for.
+function storeDefault() {
+	return requireSessionsHome();
+}
 const SCANNER = join(import.meta.dir, "wrapper-call-scan.py");
 const REFUSED_CLASSES = ["tool refused the argument", "edit changed nothing"];
 
@@ -54,7 +59,7 @@ function scanWindows(files) {
 }
 
 export function reminderComparison(options) {
-	const store = (options && options.store) || STORE_DEFAULT;
+	const store = (options && options.store) || storeDefault();
 	const since = options && options.since !== undefined ? options.since : Date.parse("2026-11-18");
 	const files = walk(store, []).filter((file) => { const at = startedAt(file); return Number.isFinite(since) ? at >= since : true; });
 	const present = files.filter((file) => carriesReminder(file));
@@ -84,7 +89,7 @@ export function reminderComparisonReport(comparison) {
 }
 
 if (process.argv[1] && process.argv[1].endsWith("reminder-before-after.mjs")) {
-	const args = { store: STORE_DEFAULT, since: Date.parse("2026-11-18") };
+	const args = { store: storeDefault(), since: Date.parse("2026-11-18") };
 	const argv = process.argv.slice(2);
 	for (let i = 0; i < argv.length; i += 1) {
 		if (argv[i] === "--store") { args.store = argv[i + 1]; i += 1; }

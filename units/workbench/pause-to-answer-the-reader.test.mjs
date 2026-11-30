@@ -10,31 +10,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { standingMachineRules } from "./index.ts";
 import { skillBodiesFor } from "./kernel.js";
 
-test("the standing rules say a question from the reader is answered before the work goes on", () => {
-	const standing = standingMachineRules();
-	// Read the text rule by rule: the numbered headings are the rules, and one of them has to carry the whole
-	// shape - the stop, the stated goal of the pause, the answer, and the work taken back up - rather than the
-	// shape being scattered over three rules that no single run joins.
-	// the standing text is a plain list since 2026-12-03 at the reader's word, so a rule starts at "- **" rather than at a number
-	const starts = [...standing.matchAll(/^- \*\*/gm)];
-	assert(starts.length >= 11, "the standing text reads as " + starts.length + " rules, which is fewer than the rules it ships with");
-	const ruleTextAt = (i) => {
-		const next = starts.find((later) => later.index > starts[i].index);
-		return standing.slice(starts[i].index, next ? next.index : standing.length);
-	};
-	const bodies = starts.map((_, i) => ({ number: i + 1, body: ruleTextAt(i) }));
-	const hasShape = ({ body }) => /reader/i.test(body.slice(0, 220)) && /stops|pauses/i.test(body) && /goal/i.test(body) && /resume|takes the work back|goes on|continues/i.test(body);
-	// Row 1.6 of a-skill-is-carried-when-its-trigger-holds moved this rule out of the standing block onto the
-	// trigger the kernel computes, at the reader's word of 2026-11-29: what moves out unambiguously moves out,
-	// and the standing text keeps no copy of it. The shape is guarded where the run now meets it.
-	const carried = pauseInCarriedBody();
-	assert(carried !== null, "no carried skill body carries the pause: the rule left the standing block and nothing took it");
-	const window = carried;
-	assert(/stops|pauses/i.test(window), "the carried body names no stop in the tool work, so a run can keep digging and still satisfy it: " + window.slice(0, 300));
-	assert(/goal/i.test(window), "the carried body names no goal for the pause, which is what the reader asked to be stated: " + window.slice(0, 300));
-	assert(/resume|takes the work back|goes on|continues/i.test(window), "the carried body never says the work is taken back up after the answer: " + window.slice(0, 300));
-	assert(bodies.every((entry) => !hasShape(entry)), "the standing block still carries the rule that moved out to a trigger: " + bodies.map((b) => b.body.slice(0, 60)).join(" | "));
-});
 
 // The body a run is handed when a reader message stands: the shipped skill that carries this rule, read the
 // way the extension reads it.

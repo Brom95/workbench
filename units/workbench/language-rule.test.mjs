@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildTools, codemodeModeNotice, makeDeps, makeWorkState, standingMachineRules } from "./index.ts";
+import { buildTools, codemodeModeNotice, makeDeps, makeWorkState } from "./index.ts";
 
 // Rows 5.3 and 5.4 of enforced-drafts-and-mechanical-tool-choice, read through row 1.1 of
 // the-speech-guard-reads-what-the-extension-itself-says: the reader's words of 2026-11-19 were about what the
@@ -19,15 +19,11 @@ test("the text this extension composes says nothing about the language of an ans
 	const said = buildTools(deps)
 		.map((tool) => [tool.description, tool.promptSnippet, ...(tool.promptGuidelines || [])].filter(Boolean).join(" | "))
 		.join("\n") + `\n${String(await codemodeModeNotice(deps, makeWorkState()) || "")}`;
-	const standing = standingMachineRules();
-	const at = standing.indexOf("Documentation and code");
-	const opens = () => standing.slice(at, at + 300);
 	const languageOfAnAnswer = /(?:answer|reply)[^.]{0,200}\b(?:English|reader's language|his own language|his language)\b/i;
 	assert(
 		!languageOfAnAnswer.test(said),
 		`this extension's own text states the language of an answer, which one line in the user-level file already states. Read back: ${said.match(languageOfAnAnswer)?.[0] ?? "(nothing read back)"}`,
 	);
-	assert(/Documentation and code are written in English/.test(standing), "the standing text lost the rule about the language of documentation and code, which is about artefacts, not about his messages. Rule 2 opens: " + opens());
 	for (const draft of [/\bdraft\b/i, /scratch file/i, /first pass/i, /prose-shape/]) {
 		assert(!draft.test(said), `this extension's own text still speaks of draft work (${draft}): ${said.match(/.{0,90}(?:draft|scratch file|first pass|prose-shape).{0,90}/i)?.[0] ?? "(nothing read back)"}`);
 	}

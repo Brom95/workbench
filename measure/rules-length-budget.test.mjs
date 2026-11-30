@@ -40,9 +40,6 @@ test("the reading counts rules beside characters and names the rule no test answ
 	assert(report.indexOf("rules 2 of") !== -1, "the report prints no rule count beside the bound: " + report.split("\n")[1]);
 });
 
-test("the bounds the kernel holds leave room for the live rules text", () => {
-	const reading = rulesBudgetReading({ repo: process.cwd() });
-	assert(reading.shape.rules > 0, "the live rules text read no rules: " + reading.rulesPath);
-	assert(reading.shape.rules <= reading.limits.rules, "the live text is already past the rule bound: " + JSON.stringify(reading.shape) + " vs " + JSON.stringify(reading.limits));
-	assert(reading.shape.characters <= reading.limits.characters, "the live text is already past the character bound: " + JSON.stringify(reading.shape));
-});
+// The bounds beside this machine's own rules text are a fact about the rig it stands on, not about the reading.
+// That question moved to measure/live-rig-check.mjs (row 1.3 of the-workbench-extension-installs-on-any-machine),
+// which the operator runs: a published suite must not fail because a machine has no such text.

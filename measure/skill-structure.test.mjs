@@ -20,8 +20,9 @@ const HERE = fileURLToPath(new URL(".", import.meta.url));
 const SCAN = join(HERE, "skill-structure-scan.mjs");
 const REPO_SKILLS = join(HERE, "..", "skills");
 
-function runScan(args) {
-  return spawnSync(process.execPath, [SCAN, ...args], { encoding: "utf8" });
+function runScan(args, agentHome) {
+  const env = agentHome ? { ...process.env, PI_AGENT_HOME: agentHome } : process.env;
+  return spawnSync(process.execPath, [SCAN, ...args], { encoding: "utf8", env });
 }
 
 function writeSkill(dir, name, lines) {
@@ -108,13 +109,42 @@ test("every skill the repository installs states its three parts", () => {
   }
 });
 
-test("the measure reads the installed copies when nothing is asked for", () => {
-  const result = runScan([]);
+test("the measure reads the installed copies the machine declares, not a directory it happens to sit in (1.3)", () => {
+  const home = mkdtempSync(join(tmpdir(), "skill-scan-rig-"));
+  const pkg = join(home, "packages", "pi-workbench");
+  const threeParts = (name) => [
+    "---",
+    "name: " + name,
+    "description: Use when the scan must show that it reads the skills a declared package installs.",
+    "---",
+    "",
+    "# " + name,
+    "",
+    "## When this skill applies",
+    "",
+    "A run stands in the planted situation.",
+    "",
+    "## What following it consists of",
+    "",
+    "Read the planted record, name the finding, choose the outcome.",
+    "",
+    "## Where it ends",
+    "",
+    "It ends when the planted finding has an outcome named.",
+    "",
+  ];
+  const plantedSkills = join(pkg, "skills");
+  writeSkill(plantedSkills, "planted-pipeline", threeParts("planted-pipeline"));
+  writeSkill(plantedSkills, "planted-writing", threeParts("planted-writing"));
+  mkdirSync(join(pkg, "units"), { recursive: true });
+  writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "pi-workbench", pi: { skills: ["./skills"] } }));
+  writeFileSync(join(home, "settings.json"), JSON.stringify({ packages: ["packages/pi-workbench"] }));
+  const result = runScan([], home);
   const out = String(result.stdout || "");
-  assert.equal(result.status, 0, `scan over the installed skills failed:\n${out}\n${result.stderr}`);
+  assert.equal(result.status, 0, `scan over a planted installed rig failed:\n${out}\n${result.stderr}`);
   assert.match(out, /^skills from /m);
-  for (const name of ["ask-the-master", "openspec-pipeline", "review-agent-tools"]) {
-    assert.match(out, new RegExp(`^${name} `, "m"), `no row for the installed ${name}:\n${out}`);
+  for (const name of ["planted-pipeline", "planted-writing"]) {
+    assert.match(out, new RegExp(`^${name} `, "m"), `no row for the planted installed skill ${name}:\n${out}`);
   }
 });
 

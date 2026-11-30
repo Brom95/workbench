@@ -17,7 +17,12 @@ import { join } from "node:path";
 
 import { requireSessionsHome } from "./agent-home.mjs";
 
-const DEFAULT_STORE = requireSessionsHome();
+// The ground is resolved when the reading runs, not when this module is imported (row 1.3 of
+// the-workbench-extension-installs-on-any-machine): importing a standing reading must not throw on a machine that
+// holds no session records, and calling it without naming a ground still names the path it looked for.
+function storeDefault() {
+	return requireSessionsHome();
+}
 
 function entriesOf(file) {
 	const out = [];
@@ -155,7 +160,7 @@ function sessionFiles(store) {
 }
 
 function main(argv) {
-	const args = { store: DEFAULT_STORE, since: null, limit: 0 };
+	const args = { store: storeDefault(), since: null, limit: 0 };
 	for (let i = 0; i < argv.length; i += 1) {
 		if (argv[i] === "--store") { args.store = argv[i + 1]; i += 1; }
 		else if (argv[i] === "--since") { args.since = Date.parse(String(argv[i + 1])); i += 1; }

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildTools, codemodeModeNotice, makeDeps, makeWorkState, standingMachineRules } from "./index.ts";
+import { buildTools, codemodeModeNotice, makeDeps, makeWorkState } from "./index.ts";
 
 // Row 1.1 of the-speech-guard-reads-what-the-extension-itself-says. The reader's word of 2026-11-19 was about the
 // extension: any mention in it of how to talk with the user can be removed. The live rules text is a file he writes
@@ -50,26 +50,13 @@ test("the text this extension composes says nothing about how to write to the re
 	assert(!/\bpasse\b/i.test("the tool passes it through"), "the passe pattern fires on an ordinary verb again");
 });
 
-test("the standing text still carries the rule about artefacts and keeps the list shape", () => {
-	const standing = standingMachineRules();
-	assert(/Documentation and code are written in English/.test(standing), "the rule about documentation and code went, and that one is about artefacts, not speech.");
-	const at = standing.indexOf("Documentation and code");
-	assert(/\n- \*\*/.test(standing.slice(at)), "the English rule no longer ends where the next list item begins; the text after it is: " + standing.slice(at, at + 240));
-});
+// What the standing text of THIS machine carries - the artefacts rule, the list shape, the homes of knowledge,
+// where a test sits, what a queued item is - is a fact about the rig the suite happens to run on. Those guards
+// moved to measure/live-rig-check.mjs (row 1.3 of the-workbench-extension-installs-on-any-machine), which the
+// operator runs and which names each policy it cannot find. What stays here is what this extension composes.
+
 // Row 2.2 of the-backlog-travels-into-openspec-changes (the reader's word of 2026-11-26): the standing text is also
 // where a run is told what it may write knowledge into, where a test belongs, and that a queued item of work is a
 // change rather than a line in a file. The case below is red until the composition carries all three.
 
-test("the standing rules name where knowledge lives, where a test belongs, and what a queued item is", () => {
-	const standing = standingMachineRules();
-	const NAMED = [
-		[/knowledge about the project[^.]*openspec/i, "the home of project knowledge"],
-		[/AGENTS\.md[^.]*workbench|workbench[^.]*AGENTS\.md/i, "the two homes of agent behaviour"],
-		[/(test|test file)[^.]*code it guards/i, "where a test belongs"],
-		[/merge[^.]*test|test[^.]*merge/i, "mergeable tests are merged"],
-		[/queued[^.]*change|backlog[^.]*change/i, "a queued item is an active change"],
-	];
-	const missing = NAMED.filter(([p]) => !p.test(standing)).map(([, what]) => what);
-	assert(missing.length === 0, "the standing text names none of: " + missing.join(", ") + ". Read back: " + standing.slice(0, 300));
-});
 

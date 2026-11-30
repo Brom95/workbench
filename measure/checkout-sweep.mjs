@@ -59,7 +59,13 @@ function trackedFiles(dir) {
 
 function digestAll(dir) {
 	const list = trackedFiles(dir) || [];
-	return list.map((f) => f + "=" + createHash("sha256").update(readFileSync(join(dir, f))).digest("hex")).join(";");
+	// A file git tracks that is not in the working tree (a deletion not committed yet) has no bytes to hash. The
+	// fingerprint records that fact instead of throwing: it only has to be stable across one sweep, which reads nothing.
+	return list.map((f) => {
+		let body;
+		try { body = readFileSync(join(dir, f)); } catch { body = "<absent from the working tree>"; }
+		return f + "=" + createHash("sha256").update(body).digest("hex");
+	}).join(";");
 }
 
 // The stores stand side by side under one directory, and only such a directory is swept without being named.
@@ -97,9 +103,12 @@ export function sweepCheckout(dir) {
 			if (entry[0].startsWith("openspec/changes/archive/")) namedByRecord += 1;
 		}
 		if (namedBy > 0 && namedBy > namedByRecord) continue;
-		const reason = namedBy === 0
-			? "no other tracked file names it"
-			: "named only by " + namedByRecord + " archived change record(s): the row that used it is closed";
+		const present = existsSync(join(dir, f));
+		const reason = !present
+			? "tracked in git but absent from the working tree - a deletion not committed yet"
+			: namedBy === 0
+				? "no other tracked file names it"
+				: "named only by " + namedByRecord + " archived change record(s): the row that used it is closed";
 		candidates.push({ path: f, bytes: (blob.get(f) || "").length, kind: kindOf(f), reason: reason });
 	}
 	return { dir: dir, ok: true, reason: "", tracked: files.length, skippedKnown: skipped, candidates: candidates };

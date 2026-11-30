@@ -15,7 +15,12 @@ import { join } from "node:path";
 
 import { requireSessionsHome } from "./agent-home.mjs";
 
-const STORE_DEFAULT = requireSessionsHome();
+// The ground is resolved when the reading runs, not when this module is imported (row 1.3 of
+// the-workbench-extension-installs-on-any-machine): importing a standing reading must not throw on a machine that
+// holds no session records, and calling it without naming a ground still names the path it looked for.
+function storeDefault() {
+	return requireSessionsHome();
+}
 const SKILL_PATH = /\/skills\/([^/\s]+)\/SKILL\.md/;
 const NESTED_SKILL_READ = /tools\.read\(\s*\{[^)]*?path:\s*"[^"]*?\/skills\/([^/\s]+)\/SKILL\.md"/g;
 
@@ -149,7 +154,7 @@ export function readSkillOfferAndUse(files) {
 }
 
 function main(argv) {
-	const args = { store: STORE_DEFAULT, since: Date.parse("2026-11-18") };
+	const args = { store: storeDefault(), since: Date.parse("2026-11-18") };
 	for (let i = 0; i < argv.length; i += 1) {
 		if (argv[i] === "--store") { args.store = argv[i + 1]; i += 1; }
 		else if (argv[i] === "--since") { args.since = Date.parse(String(argv[i + 1])); i += 1; }
