@@ -1,0 +1,55 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-close-names-the-missing-reading.test.mjs"
+      ],
+      "notes": [
+        "The reader's word of 2026-11-30 taken through the question dialog: «Убрать» - today's refusal (rules-are-complied-with-and-reconciled-at-every-boundary row 1.8, commit 73249cf) is taken out of openspec_close; the rule stands in the rules text and reaches the run as a line in the answer.",
+        "The refusal is removed together with its reading of the change's files; what stays is the same detection turned into a line the close carries while it closes."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/openspec-close-research-gate.test.mjs",
+        "units/workbench/openspec-core.js"
+      ],
+      "notes": [
+        "researchReadingOf and RESEARCH_SHAPES leave openspec-core.js with the refusal unless a reading still calls them; row 1.1's answer line is the only caller left and is written in index.ts."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts",
+        "units/workbench/step-rule-reminder.test.mjs"
+      ],
+      "notes": [
+        "Built on the vocabulary rules-are-complied-with-and-reconciled-at-every-boundary row 1.2 wrote (RUN_GROUNDS, RUN_ACTIONS, RUN_MEASURES, ruleShapesOf): the call names its action, the vocabulary answers which rules govern it.",
+        "Design decision 3 rules out naming every rule at every step: 14 rules, 1976 characters of rules text today."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/step-rule-reminder.test.mjs"
+      ],
+      "notes": [
+        "The bound is quoted from the same ground units/workbench/mode-notice-catalog.test.mjs uses, so the two guards measure one text.",
+        "Lost in the Middle (arXiv 2307.03172, read 2026-11-30) is the reason the reminder is one line and not a list."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "measure/reminder-before-after.mjs",
+        "measure/reminder-before-after.test.mjs"
+      ],
+      "notes": [
+        "The channel exists for the reader-message reminder and the step reminder at every sixth tool result; the new one is the line carried in a tool's own answer.",
+        "The after-window belongs to sessions worked after this change is installed; the row closes on the channel and the quoted before-number, not on a number that cannot be measured yet."
+      ]
+    }
+  }
+}
