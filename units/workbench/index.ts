@@ -772,7 +772,8 @@ function namedRootAnswer(deps: Deps, named: string, known: { stores: { id: strin
 			"no store named " + JSON.stringify(named) + " is registered on this machine; the stores it knows: " +
 			(known.stores.map((s) => s.id).join(", ") || "none") +
 			"; the OpenSpec sub-projects of this directory: " + (subs.map((r) => r.id).join(", ") || "none") +
-			" - openspec_project { action: \"stores\" } lists both.",
+			" - openspec_project { action: \"stores\" } lists both. Nothing was read or written: a store is named by one of " +
+			"those names, and a directory path is not one of them.",
 		store: named,
 		subProject: false,
 	};
@@ -4094,6 +4095,13 @@ export function writtenCallCorrection(deps: Deps, activeNames: () => string[] = 
 	};
 }
 
+// Row 1.4 of the-doors-write-whole-refuse-unknown-ground-and-stop-in-time: the stop time the machine gives a
+// step that names none is quoted from the setting that applies it, beside the answer a step that reached it gets,
+// in the text the run is handed before it plans anything. No number is invented here.
+function stepBoundSentence(deps: Deps): string {
+	return "\nA step with no stop time is given " + deps.shellBoundSeconds + " s; a step the bound stopped answers as cut and is split, and a step known to outlive it goes to a background run.";
+}
+
 export function codemodeModeNotice(deps: Deps, work: WorkState) {
 	return async function onRunStart(): Promise<Record<string, unknown> | undefined> {
 		if (deps.sessionMode() !== "only") return undefined;
@@ -4108,7 +4116,7 @@ export function codemodeModeNotice(deps: Deps, work: WorkState) {
 		return {
 			message: {
 				customType: "codemode-mode-notice",
-				content: modeNoticeText(reading, findingCall, declaredAfter),
+				content: modeNoticeText(reading, findingCall, declaredAfter) + stepBoundSentence(deps),
 				display: false,
 				details: { mode: "only", registered: reading.ours.length, declared: reading.shown.length, hidden: reading.hidden.length, finding_call_state: findingCall, finding_call_withdrawn: findingCall === "withdrawn" },
 			},
@@ -4310,6 +4318,61 @@ export function markerGuard(deps: Deps) {
 	};
 }
 
+// Row 1.3 of the-doors-write-whole-refuse-unknown-ground-and-stop-in-time: a writing call is checked whole before
+// any part of it reaches the file. The harness applies the edits of one call in order and commits the ones that
+// match (measured 2026-11-30: a call of three edits committed one and refused the rest, leaving the file half
+// changed), so the check runs here, in front of the tool, and a failing anchor refuses the whole call.
+export function editCallWholeGuard(deps: Deps) {
+	const EDIT_TOOLS = ["edit", "multiedit", "multi_edit", "str_replace", "search_replace"];
+	return async function onEditCall(event: any): Promise<unknown> {
+		const name = String((event && event.toolName) || "").toLowerCase();
+		if (EDIT_TOOLS.indexOf(name) === -1) return undefined;
+		const input = (event && (event.input || event.args)) || {};
+		const rawPath = String(input.path || input.file_path || input.filePath || "");
+		if (rawPath === "") return undefined;
+		const where = isAbsolute(rawPath) ? rawPath : resolve(deps.cwd(), rawPath);
+		const edits: any[] = Array.isArray(input.edits)
+			? input.edits
+			: (input.oldText !== undefined ? [{ oldText: input.oldText, newText: input.newText }] : []);
+		if (edits.length === 0) return undefined;
+		let disk: string;
+		try {
+			disk = deps.readFile(where);
+		} catch {
+			return undefined; // a file the call creates has no anchors to check
+		}
+		const short = (text: string) => (text.length > 60 ? text.slice(0, 60) + "..." : text);
+		const failing: { kind: string; anchor: string; count: number }[] = [];
+		for (const one of edits) {
+			const anchor = String((one && one.oldText) || "");
+			if (anchor === "") continue;
+			let count = 0;
+			for (let at = disk.indexOf(anchor); at !== -1; at = disk.indexOf(anchor, at + anchor.length)) count += 1;
+			if (count === 0) failing.push({ kind: "absent", anchor: anchor, count: 0 });
+			else if (count > 1) failing.push({ kind: "twice", anchor: anchor, count: count });
+		}
+		for (let i = 0; i < edits.length; i += 1) {
+			for (let j = i + 1; j < edits.length; j += 1) {
+				const a = String((edits[i] && edits[i].oldText) || "");
+				const b = String((edits[j] && edits[j].oldText) || "");
+				if (a === "" || b === "" || a === b) continue;
+				if (a.includes(b) || b.includes(a)) failing.push({ kind: "overlap", anchor: a.length >= b.length ? b : a, count: 1 });
+			}
+		}
+		if (failing.length === 0) return undefined;
+		const first = failing[0];
+		const why = first.kind === "twice"
+			? "the anchor " + JSON.stringify(short(first.anchor)) + " matches " + first.count + " times in the file"
+			: first.kind === "overlap"
+				? "the anchors of two replacements in this call overlap: " + JSON.stringify(short(first.anchor)) + " stands inside another"
+				: "the anchor " + JSON.stringify(short(first.anchor)) + " is not in the file";
+		const reason =
+			"edit call refused before the file changed, so nothing half-applied: " + why + ". All " + edits.length +
+			" replacements of this call stand or none do. Read " + where + " and give one anchor that stands once.";
+		deps.log("edit-whole: " + name + " refused at " + where + "; " + failing.length + " anchor problem(s), first " + first.kind);
+		return { block: true, reason: reason };
+	};
+}
 export function rowTickGuard(deps: Deps) {
 	const TICK_TOOLS = ["edit", "multiedit", "multi_edit", "write", "create_file", "write_file", "str_replace"];
 	return async function onTick(event: any): Promise<unknown> {
@@ -4594,7 +4657,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		const boundedCalls = new Map<string, number>();
 		const searchAdvised = new Set<string>();
 		const callAdvice = carryCallAdvice(deps, callPointers);
-		const guards = [shellPointer(deps, callPointers), rowTickGuard(deps), markerGuard(deps), sourceSearchGuard(deps, callPointers, searchAdvised)];
+		const guards = [shellPointer(deps, callPointers), rowTickGuard(deps), editCallWholeGuard(deps), markerGuard(deps), sourceSearchGuard(deps, callPointers, searchAdvised)];
 		pi.on("tool_call", async (event: any) => {
 			// Row 6.1 keeps one memory of its own: whether the run that just finished asked the OpenSpec tools
 			// anything. A run that did already holds the state of the work, so the next one is not handed it again.

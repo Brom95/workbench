@@ -125,7 +125,10 @@ test("the mode message prices the ways a script finds a tool and sends the run t
 	// The bound moved 3500 -> 3700 on 2026-11-26 for row 2.2 of a-python-tool-shaped-like-bash: the python line adds
 	// 163 characters to what the fixture composes (3660 measured here), and what it buys is the number quoted in the
 	// test above - the shell habit it replaces stood in 542 of 14381 codemode scripts.
-	assert.ok(content.length < 3700, `the mode message grew to ${content.length} characters; the point of this row is that the compact lever is the one installed, and tools/agent-measure/tool-surface.mjs quotes the figure the file composes today`);
+	// Row 1.4 of the-doors-write-whole-refuse-unknown-ground-and-stop-in-time: the step-bound sentence names the
+	// machine's own stop time in the text a run is handed, and adds 95 characters to what this fixture composes
+	// (3755 measured here on 2026-11-30), so the bound moves 3700 -> 3800 on purpose.
+	assert.ok(content.length < 3800, `the mode message grew to ${content.length} characters; the point of this row is that the compact lever is the one installed, and tools/agent-measure/tool-surface.mjs quotes the figure the file composes today`);
 });
 
 
