@@ -1219,22 +1219,6 @@ which file is missing rather than be handed rules the extension composed.
 - **THEN** the guard names the path and the one file the machine's rules stand in, and the suite is red until the
   copy is removed
 
-### Requirement: The kernel offers the analysis after a change is archived
-
-The workbench kernel SHALL put a session analysis offer into the session that archived a change, naming the archived session's own use of its tools and of the rules it worked under as what the analysis reads, and the kinds of change an analysis may propose, and SHALL NOT start the analysis without the reader's word. The offer SHALL NOT name the archived change's checklist or work record as what the analysis reads.
-
-#### Scenario: an archive leaves an offer behind
-- **WHEN** a change with every task row closed is archived during a run
-- **THEN** the session carries an offer naming the run's tool use and the rules it worked under as what the analysis reads, and the kinds of change it may propose: an extension, a change to an extension, a rule, a change to a rule, or nothing
-
-#### Scenario: the change's own paperwork is not the subject
-- **WHEN** the offer is composed for an archive
-- **THEN** it names the archive's change and where it moved, and it says that the analysis does not read that change's checklist or work record
-
-#### Scenario: declining costs nothing
-- **WHEN** the reader does not ask for the analysis
-- **THEN** no analysis runs, and the next archive offers again
-
 ### Requirement: A comment about how the agent should behave reaches the one rules file in the same run
 
 The workbench kernel SHALL write a comment the reader makes about how the agent or the machine should behave into `~/.pi/agent/RULES.md` during the run it is made in, and the rules a running session is greeted with SHALL carry it before that run's next request leaves.
@@ -1401,3 +1385,27 @@ The measure tool SHALL name, in every answer it gives, the measure directory it 
 
 - **WHEN** a measure answers through the tool
 - **THEN** the answer carries the directory the measure script ran from beside the reading it printed
+
+### Requirement: A boundary hands the run no work it was not asked for
+
+The workbench kernel SHALL NOT hand a settling session an entry that offers an analysis or names reading and proposing as work owed at a boundary, and SHALL send nothing to the reader on its own. The answer of a call that archives a change names where that change moved and carries no sentence about an analysis, and the archive stands recorded in the machine's own log.
+
+#### Scenario: an archive leaves no offer
+
+- **WHEN** a change is archived during a run and the run reaches its settle boundary
+- **THEN** the session is handed no entry of the analysis-offer kind, and no text at that boundary names reading the run's own tool use or writing proposals as work it owes
+
+#### Scenario: the archive answer says where the change moved and nothing else
+
+- **WHEN** a call archives a change whose rows are all closed
+- **THEN** its answer names the change and the archive directory it moved into, and carries no sentence about an analysis and no mark that an analysis was offered
+
+#### Scenario: the fact of the archive stays readable
+
+- **WHEN** an archive happened in a run that was handed no offer
+- **THEN** the machine's own log names the archived change and that the analysis starts on the reader's word
+
+#### Scenario: nothing leaves to the reader by itself
+
+- **WHEN** any boundary the kernel marks stands in a run
+- **THEN** no message reaches the reader from the kernel, and the only route a message to him takes is a call the run makes itself
