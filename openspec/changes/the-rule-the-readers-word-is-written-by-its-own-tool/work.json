@@ -1,0 +1,37 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js",
+        "units/workbench/rules-tool-writes-a-rule.test.mjs"
+      ],
+      "notes": [
+        "appendRule and its RULES_LIMITS bound stand in units/workbench/openspec-core.js today, reached from the openspec_write door at units/workbench/index.ts:2452; the guards travel with the write rather than being copied.",
+        "the machine's one rules file is an absolute path - a ~ form is accepted for no other file (units/workbench/index.ts:2458-2467).",
+        "design.md settles the name as agent_rules; the registered tool list stands in units/workbench/index.ts."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-write-refuses-rule.test.mjs"
+      ],
+      "notes": [
+        "the refusal names the tool that answers the write, not only the action that is gone - review-agent-tools rule 8: an error names the wrong thing, the thing wanted, and the call that supplies it."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "rules/skill-and-tool-rules.md",
+        "units/workbench/index.ts",
+        "measure/pi-tool-table-probe.mjs"
+      ],
+      "notes": [
+        "the probe asks a fresh pi process and writes only the file PI_TOOL_DUMP names - it changes no tool.",
+        "rules/skill-and-tool-rules.md is what install-extension.sh writes into ~/.pi/agent/RULES.md; the sentence naming the rule route is one of its six lines."
+      ]
+    }
+  }
+}

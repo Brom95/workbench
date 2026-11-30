@@ -1,0 +1,46 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/openspec-core.js",
+        "units/workbench/index.ts",
+        "units/workbench/goal-arms-on-approved-propose.test.mjs"
+      ],
+      "notes": [
+        "approvals stand in work.json beside the goal; design.md decision 2 rejects a second file per change and rejects marks inside tasks.md.",
+        "the two doors that refuse are the artifact door (openspec_write) and the work door (openspec_work action next)."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/openspec-core.js",
+        "units/workbench/goal-arms-on-approved-propose.test.mjs"
+      ],
+      "notes": [
+        "GOAL_STATES keeps its four states - the arming is its own write kind, not a fifth state.",
+        "the refusal naming both changes is the rule work-goal-lifecycle already carries about one active goal per project."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js",
+        "units/workbench/archive-clears-the-goal.test.mjs"
+      ],
+      "notes": [
+        "goalTrailOf keeps the last eight cleared states, so the cleared entry is the trail's last line rather than a fact that vanishes.",
+        "the archive door is openspec_change action archive; today it moves the directory and never opens work.json."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "skills/openspec-pipeline/SKILL.md"
+      ],
+      "notes": [
+        "the file's closing line still says the only thing it asks for after an archive is the session analysis it offers - the residue no-analysis-is-offered-to-a-run-unasked left; this row rewrites that sentence or names it as kept.",
+        "measure/skill-structure-scan.mjs is the standing scan the review-agent-tools skill names for a skill edit."
+      ]
+    }
+  }
+}

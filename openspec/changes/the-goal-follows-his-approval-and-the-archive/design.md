@@ -1,0 +1,15 @@
+## Context
+
+The proposal names the facts. What the code adds: a goal stands in a change's `work.json` only where a run wrote it with the `goal` write, whose states are `active`, `blocked`, `paused`, `interrupted` (`units/workbench/openspec-core.js`, `GOAL_STATES`); the one automatic goal write is `readers_word` (`units/workbench/index.ts:1349` → `openspec-core.js:1209`), which lifts a rest the agent's own hand set and keeps a rest the record says the reader set; a record already carries a cleared trail of at most eight states (`goalTrailOf`); the archive door (`openspec_change` action archive) moves the directory and never touches the record.
+
+## Decisions
+
+1. **His approval arrives through the call that carries it, not through a reading of his prose.** The record gains an approval written from the answer his tap produced, with his hand named and the moment to the second. Rejected: deciding from his message text whether a sentence was an approval — the hole this machine already measured is a message of his reaching a record whose goal stood "interrupted" with no clearing named (`index.ts:1280`); reading intent out of prose repeats it. Rejected: an agent's word arming a goal with a reason in his voice — `work-goal-lifecycle` already refuses that pairing.
+2. **The approvals stand in the same `work.json`, beside the goal.** Rejected: a second file per change — the status line and the next-task hand read one record, and a second file splits what they read. Rejected: approval marks inside `tasks.md` — that file is what the CLI parses and the archive syncs, and a model rewriting a Markdown checklist rewrites its rows.
+3. **The stage guard is a refusal at the step that does the act.** Writing an artifact without an approved explore is refused by the artifact door; offering a row without an approved propose is refused by the work door. Rejected: a boundary notice that only says the order was jumped — a notice is read, a refusal stops.
+4. **The archive clears the goal as part of the move.** The moved record holds no goal of its own, the state it held goes to the cleared trail with its hand and its moment, and the machine's log names the change whose goal was cleared. Rejected: leaving the goal active in the archive and teaching every reader to skip archived records — measured today, the archive of 2026-11-30-no-analysis-is-offered-to-a-run-unasked still holds `goal.state "active"` set by the agent's hand.
+5. **What already stands is kept.** One armed goal per project, the refusal that names both changes when a second would be armed, and a rest set at his hand lifted only by him. The new arming obeys them instead of replacing them.
+
+## Open questions
+
+None for the task list. Whether the approval call is a new door or an action of `openspec_work` is left to the row that writes it, and both shapes are tested by the same cases.

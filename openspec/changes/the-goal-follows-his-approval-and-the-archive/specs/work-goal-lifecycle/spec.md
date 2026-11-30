@@ -1,0 +1,58 @@
+## ADDED Requirements
+
+### Requirement: A stage is worked only after the stage before it carries the reader's approval
+
+A change's work record SHALL carry the reader's approval of its explore and propose stages. A stage SHALL NOT be worked while the stage before it holds no approval, and the refusal SHALL name the stage whose word is missing and the call that carries his word.
+
+#### Scenario: Artifacts asked for with no approved explore
+
+- **WHEN** a run asks to write a change's artifacts while its explore holds no approval
+- **THEN** the write is refused, nothing is written, and the refusal names explore as the stage whose word is missing
+
+#### Scenario: A row asked for with no approved propose
+
+- **WHEN** a run asks for the next row of a change whose propose holds no approval
+- **THEN** no row is offered, and the answer names the approval it is waiting on
+
+#### Scenario: His word lands and the stage moves
+
+- **WHEN** his approval of a stage is recorded through the call that carries it
+- **THEN** the record holds that approval with his hand and the moment, and the next stage becomes workable
+
+### Requirement: The reader's approval of the propose stage arms the change's goal
+
+When his approval of a change's propose stage is recorded, the work tool SHALL arm that change's goal as active, SHALL name his hand as the hand that armed it and the moment to the second, and SHALL NOT arm a goal on another change of the project in the same act.
+
+#### Scenario: Approval recorded, goal armed
+
+- **WHEN** his approval of the propose stage is recorded for a change whose checklist holds its rows
+- **THEN** the record holds the goal active with his hand named and the stamp to the second, and the answer quotes both
+
+#### Scenario: No approval, no armed goal
+
+- **WHEN** a change's artifacts are written while no approval of its propose stands
+- **THEN** no goal is armed, and the answer names the approval it waits on
+
+#### Scenario: One project, one armed goal
+
+- **WHEN** an approval would arm a goal while another change of the same project holds an armed goal
+- **THEN** the write is refused, naming both changes and the state each holds
+
+### Requirement: The archive clears the goal of the change it moves
+
+The act that archives a change SHALL clear the goal the change's work record holds: the moved record keeps no goal of its own, the state it held stands in that record's cleared trail, and the machine's log names the change whose goal the archive cleared. A change that holds no work record is moved as it stands, and no record is written for it.
+
+#### Scenario: An active goal meets the archive
+
+- **WHEN** a change whose record holds an active goal is archived
+- **THEN** the moved record holds no goal of its own, its cleared trail ends with the active entry it held, and the machine's log names the change whose goal was cleared
+
+#### Scenario: A rest meets the archive
+
+- **WHEN** a change whose record holds a rest is archived
+- **THEN** the moved record holds no goal of its own, and the cleared trail carries that rest with the hand that set it
+
+#### Scenario: No record, nothing invented
+
+- **WHEN** a change that holds no work record is archived
+- **THEN** no work record is written for it, and the answer says the change held no goal to clear
