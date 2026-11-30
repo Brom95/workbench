@@ -41,7 +41,9 @@
       ],
       "notes": [
         "goalTrailOf keeps the last eight cleared states, so the cleared entry is the trail's last line rather than a fact that vanishes.",
-        "the archive door is openspec_change action archive; today it moves the directory and never opens work.json."
+        "the archive door is openspec_change action archive; today it moves the directory and never opens work.json.",
+        "what waits on the run started after the host restart: the archive of this change, which must clear the goal his word armed and print the journal line naming the clearing. This session's process holds the extension as it stood before commit e7adfb4, so an archive made here would move the record with the goal still held - the defect this change removes.",
+        "measured 2026-11-30 after the install: ./install-extension.sh --force wrote 38 files and named 3 of them as replaced (index.ts, openspec-core.js, skills/openspec-pipeline/SKILL.md); ./install-extension.sh --check answers 0 differs, 0 missing, declared, rules: 0 missing (exit 0), and units/workbench/index.ts md5 edcb607d8991d1f222c05be8ceed459b equals the installed copy's md5."
       ]
     },
     "3.1": {
