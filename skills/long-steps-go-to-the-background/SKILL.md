@@ -1,7 +1,6 @@
 ---
 name: long-steps-go-to-the-background
 description: A step that needs more time than one turn answers goes into a background run of the session's own, and the run keeps working while it goes. Use when a gate, a measure over many records, a build, or a test suite that takes minutes stands in front of the work.
-triggers: step-over-bound
 ---
 
 # A long task goes into a background run, and the run keeps working while it goes

@@ -7,7 +7,7 @@
 // Run: bun test units/workbench/rules-from-its-own-home.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -119,4 +119,22 @@ test("the home the rules text stands in is not the source tree", () => {
 	const r = rulesReading(f.deps);
 	assert(!r.livePath.startsWith(SOURCE_ROOT + "/"), "the live rules text stands inside the source tree: " + r.livePath);
 	assert(liveRulesPathOf(f.deps) === f.live, "the path the kernel names is not the agent-home file: " + liveRulesPathOf(f.deps));
+});
+
+// Row 1.2 of the-workbench-installer-writes-its-skill-and-tool-rules: the rule list is the installer's input, not a
+// second rules text. The reader's word of 2026-11-30 puts those lines in the installer; the machine's rules stay the
+// one file at the agent home.
+test("no part of the extension reads the rule list the installer writes from (1.2)", () => {
+	const list = join(SOURCE_ROOT, "rules", "skill-and-tool-rules.md");
+	assert(existsSync(list), "the checkout names no rule list for the installer to write: " + list);
+	const sourceFiles = [];
+	for (const dir of ["units", "measure"]) {
+		for (const rel of readdirSync(join(SOURCE_ROOT, dir), { recursive: true })) {
+			const p = join(SOURCE_ROOT, dir, String(rel));
+			if (!statSync(p).isFile() || !/\.(mjs|js|ts)$/.test(p) || p.endsWith(".test.mjs")) continue;
+			sourceFiles.push(p);
+		}
+	}
+	const readers = sourceFiles.filter((p) => readFileSync(p, "utf8").includes("skill-and-tool-rules.md"));
+	assert.deepEqual(readers, [], "a part of the extension reads the installer's rule list, which hands the machine a second rules text: " + readers.join(", "));
 });

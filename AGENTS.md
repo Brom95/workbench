@@ -21,10 +21,14 @@ project's bridge, so it names no project's daemon, socket or bridge in its sourc
   copy, so a change to `kernel.js` or `index.ts` reaches a daemon only after its process restarts.
 - The live rules text every run is greeted with is one file the reader edits: `~/.pi/agent/RULES.md` (row 1.1 of
   the-rules-file-is-one-file-in-the-agent-home). It is the source of all machine rules: this checkout ships no rules
-  text (row 2.1 - `rules/machine-rules.md` was removed on 2026-11-27), `install-extension.sh` installs none, and a
-  machine whose rules file is missing is told which file is missing instead of being handed rules the extension
-  composed. A rule the reader asks for is written into that file - `openspec_write` with `action: rule` and the file
-  path - and reaches the run that is already going: the watch notices the write, the next composition carries it, the
+  text (row 2.1 - `rules/machine-rules.md` was removed on 2026-11-27), and a machine whose rules file is missing is
+  told which file is missing instead of being handed rules the extension composed. The one rules text the checkout
+  does name is `rules/skill-and-tool-rules.md`: the rule lines that bind the workbench's own skills and tools, which
+  `install-extension.sh` writes into the live file, each missing line appended once and no other line touched (the
+  reader decided this on 2026-11-30). No part of the extension reads that list, and
+  `units/workbench/rules-from-its-own-home.test.mjs` keeps it so. A rule the reader asks for is written into the live
+  file - `openspec_write` with `action: rule` and the file path - and reaches the run that is already going: the watch
+  notices the write, the next composition carries it, the
   request the running agent is about to send is rewritten with it, and the run is told once which rules moved.
   `~/.pi/agent/APPEND_SYSTEM.md` and the rules text formerly under `XDG_DATA_HOME/pi-workbench/rules/` were compiled
   into the one file on 2026-11-27 and removed; `units/workbench/rules-compiled-into-one-file.test.mjs` refuses a

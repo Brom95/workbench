@@ -122,7 +122,7 @@ test("the offer names the run's tool and rule use, not the change's own record, 
 	const offers = kinds.filter((kind) => kind === "workbench-analysis-offer").length;
 	const carries = kinds.filter((kind) => kind === "self-analysis-boundary").length;
 	assert.equal(offers, 1, "the archive handed " + offers + " analysis offers where one is owed: " + JSON.stringify(kinds).slice(0, 300));
-	assert.equal(carries, 1, "the archive boundary handed no carried analysis skill beside its offer: " + JSON.stringify(kinds).slice(0, 300));
+	assert.equal(carries, 0, "the archive boundary still carried a skill body whole - row 1.6 took the carriage out: " + JSON.stringify(kinds).slice(0, 300));
 	const offer = handed.filter((entry) => ((entry && entry.customType) || "") === "workbench-analysis-offer")[0];
 	const body = String(offer.content);
 	assert(body.indexOf("tasks.md") === -1 && body.indexOf("work.json") === -1, "the offer still hands the analysis the change's own checklist and record: " + body.slice(0, 400));

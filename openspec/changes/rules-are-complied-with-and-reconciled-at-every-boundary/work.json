@@ -143,7 +143,11 @@
         "Today's before-number, quoted from measure/skill-offer-and-use.mjs on 2026-11-30: 61 sessions in the window since 2026-11-18, average 8.95 skills offered at 5042 characters of prompt per run, 98 skill files opened - eight skills are offered in all 61 sessions while the opened list carries 29, 29, 23 and 7 openings, and skills offered in every session appear in the opened list not at all.",
         "Readings beyond the checkout for the cut line of what deserves a skill (Yandex, 2026-11-30): github.com/addyosmani/agent-skills - skills carry the workflow and its quality gates rather than one-off hints; htek.dev 4-Tier Agent Memory System, Agent Skills chapter - the decision framework separates a HOW skill from a one-time instruction; agentfactory.panaversity.org - write one skill when the steps are tightly coupled and never reused alone, several when a step may be called on its own; hal.science SoK: Agentic Skills - skills as reusable procedural knowledge distinct from tool use.",
         "This row is what replaces the trigger vocabulary row 1.6 takes out: instead of the machine deciding which body to carry, the reading names where a body is missing, where an offered body is never opened, and where a rule of the reader's own text could name one."
-      ]
+      ],
+      "block": {
+        "reason": "row 1.10 repeats row 1.9 word for word: the call that meant to restate 1.9 with the corrected date appended a second row instead, so the row is blocked to keep the checklist from counting the same work twice; the keeping or dropping of the duplicate is the word of the run working the change, taken at the next pass over the checklist",
+        "whose": "the run working the change"
+      }
     }
   }
 }

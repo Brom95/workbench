@@ -24,8 +24,11 @@ No new capability: the change lands in a capability the store already carries.
 ### Modified Capabilities
 
 - `run-behaviour-measure`: the standing readings answer rule compliance over a named window, and the answer reaches the run at its boundaries.
+- `session-skill-selection`: the machine stops computing situations for a skill and carries no body for one (the reader's word of 2026-11-30); what stands in its place is a rule of the reader's own text naming a skill, with the opening of that skill counted once per session.
 
 ## Impact
+
+- `units/workbench/kernel.js` and `units/workbench/index.ts`: the trigger vocabulary, the trigger-state computation and the two carry points (run start and the session's own boundary) are taken out; the skills that declared a `triggers:` line no longer carry one. The carriage measured 11,599 characters for one skill at a session's boundary, and that cost is what goes.
 
 - The readings under `measure/` and the self-review reading under `units/self-review/` in the workbench store, and the boundary the workbench kernel already fires at a run's end and at an archive.
 - Supersedes the queued finding `a-run-is-told-when-its-own-drafting-stopped` (its drafting count is one entry of the general reconciliation); its directory was removed and its content is carried here.

@@ -9,7 +9,6 @@ compatibility: Any project whose agent works through tools of its own. The readi
 metadata:
   author: brom
   version: "1.0.0"
-triggers: run-ending, change-archived
 ---
 
 # Session harness analysis

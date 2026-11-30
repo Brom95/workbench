@@ -160,3 +160,46 @@ test("the check names a shipped measure that is missing from the installed copy 
 	assert.notEqual(check.status, 0, "a shipped measure missing from the installed copy did not fail the check: " + check.stdout);
 	assert(check.stdout.includes("missing") && check.stdout.includes("wrapper-call-scan.py"), "the check names no missing measure: " + check.stdout);
 });
+
+// Rows 1.1-1.2 of the-workbench-installer-writes-its-skill-and-tool-rules, under the reader's word of 2026-11-30:
+// "Написание правил, связанных с навыками и инструментами привязанным к workbench нужно включить в инсталятор".
+// The installer writes the rule lines the checkout names for the workbench's own skills and tools into the agent
+// home's one rules file, adds only what is missing, says the counts it added and the counts that already stood,
+// and touches no other line of that file.
+function namedRuleLines() {
+	const where = join(CHECKOUT, "rules", "skill-and-tool-rules.md");
+	assert(existsSync(where), "the checkout names no file of rule lines for the installer to write: " + where);
+	return readFileSync(where, "utf8").split("\n").filter((line) => /^- /.test(line));
+}
+
+test("the installer writes the named skill and tool rules into the agent home's rules file (1.1)", () => {
+	const named = namedRuleLines();
+	assert(named.length >= 3, "the checkout names " + named.length + " rule lines for the installer where at least three are expected: " + named.join(" | "));
+	const s = agentScratch();
+	const rulesFile = join(s.dir, "RULES.md");
+	writeFileSync(rulesFile, "# Reader" + "\n" + "- a rule the reader wrote himself" + "\n" + named[0] + "\n");
+	const ran = runExt([], s);
+	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+	const after = readFileSync(rulesFile, "utf8");
+	for (const line of named) assert(after.split("\n").indexOf(line) !== -1, "the installer left " + line + " out of the agent home's rules file: " + after);
+	assert(after.includes("- a rule the reader wrote himself"), "the installer dropped a line it does not name: " + after);
+	const doubled = after.split("\n").filter((line) => line === named[0]).length;
+	assert(doubled === 1, "the named line that already stood was written " + doubled + " times: " + after);
+	assert(/rules: [0-9]+ added/.test(ran.stdout), "the installer did not say how many rule lines it added: " + ran.stdout);
+	const again = runExt([], s);
+	assert(readFileSync(rulesFile, "utf8") === after, "a second install changed the agent home's rules file: " + readFileSync(rulesFile, "utf8"));
+	assert(/rules: 0 added/.test(again.stdout), "the second install did not say every named line already stood: " + again.stdout);
+	rmSync(s.dir, { recursive: true, force: true });
+});
+
+test("an agent home with no rules file is given one carrying the named lines, and the check says what stands (1.2)", () => {
+	const named = namedRuleLines();
+	const s = agentScratch();
+	const ran = runExt([], s);
+	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+	const after = readFileSync(join(s.dir, "RULES.md"), "utf8").split("\n");
+	for (const line of named) assert(after.indexOf(line) !== -1, "an agent home with no rules file was left without " + line + ": " + after.join(" | "));
+	const check = runExt(["--check"], s);
+	assert(/rules: /.test(check.stdout), "the check says nothing about the named rule lines: " + check.stdout);
+	rmSync(s.dir, { recursive: true, force: true });
+});

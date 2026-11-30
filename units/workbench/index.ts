@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { buildMeasureTools } from "./measure-tools.js";
-import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, rulesStepReminder, DEFAULT_SHELL_BOUND_SECONDS, SKILL_TRIGGERS, shellBoundNotice, shellCallBound, skillBodiesFor, rulesLimitsViolation, scriptParseAdvice, boundaryReconciliationOf, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, rulesStepReminder, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, skillsListedFor, ruleNamedSkillsOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, rulesLimitsViolation, scriptParseAdvice, boundaryReconciliationOf, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, markedRulesBlock, rulesReading, standingMachineRules, defaultRulesSource };
 
 /**
@@ -1105,10 +1105,10 @@ export type MovedRule = { number: string; state: string; body: string };
 
 export type MovedRuleText = { added: string[]; gone: string[]; truncated: boolean };
 
-export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[]; rulesTextLast: string; rulesMoved: string[] | null; rulesMovedEntries: MovedRule[] | null; rulesMovedText: MovedRuleText | null; rulesOutOfDate: boolean; readerMessages: number; steppedOverBound: boolean; analysisCarried: boolean; reconciliationCarried: boolean; sessionStartedAt: string };
+export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[]; rulesTextLast: string; rulesMoved: string[] | null; rulesMovedEntries: MovedRule[] | null; rulesMovedText: MovedRuleText | null; rulesOutOfDate: boolean; readerMessages: number; steppedOverBound: boolean; reconciliationCarried: boolean; sessionStartedAt: string };
 
 export function makeWorkState(): WorkState {
-	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [], rulesTextLast: "", rulesMoved: null, rulesMovedEntries: null, rulesMovedText: null, rulesOutOfDate: false, readerMessages: 0, steppedOverBound: false, analysisCarried: false, reconciliationCarried: false, sessionStartedAt: "" };
+	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [], rulesTextLast: "", rulesMoved: null, rulesMovedEntries: null, rulesMovedText: null, rulesOutOfDate: false, readerMessages: 0, steppedOverBound: false, reconciliationCarried: false, sessionStartedAt: "" };
 }
 
 /**
@@ -1128,40 +1128,8 @@ export function makeWorkState(): WorkState {
  * neither is asked of the run: the withdrawn 2026-11-13 finish guard is why this stays a fact the machine sees
  * rather than a question put to a run about what it left open.
  */
-export function boundaryTriggersOf(_deps: Deps, work: WorkState): Record<string, boolean> {
+export function runBoundariesOf(_deps: Deps, work: WorkState): Record<string, boolean> {
 	return { "run-ending": work.sawToolCall, "change-archived": work.archives.length > 0 };
-}
-
-/**
- * The carry a boundary earns (row 1.2 of the same change): a skill that declares one of these boundaries as its
- * situation is carried whole into the session at that moment, and one line names the skill, the boundary that
- * carried it, and the characters it cost. A skill declaring a trigger this machine does not accept is refused by
- * the kernel and named here rather than carried on a guess.
- */
-export function runBoundaryCarryOf(deps: Deps, work: WorkState, skillDirs: string[]): { entry: Record<string, unknown> | null; carried: { name: string; trigger: string; characters: number }[]; unknown: string[] } {
-	const holds = boundaryTriggersOf(deps, work);
-	if (!holds["run-ending"] && !holds["change-archived"]) return { entry: null, carried: [], unknown: [] };
-	// The boundary is met once per session. pi's own docs warn that an unconditional continue can loop, and a
-	// session settling twice would otherwise be handed the same body and asked for a further turn twice over; the
-	// mark is spent here exactly as the archive offer spends its own.
-	if (work.analysisCarried) return { entry: null, carried: [], unknown: [] };
-	const found = skillBodiesFor(deps, skillDirs, holds);
-	const unknown = found.refused.map((entry: { name: string; unknown: string[] }) => entry.name + ": " + entry.unknown.join(", "));
-	if (found.carried.length === 0) {
-		if (unknown.length > 0) deps.log("session-analysis: self-analysis carry: no body was carried because a skill declared a trigger this machine does not accept (" + unknown.join("; ") + ")");
-		return { entry: null, carried: [], unknown };
-	}
-	const carried: { name: string; trigger: string; characters: number }[] = [];
-	const lines: string[] = ["Self-analysis opens at a boundary this session reached on its own."];
-	for (const entry of found.carried) {
-		const trigger = entry.triggers.indexOf("change-archived") !== -1 ? "change-archived" : "run-ending";
-		carried.push({ name: entry.name, trigger: trigger, characters: entry.body.length });
-		lines.push("The boundary is " + trigger + ". Read " + entry.name + " and follow it, taking no step the reader has not agreed to.");
-		lines.push(entry.body);
-	}
-	work.analysisCarried = true;
-	deps.log("session-analysis: self-analysis carry: " + carried.map((c) => c.name + " by " + c.trigger + " (" + c.characters + " characters)").join(", "));
-	return { entry: { customType: "self-analysis-boundary", content: lines.join("\n\n"), details: { carried: carried } }, carried: carried, unknown: unknown };
 }
 
 export function sessionAnalysisOffer(deps: Deps, work: WorkState): Record<string, unknown> | null {
@@ -4136,31 +4104,7 @@ export function codemodeModeNotice(deps: Deps, work: WorkState) {
 // which moment is coming.
 const SKILL_SELECTION_MARK = "Skills in play for this session:";
 const PIPELINE_SKILLS = ["openspec-pipeline", "openspec-artifact-writing"];
-const SKILL_CARRIED_MARK = "Carried by trigger:";
 
-// Which triggers hold in this run, computed only from state the extension already sees (Decision 1 of the
-// change's design). A trigger the kernel cannot compute is absent rather than guessed, so its body stays
-// uncarried and the offer stands by its description alone.
-function skillTriggerStateOf(deps: Deps, work: WorkState): { holds: Record<string, boolean>; computed: string[] } {
-	const holds: Record<string, boolean> = {};
-	const computed: string[] = [];
-	const mark = (name: string, value: boolean) => {
-		holds[name] = value;
-		computed.push(name);
-	};
-	const where = locateRoot(deps, deps.cwd());
-	mark("change-open", where.reason === "" && activeChanges(deps, where.root).length > 0);
-	mark("change-archived", work.archives.length > 0);
-	mark("rules-file-moved", work.rulesMoved !== null);
-	mark("reader-message", work.readerMessages > 0);
-	mark("step-over-bound", work.steppedOverBound);
-	// Row 1.1 of self-analysis-starts-at-a-boundary-and-ends-in-a-named-outcome: the run's own boundary is a
-	// trigger the kernel computes, but it never holds at run start - a run that is beginning is not ending. It is
-	// computed at the settle boundary by boundaryTriggersOf below, which is where carrying a body there costs one
-	// body per run instead of a body per request.
-	mark("run-ending", false);
-	return { holds, computed };
-}
 
 export function skillSelectionOf(deps: Deps, dir: string): { carrying: string[]; because: string } {
 	const where = locateRoot(deps, dir);
@@ -4188,21 +4132,16 @@ export function skillSelectionSection(deps: Deps, work?: WorkState) {
 		const kept = (at >= 0 ? base.slice(0, at) : base).replace(/\s+$/, "");
 		sections.skills = kept + "\n" + SKILL_SELECTION_MARK + " " + said + ". The rest of the list stands for the moment its own description names.";
 		deps.log("skill-selection: " + (chosen.carrying.length ? chosen.carrying.join(", ") : "none") + " - " + chosen.because);
-		// Rows 1.1-1.3 of a-skill-is-carried-when-its-trigger-holds: a skill whose declared trigger holds is
-		// carried as its body text, with the trigger named; a skill naming a trigger the closed list does not
-		// hold is refused at load and says which triggers exist. Nothing is carried for a trigger this kernel
-		// cannot compute yet - a declared trigger is not a carried body.
-		const state = skillTriggerStateOf(deps, work || makeWorkState());
-		const bodies = skillBodiesFor(deps, [join(deps.agentHome(), "skills"), join(deps.sourceRoot(), "skills")], state.holds);
-		for (const refusal of bodies.refused) {
-			sections.skills += "\n" + SKILL_CARRIED_MARK + " the skill " + JSON.stringify(refusal.name) + " names a trigger this machine does not carry: " +
-				refusal.unknown.map((name: string) => JSON.stringify(name)).join(", ") + ". The triggers a skill may declare: " + SKILL_TRIGGERS.join(", ") + ". Nothing was carried from it.";
-			deps.log("skill-triggers: " + refusal.name + " refused at load for " + refusal.unknown.join(", "));
-		}
-		for (const carried of bodies.carried) {
-			sections.skills += "\n" + SKILL_CARRIED_MARK + " " + JSON.stringify(carried.name) + " is carried, not offered, because the trigger " + carried.triggers.join(", ") + " holds in this run.\n" + carried.body;
-			deps.log("skill-triggers: " + carried.name + " carried by " + carried.triggers.join(", ") + " (" + carried.body.length + " characters)");
-		}
+				// Row 1.6 of rules-are-complied-with-and-reconciled-at-every-boundary (the reader's word of 2026-11-30:
+		// "От тригеров отказываемся"): no situation is computed for a skill and no body of one is carried
+		// into the run. Row 1.7 of the same change stands in its place - the reader's own rules text names a skill
+		// by name, the run is told which names its rules carry, and the body stays in the file the run opens when
+		// its own description names the moment.
+		const named = ruleNamedSkillsOf(rulesReading(deps).text, skillsListedFor(deps, [join(deps.agentHome(), "skills"), join(deps.sourceRoot(), "skills")]));
+		sections.skills += "\n" + SKILL_RULE_SECTION_MARK + " " + (named.length
+			? named.map((skill: { name: string }) => skill.name).join(", ") + " - named by a rule of the rules text this run works under, opened by the run when its own description names the moment; no body is carried."
+			: "none - the rules text this run works under names no skill by name.");
+		deps.log("skill-rules: " + (named.length ? named.map((skill: { name: string }) => skill.name).join(", ") : "none") + " named by a rule of the reader's rules text");
 	};
 }
 // The longest directory path shared by every recorded source. For a one-line record that is the directory of that
@@ -4697,6 +4636,10 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// and the tool's own answer and structured content stand beside it.
 		const rulesReminder = rulesStepReminder(deps);
 		pi.on("tool_result", async (event: any) => rulesReminder.onToolResult(event));
+		// Row 1.7 of rules-are-complied-with-and-reconciled-at-every-boundary: the opening of a skill the reader's rules
+		// text names is counted once per session, in the log alone - the body characters the run paid for it.
+		const skillOpens = ruleSkillOpenCountingOf(deps, [join(deps.agentHome(), "skills"), join(deps.sourceRoot(), "skills")]);
+		pi.on("tool_result", async (event: any) => skillOpens(event));
 		pi.on("agent_end", async () => { boundedCalls.clear(); });
 		// A session's first run in a project holding an open change is handed the state of that work, unasked, so
 		// a fresh context window does not spend its first turns rediscovering what the checklist already says.
@@ -5023,17 +4966,12 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// offered at this same boundary, because the offer is a thing the reader has to be told and this is the
 			// last moment a run can still be asked to say it. The mark is spent when the offer is handed, so the ask
 			// below is one turn per archive and cannot repeat itself.
-			// Row 1.2 of self-analysis-starts-at-a-boundary-and-ends-in-a-named-outcome: the boundary that offers the
-			// analysis also carries the skill that says how an analysis is done, because the bound on what an analysis
-			// may produce has to stand in front of the run before it finishes. The carry is read before the offer
-			// spends the archive marks, so the archive boundary is still standing when it is asked about.
-			const carry = runBoundaryCarryOf(deps, work, [join(deps.agentHome(), "skills"), join(deps.sourceRoot(), "skills")]);
 			// Row 1.3 of rules-are-complied-with-and-reconciled-at-every-boundary: this same boundary answers the run
 			// against the rules it worked under. The reading is written to the journal whatever it finds; the entry - the
 			// reading plus the ask that the run name which of the three outcomes it took for every rule that broke - is
 			// handed once per session, and only when something stands to be closed. The boundaries are read before the
 			// offer spends the archive marks, so the archive boundary is still standing when it is asked about.
-			const holds = boundaryTriggersOf(deps, work);
+			const holds = runBoundariesOf(deps, work);
 			const boundaries = Object.keys(holds).filter((name) => holds[name]);
 			// The reading is computed and stated whatever the marks say, because a run that worked no planning
 			// document still broke rules: measured on this machine's own 14 last session records, 11 of them break at
@@ -5049,7 +4987,6 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			const added: Record<string, unknown>[] = [];
 			if (got.kind === "continue" && got.entry) added.push(got.entry);
 			if (offer !== null) added.push(offer);
-			if (carry.entry !== null) added.push(carry.entry);
 			const handPhrase = boundaries.length === 0
 				? " - not handed: the run met no boundary this machine marks"
 				: (reconciliation.entry === null ? "" : (work.reconciliationCarried ? " - not handed: this session was asked once already" : " - handed to the run"));

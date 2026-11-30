@@ -15,6 +15,8 @@
 #   * --check answers installed / differs / missing and declared / not declared, writes nothing, and exits
 #     non-zero when a copy differs, is missing, is undeclared, or still resolves to this checkout;
 #   * an install over an edited copy is refused without --force, and with it the shipped bytes win;
+#   * the rule lines this checkout names for the workbench's own skills and tools are ensured in <agent-dir>/RULES.md:
+#     only the missing ones are appended, no line of that file is rewritten or removed, and the counts are said;
 #   * a file this installer wrote and this run no longer ships is retired by name; a file it never wrote is
 #     kept and named as not its own.
 set -euo pipefail
@@ -27,7 +29,7 @@ PACKAGE_NAME="pi-workbench"
 CHECK=0
 FORCE=0
 
-usage() { sed -n "2,22p" "${BASH_SOURCE[0]}" | sed "s/^# \{0,1\}//"; }
+usage() { sed -n "2,23p" "${BASH_SOURCE[0]}" | sed "s/^# \{0,1\}//"; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -46,6 +48,8 @@ done
 
 PKG="${AGENT_DIR}/packages/${PACKAGE_NAME}"
 RECORD="${PKG}/.installed-record"
+RULES_SOURCE="${REPO_DIR}/rules/skill-and-tool-rules.md"
+RULES_FILE="${AGENT_DIR}/RULES.md"
 MANIFEST_NAME="$(sed -n 's/.*"name": "\([^"]*\)".*/\1/p' "${REPO_DIR}/package.json" | head -1)"
 if [[ "${MANIFEST_NAME}" != "${PACKAGE_NAME}" ]]; then
   printf "ERROR: %s declares the package name %s, and this installer writes %s\n" "${REPO_DIR}/package.json" "${MANIFEST_NAME:-nothing}" "${PACKAGE_NAME}" >&2
@@ -75,6 +79,37 @@ collect_shipped() {
   printf '%s\n' "${out[@]}"
 }
 mapfile -t SHIPPED < <(collect_shipped)
+
+# The rule lines this checkout names for the workbench's own skills and tools (rules/skill-and-tool-rules.md).
+# They are written INTO the machine's one rules file, which stays the only rules text a run is greeted with; this
+# list is not a second rules text and no part of the extension reads it.
+named_rule_lines() {
+  [[ -f "${RULES_SOURCE}" ]] || return 0
+  while IFS= read -r line; do [[ "${line}" == "- "* ]] && printf '%s\n' "${line}"; done < "${RULES_SOURCE}"
+}
+
+ensure_rule_lines() {
+  local added=0 stood=0 line
+  while IFS= read -r line; do
+    [[ -z "${line}" ]] && continue
+    if [[ -f "${RULES_FILE}" ]] && grep -Fxq -- "${line}" "${RULES_FILE}"; then stood=$((stood + 1)); continue; fi
+    [[ -f "${RULES_FILE}" ]] || : > "${RULES_FILE}"
+    [[ -s "${RULES_FILE}" && "$(tail -c 1 "${RULES_FILE}")" != "" ]] && printf '\n' >> "${RULES_FILE}"
+    printf '%s\n' "${line}" >> "${RULES_FILE}"
+    added=$((added + 1))
+  done < <(named_rule_lines)
+  printf 'rules: %d added, %d already standing  (%s)\n' "${added}" "${stood}" "${RULES_FILE}"
+}
+
+missing_rule_lines() {
+  local missing=0 line
+  while IFS= read -r line; do
+    [[ -z "${line}" ]] && continue
+    if [[ -f "${RULES_FILE}" ]] && grep -Fxq -- "${line}" "${RULES_FILE}"; then continue; fi
+    missing=$((missing + 1))
+  done < <(named_rule_lines)
+  printf '%s' "${missing}"
+}
 
 sha_of() { sha256sum "$1" | cut -d' ' -f1; }
 
@@ -119,6 +154,7 @@ if [[ "${CHECK}" == 1 ]]; then
   done
   if [[ "${declares_pkg}" == 1 ]]; then printf '%-9s %s\n' "declared" "${PKG}"; else printf '%-9s %s\n' "not declared" "${PKG}"; bad=1; fi
   if declares_checkout_now; then printf '%-9s %s  (the machine still declares this checkout)\n' "checkout" "${REPO_DIR}"; bad=1; fi
+  printf 'rules: %s missing  (%s)\n' "$(missing_rule_lines)" "${RULES_FILE}"
   exit "${bad}"
 fi
 
@@ -176,5 +212,7 @@ else
   "${PI_BIN}" install "${PKG}" >/dev/null 2>&1 || true
   printf '%-9s %s\n' "declaration:" "declared ${PKG}"
 fi
+
+ensure_rule_lines
 
 printf 'package: %s\nrecord: %s\n' "${PKG}" "${RECORD}"

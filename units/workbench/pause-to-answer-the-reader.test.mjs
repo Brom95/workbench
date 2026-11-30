@@ -8,20 +8,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { standingMachineRules } from "./index.ts";
-import { skillBodiesFor } from "./kernel.js";
-
-
-// The body a run is handed when a reader message stands: the shipped skill that carries this rule, read the
-// way the extension reads it.
-function pauseInCarriedBody() {
-	const skillsDir = new URL("../../skills/", import.meta.url).pathname;
-	const source = { listDir: (dir) => readdirSync(dir), readFile: (file) => readFileSync(file, "utf8") };
-	const skills = skillBodiesFor(source, [skillsDir], { "reader-message": true });
-	const entry = skills.carried.find((item) => item.name === "answer-the-reader-before-going-on");
-	if (!entry) return null;
-	return entry.body;
-}
-
 test("the pause rule stands in the standing text alone, not copied into a repository's rules file", () => {
 	const copies = [
 		"../../../AGENTS.md",

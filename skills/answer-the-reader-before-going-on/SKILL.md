@@ -1,7 +1,6 @@
 ---
 name: answer-the-reader-before-going-on
 description: The run stops and answers before it takes the work back up. Use whenever the reader asks what the run is doing or asks for a report while work is in progress - never by asking him inline in prose.
-triggers: reader-message
 ---
 
 # Answer the reader before going on

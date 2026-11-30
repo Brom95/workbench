@@ -841,53 +841,73 @@ export function boundaryReconciliationOf(deps, input) {
 	};
 }
 
-export const SKILL_TRIGGERS = Object.freeze([
-	"change-open", "change-archived", "rules-file-moved", "session-compacted", "test-run-red", "edit-targeted",
-	"shell-over-source", "argument-refused", "workbench-tool-fault", "reader-message", "reader-rule-proposed",
-	"artifact-stale", "step-over-bound", "draft-due",
-	// Row 1.1 of self-analysis-starts-at-a-boundary-and-ends-in-a-named-outcome: the reader's word of 2026-11-29 named
-	// the two moments self-analysis may open at - a session settling after work, and a change it moved into the
-	// archive. The second was already here; this is the first.
-	"run-ending",
-]);
-
-// The triggers line of a skill's own frontmatter, split into the names it declares and the names this
-// machine does not accept.
-export function skillTriggersOf(frontmatter) {
-	const line = String(frontmatter || "").split("\n").find((row) => /^\s*triggers\s*:/.test(row));
-	if (!line) return { declared: [], unknown: [] };
-	const named = line.split(":").slice(1).join(":").split(",").map((part) => part.trim()).filter((part) => part !== "");
-	return { declared: named.filter((name) => SKILL_TRIGGERS.indexOf(name) !== -1), unknown: named.filter((name) => SKILL_TRIGGERS.indexOf(name) === -1) };
-}
-
-// The skills held in these directories, split three ways: bodies to carry (a declared trigger holds), skills
-// offered by their description only (no trigger declared, or none holding), and skills refused at load for
-// naming a trigger the closed list does not carry. A body is the text under the frontmatter, read whole.
-export function skillBodiesFor(source, dirs, holds) {
-	const carried = [];
-	const refused = [];
-	const offered = [];
+// The skills held in these directories, read whole: the name, the file it stands in, the body under the
+// frontmatter and that body's size. No situation is computed for a skill and no body is carried into a run -
+// row 1.6 of rules-are-complied-with-and-reconciled-at-every-boundary, the reader's word of 2026-11-30:
+// "От тригеров отказываемся". What puts a skill in front of a run instead is the reader's own rules text
+// naming it, read by ruleNamedSkillsOf below.
+export function skillsListedFor(source, dirs) {
+	const listed = [];
+	const seen = new Set();
 	for (const dir of dirs) {
 		let names = [];
 		try { names = source.listDir(dir) || []; } catch { continue; }
 		for (const name of names) {
+			if (seen.has(name)) continue;
+			seen.add(name);
 			const file = join(dir, name, "SKILL.md");
 			let text = "";
 			try { text = String(source.readFile(file)); } catch { continue; }
 			const at = text.startsWith("---") ? text.indexOf("\n---", 3) : -1;
-			if (at < 0) { offered.push({ name, declared: [] }); continue; }
-			const front = text.slice(0, at);
-			const body = text.slice(at + 4);
-			const triggers = skillTriggersOf(front);
-			if (triggers.unknown.length > 0) { refused.push({ name, unknown: triggers.unknown }); continue; }
-			const holding = triggers.declared.filter((trigger) => holds[trigger] === true);
-			if (holding.length === 0) { offered.push({ name, declared: triggers.declared }); continue; }
-			carried.push({ name, triggers: holding, body: body.trim() });
+			const body = at < 0 ? "" : text.slice(at + 4).trim();
+			listed.push({ name, file, characters: body.length });
 		}
 	}
-	return { carried, refused, offered };
+	return listed;
 }
 
+// Which of the listed skills the reader's own rules text names, in the order the rules text first names them
+// (row 1.7 of the same change). A skill is named when its directory name stands in a rule line as a whole word.
+export function ruleNamedSkillsOf(rulesText, listed) {
+	const text = String(rulesText || "");
+	const named = [];
+	for (const skill of listed) {
+		const stem = skill.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		if (new RegExp("(^|[^A-Za-z0-9_-])" + stem + "($|[^A-Za-z0-9_-])").test(text)) named.push(skill);
+	}
+	return named;
+}
+
+// The line a run is told when its own rules text names a skill: the names, and the plain statement that the
+// machine carries no body for them.
+export const SKILL_RULE_SECTION_MARK = "Named by a rule of the reader's rules text:";
+
+// The count owed once per session for a rule-named skill, at the moment the run opens the skill's file: the
+// body characters that opening cost, said in the log and injected nowhere. The named set is built at the first
+// opening rather than when the process starts, so a skill planted or a rule written mid-session is still named.
+// The tools that open a file by path are named below; an opening through any other tool is not one this machine
+// can see.
+export const SKILL_OPEN_FILE_TOOLS = Object.freeze({ read: true, read_symbol: true, read_enclosing: true });
+export const SKILL_RULE_OPEN_MARK = "rule-named skill opened";
+
+export function ruleSkillOpenCountingOf(deps, skillDirs) {
+	const opened = new Set();
+	let sizes = null;
+	return function onToolResult(event) {
+		if (!event || typeof event.toolName !== "string" || SKILL_OPEN_FILE_TOOLS[event.toolName] !== true) return undefined;
+		const path = event.input && typeof event.input.path === "string" ? event.input.path : "";
+		const match = /(?:^|\/)skills\/([^/]+)\/SKILL\.md$/.exec(path);
+		if (!match || opened.has(match[1])) return undefined;
+		if (sizes === null) {
+			const named = ruleNamedSkillsOf(rulesReading(deps).text, skillsListedFor(deps, skillDirs));
+			sizes = new Map(named.map((skill) => [skill.name, skill.characters]));
+		}
+		if (!sizes.has(match[1])) return undefined;
+		opened.add(match[1]);
+		deps.log(SKILL_RULE_OPEN_MARK + ": " + match[1] + " (" + sizes.get(match[1]) + " characters) opened once for this session");
+		return undefined;
+	};
+}
 // Row 1.1 of the-tool-surface-answers-its-own-failures: a script call that never parsed says what broke and
 // what to do instead. The reading of this machine's own record found 54 dead scripts in one run and they were
 // almost all one shape - the text a run was embedding closed the script's own line - and the standing rule

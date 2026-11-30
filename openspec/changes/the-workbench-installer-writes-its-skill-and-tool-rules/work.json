@@ -1,0 +1,38 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-30",
+    "set_at": "2026-11-30T11:20:00Z",
+    "set_by": "agent",
+    "holder": "01a22bab-9ad1-71f2-9658-d4a221c04a57",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "install-extension.sh",
+        "rules/skill-and-tool-rules.md",
+        "installer.test.mjs"
+      ],
+      "notes": [
+        "The installer is a bash script; its promise list at the top is printed by --help and is part of what the row must restate.",
+        "installer.test.mjs already asserts the installed package holds no rules text of its own (rules/machine-rules.md): the new rules source file stays in the checkout and must not be added to collect_shipped.",
+        "The five skill lines written by hand into ~/.pi/agent/RULES.md earlier on 2026-11-30 in session 01a22bab are the ones this row moves into the installer's named file; the reader's own line about tools rather than the shell stays his and is not installed."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "install-extension.sh",
+        "AGENTS.md",
+        "rules/skill-and-tool-rules.md"
+      ],
+      "notes": [
+        "AGENTS.md line 18-24 currently says the installer installs no rules text and names rules/machine-rules.md as removed on 2026-11-27; the sentence has to carry the new step without claiming the installed package holds rules."
+      ]
+    }
+  }
+}
