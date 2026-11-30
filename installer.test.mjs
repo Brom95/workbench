@@ -7,7 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, appendFileSync, existsSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, appendFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -125,4 +125,38 @@ test("the check answers what differs, and a copy somebody else edited is kept un
 	assert(existsSync(join(s.pkg, "units", "workbench", "someone-else.ts")), "a foreign file was deleted: " + again.stdout);
 	assert(again.stdout.includes("kept ") && again.stdout.includes("someone-else.ts"), "the kept foreign file is not named: " + again.stdout);
 	rmSync(s.dir, { recursive: true, force: true });
+});
+
+// Row 1.1 and row 1.2 of the-installed-copy-carries-the-measures-its-own-tool-runs: the measure tool of an
+// installed copy reads its measures from the package the harness loaded, so the installer ships them. The
+// fixture is the measure this repository keeps for the rules reminder (measure/reminder-before-after.mjs) and the
+// scanner it starts through import.meta.dir (measure/wrapper-call-scan.py) - the pair that failed on the installed
+// machine at 2026-11-30T07:34Z with "Module not found".
+test("the installed package carries the measures its measure tool runs, and the record names each (1.1)", () => {
+	const s = agentScratch();
+	const ran = runExt([], s);
+	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+	const MEASURES = ["measure/reminder-before-after.mjs", "measure/wrapper-call-scan.py"];
+	for (const rel of MEASURES) {
+		assert(existsSync(join(s.pkg, rel)), "the installed package holds no " + rel + ", so the measure tool of an installed copy has nothing to run: " + ran.stdout);
+		assert(readFileSync(join(s.pkg, rel), "utf8") === readFileSync(join(CHECKOUT, rel), "utf8"), "the shipped copy of " + rel + " is not the checkout's bytes: " + join(s.pkg, rel));
+	}
+	const lines = readFileSync(s.record, "utf8").trim().split("\n").map((l) => l.split("\t"));
+	for (const rel of MEASURES) {
+		assert(lines.some((l) => l[0] === join(s.pkg, rel) && l[2] === join(CHECKOUT, rel)), "the install record names no " + rel + " with the source it came from: " + lines.map((l) => l[0]).join(" | "));
+	}
+	const every = readdirSync(join(CHECKOUT, "measure")).filter((n) => n.endsWith(".mjs") && !n.endsWith(".test.mjs"));
+	for (const name of every) assert(existsSync(join(s.pkg, "measure", name)), "the installed package holds no measure script " + name + ": " + ran.stdout);
+	for (const rel of ["measure/reminder-before-after.test.mjs", "measure/session-scan.test.mjs"]) {
+		assert(!existsSync(join(s.pkg, rel)), "a measure's own test reached the installed package: " + join(s.pkg, rel));
+	}
+});
+
+test("the check names a shipped measure that is missing from the installed copy (1.2)", () => {
+	const s = agentScratch();
+	assert.equal(runExt([], s).status, 0);
+	rmSync(join(s.pkg, "measure", "wrapper-call-scan.py"), { force: true });
+	const check = runExt(["--check"], s);
+	assert.notEqual(check.status, 0, "a shipped measure missing from the installed copy did not fail the check: " + check.stdout);
+	assert(check.stdout.includes("missing") && check.stdout.includes("wrapper-call-scan.py"), "the check names no missing measure: " + check.stdout);
 });

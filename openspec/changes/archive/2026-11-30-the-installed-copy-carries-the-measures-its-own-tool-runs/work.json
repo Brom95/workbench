@@ -1,0 +1,64 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-30",
+    "set_at": "2026-11-30T07:44:38Z",
+    "set_by": "agent",
+    "holder": "01a22b5d-9d78-73cf-a1d2-26bfb5e19b88",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "install-extension.sh",
+        "installer.test.mjs"
+      ],
+      "notes": [
+        "collect_shipped() builds one SHIPPED array that the install, the --check answer, the retire pass and the install record all read - add the measures there, not beside it.",
+        "Exclude measure/*.test.mjs by name; keep the .py file the measures start through import.meta.dir (wrapper-call-scan.py) in the same directory inside the package.",
+        "The scratch checkout in installer.test.mjs is built file by file - a new shipped kind has to be planted there or the shipped list will not see it."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "install-extension.sh",
+        "installer.test.mjs"
+      ],
+      "notes": [
+        "The check walks SHIPPED, so this row is proved by the same list row 1.1 fills - keep it a separate case so a later trim of the shipped list fails here rather than silently."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/measure-tools.js",
+        "units/workbench/measure-tool-ground.test.mjs"
+      ],
+      "notes": [
+        "availableMeasures() swallows the readdir failure and returns an empty list, so the existing unknown-measure refusal is skipped and the missing script goes straight to the runner - the refusal must be taken before any program starts.",
+        "The test supplies its own runProgram recording the commands it was asked to start; a command recorded is the test's failure."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/measure-tools.js",
+        "units/workbench/measure-tool-ground.test.mjs"
+      ],
+      "notes": [
+        "The ground is named once in the answer's first line, not appended to the reading, so a reading a run greps for stays byte-identical to what the measure printed."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/measure-tools.js",
+        "install-extension.sh"
+      ],
+      "notes": [
+        "This row is the machine check the other rows describe; it quotes the tool's answer and the directory it named, and no daemon is driven to produce it."
+      ]
+    }
+  }
+}

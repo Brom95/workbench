@@ -5,8 +5,9 @@
 #
 # What it promises:
 #   * the package directory it writes is <agent-dir>/packages/pi-workbench, holding the manifest, the unit's
-#     source files and the skills the manifest declares - the same bytes this
-#     checkout ships, so an installed copy can be checked against its source and loaded on its own;
+#     source files, the skills the manifest declares and the measures the measure tool of an installed copy runs -
+#     the same bytes this checkout ships, so an installed copy can be checked against its source and loaded on its
+#     own, and a measure taken on it is taken from files this installer wrote;
 #   * .installed-record holds `installedPath<TAB>sha256<TAB>sourcePath` for every file this installer wrote, so
 #     a session that finds a defect in an installed copy knows the checkout the fix belongs to;
 #   * the harness is asked to declare the installed package, and a declaration resolving to this checkout is
@@ -51,9 +52,10 @@ if [[ "${MANIFEST_NAME}" != "${PACKAGE_NAME}" ]]; then
   exit 1
 fi
 
-# What this checkout ships into the package: the manifest, the source files the entry point loads, and every file
-# under the skills directory the manifest declares. No rules text is shipped - the machine's rules stand in one file
-# at the agent home - and a copy an older install left behind is retired by name.
+# What this checkout ships into the package: the manifest, the source files the entry point loads, every file
+# under the skills directory the manifest declares, and every measure script the measure tool can run together with
+# the files under the measure directory those scripts start. No rules text is shipped - the machine's rules stand in
+# one file at the agent home - and a copy an older install left behind is retired by name.
 # A file not named here is not this installer's to install, and a recorded destination not named here is a
 # leftover of an older run.
 collect_shipped() {
@@ -62,6 +64,13 @@ collect_shipped() {
   local out=(package.json units/workbench/index.ts units/workbench/kernel.js units/workbench/openspec-core.js units/workbench/unit-support-core.js units/workbench/background-work.js units/workbench/measure-tools.js)
   if [[ -d "${REPO_DIR}/skills" ]]; then
     while IFS= read -r rel; do out+=("skills/${rel#./}"); done < <(cd "${REPO_DIR}/skills" && find . -type f | sort)
+  fi
+  # The measure tool runs its measures from the package the harness loaded (units/workbench/index.ts builds
+  # measureDir from WORKBENCH_SOURCE_ROOT), so the measures travel with it. A measure's own test stays in the
+  # checkout: the installed package holds no test a run could read as the checkout's (row 1.1 of
+  # the-installed-copy-carries-the-measures-its-own-tool-runs).
+  if [[ -d "${REPO_DIR}/measure" ]]; then
+    while IFS= read -r rel; do out+=("measure/${rel#./}"); done < <(cd "${REPO_DIR}/measure" && find . -type f ! -name '*.test.mjs' | sort)
   fi
   printf '%s\n' "${out[@]}"
 }
@@ -144,7 +153,7 @@ if [[ -f "${RECORD}" ]]; then
   done < "${RECORD}"
 fi
 
-for dir_in_units in units skills; do
+for dir_in_units in units skills measure; do
   [[ -d "${PKG}/${dir_in_units}" ]] || continue
   while IFS= read -r file; do
     grep -qF "${file}" "${RECORD}" 2>/dev/null && continue
