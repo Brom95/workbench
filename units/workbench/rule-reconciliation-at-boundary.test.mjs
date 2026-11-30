@@ -287,3 +287,67 @@ test("the archive boundary is met too, and the entry names the boundary it stand
 	assert(entry !== undefined, "a session that archived a change was handed no reconciliation at that boundary: " + kindsOf(settled.handed));
 	assert(/archive/.test(String(entry.content)), "the entry does not name the boundary it stands at: " + String(entry.content).slice(0, 400));
 });
+
+// Row 1.4: the entry carries the standing window counts - the numbers a repair is meant to move - quoted from the
+// reading that counted them, with the window it counted and the script that ran it. The counts stand in a dated
+// answer the measure writes under the machine's state home; the boundary reads that answer rather than walking every
+// record of every session a second time at the moment a run settles.
+const CACHE_PARTS = ["pi-workbench", "rules-compliance-reading", "last-answer.json"];
+
+function cacheGround(rulesText, cache) {
+	const home = mkdtempSync(join(tmpdir(), "rule-reconcile-home-"));
+	writeFileSync(join(home, "RULES.md"), rulesText);
+	const data = mkdtempSync(join(tmpdir(), "rule-reconcile-data-"));
+	if (cache !== null) {
+		mkdirSync(join(data, CACHE_PARTS[0], CACHE_PARTS[1]), { recursive: true });
+		writeFileSync(join(data, CACHE_PARTS[0], CACHE_PARTS[1], CACHE_PARTS[2]), JSON.stringify(cache));
+	}
+	const logs = [];
+	const deps = makeDeps({
+		cwd: () => mkdtempSync(join(tmpdir(), "rule-reconcile-cwd-")),
+		agentHome: () => home,
+		dataHome: () => data,
+		log: (line) => { logs.push(String(line)); },
+	});
+	return { deps: deps, logs: logs, data: data };
+}
+
+const STANDING_ANSWER = {
+	takenAt: "2026-11-30T10:14:00.000Z",
+	rulesChars: RULES_TEXT.replace(/\s+$/, "").length,
+	ruleCount: 4,
+	window: { since: "2026-11-18", until: "" },
+	sessions: 60,
+	events: 29424,
+	answers: [
+		{ number: 1, verdict: "broken", traces: 470, breaches: 293 },
+		{ number: 2, verdict: "broken", traces: 2854, breaches: 456 },
+		{ number: 3, verdict: "untraceable", traces: 0, breaches: 0 },
+		{ number: 4, verdict: "unmeasured", traces: 0, breaches: 0 },
+	],
+};
+
+test("the entry carries the standing window counts the repair is meant to move, named by the reading that counted them", () => {
+	const ground = cacheGround(RULES_TEXT, STANDING_ANSWER);
+	const body = String(reconcile(ground.deps, brokenRun(), ["run-ending"]).entry.content);
+	assert(/293/.test(body) && /456/.test(body), "the entry carries no window counts: " + body.slice(0, 900));
+	assert(/since 2026-11-18/.test(body), "the window the counts stand over is not named: " + body.slice(0, 900));
+	assert(/rules-compliance-reading/.test(body), "the reading that counted them is not named: " + body.slice(0, 900));
+	assert(/meant to move/.test(body), "the entry never says these are the numbers a repair moves: " + body.slice(0, 900));
+});
+
+test("a machine with no standing reading says so and names the ask that produces one", () => {
+	const ground = cacheGround(RULES_TEXT, null);
+	const body = String(reconcile(ground.deps, brokenRun(), ["run-ending"]).entry.content);
+	assert(/no standing reading/.test(body), "the entry invented or hid the missing window counts: " + body.slice(0, 900));
+	assert(/run_measure/.test(body), "the entry does not name the ask that produces the counts: " + body.slice(0, 900));
+});
+
+test("counts taken over a different rules text are not blamed on these rules", () => {
+	const stale = JSON.parse(JSON.stringify(STANDING_ANSWER));
+	stale.rulesChars = 12429;
+	stale.ruleCount = 17;
+	const ground = cacheGround(RULES_TEXT, stale);
+	const body = String(reconcile(ground.deps, brokenRun(), ["run-ending"]).entry.content);
+	assert(/17 rules/.test(body) && /another rules text/.test(body), "the entry attributes counts of another rules text to these rules: " + body.slice(0, 900));
+});

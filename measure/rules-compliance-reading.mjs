@@ -22,10 +22,14 @@
 // stand in units/workbench/kernel.js since row 1.3, where the reconciliation at one run's boundary reads the same
 // events, and walk - the record walker - stands in measure/session-scan.mjs.
 //
-// Reads only. Writes nothing.
+// Reads the ground and writes nothing into it. It writes one thing elsewhere: the dated answer it just counted, under
+// the machine's state home, so that a run settling at its boundary can quote these counts instead of walking every
+// record a second time (row 1.4 of rules-are-complied-with-and-reconciled-at-every-boundary). `git status
+// --porcelain` is byte-identical after a run.
 
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 
 import { complianceReadingOf, complianceReadingReport, defaultRulesSource, doorsOfCalls, liveRulesPathOf, rulesListedOf, traceEventsOfWindow } from "../units/workbench/kernel.js";
 import { PLANNING_RECORD_TOOLS } from "../units/workbench/openspec-core.js";
@@ -100,13 +104,43 @@ export function complianceReadingFor(options) {
 	const files = sessionFilesIn(store).filter((file) => insideWindow(file, options.since, options.until));
 	const events = [];
 	for (const file of files) events.push.apply(events, complianceEventsOf(file));
-	const rulesText = readFileSync(rulesFile, "utf8");
+	// The same text the kernel reads: trailing whitespace stripped, so the characters this measure names and the
+	// characters a run's rules text carries are one number and not two that differ by a newline.
+	const rulesText = readFileSync(rulesFile, "utf8").replace(/\s+$/, "");
 	return complianceReadingOf({
 		rules: rulesListedOf(rulesText),
 		events: events,
 		window: windowAcross(files, options.since, options.until),
 		source: { ground: store, rulesPath: rulesFile, rulesChars: rulesText.length, reading: "measure/rules-compliance-reading.mjs" },
 	});
+}
+
+/** Where the dated answer stands: the machine's own state home, never the checkout it measures. The same path the
+ *  kernel names (units/workbench/kernel.js standingReadingAnswerPath), so the boundary finds what this script wrote. */
+export function standingAnswerPath() {
+	const dataHome = process.env.XDG_DATA_HOME || join(homedir(), ".local", "share");
+	return join(dataHome, "pi-workbench", "rules-compliance-reading", "last-answer.json");
+}
+
+export function standingAnswerOf(reading) {
+	return {
+		takenAt: new Date().toISOString(),
+		ground: reading.source.ground,
+		rulesPath: reading.source.rulesPath,
+		rulesChars: reading.source.rulesChars,
+		ruleCount: reading.answers.length,
+		window: { since: reading.window.since, until: reading.window.until },
+		sessions: reading.window.sessions,
+		events: reading.totals.events,
+		answers: reading.answers.map((answer) => ({ number: answer.number, verdict: answer.verdict, traces: answer.traces, breaches: answer.breaches })),
+	};
+}
+
+export function writeStandingAnswer(reading) {
+	const path = standingAnswerPath();
+	mkdirSync(dirname(path), { recursive: true });
+	writeFileSync(path, JSON.stringify(standingAnswerOf(reading), null, 1) + String.fromCharCode(10));
+	return path;
 }
 
 if (process.argv[1] && process.argv[1].endsWith("rules-compliance-reading.mjs")) {
@@ -124,5 +158,7 @@ if (process.argv[1] && process.argv[1].endsWith("rules-compliance-reading.mjs"))
 		console.error("rules-compliance-reading: no rules text at " + args.rulesFile + " - name one with --rules-file, and the machine's own stands where liveRulesPathOf points.");
 		process.exit(1);
 	}
-	console.log(complianceReadingReport(complianceReadingFor(args), { brief: Boolean(args.brief) }));
+	const reading = complianceReadingFor(args);
+	console.log(complianceReadingReport(reading, { brief: Boolean(args.brief) }));
+	console.log("standing answer written to " + writeStandingAnswer(reading) + " - the counts a run's boundary quotes instead of walking these records again");
 }

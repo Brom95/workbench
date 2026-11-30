@@ -119,3 +119,19 @@
     stands ready`), and the boundary that carries the entry states the hand: `handed to the run`, `not handed:
     the run met no boundary this machine marks`, or `not handed: this session was asked once already`. Re-run of
     the same scratch shape after the fix printed both halves of that pair in one settle.
+
+14. **The window counts a repair is meant to move travel as a dated answer, not as a second walk of the records**
+    (row 1.4). `measure/rules-compliance-reading.mjs` now writes the answer it just counted - the window, the
+    sessions, the trace events, and per rule its verdict with its traces and breaches - to
+    `<data home>/pi-workbench/rules-compliance-reading/last-answer.json` (on this machine
+    `~/.local/share/pi-workbench/rules-compliance-reading/last-answer.json`, 626 bytes), and
+    `boundaryReconciliationOf` quotes that file. Recomputing the window at the settle boundary was the first shape
+    and it was dropped: the standing reading over this machine walks 60 records and 29442 trace events, and paying
+    that at every settle to state numbers that change once a day is the wrong direction of cost. The boundary names
+    the moment the answer was taken, so a run reads a dated number rather than an undated one. The two sides had to
+    agree about what the rules text *is*: the kernel strips trailing whitespace and the measure did not, so a first
+    cut of this row would have declared every real answer `another rules text` - caught by the failing case
+    *the entry carries the standing window counts the repair is meant to move* (11 pass, 1 fail) and paid for by
+    stripping in both, which also makes the character count in the measure's own report the number the kernel names.
+    Counts taken over a different text are named as that text's - the rules text of this machine moved twice on
+    2026-11-30, and a boundary that blurred 17 rules with 4 would quote numbers nobody carries.

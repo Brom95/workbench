@@ -62,6 +62,20 @@
         "The journal line states only the hand the boundary actually made; the kernel states what it computed (an entry of N characters stands ready) and the boundary states handed / not handed with the reason - design decision 13.",
         "The live scratch proof ran against the installed copy at ~/.pi/agent/packages/pi-workbench, reinstalled with ./install-extension.sh --force (41 files installed, 0 differing on the check that followed)."
       ]
+    },
+    "1.4": {
+      "files": [
+        "measure/rules-compliance-reading.mjs",
+        "units/workbench/kernel.js",
+        "units/workbench/rule-reconciliation-at-boundary.test.mjs",
+        "design.md",
+        "specs/run-behaviour-measure/spec.md"
+      ],
+      "notes": [
+        "The standing answer stands at <data home>/pi-workbench/rules-compliance-reading/last-answer.json - written by standingAnswerPath in the measure, read by standingReadingAnswerPath in the kernel; the two names must stay one path.",
+        "Both sides strip trailing whitespace off the rules text before comparing it, or the mismatch guard fires on a real machine: this row was red on exactly that.",
+        "Numbers quoted today from the standing reading: 4 rules over 627 characters, 60 sessions, 29442 trace events since 2026-11-18; rule 2 broken 293 breaches over 470 traces, rule 3 broken 456 over 2859, rules 1 and 4 untraceable."
+      ]
     }
   }
 }

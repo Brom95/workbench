@@ -33,8 +33,8 @@ of what a run does, and a rule no trace can reach SHALL be named untraceable wit
 
 The answer about the rules SHALL reach the run at the boundaries the machine already fires - the end of a run and
 the archive of a change - SHALL answer the trace of the run standing at that boundary rather than a window it did
-not take part in, and SHALL name the outcomes a run may take for a rule that broke, without restating the rule's
-own text.
+not take part in, SHALL name the outcomes a run may take for a rule that broke and the window counts the standing
+reading produced for it, and SHALL restate no rule's own text.
 
 #### Scenario: A run closes a broken rule
 
@@ -63,6 +63,17 @@ own text.
 - **THEN** the line says whether the entry was handed, and when it was not, says why - the boundary was unmarked,
   or the session had already been asked once
 
+#### Scenario: The counts a repair is meant to move travel with the answer
+
+- **WHEN** the boundary hands a run the reading over its own trace
+- **THEN** the answer carries, for each rule, the counts the standing reading produced over the window it names,
+  the reading that counted them and the moment it was taken, and says which ask produces a fresh one
+
+#### Scenario: Counts counted over another rules text are named as that text's
+
+- **WHEN** the standing answer the boundary reads was taken over a rules text other than the one the run carries
+- **THEN** the answer names it as another text's counts, with its rule count and its characters, and attributes
+  none of them to the rules the run is carrying
 #### Scenario: A run that broke nothing is not asked to close anything
 
 - **WHEN** the reading over the trace of a run names no rule that broke

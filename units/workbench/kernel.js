@@ -744,6 +744,43 @@ const RECONCILIATION_BOUNDARY_NAMES = Object.freeze({ "run-ending": "the end of 
  *  entry is handed only when something stands to be closed; the reading is stated either way, so a run that broke
  *  nothing is still nameable in the journal afterwards. The entry quotes traces and names rules by number - it
  *  never repeats the wording of the rules text, which the run already carries. */
+/** Where the standing reading leaves its answer, and what the boundary makes of it (row 1.4 of
+ *  rules-are-complied-with-and-reconciled-at-every-boundary). The boundary quotes the counts a repair is meant to
+ *  move - the whole window the standing reading covered - rather than walking every record of every session at the
+ *  moment a run settles. An answer counted over another rules text is named as another text's counts, never as these
+ *  rules' numbers, because the rules text of this machine moved twice on 2026-11-30 and a boundary that blurred the
+ *  two would state numbers belonging to rules nobody carries.
+ */
+export function standingReadingAnswerPath(deps) {
+	return join(deps.dataHome(), "pi-workbench", "rules-compliance-reading", "last-answer.json");
+}
+
+export function standingReadingAnswerOf(deps) {
+	let raw = "";
+	try { raw = String(deps.readFile(standingReadingAnswerPath(deps))); } catch { return null; }
+	let parsed = null;
+	try { parsed = JSON.parse(raw); } catch { return null; }
+	if (!parsed || !Array.isArray(parsed.answers) || !parsed.window) return null;
+	return parsed;
+}
+
+export function standingReadingLineOf(deps, answer, rulesText, answers) {
+	const ask = "ask run_measure { measure: \"rules-compliance-reading\" }";
+	if (answer === null) return "no standing reading over this machine's records stands in " + standingReadingAnswerPath(deps) + " yet - " + ask + " for the window counts a repair is meant to move.";
+	if (Number(answer.ruleCount) !== answers.length || Number(answer.rulesChars) !== rulesText.length) {
+		return "the standing reading of this machine, taken " + String(answer.takenAt) + ", counted another rules text - " + Number(answer.ruleCount) + " rules, " + Number(answer.rulesChars) + " characters - so its counts are not the counts of these rules; " + ask + " for a reading over the text you carry.";
+	}
+	const rows = [];
+	for (const each of answers) {
+		const row = answer.answers.filter((item) => Number(item.number) === each.number)[0];
+		if (!row) continue;
+		if (String(row.verdict) === "broken") rows.push("rule " + each.number + " broken " + Number(row.breaches) + " breaches over " + Number(row.traces) + " traces");
+		else rows.push("rule " + each.number + " " + String(row.verdict));
+	}
+	const window = answer.window;
+	return "standing reading over this machine's records (measure/rules-compliance-reading.mjs, window since " + String(window.since) + (window.until ? " until " + String(window.until) : "") + ", " + Number(answer.sessions) + " sessions, " + Number(answer.events) + " trace events, taken " + String(answer.takenAt) + "): " + rows.join("; ") + ". These are the numbers a repair is meant to move.";
+}
+
 export function boundaryReconciliationOf(deps, input) {
 	const rulesText = rulesReading(deps).text;
 	const messages = Array.isArray(input.messages) ? input.messages : [];
@@ -773,12 +810,14 @@ export function boundaryReconciliationOf(deps, input) {
 	];
 	const totalsLine = "totals: " + reading.totals.kept + " kept, " + reading.totals.broken + " broken, " + reading.totals.untraceable + " untraceable, " + reading.totals.unmeasured + " unmeasured; counted by " + reading.source.reading;
 	const blocks = reading.answers.map((answer) => complianceAnswerLines(answer, { traceNamed: false, quotes: 2 }));
+	const standingLine = standingReadingLineOf(deps, standingReadingAnswerOf(deps), rulesText, reading.answers);
 	let carried = blocks.map((block) => block.join("\n"));
 	// Cut from the tail until the entry - the note about what it left out included - stands inside its bound.
 	let content = "";
 	for (;;) {
 		const omitted = carried.length < blocks.length;
 		const lines = lead.concat([totalsLine]).concat(carried);
+		lines.push(standingLine);
 		if (omitted) lines.push((blocks.length - carried.length) + " further rules left out to keep this entry under its " + RECONCILIATION_ENTRY_BOUND_CHARACTERS + "-character bound - ask the reading through run_measure for the whole of it.");
 		lines.push.apply(lines, ask);
 		content = lines.join("\n");
