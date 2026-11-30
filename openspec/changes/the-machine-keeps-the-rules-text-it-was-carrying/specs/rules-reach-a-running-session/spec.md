@@ -26,6 +26,11 @@ The workbench SHALL hand a session already running the rule that moved in the wo
 - **THEN** the text the machine was carrying stands in a dated copy the machine names, readable and restorable without
   a transcript of any run
 
+#### Scenario: A rules text a run did not expect is stated, not repaired
+
+- **WHEN** the live rules text holds something a run did not expect and the machine cannot say who wrote it
+- **THEN** the run states the move and names the copies of both texts it holds, and writes no rules text of its own back
+  into the file: putting an older text back is the reader's word
 #### Scenario: The notice names a writer only when it knows one
 
 - **WHEN** the machine states a rules-text move and cannot say which of its own paths wrote the new text
