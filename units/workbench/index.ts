@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { buildMeasureTools } from "./measure-tools.js";
-import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, rulesStepReminder, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, skillsListedFor, ruleNamedSkillsOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, rulesLimitsViolation, scriptParseAdvice, boundaryReconciliationOf, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, rulesStepReminder, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, skillsListedFor, ruleNamedSkillsOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, rulesLimitsViolation, scriptParseAdvice, boundaryReconciliationOf, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, markedRulesBlock, rulesReading, standingMachineRules, defaultRulesSource };
 
 /**
@@ -2256,6 +2256,15 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		},
 	};
 
+// The calls that pay what a step owes, named by the tools that perform the step (rules-are-kept-by-reminders-at-
+// the-step, row 2.1). The kernel names the debt; the tool that carries it names the payment, because this file is
+// the half that owns the planning tools.
+const STEP_PAYS: Record<string, string> = {
+	"write-planning-record": "openspec_close with measured evidence, or openspec_write action \"row\" for a new row",
+	"research-step": "web_search or web_fetch naming the engine and the day, run_measure, journal, agent_files, vcc_recall - recorded with openspec_work action \"note\"",
+	"edit-file": "read, read_symbol, read_enclosing",
+};
+
 	const openspecRowClose = {
 		name: "openspec_close",
 		label: "OpenSpec row close",
@@ -2311,9 +2320,14 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				// A change that carries no spec delta folder has no delta to read.
 			}
 			const gate = core.researchReadingOf(gateFiles);
-			const readingLine = gate.found.length
-				? ""
-				: "  reminder: change " + JSON.stringify(change) + " names no reading beyond its own checkout. The calls that pay one are web_search or web_fetch (naming the engine and the day it was read), run_measure, journal, agent_files, vcc_recall; record it with openspec_work { action: \"note\", change: " + JSON.stringify(change) + ", row: " + JSON.stringify(String(params.row)) + ", notes: [\"<what was read, where it came from, and the day>\"] }. Read for it in: " + gateFiles.map((entry) => entry.file + (entry.text === "" ? " (absent)" : "")).join(", ") + "; looked for: " + gate.looked.join("; ") + ".";
+			// The rules of this run's own rules text that govern the step this call is (rules-are-kept-by-reminders-at-
+			// the-step, row 2.1): the line names the rule number, the action, what the step owes, and the call that pays
+			// it. It quotes no rule wording and stops nothing - the row is ticked before the run reads it.
+			const stepLines = stepReminderOf(rulesReading(deps).text, gate.found.length ? ["write-planning-record"] : ["write-planning-record", "research-step"]).map((entry) => "rule " + entry.rule + " (" + entry.action + "): " + entry.owes + " - paid by " + (STEP_PAYS[entry.action] || "the step's own tool"));
+			const readingLine = [
+				stepLines.length ? STEP_REMINDER_MARK + " " + stepLines.join("; ") + "." : "",
+				gate.found.length ? "" : "change " + JSON.stringify(change) + " names no reading beyond its own checkout. The calls that pay one are web_search or web_fetch (naming the engine and the day it was read), run_measure, journal, agent_files, vcc_recall; record it with openspec_work { action: \"note\", change: " + JSON.stringify(change) + ", row: " + JSON.stringify(String(params.row)) + ", notes: [\"<what was read, where it came from, and the day>\"] }. Read for it in: " + gateFiles.map((entry) => entry.file + (entry.text === "" ? " (absent)" : "")).join(", ") + "; looked for: " + gate.looked.join("; ") + ".",
+			].filter((line) => line !== "").map((line) => "  " + line).join("\n");
 			// SAFETY: renderClose answers with the refusal shape or with this whole shape, never a mix, and the
 			// refusal shape was returned a line ago - so every field named below is present on this path. The
 			// pure module keeps that either/or (openspec-core.js renderClose), which is what TypeScript cannot see.

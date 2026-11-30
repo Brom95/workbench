@@ -438,6 +438,46 @@ export function ruleShapesOf(ruleText, named) {
 	return RUN_ACTION_SHAPES.filter((shape) => shape.actions.every((action) => vocabulary.actions.indexOf(action) !== -1) && vocabulary.measures.indexOf(shape.measure) !== -1);
 }
 
+// What a step of a given action owes, said about the step rather than about the rule (rules-are-kept-by-
+// reminders-at-the-step, decision 4). A line that only repeated a rule would be a second copy of text the run
+// already carries; these name what the step must do and the call that does it.
+export const STEP_REMINDER_MARK = "Step reminder:";
+// What a step of an action owes, said about the step and not about any rule. The calls that pay it are named by
+// the tools that perform the step, not here: this module names no planning tool (the-workbench-kernel-stands-
+// apart-from-what-it-produced, row 1.2).
+export const STEP_OWES = Object.freeze({
+	"write-planning-record": "the row's own Verify line, satisfied by the evidence written with the tick",
+	"research-step": "one reading taken from beyond the checkout, named by where it came from and the day it was read",
+	"edit-file": "a read of the file taken before the edit",
+});
+
+/**
+ * What a step owes, per rule of the rules text that governs the actions the step performed.
+ *
+ * @param {string} rulesText - the rules text this run works under, in the shape rulesListedOf reads.
+ * @param {string[]} actions - the actions of the vocabulary this step performed.
+ * @returns {{rule: number, action: string, owes: string}[]} one entry per rule and action it governs. A rule no
+ *   action reaches is not named, and no entry quotes a rule's wording.
+ */
+export function stepReminderOf(rulesText, actions) {
+	const rules = rulesListedOf(rulesText);
+	const wanted = Array.isArray(actions) ? actions : [];
+	const owed = [];
+	const seen = new Set();
+	for (const rule of rules) {
+		const named = ruleVocabularyOf(rule.text);
+		for (const action of wanted) {
+			const owes = STEP_OWES[action];
+			if (owes === undefined || named.actions.indexOf(action) === -1) continue;
+			const key = rule.number + ":" + action;
+			if (seen.has(key)) continue;
+			seen.add(key);
+			owed.push({ rule: rule.number, action: action, owes: owes });
+		}
+	}
+	return owed;
+}
+
 // The three outcomes a run may take for a rule: for one that broke, which of them it worked; for one no trace
 // reaches, which of them it deserves (decision 3 of rules-are-complied-with-and-reconciled-at-every-boundary).
 // Which one an untraceable rule receives comes from what its text structurally carries - a number a check could
