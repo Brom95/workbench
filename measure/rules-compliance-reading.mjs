@@ -18,38 +18,19 @@
 // The evidence a rule is answered from is the executed call, not prose: a tool call that ran is evidence, and the
 // same shape of check is what the outside method for auditing agent runs insists on (read 2026-11-30: freeCodeCamp,
 // "Agentic AI Reliability", ch. 1 - "the words were never the evidence"; the reading grades the trajectory, not
-// the answer). The event classifiers reused here are the ones this repository already keeps: SHELL_FOR_A_TOOL and
-// walk from measure/session-scan.mjs, the same shell-versus-tool classification the baseline readings quote.
+// the answer). The classifiers are the ones this repository already keeps: the door extraction and SHELL_FOR_A_TOOL
+// stand in units/workbench/kernel.js since row 1.3, where the reconciliation at one run's boundary reads the same
+// events, and walk - the record walker - stands in measure/session-scan.mjs.
 //
 // Reads only. Writes nothing.
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { complianceReadingOf, complianceReadingReport, defaultRulesSource, liveRulesPathOf, rulesListedOf } from "../units/workbench/kernel.js";
-import { SHELL_FOR_A_TOOL, walk } from "./session-scan.mjs";
+import { complianceReadingOf, complianceReadingReport, defaultRulesSource, doorsOfCalls, liveRulesPathOf, rulesListedOf, traceEventsOfWindow } from "../units/workbench/kernel.js";
+import { PLANNING_RECORD_TOOLS } from "../units/workbench/openspec-core.js";
+import { walk } from "./session-scan.mjs";
 import { requireSessionsHome } from "./agent-home.mjs";
-
-const WRAPPER_TOOL = "codemode";
-const BACKTICK = String.fromCharCode(96);
-// The planning verbs of this machine: the tool that records a change, as opposed to a write or an edit aimed at
-// a planning file under openspec/.
-const PLANNING_TOOLS = ["openspec_write", "openspec_close", "openspec_change", "openspec_work", "openspec_read"];
-const PLANNING_PATH = /(?:^|\/)openspec\/(?:changes|specs)\//;
-// Scratch ground is not documentation. The drafts path the machine's own rules text names, and the temporary
-// directories a run writes a message or a payload into, hold text on its way to the reader rather than a document
-// or a piece of code, so the written-in-english trace counts none of them (row 1.1).
-const DRAFTS_ROOT = "/dev/shm/pi-drafts";
-const SCRATCH_ROOTS = ["/tmp/", "/var/tmp/", "/dev/shm/"];
-function scratchPath(path) {
-	return path.startsWith(DRAFTS_ROOT) || SCRATCH_ROOTS.some((root) => path.startsWith(root));
-}
-// A message this long is one the reader reads as an answer rather than a line of passage. The bound is named here
-// so the draft-pair count can be re-run against a different number rather than argued about.
-const REPORT_MESSAGE_MIN_CHARACTERS = 700;
-// The scripts this reading calls non-English: Cyrillic, the Japanese syllabaries, CJK, Arabic, Hangul. Latin,
-// Greek and Cyrillic-adjacent Latin stay unflagged: the flag asks only about the script a file was written in.
-const NON_LATIN_SCRIPT = /[\u0400-\u04FF\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\u0600-\u06FF\uAC00-\uD7AF]/;
 
 /** Every .jsonl under the ground, in path order: an unordered walk would make the same window answer differently
  *  twice, and the reading compares its own windows. */
@@ -96,139 +77,18 @@ export function windowAcross(files, since, until) {
 	return { since: Number.isFinite(since) ? dateOf(since) : "(the beginning)", until: Number.isFinite(until) ? dateOf(until) : "", sessions: files.length };
 }
 
-const DOOR_OPEN = /\btools\.([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*\{/g;
-
-/** The region of a door's arguments, braces counted outside any quote: a command holding a brace must not make
- *  the next door disappear. */
-function regionOf(text, openAt) {
-	let depth = 0;
-	let quote = null;
-	for (let i = openAt; i < text.length; i += 1) {
-		const ch = text[i];
-		if (quote) {
-			if (ch === quote && text[i - 1] !== "\\") quote = null;
-			continue;
-		}
-		if (ch === "\"" || ch === "'" || ch === BACKTICK) { quote = ch; continue; }
-		if (ch === "{") depth += 1;
-		else if (ch === "}") {
-			depth -= 1;
-			if (depth === 0) return text.slice(openAt, i + 1);
-		}
-	}
-	return text.slice(openAt);
-}
-
-/** The tools a codemode script called, each with the text of its arguments. In a wrapper-only session this is
- *  the only place a real call is visible (measure/session-scan.mjs, wrapperShare). */
-function doorsOfScript(code) {
-	const doors = [];
-	for (const match of String(code).matchAll(DOOR_OPEN)) {
-		const braceAt = match.index + match[0].length - 1;
-		doors.push({ tool: match[1], region: regionOf(String(code), braceAt) });
-	}
-	return doors;
-}
-
-/** The first quoted value of a field of an argument region, with the escapes a script wrote unwound. */
-function fieldOf(region, name) {
-	const at = region.indexOf(name + ":");
-	if (at < 0) return "";
-	let i = at + name.length + 1;
-	while (i < region.length && (region[i] === " " || region[i] === "\n" || region[i] === "\t")) i += 1;
-	const quote = region[i];
-	if (quote !== "\"" && quote !== "'" && quote !== BACKTICK) return "";
-	i += 1;
-	let out = "";
-	while (i < region.length) {
-		const ch = region[i];
-		if (ch === "\\" && i + 1 < region.length) { out += region[i + 1]; i += 2; continue; }
-		if (ch === quote) break;
-		out += ch;
-		i += 1;
-	}
-	return out;
-}
-
-function isPlanningDoor(door) {
-	if (PLANNING_TOOLS.indexOf(door.tool) !== -1) return true;
-	if (door.tool === "write" || door.tool === "edit") return PLANNING_PATH.test(fieldOf(door.region, "path"));
-	return false;
-}
-
-/** The shape of a reader-facing message the machine's own rules text rules out: a heading line or a bullet line. */
-function shapedLinesOf(text) {
-	return String(text).split("\n").filter((line) => /^#{1,6}\s/.test(line) || /^\s*[-*]\s+\S/.test(line));
-}
-
-/** The trace events one session record produced, in the order the record wrote them. */
+/** The trace events one session record produced, in the order the record wrote them. The classifier itself stands
+ *  in units/workbench/kernel.js (traceEventsOfWindow), where the boundary of one run reads the same events out of
+ *  a conversation instead of out of a file. readPaths travels across the windows of one record. */
 export function complianceEventsOf(file) {
 	const body = (() => { try { return readFileSync(file, "utf8"); } catch { return ""; } })();
-	const walked = walk(body.split("\n"));
 	const events = [];
 	const readPaths = new Set();
-	for (const win of walked.windows) {
-		const doors = [];
-		for (const call of win.calls) {
-			if (call.name === WRAPPER_TOOL) {
-				for (const door of doorsOfScript(String((call.arguments && call.arguments.code) || ""))) doors.push(door);
-				continue;
-			}
-			doors.push({ tool: call.name, region: JSON.stringify((call.arguments && call.arguments) || {}) });
-		}
-		// shell-repeats-a-tool: a shell call whose command repeats work a tool of this machine answers.
-		for (const door of doors) {
-			if (door.tool !== "bash") continue;
-			const command = fieldOf(door.region, "command");
-			if (command === "") continue;
-			const rule = SHELL_FOR_A_TOOL.find((each) => each.pattern.test(command));
-			events.push({ traceKind: "shell-repeats-a-tool", breach: Boolean(rule), detail: rule ? command.slice(0, 180) : "" });
-		}
-		// planning-write: the recording tool, beside a write or an edit aimed straight at a planning file.
-		for (const door of doors) {
-			if (PLANNING_TOOLS.indexOf(door.tool) !== -1) { events.push({ traceKind: "planning-write", breach: false, detail: "" }); continue; }
-			if (door.tool !== "write" && door.tool !== "edit") continue;
-			const path = fieldOf(door.region, "path");
-			if (!PLANNING_PATH.test(path)) continue;
-			events.push({ traceKind: "planning-write", breach: true, detail: path });
-		}
-		// written-document: what a write or an edit carried into a file, read for the script it was written in.
-		for (const door of doors) {
-			if (door.tool !== "write" && door.tool !== "edit") continue;
-			const path = fieldOf(door.region, "path");
-			if (path === "" || scratchPath(path)) continue;
-			const foreign = NON_LATIN_SCRIPT.test(door.region);
-			events.push({ traceKind: "written-document", breach: foreign, detail: foreign ? "non-Latin script written into " + path : "" });
-		}
-		// edit-after-read: an edit of a file no read door of the same record opened first.
-		for (const door of doors) {
-			if (door.tool === "read") { readPaths.add(fieldOf(door.region, "path")); continue; }
-			if (door.tool !== "edit") continue;
-			const path = fieldOf(door.region, "path");
-			events.push({ traceKind: "edit-after-read", breach: !readPaths.has(path), detail: readPaths.has(path) ? "" : "edited without a read in this record: " + path });
-		}
-		// reader-message: the text a run answers with, read for the shape its rules text rules out.
-		for (const turn of win.turns) {
-			if (turn.kind !== "text" || String(turn.text).trim() === "") continue;
-			const shaped = shapedLinesOf(turn.text);
-			events.push({ traceKind: "reader-message", breach: shaped.length > 0, detail: shaped.length ? "line quoted: " + shaped[0].slice(0, 120) : "" });
-		}
-		// research-step and draft-write are facts about a window, not about one call.
-		const research = doors.filter((door) => door.tool === "web_search" || door.tool === "web_fetch");
-		research.forEach(() => events.push({ traceKind: "research-step", breach: false, detail: "" }));
-		if (research.length === 0 && win.calls.length > 0 && doors.some(isPlanningDoor)) {
-			events.push({ traceKind: "research-step", breach: true, detail: "window opened by " + JSON.stringify(win.reader) + ": planning work with no reading beyond the checkout" });
-		}
-		const drafts = doors.filter((door) => (door.tool === "write" || door.tool === "edit") && fieldOf(door.region, "path").startsWith(DRAFTS_ROOT));
-		drafts.forEach(() => events.push({ traceKind: "draft-write", breach: false, detail: "" }));
-		const longMessage = win.turns.find((turn) => turn.kind === "text" && String(turn.text).length >= REPORT_MESSAGE_MIN_CHARACTERS);
-		if (longMessage && drafts.length === 0) {
-			events.push({ traceKind: "draft-write", breach: true, detail: "a reader-facing message of " + String(longMessage.text).length + " characters with no draft written in the window" });
-		}
+	for (const win of walk(body.split("\n")).windows) {
+		events.push.apply(events, traceEventsOfWindow({ doors: doorsOfCalls(win.calls), turns: win.turns, reader: win.reader, readPaths: readPaths, planningTools: PLANNING_RECORD_TOOLS }));
 	}
 	return events;
 }
-
 function storeDefault() {
 	return requireSessionsHome();
 }

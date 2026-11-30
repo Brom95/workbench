@@ -23,7 +23,7 @@ import {
 	RUN_ACTION_SHAPES,
 	complianceReadingOf,
 	complianceReadingReport,
-	UNTRACEABLE_OUTCOMES,
+	RUN_OUTCOMES,
 	ruleShapesOf,
 	rulesListedOf,
 } from "../units/workbench/kernel.js";
@@ -148,7 +148,7 @@ test("a planted rule no trace can reach is answered untraceable beside what it c
 	const unreachable = reading.answers.find((answer) => answer.verdict === "untraceable");
 	assert(unreachable, "no rule was answered untraceable: " + JSON.stringify(reading.answers.map((a) => [a.number, a.verdict])));
 	assert.equal(unreachable.characters, "- **Be recklessly ambitious.**".length, "the untraceable rule is priced at " + unreachable.characters + " characters");
-	assert(UNTRACEABLE_OUTCOMES.indexOf(unreachable.outcome) !== -1, "the untraceable rule names no outcome of the three: " + unreachable.outcome);
+	assert(RUN_OUTCOMES.indexOf(unreachable.outcome) !== -1, "the untraceable rule names no outcome of the three: " + unreachable.outcome);
 	const report = complianceReadingReport(reading);
 	assert(report.indexOf("recklessly") === -1, "the report restates the rule instead of quoting its trace: " + report);
 	assert(report.indexOf("untraceable") !== -1 && report.indexOf("kept") !== -1 && report.indexOf("broken") !== -1, "the report omits one of the three answers: " + report);

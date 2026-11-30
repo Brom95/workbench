@@ -42,6 +42,27 @@
         "Files this row touches: units/workbench/kernel.js (RUN_ACTIONS closed dictionary of what a run does, RUN_ACTION_SHAPES whose entries declare an action signature instead of wording markers, ruleShapesOf, ruleActionsOf), units/workbench/rule-trace-vocabulary.test.mjs (new, red first), measure/rules-compliance-reading.mjs unchanged (its trace events are what the shapes read), measure/rules-compliance-reading.test.mjs stays green as row 1.1 guard, design.md gains the vocabulary decision. Before-number for the shift this row moves (measured 2026-11-30 with the markers vocabulary and 17 rules in the live text, window since 2026-11-18): run_measure rules-compliance-reading --brief.",
         "The reader word of 2026-11-30, asked mid-row: progress feels slow because the run measures measurements and tests tests instead of working. What the run did with it: it answered before going on (skill answer-the-reader-before-going-on), and it went to the code step next. Whether this becomes a standing rule of how a run apportions measurement against building is the reader decision, not the run decision; nothing in this change states it. The one measure taken before the code was the before-number of the compliance reading, which row 1.4 requires as the count a repair is compared with."
       ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js",
+        "units/workbench/rule-reconciliation-at-boundary.test.mjs",
+        "measure/rules-compliance-reading.mjs",
+        "measure/session-scan.mjs",
+        "measure/rules-compliance-reading.test.mjs",
+        "design.md",
+        "specs/run-behaviour-measure/spec.md"
+      ],
+      "notes": [
+        "The boundary reading is computed from event.context.contextMessages - pi hands the settle boundary the run's own messages (docs/extensions.md) - so no session record is opened at the boundary.",
+        "Row 1.3 moved the trace extraction (doorsOfScript, fieldOf, shapedLinesOf, SHELL_FOR_A_TOOL, PLANNING_FILES) out of measure/ into units/workbench/kernel.js, so the window reading and the boundary reading run one classifier; measure/session-scan.mjs and measure/rules-compliance-reading.mjs import it from there.",
+        "The verbs that record a planning document stay with the verbs: openspec-core.js names PLANNING_RECORD_TOOLS and the boundary hands it to the kernel, because units/workbench/kernel-boundary.test.mjs refuses the kernel to name a verb - sighted as a red in this row and chased in it.",
+        "A fourth verdict joined kept/broken/untraceable: unmeasured, for a rule whose matched shape produced no event in the window. It changes the numbers rows 1.1 and 1.2 quoted, and the row that closes after this one quotes the new ones.",
+        "Entry bound: RECONCILIATION_ENTRY_BOUND_CHARACTERS = a quarter of RULES_LIMITS.characters (5000); a cut entry says how many rules it left out.",
+        "mode-notice-catalog.test.mjs stays red at 3807 against its 3800 bound - the queued change the-rules-reminder-and-the-mode-notice-name-your-ground carries it; untouched here."
+      ]
     }
   }
 }

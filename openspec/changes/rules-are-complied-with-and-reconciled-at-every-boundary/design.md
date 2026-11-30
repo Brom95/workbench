@@ -77,3 +77,22 @@
     something else are kept out - a script handed to a tool is not the alphabet a file was written in, a code
     pattern matched by structure is not the shape of a message, a work list is not a bullet list, and the word grep
     inside a skill name is not a shell.
+
+11. **The reconciliation is computed from the run's own conversation, and the classifier stands where the
+    vocabulary stands** (row 1.3). The settle boundary already holds the run's messages
+    (`event.context.contextMessages`), so the boundary reading needs no record opened: `runTraceEventsOf` reads
+    the doors the run opened out of them, including the doors a codemode script named inside itself. That is the
+    same classifier the standing reading runs over a window of records, which is why the door extraction and
+    `SHELL_FOR_A_TOOL` moved out of `measure/` into the kernel in this row - one classifier answering both, not
+    two that happened to agree. Two facts stayed where they belong instead of following the code: the word list
+    of scripts that are not Latin (a reading's judgement, carried by the kernel beside the trace it feeds) and
+    the names of the doors that record a planning document, which stay with the verbs in
+    `openspec-core.js` (`PLANNING_RECORD_TOOLS`) and are handed to the kernel, because
+    `units/workbench/kernel-boundary.test.mjs` guards the kernel against naming a verb it watches.
+    A fourth answer joined the three verdicts: a rule whose matched shape produced no event in the window is
+    **unmeasured**, not kept. Over one run most of the vocabulary goes untouched, and a wall of silent kepts at
+    the moment the run is told how it did would read as a pass - the boundary answer would be a check that lies.
+    What the boundary hands is capped at `RECONCILIATION_ENTRY_BOUND_CHARACTERS`, a quarter of
+    `RULES_LIMITS.characters`, and an entry that had to cut says how many rules it left out. The ask is spent
+    once per session and only when a rule broke: a run with nothing to close is not asked to invent one,
+    and the counts it was answered with still go to the journal, where a later reading can find them.

@@ -866,6 +866,12 @@ function renderArtifactWrite(args, facts) {
 // without loading pi. workbench.ts appends toolNote(tool) to the registered description of each tool.
 const THREE_TOOLS = ["openspec_read", "openspec_work", "openspec_write"];
 
+// The doors that record a planning document: the verbs this machine gives a run for writing a change, as opposed
+// to a plain write or an edit aimed straight at a file under openspec/. The compliance reading answers the rule
+// about written planning text by counting the second beside the first; the module that counts them stands apart
+// from these verbs and is guarded from naming one, so the names are held here and handed to it.
+const PLANNING_RECORD_TOOLS = ["openspec_read", "openspec_work", "openspec_write", "openspec_close", "openspec_change"];
+
 // Adjacent entries sharing a tool render as one clause, so the sentence stays readable.
 const TOOL_QUESTIONS = [
 	{ q: "what the project asks its CLI - changes and their counts, a change's open rows, status, instructions, a spec, doctor, and strict validation", tool: "openspec_read" },
@@ -2389,10 +2395,11 @@ function purposePlaceholder(specText) {
 	return PURPOSE_PLACEHOLDER.test(body) ? body.split("\n")[0].slice(0, 120) : "";
 }
 
-export { capabilityPromises };
+export { capabilityPromises, PLANNING_RECORD_TOOLS };
 
 export default {
 	capabilityPromises: capabilityPromises,
+	PLANNING_RECORD_TOOLS: PLANNING_RECORD_TOOLS,
 	checkCapabilityDeltas: checkCapabilityDeltas,
 	groupNumber: groupNumber,
 	checkRequirementRetirements: checkRequirementRetirements,

@@ -19,6 +19,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PLANNING_FILES, SHELL_FOR_A_TOOL } from "../units/workbench/kernel.js";
 
 // The tools of this machine that answer with a refusal by contract, each scoped to the tool whose name its
 // refusal begins with. Matching the word "refused" in any tool's output was one of the two sighted failures:
@@ -33,33 +34,12 @@ export const REFUSALS = [
 	{ tool: "ask_user_question", prefix: "ask_user_question refused" },
 ];
 
-// What the shell is doing when it repeats a call a tool of this machine exists to make. The verb is matched
-// where it runs, at the start of a command segment, so a path or a command named inside prose, an argument,
-// or a quoted message is not a shell run - the other sighted failure.
-//
-// The first rule names the files its tools answer, because the rule that came before it named a directory
-// instead. Measured 2026-11-18 over this machine's own session: of the commands that rule counted, 36 touched
-// a path under openspec/changes/ and named no planning file at all - the session's research note, the two report
-// files kept with a change, a spec delta read back after writing it. A number quoted in a report may not be
-// wider than the pattern behind it, so a document no tool answers now falls to the last rule, which says so.
-export const PLANNING_FILES = ["tasks.md", "proposal.md", "design.md", "README.md", "work.json", "spec.md", "the specs directory"];
-
-export const SHELL_FOR_A_TOOL = [
-	{
-		name: "openspec planning file read by shell",
-		pattern: /(?:^|[;&|]\s*)(?:grep|cat|head|sed|ls|find|awk|python\d?|node)\b[^|;&]*(?:openspec\/(?:changes|specs)\/[^|;&\s]*(?:tasks\.md|proposal\.md|design\.md|README\.md|work\.json|spec\.md)|openspec\/specs\b)/,
-	},
-	{
-		name: "openspec CLI by shell",
-		pattern: /(?:^|[;&|]\s*)(?:npx\s+--no-install\s+)?openspec\s+(?:list|status|show|validate|instructions|doctor|linked|spec|templates|schemas)\b/,
-	},
-	{
-		name: "openspec change document read by shell, no planning tool answers it",
-		pattern: /(?:^|[;&|]\s*)(?:grep|cat|head|sed|ls|find|awk|python\d?|node)\b[^|;&]*openspec\/(?:changes|specs)\//,
-		// Not a repeat of anything a tool answers: printed as its own count, never as a wasted move.
-		repeatOfAToolCall: false,
-	},
-];
+// The two classification tables this scanner reads now stand in units/workbench/kernel.js, where the compliance
+// reading matches a rule to the trace that could show it and the reconciliation at a run's boundary reads the same
+// events; they are imported here rather than kept twice (row 1.3 of
+// rules-are-complied-with-and-reconciled-at-every-boundary). The measured history of each pattern travels with
+// them. PLANNING_FILES names the documents the planning tools answer, which is what the first shell rule is
+// narrower than.
 
 /** A session of the harness started from inside another session.
  *

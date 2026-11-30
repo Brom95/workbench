@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { buildMeasureTools } from "./measure-tools.js";
-import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, rulesStepReminder, DEFAULT_SHELL_BOUND_SECONDS, SKILL_TRIGGERS, shellBoundNotice, shellCallBound, skillBodiesFor, rulesLimitsViolation, scriptParseAdvice, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, rulesStepReminder, DEFAULT_SHELL_BOUND_SECONDS, SKILL_TRIGGERS, shellBoundNotice, shellCallBound, skillBodiesFor, rulesLimitsViolation, scriptParseAdvice, boundaryReconciliationOf, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, markedRulesBlock, rulesReading, standingMachineRules, defaultRulesSource };
 
 /**
@@ -1105,10 +1105,10 @@ export type MovedRule = { number: string; state: string; body: string };
 
 export type MovedRuleText = { added: string[]; gone: string[]; truncated: boolean };
 
-export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[]; rulesTextLast: string; rulesMoved: string[] | null; rulesMovedEntries: MovedRule[] | null; rulesMovedText: MovedRuleText | null; rulesOutOfDate: boolean; readerMessages: number; steppedOverBound: boolean; analysisCarried: boolean };
+export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[]; rulesTextLast: string; rulesMoved: string[] | null; rulesMovedEntries: MovedRule[] | null; rulesMovedText: MovedRuleText | null; rulesOutOfDate: boolean; readerMessages: number; steppedOverBound: boolean; analysisCarried: boolean; reconciliationCarried: boolean; sessionStartedAt: string };
 
 export function makeWorkState(): WorkState {
-	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [], rulesTextLast: "", rulesMoved: null, rulesMovedEntries: null, rulesMovedText: null, rulesOutOfDate: false, readerMessages: 0, steppedOverBound: false, analysisCarried: false };
+	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [], rulesTextLast: "", rulesMoved: null, rulesMovedEntries: null, rulesMovedText: null, rulesOutOfDate: false, readerMessages: 0, steppedOverBound: false, analysisCarried: false, reconciliationCarried: false, sessionStartedAt: "" };
 }
 
 /**
@@ -4780,7 +4780,12 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		});
 		pi.on("session_tree", async () => { rulesLook("session tree", false); });
 		pi.on("session_compact_failed", async () => { rulesLook("failed compaction", false); });
-		pi.on("session_start", async (event: any) => { if (event && event.reason !== "startup") rulesLook("session " + String(event.reason || "replaced"), false); });
+		pi.on("session_start", async (event: any) => {
+			// Row 1.3 of rules-are-complied-with-and-reconciled-at-every-boundary: the window the boundary reconciliation
+			// answers a run over starts here, so the answer names the window it read instead of guessing at one.
+			work.sessionStartedAt = new Date().toISOString();
+			if (event && event.reason !== "startup") rulesLook("session " + String(event.reason || "replaced"), false);
+		});
 		pi.on("context", async () => { rulesLook("a conversation another handler rewrote", true); });
 		// Row 1.3 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives, on the reader's word of 2026-11-29:
 		// an invalidated prompt cache is the right price for the right rules text. pi asks this hook before each refresh
@@ -5023,11 +5028,31 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// may produce has to stand in front of the run before it finishes. The carry is read before the offer
 			// spends the archive marks, so the archive boundary is still standing when it is asked about.
 			const carry = runBoundaryCarryOf(deps, work, [join(deps.agentHome(), "skills"), join(deps.sourceRoot(), "skills")]);
+			// Row 1.3 of rules-are-complied-with-and-reconciled-at-every-boundary: this same boundary answers the run
+			// against the rules it worked under. The reading is written to the journal whatever it finds; the entry - the
+			// reading plus the ask that the run name which of the three outcomes it took for every rule that broke - is
+			// handed once per session, and only when something stands to be closed. The boundaries are read before the
+			// offer spends the archive marks, so the archive boundary is still standing when it is asked about.
+			const holds = boundaryTriggersOf(deps, work);
+			const boundaries = Object.keys(holds).filter((name) => holds[name]);
+			const reconciliation = boundaries.length === 0 ? null : boundaryReconciliationOf(deps, {
+				boundaries: boundaries,
+				messages: (event && event.context && event.context.contextMessages) || [],
+				startedAt: work.sessionStartedAt,
+				planningTools: core.PLANNING_RECORD_TOOLS,
+			});
 			const offer = sessionAnalysisOffer(deps, work);
 			const added: Record<string, unknown>[] = [];
 			if (got.kind === "continue" && got.entry) added.push(got.entry);
 			if (offer !== null) added.push(offer);
 			if (carry.entry !== null) added.push(carry.entry);
+			if (reconciliation !== null) {
+				deps.log("openspec-settle: " + reconciliation.say);
+				if (reconciliation.entry !== null && !work.reconciliationCarried) {
+					work.reconciliationCarried = true;
+					added.push(reconciliation.entry);
+				}
+			}
 			if (added.length === 0) return undefined;
 			// The decider writes the one line this decision deserves; the handler adds nothing else, so a quiet run
 			// leaves one line, a pushing run leaves one line naming the row it handed, and an archive leaves the offer.

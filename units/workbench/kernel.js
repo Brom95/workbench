@@ -330,6 +330,36 @@ function namesAny(patterns, body) {
 	return patterns.some((pattern) => pattern.test(body));
 }
 
+// The classification of what a run does in the shell instead of in a tool of this machine. It moved here from
+// measure/session-scan.mjs in row 1.3 of rules-are-complied-with-and-reconciled-at-every-boundary, because the
+// reading that matches a rule to a trace and the reconciliation that meets one run at its boundary now share it.
+// What the shell is doing when it repeats a call a tool of this machine exists to make. The verb is matched
+// where it runs, at the start of a command segment, so a path or a command named inside prose, an argument,
+// or a quoted message is not a shell run - the other sighted failure.
+//
+// The first rule names the files its tools answer, because the rule that came before it named a directory
+// instead. Measured 2026-11-18 over this machine's own session: of the commands that rule counted, 36 touched
+// a path under openspec/changes/ and named no planning file at all - the session's research note, the two report
+// files kept with a change, a spec delta read back after writing it. A number quoted in a report may not be
+// wider than the pattern behind it, so a document no tool answers now falls to the last rule, which says so.
+export const PLANNING_FILES = ["tasks.md", "proposal.md", "design.md", "README.md", "work.json", "spec.md", "the specs directory"];
+
+export const SHELL_FOR_A_TOOL = [
+	{
+		name: "openspec planning file read by shell",
+		pattern: /(?:^|[;&|]\s*)(?:grep|cat|head|sed|ls|find|awk|python\d?|node)\b[^|;&]*(?:openspec\/(?:changes|specs)\/[^|;&\s]*(?:tasks\.md|proposal\.md|design\.md|README\.md|work\.json|spec\.md)|openspec\/specs\b)/,
+	},
+	{
+		name: "openspec CLI by shell",
+		pattern: /(?:^|[;&|]\s*)(?:npx\s+--no-install\s+)?openspec\s+(?:list|status|show|validate|instructions|doctor|linked|spec|templates|schemas)\b/,
+	},
+	{
+		name: "openspec change document read by shell, no planning tool answers it",
+		pattern: /(?:^|[;&|]\s*)(?:grep|cat|head|sed|ls|find|awk|python\d?|node)\b[^|;&]*openspec\/(?:changes|specs)\//,
+		// Not a repeat of anything a tool answers: printed as its own count, never as a wasted move.
+		repeatOfAToolCall: false,
+	},
+];
 /** The shapes a rule can be answered by. Each entry names the actions it governs, the measure its trace takes of
  *  them, the kind of event it reads and the reading that produces it - so an answer names the trace instead of the
  *  rule. */
@@ -339,7 +369,7 @@ export const RUN_ACTION_SHAPES = Object.freeze([
 		actions: ["shell-call", "tool-call"],
 		measure: "repeats-a-tools-work",
 		traceKind: "shell-repeats-a-tool",
-		trace: "shell calls whose command repeats work a tool of this machine answers, classified by SHELL_FOR_A_TOOL in measure/session-scan.mjs",
+		trace: "shell calls whose command repeats work a tool of this machine answers, classified by SHELL_FOR_A_TOOL in units/workbench/kernel.js",
 	},
 	{
 		shape: "planning-record",
@@ -408,10 +438,11 @@ export function ruleShapesOf(ruleText, named) {
 	return RUN_ACTION_SHAPES.filter((shape) => shape.actions.every((action) => vocabulary.actions.indexOf(action) !== -1) && vocabulary.measures.indexOf(shape.measure) !== -1);
 }
 
-// The three outcomes a run may take for a rule no trace reaches. Which one is named comes from what the rule text
-// structurally carries - a number a check could compare, an action a step could be gated at, or neither - and
-// never from what the rule says.
-export const UNTRACEABLE_OUTCOMES = Object.freeze([
+// The three outcomes a run may take for a rule: for one that broke, which of them it worked; for one no trace
+// reaches, which of them it deserves (decision 3 of rules-are-complied-with-and-reconciled-at-every-boundary).
+// Which one an untraceable rule receives comes from what its text structurally carries - a number a check could
+// compare, an action a step could be gated at, or neither - and never from what the rule says.
+export const RUN_OUTCOMES = Object.freeze([
 	"a check a test can run",
 	"a gate at the step where the action happens",
 	"a proposal to drop the rule",
@@ -421,9 +452,195 @@ const RULE_ACTION_WORDS = /\b(write|read|edit|run|start|restart|stop|add|archive
 
 export function untraceableOutcomeOf(ruleText) {
 	const body = String(ruleText || "");
-	if (/\d/.test(body)) return { outcome: UNTRACEABLE_OUTCOMES[0], because: "its text carries a number a check can compare" };
-	if (RULE_ACTION_WORDS.test(body)) return { outcome: UNTRACEABLE_OUTCOMES[1], because: "its text names an action a step could be gated at" };
-	return { outcome: UNTRACEABLE_OUTCOMES[2], because: "its text carries neither a number a check can compare nor an action a step could gate" };
+	if (/\d/.test(body)) return { outcome: RUN_OUTCOMES[0], because: "its text carries a number a check can compare" };
+	if (RULE_ACTION_WORDS.test(body)) return { outcome: RUN_OUTCOMES[1], because: "its text names an action a step could be gated at" };
+	return { outcome: RUN_OUTCOMES[2], because: "its text carries neither a number a check can compare nor an action a step could gate" };
+}
+
+// The trace itself: the doors a run opened, read out of what it did rather than out of what it said about
+// itself. Row 1.1 of rules-are-complied-with-and-reconciled-at-every-boundary put this extraction in
+// measure/rules-compliance-reading.mjs; row 1.3 moved it here so the standing reading over a window of records and
+// the answer handed to one run at its boundary are answered by one classifier.
+const WRAPPER_TOOL = "codemode";
+const BACKTICK = String.fromCharCode(96);
+// Which doors of this machine record a planning document is a fact of its verbs. This module stands apart from
+// the verbs it watches (units/workbench/kernel-boundary.test.mjs guards that), so the caller hands the recording
+// doors in as planningTools and only the ground they act on is named here.
+const PLANNING_PATH = /(?:^|\/)openspec\/(?:changes|specs)\//;
+// Scratch ground is not documentation. The drafts path the machine's own rules text names, and the temporary
+// directories a run writes a message or a payload into, hold text on its way to the reader rather than a document
+// or a piece of code, so the written-in-english trace counts none of them (row 1.1).
+const DRAFTS_ROOT = "/dev/shm/pi-drafts";
+const SCRATCH_ROOTS = ["/tmp/", "/var/tmp/", "/dev/shm/"];
+function scratchPath(path) {
+	return path.startsWith(DRAFTS_ROOT) || SCRATCH_ROOTS.some((root) => path.startsWith(root));
+}
+// A message this long is one the reader reads as an answer rather than a line of passage. The bound is named here
+// so the draft-pair count can be re-run against a different number rather than argued about.
+const REPORT_MESSAGE_MIN_CHARACTERS = 700;
+// The scripts this reading calls non-English: Cyrillic, the Japanese syllabaries, CJK, Arabic, Hangul. Latin,
+// Greek and Cyrillic-adjacent Latin stay unflagged: the flag asks only about the script a file was written in.
+const NON_LATIN_SCRIPT = /[\u0400-\u04FF\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\u0600-\u06FF\uAC00-\uD7AF]/;
+
+const DOOR_OPEN = /\btools\.([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*\{/g;
+
+/** The region of a door's arguments, braces counted outside any quote: a command holding a brace must not make
+ *  the next door disappear. */
+function regionOf(text, openAt) {
+	let depth = 0;
+	let quote = null;
+	for (let i = openAt; i < text.length; i += 1) {
+		const ch = text[i];
+		if (quote) {
+			if (ch === quote && text[i - 1] !== "\\") quote = null;
+			continue;
+		}
+		if (ch === "\"" || ch === "'" || ch === BACKTICK) { quote = ch; continue; }
+		if (ch === "{") depth += 1;
+		else if (ch === "}") {
+			depth -= 1;
+			if (depth === 0) return text.slice(openAt, i + 1);
+		}
+	}
+	return text.slice(openAt);
+}
+
+/** The tools a codemode script called, each with the text of its arguments. In a wrapper-only session this is
+ *  the only place a real call is visible (measure/session-scan.mjs, wrapperShare). */
+function doorsOfScript(code) {
+	const doors = [];
+	for (const match of String(code).matchAll(DOOR_OPEN)) {
+		const braceAt = match.index + match[0].length - 1;
+		doors.push({ tool: match[1], region: regionOf(String(code), braceAt) });
+	}
+	return doors;
+}
+
+/** The first quoted value of a field of an argument region, with the escapes a script wrote unwound. */
+function fieldOf(region, name) {
+	const at = region.indexOf(name + ":");
+	if (at < 0) return "";
+	let i = at + name.length + 1;
+	while (i < region.length && (region[i] === " " || region[i] === "\n" || region[i] === "\t")) i += 1;
+	const quote = region[i];
+	if (quote !== "\"" && quote !== "'" && quote !== BACKTICK) return "";
+	i += 1;
+	let out = "";
+	while (i < region.length) {
+		const ch = region[i];
+		if (ch === "\\" && i + 1 < region.length) { out += region[i + 1]; i += 2; continue; }
+		if (ch === quote) break;
+		out += ch;
+		i += 1;
+	}
+	return out;
+}
+
+function isPlanningDoor(door, planningTools) {
+	if (planningTools.indexOf(door.tool) !== -1) return true;
+	if (door.tool === "write" || door.tool === "edit") return PLANNING_PATH.test(fieldOf(door.region, "path"));
+	return false;
+}
+
+/** The shape of a reader-facing message the machine's own rules text rules out: a heading line or a bullet line. */
+function shapedLinesOf(text) {
+	return String(text).split("\n").filter((line) => /^#{1,6}\s/.test(line) || /^\s*[-*]\s+\S/.test(line));
+}
+
+
+/** The doors one window's calls opened. In a wrapper-only session the calls a run really made stand inside the
+ *  script text it handed to codemode, so a wrapper call is read for the doors its script named (the same reading
+ *  measure/session-scan.mjs calls wrapperShare). */
+export function doorsOfCalls(calls) {
+	const doors = [];
+	for (const call of calls || []) {
+		if (call && call.name === WRAPPER_TOOL) {
+			for (const door of doorsOfScript(String((call.arguments && call.arguments.code) || ""))) doors.push(door);
+			continue;
+		}
+		doors.push({ tool: call ? String(call.name || "") : "", region: JSON.stringify((call && call.arguments) || {}) });
+	}
+	return doors;
+}
+
+/** The trace events of one window: the doors it opened and the text it answered with. A window of a session
+ *  record (measure/rules-compliance-reading.mjs) and the whole conversation of one run (the boundary
+ *  reconciliation below) are answered by this one classifier, so a rule is measured the same way at both.
+ *  readPaths travels between windows of one record, because a read in an earlier window stands. */
+export function traceEventsOfWindow(input) {
+	const doors = Array.isArray(input.doors) ? input.doors.slice() : [];
+	const turns = Array.isArray(input.turns) ? input.turns.slice() : [];
+	const readPaths = input.readPaths instanceof Set ? input.readPaths : new Set();
+	const planningTools = Array.isArray(input.planningTools) ? input.planningTools : [];
+	const events = [];
+	// shell-repeats-a-tool: a shell call whose command repeats work a tool of this machine answers.
+	for (const door of doors) {
+		if (door.tool !== "bash") continue;
+		const command = fieldOf(door.region, "command");
+		if (command === "") continue;
+		const rule = SHELL_FOR_A_TOOL.find((each) => each.pattern.test(command));
+		events.push({ traceKind: "shell-repeats-a-tool", breach: Boolean(rule), detail: rule ? command.slice(0, 180) : "" });
+	}
+	// planning-write: the recording tool, beside a write or an edit aimed straight at a planning file.
+	for (const door of doors) {
+		if (planningTools.indexOf(door.tool) !== -1) { events.push({ traceKind: "planning-write", breach: false, detail: "" }); continue; }
+		if (door.tool !== "write" && door.tool !== "edit") continue;
+		const path = fieldOf(door.region, "path");
+		if (!PLANNING_PATH.test(path)) continue;
+		events.push({ traceKind: "planning-write", breach: true, detail: path });
+	}
+	// written-document: what a write or an edit carried into a file, read for the script it was written in.
+	for (const door of doors) {
+		if (door.tool !== "write" && door.tool !== "edit") continue;
+		const path = fieldOf(door.region, "path");
+		if (path === "" || scratchPath(path)) continue;
+		const foreign = NON_LATIN_SCRIPT.test(door.region);
+		events.push({ traceKind: "written-document", breach: foreign, detail: foreign ? "non-Latin script written into " + path : "" });
+	}
+	// edit-after-read: an edit of a file no read door opened first.
+	for (const door of doors) {
+		if (door.tool === "read") { readPaths.add(fieldOf(door.region, "path")); continue; }
+		if (door.tool !== "edit") continue;
+		const path = fieldOf(door.region, "path");
+		events.push({ traceKind: "edit-after-read", breach: !readPaths.has(path), detail: readPaths.has(path) ? "" : "edited without a read: " + path });
+	}
+	// reader-message: the text a run answers with, read for the shape its rules text rules out.
+	for (const turn of turns) {
+		if (turn.kind !== "text" || String(turn.text).trim() === "") continue;
+		const shaped = shapedLinesOf(turn.text);
+		events.push({ traceKind: "reader-message", breach: shaped.length > 0, detail: shaped.length ? "line quoted: " + shaped[0].slice(0, 120) : "" });
+	}
+	// research-step and draft-write are facts about a window, not about one door.
+	const research = doors.filter((door) => door.tool === "web_search" || door.tool === "web_fetch");
+	research.forEach(() => events.push({ traceKind: "research-step", breach: false, detail: "" }));
+	if (research.length === 0 && doors.length > 0 && doors.some((door) => isPlanningDoor(door, planningTools))) {
+		events.push({ traceKind: "research-step", breach: true, detail: "window opened by " + JSON.stringify(input.reader || "(a run at work)") + ": planning work with no reading beyond the checkout" });
+	}
+	const drafts = doors.filter((door) => (door.tool === "write" || door.tool === "edit") && fieldOf(door.region, "path").startsWith(DRAFTS_ROOT));
+	drafts.forEach(() => events.push({ traceKind: "draft-write", breach: false, detail: "" }));
+	const longMessage = turns.find((turn) => turn.kind === "text" && String(turn.text).length >= REPORT_MESSAGE_MIN_CHARACTERS);
+	if (longMessage && drafts.length === 0) {
+		events.push({ traceKind: "draft-write", breach: true, detail: "a reader-facing message of " + String(longMessage.text).length + " characters with no draft written in the window" });
+	}
+	return events;
+}
+
+/** The trace one run left, read out of the conversation the harness hands its settle boundary
+ *  (docs/extensions.md: agent_before_settle carries event.context.contextMessages). No record is opened for it:
+ *  what the run did is already standing in its own context. */
+export function runTraceEventsOf(messages, planningTools) {
+	const calls = [];
+	const turns = [];
+	for (const message of messages || []) {
+		const role = String((message && message.role) || "");
+		const parts = Array.isArray(message && message.content) ? message.content : [];
+		for (const part of parts) {
+			if (!part) continue;
+			if (part.type === "toolCall") calls.push({ name: String(part.name || ""), arguments: part.arguments || {} });
+			else if (part.type === "text" && role === "assistant") turns.push({ kind: "text", text: String(part.text || "") });
+		}
+	}
+	return traceEventsOfWindow({ doors: doorsOfCalls(calls), turns: turns, reader: "(the run at work)", planningTools: planningTools });
 }
 
 /** Answer each rule against the events the window produced. An event carries { traceKind, breach, detail } as the
@@ -451,6 +668,17 @@ export function complianceReadingOf(input) {
 		const kinds = shapes.map((shape) => shape.traceKind);
 		const matched = events.filter((event) => kinds.indexOf(event.traceKind) !== -1);
 		const breaches = matched.filter((event) => event.breach === true);
+		// A rule whose shape produced no event in this window is not answered kept: nothing was measured. Row 1.3 of
+		// rules-are-complied-with-and-reconciled-at-every-boundary needed this at a single run's boundary, where most
+		// of the vocabulary goes untouched and a wall of silent kepts would read as a pass.
+		if (matched.length === 0) {
+			return {
+				number: rule.number, characters: rule.characters, verdict: "unmeasured", named,
+				shapes: shapes.map((shape) => shape.shape), traces: 0, breaches: 0,
+				traceNamed: shapes.map((shape) => shape.trace).join(" | "),
+				examples: [], outcome: "", because: "",
+			};
+		}
 		return {
 			number: rule.number, characters: rule.characters, verdict: breaches.length ? "broken" : "kept", named,
 			shapes: shapes.map((shape) => shape.shape), traces: matched.length, breaches: breaches.length,
@@ -463,13 +691,33 @@ export function complianceReadingOf(input) {
 		kept: answers.filter((answer) => answer.verdict === "kept").length,
 		broken: answers.filter((answer) => answer.verdict === "broken").length,
 		untraceable: answers.filter((answer) => answer.verdict === "untraceable").length,
+		unmeasured: answers.filter((answer) => answer.verdict === "unmeasured").length,
 		events: events.length,
 	};
 	return { source, window, answers, totals };
 }
 
-/** The reading as lines. It quotes the trace it ran and names no rule of its own: beside a rule number stands
- *  its cost, the shapes that reached it, the counts, and the trace - never the wording of the rule. */
+/** One rule's lines in the reading: its verdict, what it costs, the shapes that reached it, its counts, and -
+ *  when the caller asks for them - the trace it was answered from and the breaches quoted. Never the wording of
+ *  the rule, which is what lets the same lines stand in a report over 56 sessions and in a message handed to one
+ *  run at its boundary. Pass { traceNamed: false } to leave the long trace sentence out and name the shape once
+ *  in the legend instead, and { quotes: 0 } to quote no breach. */
+export function complianceAnswerLines(answer, options) {
+	const withTrace = !(options && options.traceNamed === false);
+	const quotes = options && typeof options.quotes === "number" ? options.quotes : 3;
+	const head = "rule " + answer.number + " " + answer.verdict + " - " + answer.characters + " characters";
+	if (answer.verdict === "untraceable") {
+		const names = answer.named && answer.named.actions.length ? answer.named.actions.join(", ") : "no action of the vocabulary";
+		return [head + " - names: " + names + (withTrace ? " - traces over that ground: " + answer.traceNamed : "") + " - outcome: " + answer.outcome + " (" + answer.because + ")"];
+	}
+	if (answer.verdict === "unmeasured") {
+		return [head + " - shapes: " + answer.shapes.join(", ") + " - no event of that trace stands in this window"];
+	}
+	const lines = [head + " - shapes: " + answer.shapes.join(", ") + " - traces: " + answer.traces + " - breaches: " + answer.breaches + (withTrace ? " - trace: " + answer.traceNamed : "")];
+	answer.examples.slice(0, quotes).forEach((example, i) => lines.push("    quoted trace " + (i + 1) + ": " + JSON.stringify(example)));
+	return lines;
+}
+
 /** The reading as lines. Pass { brief: true } for one line per rule, without the quoted traces - the reading
  *  an installed tool can carry whole, since its answer is cut at a bound. */
 export function complianceReadingReport(reading, options) {
@@ -478,20 +726,80 @@ export function complianceReadingReport(reading, options) {
 	lines.push("RULES COMPLIANCE READING - ground " + reading.source.ground + ", rules text " + reading.source.rulesPath + " (" + reading.answers.length + " rules, " + reading.source.rulesChars + " characters)");
 	lines.push("window: since " + reading.window.since + (reading.window.until ? " until " + reading.window.until : "") + ", sessions " + reading.window.sessions + ", trace events read " + reading.totals.events);
 	lines.push("answers stand in the order the rules text carries them; a rule is named by its number and its cost, never by its wording");
-	for (const answer of reading.answers) {
-		const head = "rule " + answer.number + " " + answer.verdict + " - " + answer.characters + " characters";
-		if (answer.verdict === "untraceable") {
-			const names = answer.named && answer.named.actions.length ? answer.named.actions.join(", ") : "no action of the vocabulary";
-			lines.push(head + " - names: " + names + " - traces over that ground: " + answer.traceNamed + " - outcome: " + answer.outcome + " (" + answer.because + ")");
-			continue;
-		}
-		lines.push(head + " - shapes: " + answer.shapes.join(", ") + " - traces: " + answer.traces + " - breaches: " + answer.breaches + " - trace: " + answer.traceNamed);
-		if (brief) continue;
-		answer.examples.forEach((example, i) => lines.push("    quoted trace " + (i + 1) + ": " + JSON.stringify(example)));
-	}
-	lines.push("totals: " + reading.totals.kept + " kept, " + reading.totals.broken + " broken, " + reading.totals.untraceable + " untraceable");
+	for (const answer of reading.answers) lines.push.apply(lines, complianceAnswerLines(answer, { quotes: brief ? 0 : 3 }));
+	lines.push("totals: " + reading.totals.kept + " kept, " + reading.totals.broken + " broken, " + reading.totals.untraceable + " untraceable, " + reading.totals.unmeasured + " unmeasured");
 	lines.push("counted by " + reading.source.reading);
 	return lines.join("\n");
+}
+
+// The bound on what a boundary hands the run: a quarter of RULES_LIMITS.characters, the bound the rules text
+// itself holds, so the answer about the rules costs a run under a quarter of the rules it already carries in
+// every request (row 1.2 of the-standing-rules-block-is-placed-and-counted names that bound).
+export const RECONCILIATION_ENTRY_BOUND_CHARACTERS = Math.floor(RULES_LIMITS.characters / 4);
+
+const RECONCILIATION_BOUNDARY_NAMES = Object.freeze({ "run-ending": "the end of a run", "change-archived": "the archive of a change" });
+
+/** The reconciliation the boundary hands the run: the rules the machine carries, answered against the trace this
+ *  run left, with the ask that the run name which of the three outcomes it took for every rule that broke. An
+ *  entry is handed only when something stands to be closed; the reading is stated either way, so a run that broke
+ *  nothing is still nameable in the journal afterwards. The entry quotes traces and names rules by number - it
+ *  never repeats the wording of the rules text, which the run already carries. */
+export function boundaryReconciliationOf(deps, input) {
+	const rulesText = rulesReading(deps).text;
+	const messages = Array.isArray(input.messages) ? input.messages : [];
+	const boundaries = (Array.isArray(input.boundaries) ? input.boundaries : []).map((name) => RECONCILIATION_BOUNDARY_NAMES[String(name)] || String(name));
+	const reading = complianceReadingOf({
+		rules: rulesListedOf(rulesText),
+		events: runTraceEventsOf(messages, input.planningTools),
+		window: { since: String(input.startedAt || "(the start of this run, not stamped)"), until: "", sessions: 1 },
+		source: {
+			ground: "the run's own conversation, " + messages.length + " messages read",
+			rulesPath: liveRulesPathOf(deps),
+			rulesChars: rulesText.length,
+			reading: "units/workbench/kernel.js boundaryReconciliationOf",
+		},
+	});
+	const broken = reading.answers.filter((answer) => answer.verdict === "broken");
+	const say = "rules reconciliation at " + (boundaries.join(", ") || "no boundary") + ": broken " + reading.totals.broken + " of " + reading.answers.length + " rules (kept " + reading.totals.kept + ", untraceable " + reading.totals.untraceable + ", unmeasured " + reading.totals.unmeasured + ")";
+	if (broken.length === 0) return { entry: null, reading: reading, boundaries: boundaries, omitted: 0, characters: 0, say: say + " - nothing to close, nothing handed" };
+	const lead = [
+		"RULES RECONCILIATION AT THIS BOUNDARY (" + boundaries.join(", ") + ").",
+		"The rules you worked under, answered against what this run did. The reading quotes the trace it ran and names a rule by its number and its cost - it restates no rule's wording, because your rules text already stands in this request.",
+		"window: since " + reading.window.since + ", one run of this session, trace events read " + reading.totals.events + "; rules text " + reading.source.rulesPath + " (" + reading.answers.length + " rules, " + reading.source.rulesChars + " characters)",
+	];
+	const ask = [
+		"For each broken rule above name the outcome you took - " + RUN_OUTCOMES.join(", ") + " - and say it before this run closes. Writing another paragraph about the rule is none of the three.",
+		"The whole reading, with every window it covers, stands from measure/rules-compliance-reading.mjs (ask run_measure { measure: \"rules-compliance-reading\" }).",
+	];
+	const totalsLine = "totals: " + reading.totals.kept + " kept, " + reading.totals.broken + " broken, " + reading.totals.untraceable + " untraceable, " + reading.totals.unmeasured + " unmeasured; counted by " + reading.source.reading;
+	const blocks = reading.answers.map((answer) => complianceAnswerLines(answer, { traceNamed: false, quotes: 2 }));
+	let carried = blocks.map((block) => block.join("\n"));
+	// Cut from the tail until the entry - the note about what it left out included - stands inside its bound.
+	let content = "";
+	for (;;) {
+		const omitted = carried.length < blocks.length;
+		const lines = lead.concat([totalsLine]).concat(carried);
+		if (omitted) lines.push((blocks.length - carried.length) + " further rules left out to keep this entry under its " + RECONCILIATION_ENTRY_BOUND_CHARACTERS + "-character bound - ask the reading through run_measure for the whole of it.");
+		lines.push.apply(lines, ask);
+		content = lines.join("\n");
+		if (content.length <= RECONCILIATION_ENTRY_BOUND_CHARACTERS || carried.length === 0) break;
+		carried = carried.slice(0, carried.length - 1);
+	}
+	const omitted = blocks.length - carried.length;
+	return {
+		entry: {
+			type: "custom_message",
+			customType: "workbench-rules-reconciliation",
+			content: content,
+			display: false,
+			details: { boundaries: boundaries, broken: broken.map((answer) => answer.number), untraceable: reading.totals.untraceable, unmeasured: reading.totals.unmeasured, characters: content.length, omitted: omitted },
+		},
+		reading: reading,
+		boundaries: boundaries,
+		omitted: omitted,
+		characters: content.length,
+		say: say + " - the entry was handed (" + content.length + " characters, " + omitted + " rules left out)",
+	};
 }
 
 export const SKILL_TRIGGERS = Object.freeze([
