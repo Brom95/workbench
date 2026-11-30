@@ -1,7 +1,7 @@
 # Tasks
 
-## 1. The rules are answered against what the run did
-- [ ] 1.7 A rule may name the skill that opens a situation, and the skill is paid only when it is opened
+- [ ] 1.6 The computed skill triggers are taken out and their situations stand in the rules (the reader's word of 2026-11-30: "От тригеров отказываемся")
+  Verify: The answer the run is met with covers each situation the trigger vocabulary computes today - change open, change archived, rules file moved, session compacted, test run red, edit targeted, run ending - from the rules text rather than from a carried skill body; a test shows the carried-by-trigger path no longer fires, and the characters a run pays for those situations fall from the figure measure/skill-offer-and-use.mjs quotes today.
   Verify: A planted rules text carries one rule of the shape «work on a change starts by opening <skill>»; the reading answers the situation with the named skill and with the characters of that skill's body counted once, at the moment it is opened, and answers separately what the same situation costs today when the skill is only offered - carried names and never-opened bodies read from measure/skill-offer-and-use.mjs over the machine's records. Red first against today's shape, where the situation reaches the run as an offered name with no rule behind it.
 
 
