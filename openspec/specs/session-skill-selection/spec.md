@@ -41,26 +41,21 @@ The workbench SHALL measure the standing skill offer per skill: how many session
 - **WHEN** the window is measured
 - **THEN** sessions counted, offers per session, files opened and characters per request appear in the same answer, each naming the window it was read from
 
-### Requirement: A skill whose trigger holds is carried into the run
+### Requirement: A rule of the reader's own text names the skill that stands for a situation
 
-The workbench SHALL hold, beside each of its skills, the situation that puts that skill into a run, and when the situation holds it SHALL carry the body of the skill into the run's context rather than only its name and description. The situations the workbench computes include the run's own boundaries - a session settling after work, and a change the session moved into the archive. When no situation holds, no body is carried, and the standing measure names both.
+The workbench SHALL read its rules text for the skills it names by name and SHALL tell a run, at its start, which of the listed skills a rule of that text names, stating that the body of such a skill stands in the file the run opens rather than in the run's context. The workbench SHALL count, once per session for each such skill, the body characters of the opening made in the session's own tool calls, and SHALL write that count where a reading can find it without adding anything to the prompt.
 
-#### Scenario: the machine decides, not the run
+#### Scenario: A rule names a skill and the run is told
 
-- **WHEN** a run stands in a situation a skill names as its own
-- **THEN** the skill's body stands in the context the run is greeted with, and the run is not asked to go and read it
+- **WHEN** a rule of the rules text this run works under names a skill by its own name
+- **THEN** the skill list the run reads names that skill as named by a rule and says the body is not carried
 
-#### Scenario: no trigger, no cost
+#### Scenario: The opening of a named skill is counted once
 
-- **WHEN** a run stands in no situation any skill names
-- **THEN** no body is carried, and the measure says how many characters that saved beside what the run still paid
+- **WHEN** the session opens the file of a skill its rules text names
+- **THEN** the count names the skill and the body characters once for the session, and a further opening of the same file adds nothing
 
-#### Scenario: a carried body is named with its trigger
+#### Scenario: Rules that name no skill cost nothing beside the list
 
-- **WHEN** a skill is carried into a run
-- **THEN** the measure names the skill, the trigger that carried it, and the characters it cost that run
-
-#### Scenario: the run's own boundary names itself beside the skill it carried
-
-- **WHEN** a session settles after making tool calls, or moves a change into the archive
-- **THEN** the skill whose work belongs at that boundary is carried by it, the answer names which boundary carried the skill, and the characters carried are counted
+- **WHEN** the rules text names no skill by name
+- **THEN** the answer says no skill is named by a rule, and no body text reaches the run
