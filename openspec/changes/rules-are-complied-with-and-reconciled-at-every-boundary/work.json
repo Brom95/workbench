@@ -76,6 +76,29 @@
         "Both sides strip trailing whitespace off the rules text before comparing it, or the mismatch guard fires on a real machine: this row was red on exactly that.",
         "Numbers quoted today from the standing reading: 4 rules over 627 characters, 60 sessions, 29442 trace events since 2026-11-18; rule 2 broken 293 breaches over 470 traces, rule 3 broken 456 over 2859, rules 1 and 4 untraceable."
       ]
+    },
+    "1.6": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js",
+        "units/workbench/skill-triggers.test.mjs",
+        "measure/skill-offer-and-use.mjs"
+      ],
+      "notes": [
+        "Readings beyond the checkout for this row (searched 2026-11-30 through Yandex; the engine returned a GENANSWER_BSA placeholder as its first hit and empty snippets with it, the usable pages follow): dev.to/rentierdigital 'Agent Harness Engineering: What 8 Months in Production Taught Me' - progressive disclosure and scaffolding cost as a harness property; community.n8n.io 'Implementing Anthropic-style Agent Skills' - the system prompt stays roughly the same size however many skills exist because the manifest is short by design and a skill's body enters context only when it is used; github.com/YintongHuo/awesome-agent-trajectory and rajatpandit.com on trajectory evaluation - the trace, not the run's own words, is what is scored, and scoring is programmatic rather than a judge's impression.",
+        "The shape those readings agree on is the shape the reader's word names: carry the short manifest, carry a body only when something asks for it. The characters this machine pays today for the trigger vocabulary are what measure/skill-offer-and-use.mjs quotes, and the row's Verify line compares against that figure rather than against a new one."
+      ]
+    },
+    "1.8": {
+      "files": [
+        "units/workbench/openspec-core.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Named as the outcome taken for the broken rule at this session's own settle boundary on 2026-11-30: the entry handed to the run answered rule 2 broken - research-step, 1 trace, 1 breach - quoted as planning work with no reading beyond the checkout, which is what the rows closed in this run did before the reading was paid.",
+        "The gate stands at the close of a row rather than beside a reminder, because the step where work is accepted is where a run that never left the checkout can still be stopped.",
+        "Sighted while this row was added: the checklist of this change carried numbered rows but no `## 1. ...` group heading, so openspec_write { action: \"row\" } refused it with \"this checklist holds no numbered group\" - the shape the openspec-artifact-writing skill names (numbered groups of rows) and the CLI guidance names agree, and this file did not carry it. Fixed by writing the checklist whole with the heading, rows and their measurements untouched."
+      ]
     }
   }
 }
