@@ -12,7 +12,7 @@ before the shell - are his to write and are named nowhere here.
 
 - a report to the reader while work is in progress is given through the skill answer-the-reader-before-going-on
 - a step that needs more time than one turn answers goes through the skill long-steps-go-to-the-background
-- a finished run of this machine is analysed through the skill session-harness-analysis
+- a finished run of this machine is analysed through the skill session-harness-analysis, and only on the reader's word: the kernel offers no analysis to a run that was not asked for, and what leaves the kernel automatically is a question to the reader and nothing else
 - the order of an OpenSpec change's steps and the shape of what each one writes are read from the skills openspec-pipeline and openspec-artifact-writing before the change's files are written
 - a review of a tool this repository adds to an agent's own session is worked through the skill review-agent-tools
 - a question a workbench tool answers is asked through that tool rather than through the shell
