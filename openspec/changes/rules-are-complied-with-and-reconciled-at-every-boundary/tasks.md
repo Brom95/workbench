@@ -1,6 +1,8 @@
 # Tasks
 
 ## 1. The rules are answered against what the run did
+- [ ] 1.7 A rule may name the skill that opens a situation, and the skill is paid only when it is opened
+  Verify: A planted rules text carries one rule of the shape «work on a change starts by opening <skill>»; the reading answers the situation with the named skill and with the characters of that skill's body counted once, at the moment it is opened, and answers separately what the same situation costs today when the skill is only offered - carried names and never-opened bodies read from measure/skill-offer-and-use.mjs over the machine's records. Red first against today's shape, where the situation reaches the run as an offered name with no rule behind it.
 
 
 - [ ] 1.1 A standing reading answers each rule the live rules text carries as kept, broken, or untraceable over a named window

@@ -1,6 +1,15 @@
 # Design
 
-## What the explore step read
+7. **A rule can name the skill a situation opens** (the reader's word of 2026-11-30: «Тогда мы можем указывать в
+правилах навыки, которые следует применять для различных ситуаций, например, \"работа над изменением всегда
+стартует с применения навыка openspec explore\"). The rule then carries the pointer, and the recurring reminder is
+what makes the run follow it; no separate trigger vocabulary is needed for that situation, and the skill body is
+paid once - when it is opened - rather than carried in every request the trigger holds.
+8. **What that replaces, measured.** `measure/skill-offer-and-use.mjs` over the machine's records shows runs where
+the run was handed nine offered skill names and opened none of them, and the kernel today computes its own trigger
+vocabulary (change-open, change-archived, rules-file-moved, session-compacted, test-run-red, edit-targeted,
+run-ending). A rule that names the skill moves the choice into the text the run already carries; whether the
+computed triggers are still needed is the same question row 1.6 asks, and the answer stays the reader's.
 
 - `skills/session-harness-analysis/SKILL.md`, section "How the rules are checked": for each rule the live text carries, the analysis names the trace that would show the rule was kept, runs it over the window, and states kept, broke, or cannot exist; three traces are named as produced and unwired - the failure families from `units/self-review/review.mjs`, the draft files in the machine's scratch draft home, and the search calls in the record. `measure/rules-length-budget.mjs` prints which rules a check in this repository answers; it never reads the draft home or the record.
 - `measure/live-rig-check.mjs` and its tests: a standing reading that already answers, item by item, whether the machine matches what the extension promises, and names the path it looked at. Compliance with the rules is the same shape over a window of behaviour rather than over a rig.
