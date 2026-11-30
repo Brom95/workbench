@@ -1,4 +1,4 @@
-# Proposal
+# Proposal The rules themselves are individual to the reader (his word of 2026-11-30: "Правила, это то, что индивидуально для пользователя, это не часть поведения расширения"): no row of this change states a rule and no test asserts the content of his file.
 
 ## Why
 

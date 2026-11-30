@@ -54,8 +54,8 @@
    trigger holds.
 8. **Triggers are dropped** (the reader's word of 2026-11-30: «От тригеров отказываемся»). The computed trigger
    vocabulary stops carrying skill bodies; each situation it covered stands as a rule naming the skill to open.
-9. **The research rule carries the explore step** (the reader's word of the same day). The standing rule "A research
-   step goes beyond the checkout" now also states that a change's explore step always includes a search beyond the
-   checkout and that an explore step which read only local files is not an explored change. Written into
-   `~/.pi/agent/RULES.md` on 2026-11-30; the standing text reads 16 rules at 11476 characters after the
-   addition (11262 before it), inside the bound `measure/rules-length-budget.mjs` guards.
+9. **The rules text is the reader's own, and the extension does not own it** (the reader's word of 2026-11-30: «Оно
+   не должно попадать в изменение. Правила, это то, что индивидуально для пользователя, это не часть поведения
+   расширения»). What the extension does is read whatever rules the machine carries and answer them against the
+   run; which rules exist, and what they say, is the reader's text and is not a requirement of this capability.
+   No row of this change states a rule, and no test asserts the content of the rules file.
