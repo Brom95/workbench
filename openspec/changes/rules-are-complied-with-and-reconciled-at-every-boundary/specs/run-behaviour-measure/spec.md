@@ -1,4 +1,4 @@
-## ADDED Requirements
+  The capability states no rule of its own: which rules exist and what they say is the reader's own text, individual to him, and the extension only reads it. - ## ADDED Requirements
 
 ### Requirement: The rules a run worked under are answered against what the run did
 
