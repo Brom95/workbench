@@ -24,6 +24,21 @@ function storeDefault() {
 const SKILL_PATH = /\/skills\/([^/\s]+)\/SKILL\.md/;
 const NESTED_SKILL_READ = /tools\.read\(\s*\{[^)]*?path:\s*"[^"]*?\/skills\/([^/\s]+)\/SKILL\.md"/g;
 
+// Row 1.9 of rules-are-complied-with-and-reconciled-at-every-boundary: the shapes a run performs that a skill
+// could stand behind, read from the same records. A call that writes a draft and its rewrite in one script is one
+// act, not two; an edit of a file no earlier call read is an edit that stands on memory. Whether a skill stands
+// behind such a situation is answered from the body of the skill the offer names (the location the offer itself
+// prints), so the reading walks only the ground it was pointed at, and the marker each situation looks for in a
+// body is named below rather than guessed.
+const NESTED_READ_PATH = /tools\.read\(\s*\{[^)]*?path:\s*"([^"]+)"/g;
+const NESTED_EDIT_PATH = /tools\.(?:edit|write)\(\s*\{[^)]*?path:\s*"([^"]+)"/g;
+const DRAFT_MARKER = /draft|\u0447\u0435\u0440\u043d\u043e\u0432\u0438\u043a/i;
+const REWRITE_MARKER = /rewrite|\u043f\u0440\u0430\u0432\u043a\u0430|\u0432\u0442\u043e\u0440\u0430\u044f \u0432\u0435\u0440\u0441\u0438\u044f/i;
+const SITUATIONS = [
+	{ situation: "draft-and-rewrite-in-one-act", counts: (one) => one.draftSingleAct, inBody: /draft|\u0447\u0435\u0440\u043d\u043e\u0432\u0438\u043a|rewritten|\u043f\u0435\u0440\u0435\u0447\u0438\u0442/i },
+	{ situation: "edit-without-a-read-before-it", counts: (one) => one.blindEdits, inBody: /\bread\b[^.\n]{0,120}\bedit|\bedit[^.\n]{0,120}\bread\b/i },
+];
+
 function walk(dir, out) {
 	for (const e of readdirSync(dir, { withFileTypes: true })) {
 		if (e.isDirectory()) { walk(join(dir, e.name), out); continue; }
@@ -58,7 +73,12 @@ export function readOneSession(file) {
 	const offered = new Set();
 	const loads = new Map();
 	const carried = [];
+	const offeredLocations = new Map();
+	const firstReadOf = new Map();
 	let offeredChars = 0;
+	let callIndex = 0;
+	let blindEdits = 0;
+	let draftSingleAct = 0;
 	for (const line of readFileSync(file, "utf8").split("\n")) {
 		if (!line) continue;
 		let entry;
@@ -72,6 +92,11 @@ export function readOneSession(file) {
 		if (message.role === "system" && message.sections && message.sections.skills) {
 			const block = String(message.sections.skills);
 			for (const name of offeredNames(block)) offered.add(name);
+			for (const one of String(block).matchAll(/<skill>([\s\S]*?)<\/skill>/g)) {
+				const nm = /<name>([^<]+)<\/name>/.exec(one[1]);
+				const loc = /<location>([^<]+)<\/location>/.exec(one[1]);
+				if (nm && loc) offeredLocations.set(nm[1], loc[1]);
+			}
 			offeredChars += block.length;
 			for (const part of block.split(CARRIED_MARK).slice(1)) {
 				const hit = CARRIED_BODY.exec(part);
@@ -86,11 +111,34 @@ export function readOneSession(file) {
 			if (!block || block.type !== "toolCall") continue;
 			const args = block.arguments || block.params || {};
 			const name = String(block.name || "");
+			// The shapes a skill could stand behind, in the order the run performed them.
+			const pathsRead = [];
+			const pathsEdited = [];
 			if (name === "read" || name === "Read") {
 				const m = SKILL_PATH.exec(String(args.path || ""));
 				if (m) addLoad(loads, m[1]);
-				continue;
+				if (args.path) pathsRead.push(String(args.path));
+			} else if (name === "edit" || name === "write" || name === "Edit" || name === "Write") {
+				if (args.path) pathsEdited.push(String(args.path));
+			} else {
+				const code = String(args.code || args.script || "");
+				for (const re of [NESTED_READ_PATH, NESTED_EDIT_PATH]) {
+					const rx = new RegExp(re.source, "g");
+					let m = rx.exec(code);
+					while (m) {
+						(re === NESTED_READ_PATH ? pathsRead : pathsEdited).push(m[1]);
+						m = rx.exec(code);
+					}
+				}
+				if (DRAFT_MARKER.test(code) && REWRITE_MARKER.test(code)) draftSingleAct += 1;
 			}
+			for (const path of pathsRead) if (!firstReadOf.has(path)) firstReadOf.set(path, callIndex);
+			for (const path of pathsEdited) {
+				const seenAt = firstReadOf.get(path);
+				if (seenAt === undefined || seenAt > callIndex) blindEdits += 1;
+			}
+			callIndex += 1;
+			if (name === "read" || name === "Read") continue;
 			if (/skill/i.test(name)) {
 				addLoad(loads, String(args.name || args.skill || "(skill tool)"));
 				continue;
@@ -108,6 +156,7 @@ export function readOneSession(file) {
 	}
 	const carriedNames = carried.map((item) => item.name);
 	return { session: file.split("/").pop().replace(/\.jsonl$/, ""), offered: [...offered], offeredChars, loads, carried,
+		offeredLocations, draftSingleAct, blindEdits,
 		// The offers that cost this run their characters and were never opened: named by description only -
 		// no trigger carried a body for them - and no call opened their file.
 		offeredNoTriggerNeverOpened: [...offered].filter((n) => carriedNames.indexOf(n) === -1 && !loads.has(n)).sort() };
@@ -135,6 +184,41 @@ export function readSkillOfferAndUse(files) {
 		for (const n of one.offered) offered.set(n, (offered.get(n) || 0) + 1);
 		for (const [skill, count] of one.loads) loads.set(skill, (loads.get(skill) || 0) + count);
 	}
+	// Row 1.9 of rules-are-complied-with-and-reconciled-at-every-boundary: each skill named with the runs it was
+	// offered in and the runs that opened it, and the situations the records carry beside the skills that stand
+	// behind them. A skill body is read from the location the offer itself prints, once per location, and the marker
+	// each situation looks for in that body is the one named in SITUATIONS above.
+	const offeredLocations = new Map();
+	for (const one of perSession) for (const [name, location] of one.offeredLocations) offeredLocations.set(name, location);
+	const bodyCache = new Map();
+	function skillBody(location) {
+		if (bodyCache.has(location)) return bodyCache.get(location);
+		let text = "";
+		try { text = readFileSync(location, "utf8"); } catch { text = ""; }
+		bodyCache.set(location, text);
+		return text;
+	}
+	const perSkill = [...offered.entries()].map(([skill, sessions]) => ({
+		skill,
+		offeredSessions: sessions,
+		loads: loads.get(skill) || 0,
+		sessionsNeverOpened: perSession.filter((one) => one.offered.indexOf(skill) >= 0 && !one.loads.has(skill)).map((one) => one.session),
+	})).sort((a, b) => (b.offeredSessions - a.offeredSessions) || (b.loads - a.loads) || (a.skill < b.skill ? -1 : 1));
+	const offeredEverywhereNeverOpened = perSkill.filter((s) => s.offeredSessions === sessionsWithOffer && s.loads === 0).map((s) => s.skill);
+	const situations = SITUATIONS.map((def) => {
+		let runs = 0;
+		let calls = 0;
+		for (const one of perSession) {
+			const n = def.counts(one);
+			if (n > 0) { runs += 1; calls += n; }
+		}
+		const coveredBy = [];
+		for (const [name, location] of offeredLocations) {
+			if (def.inBody.test(skillBody(location))) coveredBy.push(name);
+		}
+		coveredBy.sort();
+		return { situation: def.situation, runs, calls, coveredBy, standsBehind: coveredBy.length > 0 };
+	});
 	return {
 		sessions: perSession.length,
 		sessionsWithOffer,
@@ -145,6 +229,9 @@ export function readSkillOfferAndUse(files) {
 		offeredCounts: [...offered.entries()].sort((a, b) => b[1] - a[1]).map(([skill, n]) => ({ skill, sessions: n })),
 		loadedCounts: [...loads.entries()].sort((a, b) => b[1] - a[1]).map(([skill, n]) => ({ skill, loads: n })),
 		offeredNeverLoaded: [...offered.keys()].filter((n) => !loads.has(n)).sort(),
+		perSkill,
+		offeredEverywhereNeverOpened,
+		situations,
 		carriedTotal,
 		carriedCharTotal,
 		unopenedOfferTotal,
@@ -167,6 +254,13 @@ function main(argv) {
 	console.log("offered: " + read.offeredCounts.map((o) => o.skill + " in " + o.sessions + " sessions").join(", "));
 	console.log("opened: " + read.loadedCounts.map((o) => o.skill + " " + o.loads).join(", "));
 	console.log("named to a session and never opened: " + (read.offeredNeverLoaded.length ? read.offeredNeverLoaded.join(", ") : "none"));
+	// Row 1.9: the offer and the open of each skill in one line, and the situations the records carry with the
+	// skills that stand behind them - or the lack of one.
+	console.log("per skill (offered in runs / opened by calls): " + read.perSkill.map((s) => s.skill + " " + s.offeredSessions + " / " + s.loads).join(", "));
+	console.log("offered in every run that carries a list and opened in none of them: " + (read.offeredEverywhereNeverOpened.length ? read.offeredEverywhereNeverOpened.join(", ") : "none"));
+	for (const s of read.situations) {
+		console.log("situation " + s.situation + ": " + s.runs + " runs, " + s.calls + " calls; stands behind: " + (s.coveredBy.length ? s.coveredBy.join(", ") : "no skill named to these runs"));
+	}
 	// Row 1.2 of a-skill-is-carried-when-its-trigger-holds: carried bodies and the offers that carried
 	// nothing are printed per run, so a run that pays for a body can be compared with a run that pays
 	// for an offer nobody opened.
