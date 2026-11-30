@@ -20,7 +20,7 @@ This change merges three proposals the analysis wrote on 2026-11-30 - the record
 
 ### New Capabilities
 
-- none
+No new capability: everything this change holds lands in two capabilities the store already carries.
 
 ### Modified Capabilities
 
