@@ -282,60 +282,130 @@ export function rulesListedOf(text) {
 	return rules;
 }
 
-/** The fixed vocabulary of what a run does. Closed on purpose: a rule no shape reaches is reported as
- *  untraceable rather than left to a model guessing which trace it might mean. Each shape names the kind of
- *  event it reads and the reading that produces it, so an answer can name the trace instead of the rule. */
+/** What a run acts on, named by the doors and the paths this machine actually has. Closed on purpose: a rule
+ *  naming ground the machine does not act on names nothing here, and the reading writes that down instead of
+ *  guessing which trace the rule might mean. */
+export const RUN_GROUNDS = Object.freeze([
+	// No command names here: a rule names the shell as the ground it acts on, and the word grep also stands inside a skill name this machine carries.
+	{ ground: "shell", namedBy: [/\bshell\b/i, /\bbash\b/i, /here-document/i, /\bcommand line\b/i] },
+	{ ground: "tool-call", namedBy: [/\btools?\b/i, /\bdoors?\b/i, /\bcalls?\b/i, /\bwrapper\b/i, /\bcodemode\b/i] },
+	{ ground: "file", namedBy: [/\bfiles?\b/i, /\bsources?\b/i, /\bcode\b/i, /\btexts?\b/i, /\bcontents\b/i, /\bdocuments?\b/i] },
+	{ ground: "planning-record", namedBy: [/\bopenspec\b/i, /\bchanges?\b/i, /\bspecs?\b/i, /\bspecification\b/i, /\bartifacts?\b/i, /\bproposals?\b/i, /\bchecklist\b/i, /\brows?\b/i, /\bwork record\b/i] },
+	{ ground: "scratch-ground", namedBy: [/scratch/i, /\bdrafts?\b/i, /\btemporary\b/i, /\/tmp\b/i, /\/var\/tmp\b/i, /\/dev\/shm\b/i, /memory-backed/i] },
+	{ ground: "reader-message", namedBy: [/\breaders?\b/i, /\bmessages?\b/i, /\breports?\b/i, /\banswers?\b/i, /\breplies?\b/i, /\bprose\b/i, /\bparagraphs?\b/i] },
+	{ ground: "research", namedBy: [/\binternet\b/i, /\bweb\b/i, /search engine/i, /\bsearch(?:es)?\b/i, /\bfetch\b/i, /beyond the checkout/i] },
+]);
+
+/** The actions a run performs over that ground. An action is named when the rule names its ground and, where one
+ *  ground stands under several actions, the verb that tells them apart. */
+export const RUN_ACTIONS = Object.freeze([
+	{ action: "shell-call", ground: "shell", verbs: [] },
+	{ action: "tool-call", ground: "tool-call", verbs: [] },
+	{ action: "read-file", ground: "file", verbs: [/\bread(s|ing)?\b/i, /\bopen(?:s|ed|ing)?\b/i, /look(?:s|ed)? at/i, /\binspect/i, /\bseen\b/i] },
+	{ action: "write-file", ground: "file", verbs: [/\bwrit(?:e|es|ing|ten)\b/i, /\bcreat(?:e|es|ing)\b/i, /\bsav(?:e|es|ing)\b/i, /\bappend/i, /\bproduc(?:e|es|ing)\b/i] },
+	{ action: "edit-file", ground: "file", verbs: [/\bedit(?:s|ed|ing)?\b/i, /\breplac(?:e|es|ing|ement)\b/i, /rewrit/i, /\bpatch/i, /\bmodif/i, /\bchang(?:e|es|ed|ing)\b/i, /\bamend/i] },
+	{ action: "write-planning-record", ground: "planning-record", verbs: [] },
+	{ action: "write-scratch", ground: "scratch-ground", verbs: [] },
+	{ action: "send-reader-message", ground: "reader-message", verbs: [] },
+	{ action: "research-step", ground: "research", verbs: [] },
+]);
+
+/** What a trace takes of an action. A measure stands here only where a trace the machine produces takes that
+ *  fact; a rule governing a fact none of them takes reaches no shape and is answered untraceable beside the action
+ *  it did name. */
+export const RUN_MEASURES = Object.freeze([
+	{ measure: "made-or-missing", namedBy: [] },
+	// No bare comparatives: rather than says only that a rule compares two things, not that it governs a shell step standing in a tool's place.
+	{ measure: "repeats-a-tools-work", namedBy: [/repea(?:t|ts|ting|ted) (?:what|the work|a tool)/i, /redo(?:es|ing)?/i, /duplicat/i, /last resort/i, /in place of (?:a|the) tool/i, /instead of (?:a|the) tool/i, /rather than (?:a|the) tool/i, /what (?:a|this) (?:tool|call|machine) answers/i] },
+	{ measure: "not-through-the-recording-tool", namedBy: [/with (?:the|that) tool/i, /the tool that records/i, /the recording tool/i, /\bdirectly\b/i, /straight at/i, /\bmanually\b/i, /by hand/i, /\bnot by (?:the|that) tool/i, /rather than (?:a |the )?(?:plain )?(?:write|edit|tool)/i, /instead of (?:a |the )?(?:plain )?(?:write|edit|tool)/i, /a (?:plain )?(?:write|edit) aimed at/i] },
+	// The word script is cut: here it means a script handed to a tool, not the alphabet a file was written in.
+	{ measure: "script-the-text-was-written-in", namedBy: [/\benglish\b/i, /\brussian\b/i, /\blanguages?\b/i, /\balphabets?\b/i, /\bcyrillic\b/i, /non-?latin/i, /\blatin\b/i, /writ(?:e|es|ten|ing) in/i, /\bdocumentation\b/i, /\bdocs?\b/i] },
+	{ measure: "read-before-the-edit", namedBy: [/\bbefore(?:hand)?\b/i, /\bfirst\b/i, /\bafter\b/i, /follows/i, /preced/i, /\bprior\b/i, /without a read/i, /already read/i] },
+	// structure and a bare list are cut: a run speaks of a code pattern matched by structure and of a work list, and neither is the shape of a message.
+	{ measure: "shaped-by-headings-or-bullets", namedBy: [/\bheadings?\b/i, /section labels?/i, /\bbullets?\b/i, /scaffolding/i, /\bprose\b/i, /\bparagraphs?\b/i, /chopp/i, /fragments?/i, /as a list/i, /bullet list/i, /under (?:a |the )?headings?/i] },
+	{ measure: "drafted-before-it-was-sent", namedBy: [/draft/i, /rewrit/i, /\btwice\b/i, /written down/i, /before (?:a |the )?message/i, /before it is sent/i, /before it leaves/i] },
+]);
+
+function namesAny(patterns, body) {
+	return patterns.some((pattern) => pattern.test(body));
+}
+
+/** The shapes a rule can be answered by. Each entry names the actions it governs, the measure its trace takes of
+ *  them, the kind of event it reads and the reading that produces it - so an answer names the trace instead of the
+ *  rule. */
 export const RUN_ACTION_SHAPES = Object.freeze([
 	{
 		shape: "shell-step",
-		markers: [/through the shell/i, /through a shell/i, /here-document/i, /\bcommand line\b/i],
+		actions: ["shell-call", "tool-call"],
+		measure: "repeats-a-tools-work",
 		traceKind: "shell-repeats-a-tool",
 		trace: "shell calls whose command repeats work a tool of this machine answers, classified by SHELL_FOR_A_TOOL in measure/session-scan.mjs",
 	},
 	{
 		shape: "planning-record",
-		markers: [/with that tool/i, /the tool that records/i, /\bopenspec\b/i, /planning (?:file|document|artifact)/i],
+		actions: ["write-planning-record"],
+		measure: "not-through-the-recording-tool",
 		traceKind: "planning-write",
 		trace: "planning documents under openspec/ changed by a write or an edit door rather than by the tool that records them",
 	},
 	{
 		shape: "research-step",
-		markers: [/search the internet/i, /beyond the checkout/i, /on the internet/i],
+		actions: ["research-step"],
+		measure: "made-or-missing",
 		traceKind: "research-step",
 		trace: "the web readings a run called, beside the windows of the same records that worked a planning document",
 	},
 	{
-		shape: "written-in-english",
-		markers: [/written in English/i, /documentation and code/i],
+		shape: "written-text-script",
+		actions: ["write-file"],
+		measure: "script-the-text-was-written-in",
 		traceKind: "written-document",
 		trace: "the text write and edit doors carried into files, read for the script it was written in (scratch ground - the drafts path, /tmp, /var/tmp, /dev/shm - holds a message rather than a document and is not counted)",
 	},
 	{
 		shape: "edit-follows-read",
-		markers: [/an edit follows a read/i, /read with the read tool/i, /about to edit is read/i],
+		actions: ["read-file", "edit-file"],
+		measure: "read-before-the-edit",
 		traceKind: "edit-after-read",
 		trace: "edit doors beside the read doors of the same session record: an edit of a file no read door opened first",
 	},
 	{
 		shape: "reader-message-shape",
-		markers: [/plain continuous prose/i, /bullet scaffolding/i, /no headings/i, /no section labels/i],
+		actions: ["send-reader-message"],
+		measure: "shaped-by-headings-or-bullets",
 		traceKind: "reader-message",
 		trace: "the text a run answers the reader with, read for a markdown heading or a bullet line",
 	},
 	{
 		shape: "drafts-written-down",
-		markers: [/drafted twice/i, /drafts are written down/i, /memory-backed scratch/i],
+		actions: ["write-scratch"],
+		measure: "drafted-before-it-was-sent",
 		traceKind: "draft-write",
 		trace: "writes into the drafts scratch path beside the long reader-facing messages of the same window",
 	},
 ]);
 
-/** The shapes a rule reaches, through the markers the vocabulary declares and nothing else. Two rules worded
- *  differently reach the same shape and so the same trace; a rule the vocabulary does not reach answers empty,
- *  which is the answer the reading reports as untraceable rather than a gap to fill in. */
-export function ruleShapesOf(ruleText) {
+/** What a rule names out of the vocabulary: the actions it governs and the measures it could be answered by.
+ *  Nothing here infers. An action is named by its ground and, where the ground is shared, its verb; a measure by
+ *  the words that name the fact the trace takes. A rule naming nothing answers nothing. */
+export function ruleVocabularyOf(ruleText) {
 	const body = String(ruleText || "");
-	return RUN_ACTION_SHAPES.filter((shape) => shape.markers.some((marker) => marker.test(body)));
+	const actions = RUN_ACTIONS.filter((action) => {
+		const ground = RUN_GROUNDS.find((each) => each.ground === action.ground);
+		if (!ground || !namesAny(ground.namedBy, body)) return false;
+		return action.verbs.length === 0 || namesAny(action.verbs, body);
+	}).map((action) => action.action);
+	const measures = RUN_MEASURES.filter((measure) => measure.namedBy.length === 0 || namesAny(measure.namedBy, body)).map((measure) => measure.measure);
+	return { actions, measures };
+}
+
+/** The shapes a rule reaches: an entry stands only when the rule names every action the shape governs and the
+ *  measure that shape's trace takes. Two rules worded differently name the same participants of the action and the
+ *  same measure, so they reach the same trace; a rule naming an action no trace measures reaches nothing, and the
+ *  reading writes down what it did name instead of matching it to the nearest trace. */
+export function ruleShapesOf(ruleText, named) {
+	const vocabulary = named || ruleVocabularyOf(ruleText);
+	return RUN_ACTION_SHAPES.filter((shape) => shape.actions.every((action) => vocabulary.actions.indexOf(action) !== -1) && vocabulary.measures.indexOf(shape.measure) !== -1);
 }
 
 // The three outcomes a run may take for a rule no trace reaches. Which one is named comes from what the rule text
@@ -365,12 +435,16 @@ export function complianceReadingOf(input) {
 	const window = input.window || { since: "not named", until: "", sessions: 0 };
 	const source = input.source || { ground: "not named", rulesPath: "not named", rulesChars: 0, reading: "measure/rules-compliance-reading.mjs" };
 	const answers = rules.map((rule) => {
-		const shapes = ruleShapesOf(rule.text);
+		const named = ruleVocabularyOf(rule.text);
+		const shapes = ruleShapesOf(rule.text, named);
 		if (shapes.length === 0) {
 			const outcome = untraceableOutcomeOf(rule.text);
+			const over = RUN_ACTION_SHAPES.filter((shape) => shape.actions.some((action) => named.actions.indexOf(action) !== -1));
 			return {
-				number: rule.number, characters: rule.characters, verdict: "untraceable", shapes: [], traces: 0, breaches: 0,
-				traceNamed: "no trace this machine produces reaches an action shape in this vocabulary",
+				number: rule.number, characters: rule.characters, verdict: "untraceable", shapes: [], traces: 0, breaches: 0, named,
+				traceNamed: over.length > 0
+					? over.map((shape) => shape.trace).join(" | ") + " - none of them measures the fact this rule governs"
+					: "no action of this vocabulary reaches any trace",
 				examples: [], outcome: outcome.outcome, because: outcome.because,
 			};
 		}
@@ -378,7 +452,7 @@ export function complianceReadingOf(input) {
 		const matched = events.filter((event) => kinds.indexOf(event.traceKind) !== -1);
 		const breaches = matched.filter((event) => event.breach === true);
 		return {
-			number: rule.number, characters: rule.characters, verdict: breaches.length ? "broken" : "kept",
+			number: rule.number, characters: rule.characters, verdict: breaches.length ? "broken" : "kept", named,
 			shapes: shapes.map((shape) => shape.shape), traces: matched.length, breaches: breaches.length,
 			traceNamed: shapes.map((shape) => shape.trace).join(" | "),
 			examples: breaches.slice(0, 3).map((event) => String(event.detail || "")),
@@ -407,7 +481,8 @@ export function complianceReadingReport(reading, options) {
 	for (const answer of reading.answers) {
 		const head = "rule " + answer.number + " " + answer.verdict + " - " + answer.characters + " characters";
 		if (answer.verdict === "untraceable") {
-			lines.push(head + " - shapes: none of the vocabulary reaches it - outcome: " + answer.outcome + " (" + answer.because + ")");
+			const names = answer.named && answer.named.actions.length ? answer.named.actions.join(", ") : "no action of the vocabulary";
+			lines.push(head + " - names: " + names + " - traces over that ground: " + answer.traceNamed + " - outcome: " + answer.outcome + " (" + answer.because + ")");
 			continue;
 		}
 		lines.push(head + " - shapes: " + answer.shapes.join(", ") + " - traces: " + answer.traces + " - breaches: " + answer.breaches + " - trace: " + answer.traceNamed);

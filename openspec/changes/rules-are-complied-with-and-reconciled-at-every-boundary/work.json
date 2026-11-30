@@ -31,6 +31,17 @@
         "Outside method read for the shape of the check (web_search, strata-search route; freeCodeCamp, 'Agentic AI Reliability', 2026-10-16, ch. 1): grade the executed trajectory from the authoritative record, not the wording of the answer - 'the words were never the evidence'. A second engine route returned only unrelated pages.",
         "Sighted and NOT mine: units/workbench/mode-notice-catalog.test.mjs fails in this checkout (3807 characters against its 3800 bound) and passes in a worktree of the same commit c57af21 (3641). The surface line names the directories it counted: 1 in the worktree, 3 in the checkout (the installed copy's units and measure directories). A guard whose verdict depends on which checkout of one commit it ran from is a defect in the check; queued as its own change."
       ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/rule-trace-vocabulary.test.mjs",
+        "design.md"
+      ],
+      "notes": [
+        "Files this row touches: units/workbench/kernel.js (RUN_ACTIONS closed dictionary of what a run does, RUN_ACTION_SHAPES whose entries declare an action signature instead of wording markers, ruleShapesOf, ruleActionsOf), units/workbench/rule-trace-vocabulary.test.mjs (new, red first), measure/rules-compliance-reading.mjs unchanged (its trace events are what the shapes read), measure/rules-compliance-reading.test.mjs stays green as row 1.1 guard, design.md gains the vocabulary decision. Before-number for the shift this row moves (measured 2026-11-30 with the markers vocabulary and 17 rules in the live text, window since 2026-11-18): run_measure rules-compliance-reading --brief.",
+        "The reader word of 2026-11-30, asked mid-row: progress feels slow because the run measures measurements and tests tests instead of working. What the run did with it: it answered before going on (skill answer-the-reader-before-going-on), and it went to the code step next. Whether this becomes a standing rule of how a run apportions measurement against building is the reader decision, not the run decision; nothing in this change states it. The one measure taken before the code was the before-number of the compliance reading, which row 1.4 requires as the count a repair is compared with."
+      ]
     }
   }
 }

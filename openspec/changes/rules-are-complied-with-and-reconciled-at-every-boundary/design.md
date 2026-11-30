@@ -59,3 +59,21 @@
    расширения»). What the extension does is read whatever rules the machine carries and answer them against the
    run; which rules exist, and what they say, is the reader's text and is not a requirement of this capability.
    No row of this change states a rule, and no test asserts the content of the rules file.
+
+10. **The match runs over a closed vocabulary of participants and measures, never over phrases** (row 1.2). The
+    kernel declares three closed lists. `RUN_GROUNDS` names what a run acts on, in the machine's own doors and
+    paths: the shell, a tool call, a file, a planning record, scratch ground, a reader-facing message, a research
+    step. `RUN_ACTIONS` names what a run does over that ground - `shell-call`, `tool-call`, `read-file`,
+    `write-file`, `edit-file`, `write-planning-record`, `write-scratch`, `send-reader-message`,
+    `research-step` - and an action is named when the rule names its ground and, where one ground stands under
+    several actions, the verb that tells them apart. `RUN_MEASURES` names the fact each trace actually takes of an
+    action, and a shape stands only where a trace this machine produces takes one measure of some actions. A rule
+    reaches a shape only when it names every action that shape governs and the measure that shape's trace takes, so
+    two rules worded differently reach the same trace and a rule naming one participant reaches none. A rule naming
+    no action, or an action no trace measures, is answered untraceable beside what it did name, and the answer prints
+    the traces standing over that action with the statement that none of them measures the fact the rule governs -
+    the honest alternative to matching it to the nearest trace. The vocabulary belongs to the machine and not to any
+    rules text: a phrase of the reader's text is never an entry, and words whose place in this machine names
+    something else are kept out - a script handed to a tool is not the alphabet a file was written in, a code
+    pattern matched by structure is not the shape of a message, a work list is not a bullet list, and the word grep
+    inside a skill name is not a shell.
