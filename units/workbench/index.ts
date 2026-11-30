@@ -2260,12 +2260,13 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		name: "openspec_close",
 		label: "OpenSpec row close",
 		description:
-			"Tick one task row in a change's tasks.md and write the evidence under it, in the shape this repository already uses. Evidence is required: a tick without measured evidence is refused, and the refusal quotes the row's Verify line. It writes two files and says so: the checklist, and one line of the change's work record - the goal, which the closing of a row carries back to active unless open rows of that change are still declared blocked. In the shell this is an editor over one line of a tasks.md, a note written by hand in the shape of the notes around it, and a grep to count what the tick changed. It answers one row per call, and its own arguments are those four: the change, the row by number or by a part of its title, the evidence that satisfies that row's Verify line, and the project when the work is not in the working directory. What it does not answer is the state of a change - that is openspec_read, whose `rows` and `linked` answers count the rows and quote the Verify lines - and no other OpenSpec file is written.",
+			"Tick one task row in a change's tasks.md and write the evidence under it, in the shape this repository already uses. Evidence is required: a tick without measured evidence is refused, and the refusal quotes the row's Verify line. A change whose own writing names no reading beyond its checkout is refused the same way, and that refusal quotes the files it read, the shapes it looked for, and the call that would pay the reading. It writes two files and says so: the checklist, and one line of the change's work record - the goal, which the closing of a row carries back to active unless open rows of that change are still declared blocked. In the shell this is an editor over one line of a tasks.md, a note written by hand in the shape of the notes around it, and a grep to count what the tick changed. It answers one row per call, and its own arguments are those four: the change, the row by number or by a part of its title, the evidence that satisfies that row's Verify line, and the project when the work is not in the working directory. What it does not answer is the state of a change - that is openspec_read, whose `rows` and `linked` answers count the rows and quote the Verify lines - and no other OpenSpec file is written.",
 		promptSnippet: "Close one OpenSpec task row: tick it, write the measured evidence as its note, return the diff and the new counts.",
 		promptGuidelines: [
 			"Put in the evidence what the Verify line asked for - the test named and its result, the commit, the number measured - in the words you would quote in the report.",
 			"quote those counts from the answer.",
 			"If the refusal names a Verify line you have not satisfied, the row stays open: say so in the report instead of ticking it.",
+			"If the refusal says the change names no reading beyond its checkout, take one before closing anything - web_search or web_fetch for a source outside the tree, run_measure or journal for this machine's own records - and record it with openspec_work action \"note\", naming where it came from and the day.",
 		],
 			parameters: closeParameters(),
 		async execute(_id: string, params: Record<string, unknown>, _signal?: AbortSignal, _onUpdate?: unknown, ctx?: any) {
@@ -2284,6 +2285,45 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			}
 			const res = core.renderClose(text, params.row as string, params.evidence as string, { now: new Date(deps.now()).toISOString().slice(0, 10) });
 			if (res.error) return textResult("openspec_close: " + res.error, { refused: true, verify: res.verify || "", file: file });
+			// The gate a change cannot skip (rules-are-complied-with-and-reconciled-at-every-boundary, row 1.8): the
+			// explore stage owes one reading taken from outside the checkout, and the change's own writing is where it
+			// leaves the mark. It is checked after the row's own evidence, because the evidence is the cheaper thing to
+			// fix. Nothing is written on this path: the checklist and the work record stand as they were.
+			const changeDir = dirname(file);
+			const gateFiles: { file: string; text: string }[] = [];
+			for (const name of ["proposal.md", "design.md", "tasks.md", "work.json"]) {
+				try {
+					gateFiles.push({ file: name, text: deps.readFile(join(changeDir, name)) });
+				} catch {
+					gateFiles.push({ file: name, text: "" });
+				}
+			}
+			try {
+				for (const cap of readdirSync(join(changeDir, "specs"))) {
+					const deltaPath = join(changeDir, "specs", cap, "spec.md");
+					try {
+						gateFiles.push({ file: join("specs", cap, "spec.md"), text: deps.readFile(deltaPath) });
+					} catch {
+						gateFiles.push({ file: join("specs", cap, "spec.md"), text: "" });
+					}
+				}
+			} catch {
+				// A change that carries no spec delta folder has no delta to read.
+			}
+			const gate = core.researchReadingOf(gateFiles);
+			if (gate.found.length === 0) {
+				return textResult(
+					[
+						"openspec_close: change " + JSON.stringify(change) + " names no reading beyond its own checkout, so the row stays open.",
+						"  the explore stage owes a reading taken from outside the tree; closing a row of a change that never took one is where it is stopped.",
+						"  read for one: " + gateFiles.map((entry) => entry.file + (entry.text === "" ? " (absent)" : "")).join(", "),
+						"  looked for: " + gate.looked.join("; "),
+						"  what pays it: web_search or web_fetch (name the engine and the day the answer was read), run_measure, journal, agent_files, vcc_recall - then record it with openspec_work { action: \"note\", change: " + JSON.stringify(change) + ", row: " + JSON.stringify(String(params.row)) + ", notes: [\"<what was read, where it came from, and the day>\"] }.",
+						"nothing was written: the checklist and the work record stand as they were.",
+					].join("\n"),
+					{ refused: true, created: false, change: change, read: gateFiles.map((entry) => entry.file), looked: gate.looked },
+				);
+			}
 			// SAFETY: renderClose answers with the refusal shape or with this whole shape, never a mix, and the
 			// refusal shape was returned a line ago - so every field named below is present on this path. The
 			// pure module keeps that either/or (openspec-core.js renderClose), which is what TypeScript cannot see.
@@ -4114,7 +4154,7 @@ export function skillSelectionOf(deps: Deps, dir: string): { carrying: string[];
 	return { carrying: PIPELINE_SKILLS, because: "an active change stands in " + where.root + ": " + open[0] };
 }
 
-export function skillSelectionSection(deps: Deps, work?: WorkState) {
+export function skillSelectionSection(deps: Deps, _work?: WorkState) {
 	return async function onRunStart(event: any, ctx: any): Promise<void> {
 		const options = event && event.systemPromptOptions;
 		const sections = options && options.sections;

@@ -2395,6 +2395,44 @@ function purposePlaceholder(specText) {
 	return PURPOSE_PLACEHOLDER.test(body) ? body.split("\n")[0].slice(0, 120) : "";
 }
 
+// The reading a change owes beyond its own checkout (rules-are-complied-with-and-reconciled-at-every-boundary,
+// row 1.8). The explore stage must take something from outside the tree - a web source, this machine's own
+// records, the installed machine - and the change's own writing is where that reading leaves a mark. These are
+// the shapes the close of a row looks for, named in the refusal so a run can see what was searched rather than
+// guess at a mood: a refusal that does not say what it looked for cannot be argued with.
+const RESEARCH_SHAPES = [
+	{ name: "a web source named by its address", re: /https?:\/\/[^\s)"']{4,}/ },
+	{ name: "a search engine named together with the day it was read", re: /(yandex|google|bing|duckduckgo)[^\n]{0,140}\d{4}-\d{2}-\d{2}|\d{4}-\d{2}-\d{2}[^\n]{0,140}(yandex|google|bing|duckduckgo)/i },
+	{ name: "a reading of this machine's own records", re: /(run_measure|measure\/[a-z0-9-]+\.mjs|session records|sessions since \d{4}-\d{2}-\d{2}|\bjournal\b)/i },
+	{ name: "the installed machine named by a path under its agent home", re: /~?\/\.pi\/agent\/|\.pi\/agent\/packages\// },
+];
+
+/**
+ * Report which readings beyond the checkout a change's own writing names.
+ *
+ * @param {{file: string, text: string}[]} files - the change's own files: proposal, design, tasks, work record,
+ *   and the spec deltas it carries.
+ * @returns {{found: {shape: string, file: string, quote: string}[], looked: string[]}} `found` names each shape
+ *   sighted with the file and the line it stands in; `looked` names every shape searched, which is what a
+ *   refusal quotes.
+ */
+function researchReadingOf(files) {
+	const texts = Array.isArray(files) ? files : [];
+	const found = [];
+	for (const shape of RESEARCH_SHAPES) {
+		for (const entry of texts) {
+			const body = String((entry && entry.text) || "");
+			const at = body.search(shape.re);
+			if (at < 0) continue;
+			found.push({ shape: shape.name, file: String((entry && entry.file) || ""), quote: body.slice(Math.max(0, at - 70), at + 110).replace(/\s+/g, " ").trim() });
+			break;
+		}
+	}
+	return { found: found, looked: RESEARCH_SHAPES.map((shape) => shape.name) };
+}
+
+export { researchReadingOf, RESEARCH_SHAPES };
+
 export { capabilityPromises, PLANNING_RECORD_TOOLS };
 
 export default {
@@ -2434,6 +2472,8 @@ export default {
 	parseTasks: parseTasks,
 	countRows: countRows,
 	findRow: findRow,
+	researchReadingOf: researchReadingOf,
+	RESEARCH_SHAPES: RESEARCH_SHAPES,
 	renderClose: renderClose,
 	compareVersions: compareVersions,
 	stateAnswer: stateAnswer,
