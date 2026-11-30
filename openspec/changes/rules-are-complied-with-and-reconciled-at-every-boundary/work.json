@@ -1,15 +1,25 @@
 {
   "goal": {
     "state": "active",
-    "reason": "the work is carried on: the closing of row 1.5",
+    "reason": "the reader's word of 2026-12-01: measuring rule compliance is set aside as the less important half; what matters is finding where a skill can be created or attached to a rule, and reading which tools runs actually use",
     "at": "2026-11-30",
-    "set_at": "2026-11-30T07:30:09Z",
-    "set_by": "agent",
-    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "set_at": "2026-11-30T10:30:43Z",
+    "set_by": "the reader",
+    "holder": "01a22bab-9ad1-71f2-9658-d4a221c04a57",
     "left_row": "",
     "unfinished_at": "",
     "unfinished_row": "",
-    "history": []
+    "history": [
+      {
+        "state": "active",
+        "reason": "the work is carried on: the closing of row 1.5",
+        "at": "2026-11-30",
+        "set_at": "2026-11-30T07:30:09Z",
+        "set_by": "agent",
+        "left_row": "",
+        "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088"
+      }
+    ]
   },
   "tasks": {
     "1.1": {
@@ -98,6 +108,21 @@
         "Named as the outcome taken for the broken rule at this session's own settle boundary on 2026-11-30: the entry handed to the run answered rule 2 broken - research-step, 1 trace, 1 breach - quoted as planning work with no reading beyond the checkout, which is what the rows closed in this run did before the reading was paid.",
         "The gate stands at the close of a row rather than beside a reminder, because the step where work is accepted is where a run that never left the checkout can still be stopped.",
         "Sighted while this row was added: the checklist of this change carried numbered rows but no `## 1. ...` group heading, so openspec_write { action: \"row\" } refused it with \"this checklist holds no numbered group\" - the shape the openspec-artifact-writing skill names (numbered groups of rows) and the CLI guidance names agree, and this file did not carry it. Fixed by writing the checklist whole with the heading, rows and their measurements untouched."
+      ],
+      "block": {
+        "reason": "the row is the outcome named for a broken compliance rule, and the reader's word of 2026-12-01 sets the measuring of compliance aside; the gate stands in the record waiting for his word on whether to work it",
+        "whose": "the reader"
+      }
+    },
+    "1.9": {
+      "files": [
+        "measure/skill-offer-and-use.mjs",
+        "measure/skill-offer-and-use.test.mjs"
+      ],
+      "notes": [
+        "Today's before-number, quoted from measure/skill-offer-and-use.mjs on 2026-12-01: 61 sessions in the window since 2026-11-18, average 8.95 skills offered at 5042 characters of prompt per run, 98 skill files opened - eight skills are offered in all 61 sessions while four of them are opened 29, 29, 23 and 7 times, and the rest never appear in the opened list at all.",
+        "Readings beyond the checkout for the cut line of what deserves a skill (Yandex, 2026-12-01): github.com/addyosmani/agent-skills - skills carry the workflow and its quality gates rather than one-off hints; htek.dev 4-Tier Agent Memory System, Agent Skills chapter - the decision framework separates a HOW skill from a one-time instruction; agentfactory.panaversity.org - write one skill when the steps are tightly coupled and never reused alone, several when a step may be called on its own; hal.science SoK: Agentic Skills - skills as reusable procedural knowledge distinct from tool use.",
+        "This row is what replaces the trigger vocabulary row 1.6 takes out: instead of the machine deciding which body to carry, the reading names where a body is missing, where an offered body is never opened, and where a rule of the reader's own text could name one."
       ]
     }
   }

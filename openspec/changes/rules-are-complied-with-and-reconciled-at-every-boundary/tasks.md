@@ -25,3 +25,5 @@
 
 - [ ] 1.8 The close of a row refuses while the change names no reading beyond its own checkout
   Verify: A planted change whose record carries no reading beyond the checkout is refused by openspec_close, and the refusal names what it looked for and the ask that would pay it; the same row closes once the change's record carries one. New file units/workbench/openspec-close-research-gate.test.mjs, planted ground only, the live rules file named nowhere in it.
+- [ ] 1.9 The reading names where a skill is missing, where an offered skill is never opened, and where a rule could name one
+  Verify: measure/skill-offer-and-use.mjs answers, over a named window and per skill, the sessions that were offered it and the times its file was opened, and names the situations the records show with no skill standing behind them; the reading quotes the 2026-12-01 figures (61 sessions, 8.95 offered per run, 5042 characters of prompt, 98 openings) as the before-number. A test shows the answer naming at least one skill offered in every session and opened in none, and one situation the records carry with no skill at all.
