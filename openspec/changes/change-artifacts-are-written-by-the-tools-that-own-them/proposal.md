@@ -20,7 +20,9 @@ after the write.
   non-empty, keep the section headings the artifact type requires, and not lose rows or requirements it carried
   before the write. A collapse is reported as an incident naming the file, and the recovery is the version the
   repository history holds.
-- A hand edit to a change artifact is refused with the reason and the name of the tool that writes it instead.
+- A write aimed at a change artifact by another tool is met with advice naming the tool that owns the artifact. The
+  extension does not block another tool's call: advice and the check after the write are what it has (the reader's
+  word of 2026-11-30: "Ты не отклоняешь инструменты, ты можешь только советовать").
 - The explore step read beyond the checkout: `markdownlint`-style structure checks wired into a commit hook are the
   standard practice for keeping markdown artifacts structurally valid, and a review tool built for agent-written
   diffs (SergeyTeplyakov/Self-Review) exists for the same worry - agent edits outrunning what a human can catch.

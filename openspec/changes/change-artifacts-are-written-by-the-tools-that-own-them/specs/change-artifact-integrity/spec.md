@@ -2,8 +2,9 @@
 
 ### Requirement: Change artifacts are written by the tool that owns them
 
-A change checklist or a spec-delta file SHALL be written through the tool that owns change artifacts. A
-text-replacement write aimed at such a file SHALL be refused, and the refusal SHALL name the tool that writes it.
+A change checklist or a spec-delta file SHALL be written through the tool that owns change artifacts. When a write
+aimed at such a file comes from another tool, the run SHALL be met with advice naming that owning tool, and the
+write SHALL NOT be blocked.
 
 #### Scenario: A row is added through the owning tool
 
@@ -12,10 +13,10 @@ text-replacement write aimed at such a file SHALL be refused, and the refusal SH
 - **THEN** the artifact stands with its headings and rows intact and passes the change validator it passed before
   the write
 
-#### Scenario: A hand edit aimed at an artifact is refused
+#### Scenario: A write aimed at an artifact comes from another tool
 
 - **WHEN** a text-replacement write is aimed at a file under the open changes of a store
-- **THEN** the write is refused, the reason is stated, and the owning tool is named
+- **THEN** the run is met with a note naming the owning tool and the file, and the write itself is not stopped
 
 ### Requirement: A damaged change artifact is caught at the write and restored from history
 
