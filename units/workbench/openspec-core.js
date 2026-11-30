@@ -984,6 +984,14 @@ function stateAnswer(facts) {
 const WORK_FILE = "work.json";
 const GOAL_STATES = ["active", "blocked", "paused", "interrupted"];
 
+// Row 1.1 of the-goal-follows-his-approval-and-the-archive: the reader's word of 2026-11-30 - a stage of a change
+// is not worked before the stage before it carries his approval, and his approval of the propose stage is what arms
+// the goal. Only the two stages he approves are named here: explore (what the run read, put to him) and propose
+// (the artifacts and the checklist he then approves). apply is not approved as a stage of its own - it is worked
+// row by row once propose carries his word.
+const CHANGE_STAGES = ["explore", "propose"];
+const APPROVAL_HAND = "the reader";
+
 // An absent file is a state, not a failure: a change written before this record existed has no record, and
 // every question about it is answered from the checklist alone.
 // The row an interruption leaves open: the first row of the checklist still unticked. The interruption names it, so
@@ -1050,21 +1058,74 @@ function readGoal(entry, problems) {
 	};
 }
 
+// The approvals the record holds: one entry per stage the reader approves, each with its state, its day, the
+// moment to the second, the hand that carried his word and the words it answers to. A stage with no entry is a
+// stage he has not approved - the absence is the answer, not a missing file.
+function readStages(entry, problems) {
+	if (entry === undefined || entry === null) return null;
+	if (typeof entry !== "object" || Array.isArray(entry)) {
+		problems.push("the record's stage approvals are not an object, so no approval was read");
+		return null;
+	}
+	const out = {};
+	for (const stage of CHANGE_STAGES) {
+		const held = entry[stage];
+		if (held === undefined || held === null) { out[stage] = null; continue; }
+		if (typeof held !== "object" || Array.isArray(held)) {
+			problems.push("the record's approval of the " + stage + " stage is not an object, so that approval is read as absent");
+			out[stage] = null;
+			continue;
+		}
+		out[stage] = {
+			state: String(held.state || ""), at: String(held.at || ""),
+			set_at: String(held.set_at || ""), set_by: String(held.set_by || ""), reason: String(held.reason || ""),
+		};
+	}
+	return out;
+}
+
+/** The approval of one stage, or null when the record holds none. */
+function stageApproval(stages, stage) {
+	if (!stages) return null;
+	const held = stages[stage];
+	return held && held.state === "approved" ? held : null;
+}
+
+/** Whether the record carries his approval of one stage. */
+function stageApproved(stages, stage) {
+	return stageApproval(stages, stage) !== null;
+}
+
+/** The line an answer speaks about the approvals: what he has approved, and what stands without his word. */
+function approvalLine(stages) {
+	if (!stages) return "approvals: none recorded for this change - his word is taken with openspec_work { action: \"approve\", change: \"<change>\", stage: \"explore\", whose: \"the reader\", reason: \"<his words>\" }";
+	const parts = CHANGE_STAGES.map((stage) => {
+		const held = stageApproval(stages, stage);
+		if (!held) return stage + ": no approval recorded";
+		return stage + ": approved by " + (held.set_by || "a hand this record does not name") + (held.set_at ? " at " + held.set_at : "") + (held.reason ? " - " + held.reason : "");
+	});
+	return "approvals: " + parts.join(" | ");
+}
+
 function parseWork(text) {
 	if (text === null || text === undefined || String(text).trim() === "") {
-		return { present: false, goal: null, tasks: {}, stale: [], problems: [] };
+		return { present: false, goal: null, stages: null, tasks: {}, stale: [], problems: [] };
 	}
 	let raw = null;
 	try {
 		raw = JSON.parse(String(text));
 	} catch (e) {
-		return { present: true, goal: null, tasks: {}, stale: [], problems: ["the work record is not readable JSON: " + (e && e.message ? e.message : "unparseable") + "; the checklist is untouched and the row answers come from it alone"] };
+		return { present: true, goal: null, stages: null, tasks: {}, stale: [], problems: ["the work record is not readable JSON: " + (e && e.message ? e.message : "unparseable") + "; the checklist is untouched and the row answers come from it alone"] };
 	}
 	if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-		return { present: true, goal: null, tasks: {}, stale: [], problems: ["the work record holds no object to read; the checklist answers alone"] };
+		return { present: true, goal: null, stages: null, tasks: {}, stale: [], problems: ["the work record holds no object to read; the checklist answers alone"] };
 	}
 	const problems = [];
 	const goal = readGoal(raw.goal, problems);
+	// Row 2.1 of the-goal-follows-his-approval-and-the-archive: a record moved by the archive holds no goal of
+	// its own - the states it cleared stand in its cleared trail, read back the same way a goal's history is.
+	const clearedTrail = readGoalTrail(raw.cleared_goal, problems);
+	const stages = readStages(raw.stages, problems);
 	const tasks = {};
 	if (raw.tasks !== undefined && raw.tasks !== null) {
 		if (typeof raw.tasks !== "object" || Array.isArray(raw.tasks)) problems.push('the record\'s "tasks" is not an object of row entries, so no row context was read');
@@ -1084,7 +1145,7 @@ function parseWork(text) {
 			}
 		}
 	}
-	return { present: true, goal: goal, tasks: tasks, stale: [], problems: problems };
+	return { present: true, goal: goal, stages: stages, clearedTrail: clearedTrail, tasks: tasks, stale: [], problems: problems };
 }
 
 // The entries of the record that name no row of the checklist, in the record's own order. Reported and kept:
@@ -1223,7 +1284,7 @@ function renderWork(current, op, rows) {
 	const kind = String(o.kind || "");
 	const work = parseWork(current);
 	if (work.problems.length && kind !== "goal") return { error: "refusing to rewrite a work record this reader cannot make sense of: " + work.problems.join("; ") + ". Fix the file by hand or say so in the report; nothing was written." };
-	const doc = { goal: work.goal ? { state: work.goal.state, reason: work.goal.reason, at: work.goal.at, set_at: work.goal.set_at, set_by: work.goal.set_by, holder: work.goal.holder, left_row: work.goal.left_row, unfinished_at: work.goal.unfinished_at, unfinished_row: work.goal.unfinished_row, history: work.goal.history.map(function (h) { return goalEntryOf(h); }) } : null, tasks: {} };
+	const doc = { goal: work.goal ? { state: work.goal.state, reason: work.goal.reason, at: work.goal.at, set_at: work.goal.set_at, set_by: work.goal.set_by, holder: work.goal.holder, left_row: work.goal.left_row, unfinished_at: work.goal.unfinished_at, unfinished_row: work.goal.unfinished_row, history: work.goal.history.map(function (h) { return goalEntryOf(h); }) } : null, stages: work.stages ? Object.assign({}, work.stages) : null, tasks: {} };
 	for (const id of Object.keys(work.tasks)) doc.tasks[id] = Object.assign({}, work.tasks[id], { files: work.tasks[id].files.slice(), notes: work.tasks[id].notes.slice() }, work.tasks[id].block ? { block: Object.assign({}, work.tasks[id].block) } : {});
 	let touched = "";
 	// Row 3.1 of work-resumes-on-the-readers-word: the rest an agent declared on his own judgement is the one the
@@ -1232,6 +1293,9 @@ function renderWork(current, op, rows) {
 	// Row 7.3 of work-resumes-on-the-readers-word: the mark a settled run leaves when it named no stop, and the
 	// reading that spends it.
 	let goalMarked = null;
+	// Row 1.1-1.2 of the-goal-follows-his-approval-and-the-archive: the stage his word approved, and the stage
+	// whose approval armed the goal.
+	let approvedStage = "", goalArmed = "";
 	if (kind === "goal") {
 		const state = String(o.state || "");
 		if (GOAL_STATES.indexOf(state) === -1) {
@@ -1255,6 +1319,40 @@ function renderWork(current, op, rows) {
 		// holder used to be a precondition, and the name it wanted came from a variable pi hands a tool's
 		// subprocess - so every process that resumed a session after a restart was told its own work was not
 		// active. The state is a fact about the work; the name is a detail the answer says is missing.
+	} else if (kind === "approve") {
+		// Row 1.1: the stages he approves, and the hand that must be named for one to stand. His approval of
+		// explore is what lets the artifacts be written; his approval of propose is what lets the rows be worked
+		// and what arms the goal (row 1.2).
+		const stage = String(o.stage || "");
+		if (CHANGE_STAGES.indexOf(stage) === -1) {
+			return { error: 'an approval names one of the stages he approves: ' + CHANGE_STAGES.join(" or ") + " - got " + JSON.stringify(stage) + '. Try { action: "approve", change: "' + (o.change || "<change>") + '", stage: "propose", whose: "the reader", reason: "<his words>" }.' };
+		}
+		const hand = String(o.whose || "").trim();
+		if (hand !== APPROVAL_HAND) {
+			return { error: 'an approval is his act: the call names whose: "the reader" and carries his words in reason - got ' + JSON.stringify(hand) + ". An approval the machine takes for itself is how a run starts work he never started. Nothing was written." };
+		}
+		const words = String(o.reason || "").replace(/\s+/g, " ").trim();
+		if (words === "") return { error: 'an approval carries the words it answers to: pass reason: "<his words>". Nothing was written.' };
+		doc.stages = doc.stages || {};
+		doc.stages[stage] = { state: "approved", at: (o.at || new Date().toISOString().slice(0, 10)), set_at: goalStamp(o), set_by: APPROVAL_HAND, reason: words };
+		approvedStage = stage;
+		// Row 1.2: his word on propose is the arming - the goal is written in the same act that records the
+		// approval, under his hand, with the moment to the second. His approval of explore arms nothing: it is the
+		// reading he then judges, not the work he started.
+		if (stage === "propose") {
+			const held = doc.goal && doc.goal.holder ? doc.goal.holder : String(o.holder || "");
+			doc.goal = goalReturned(doc.goal, { setBy: APPROVAL_HAND, holder: held }, "armed by his approval of propose: " + words, held);
+			goalArmed = stage;
+		}
+	} else if (kind === "goal_clear") {
+		// Row 2.1 of the-goal-follows-his-approval-and-the-archive: the archive clears the goal of the change it moves.
+		// The moved record holds no goal of its own; the state it held, with its hand and its moment, closes that
+		// record's cleared trail. A record holding no goal is left exactly as it stands - the clearing says so.
+		if (doc.goal) {
+			goalCleared = { state: doc.goal.state, reason: doc.goal.reason, at: doc.goal.at, set_at: doc.goal.set_at, set_by: doc.goal.set_by, holder: doc.goal.holder };
+			doc.cleared_goal = goalTrailOf(doc.goal);
+			doc.goal = null;
+		}
 	} else if (kind === "readers_word") {
 		const moved = readersWordClears(doc.goal, o);
 		goalCleared = moved.cleared; goalKept = moved.kept; doc.goal = moved.goal;
@@ -1310,8 +1408,8 @@ function renderWork(current, op, rows) {
 			entry.block = null;
 			if (entry.files.length || entry.notes.length) doc.tasks[row.id] = entry;
 		} else {
-			const near = nearest(kind, ["note", "block", "unblock", "goal", "close"]);
-			return { error: 'unknown write "' + kind + '"; the record is written by note, block, unblock, goal and close' + (near.length ? " (nearest: " + near.join(", ") + ")" : "") + "." };
+			const near = nearest(kind, ["note", "block", "unblock", "goal", "close", "approve"]);
+			return { error: 'unknown write "' + kind + '"; the record is written by note, block, unblock, goal, close and approve' + (near.length ? " (nearest: " + near.join(", ") + ")" : "") + "." };
 		}
 	}
 	for (const id of Object.keys(doc.tasks)) {
@@ -1348,12 +1446,16 @@ function renderWork(current, op, rows) {
 	}
 	const out = { goal: null, tasks: doc.tasks };
 	if (doc.goal) out.goal = doc.goal;
+	if (doc.stages) out.stages = doc.stages;
+	if (Array.isArray(doc.cleared_goal) && doc.cleared_goal.length) out.cleared_goal = doc.cleared_goal;
 	for (const id of Object.keys(out.tasks)) {
 		if (!out.tasks[id].block) delete out.tasks[id].block;
 	}
-	const answer = { text: JSON.stringify(out, null, 2) + "\n", goal: out.goal, tasks: out.tasks };
+	const answer = { text: JSON.stringify(out, null, 2) + "\n", goal: out.goal, stages: out.stages || null, tasks: out.tasks };
+	if (approvedStage !== "") answer.approved = { stage: approvedStage, entry: out.stages ? out.stages[approvedStage] : null, goalArmed: goalArmed !== "" };
 	if (goalMoved !== null) answer.goalMoved = goalMoved;
 	if (goalHeld) answer.goalHeld = goalHeld;
+	if (kind === "goal_clear") answer.clearedGoal = goalCleared;
 	if (kind === "readers_word") { answer.cleared = goalCleared; answer.kept = goalKept; }
 	if (kind === "unfinished_run" || kind === "unfinished_read") answer.unfinished = goalMarked;
 	return answer;
@@ -1593,6 +1695,19 @@ function unfinishedRowsLines(left, openRows) {
 	return lines;
 }
 
+// The approvals line the goal loop carries: which stages his word cleared, which one is missing, and the call
+// that carries his word for it. Answers "" when the record was read without its approvals.
+function approvalDigestLine(stages, change) {
+	if (!stages) return "";
+	const cleared = CHANGE_STAGES.filter(function (s) { return stageApproved(stages, s); });
+	const missing = CHANGE_STAGES.filter(function (s) { return !stageApproved(stages, s); });
+	// The digest is paid for on every run it meets, so it names the stage his word is missing and the call that
+	// carries it, and says nothing when there is nothing to say.
+	if (missing.length === 0) return "";
+	return "approvals: " + (cleared.length ? cleared.join(" approved, ") + " approved, " : "") + missing[0] + " not approved - "
+		+ "{ action: \"approve\", change: " + JSON.stringify(String(change || "")) + ", stage: \"" + missing[0] + "\", whose: \"the reader\", reason: \"<his words>\" }" + ".";
+}
+
 function briefingText(facts) {
 	const f = facts || {};
 	const counts = f.counts || {};
@@ -1604,6 +1719,10 @@ function briefingText(facts) {
 		: "This session has not been told about the open change in this project, so here it is: " + String(f.change || "") + ".");
 	lines.push("tasks: " + Number(counts.done || 0) + "/" + Number(counts.total || 0) + " (" + Number(counts.share || 0) + "%) closed, " + Number(counts.open || 0) + " open of " + Number(counts.total || 0) + ".");
 	lines.push(goalLine(goal, f.now) + ".");
+	// Row 1.3 of the-goal-follows-his-approval-and-the-archive: a digest that states a goal states which stages
+	// his word cleared, so a run met with a row is met with the approval that row stands on.
+	const approvalSaid = approvalDigestLine(f.stages, f.change);
+	if (approvalSaid !== "") lines.push(approvalSaid);
 	// Row 3.1 of work-resumes-on-the-readers-word: when the reader's word lifted a rest the agent had declared, the
 	// run is met with what was overridden.
 	const liftedLine = clearedGoalLine(f.cleared);
@@ -2497,6 +2616,12 @@ export default {
 	rowKey: rowKey,
 	WORK_FILE: WORK_FILE,
 	GOAL_STATES: GOAL_STATES,
+	CHANGE_STAGES: CHANGE_STAGES,
+	readStages: readStages,
+	stageApproval: stageApproval,
+	stageApproved: stageApproved,
+	approvalLine: approvalLine,
+	approvalDigestLine: approvalDigestLine,
 	parseWork: parseWork,
 	staleWorkEntries: staleWorkEntries,
 	renderWork: renderWork,

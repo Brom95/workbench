@@ -1548,6 +1548,19 @@ const WORK_TASKS = [
 	"",
 ].join("\n");
 const WORK_VERIFY = "the fixture names the row and the count it must print, and prints nothing else.";
+const APPROVED_STAGES = {
+	explore: { state: "approved", at: "2026-11-17", set_at: "2026-11-17T09:00:00Z", set_by: "the reader", reason: "the reader's word, recorded by the tool" },
+	propose: { state: "approved", at: "2026-11-17", set_at: "2026-11-17T09:05:00Z", set_by: "the reader", reason: "the reader's word, recorded by the tool" },
+};
+
+// Row 1.1 of the-goal-follows-his-approval-and-the-archive: a change whose rows are offered and whose artifacts
+// are written stands on his approval of both stages. These fixtures are about the row answers, the goal rule and
+// the writing doors - not about the gate - so they carry his word; the gate's own cases are in
+// goal-arms-on-approved-propose.test.mjs. Pass `approved: false` for a change that holds no approval of its own.
+function approvedStages(o) {
+	if (o && o.approved === false) return undefined;
+	return APPROVED_STAGES;
+}
 
 function workProject(name, opts) {
 	const o = opts || {};
@@ -1555,7 +1568,8 @@ function workProject(name, opts) {
 	const dir = join(root, "openspec", "changes", name);
 	mkdirSync(dir, { recursive: true });
 	writeFileSync(join(root, "openspec", "changes", name, "tasks.md"), o.tasks === undefined ? WORK_TASKS : o.tasks);
-	if (o.work !== undefined) writeFileSync(join(root, "openspec", "changes", name, "work.json"), typeof o.work === "string" ? o.work : JSON.stringify(o.work));
+	const held = typeof o.work === "string" ? o.work : Object.assign({}, o.work || {}, approvedStages(o) ? { stages: approvedStages(o) } : {});
+	if (o.work !== undefined || o.approved !== false) writeFileSync(join(root, "openspec", "changes", name, "work.json"), typeof o.work === "string" ? o.work : JSON.stringify(held));
 	return root;
 }
 
@@ -1571,10 +1585,11 @@ function readWork(root, name) {
 	}
 }
 
-test("the work tool is registered, and its seven actions are the only questions it answers (2.1)", () => {
+test("the work tool is registered, and its eight actions are the only questions it answers (2.1)", () => {
 	const f = fakeDeps();
 	const w = tool(f, "openspec_work");
-	assert.deepEqual(w.parameters.properties.action.enum, ["next", "state", "ready", "note", "block", "unblock", "goal"], "the tool answers the questions the record can be moved by, and no others: " + JSON.stringify(w.parameters.properties.action.enum));
+	// Row 1.1 of the-goal-follows-his-approval-and-the-archive: approve joined the questions the record can be moved by.
+	assert.deepEqual(w.parameters.properties.action.enum, ["next", "state", "ready", "note", "block", "unblock", "goal", "approve"], "the tool answers the questions the record can be moved by, and no others: " + JSON.stringify(w.parameters.properties.action.enum));
 	assert.ok(w.description.length > 300, "the description carries the four parts, not a stub: " + w.description.length);
 	assert.match(w.description, /tasks\.md/, "and it names the hand read of the checklist it replaces: " + w.description.slice(0, 200));
 	assert.match(w.description, /openspec_read/, "and it names the tool that answers the project's own questions: " + w.description.slice(0, 200));
@@ -1663,6 +1678,9 @@ test("a second active goal in the same project is refused naming both changes (2
 	for (const name of ["alpha-change", "beta-change"]) {
 		mkdirSync(join(root, "openspec", "changes", name), { recursive: true });
 		writeFileSync(join(root, "openspec", "changes", name, "tasks.md"), WORK_TASKS);
+		// Row 1.1 of the-goal-follows-his-approval-and-the-archive: this case is about one active goal per project, so
+		// the changes it compares stand on his word for both stages.
+		writeFileSync(join(root, "openspec", "changes", name, "work.json"), JSON.stringify({ stages: APPROVED_STAGES }));
 	}
 	const w = tool(f, "openspec_work");
 	await w.execute("t9", { action: "goal", change: "alpha-change", state: "active", project: root });
@@ -1677,6 +1695,7 @@ test("a second active goal in the same project is refused naming both changes (2
 	for (const name of ["alpha-change", "beta-change"]) {
 		mkdirSync(join(neither, "openspec", "changes", name), { recursive: true });
 		writeFileSync(join(neither, "openspec", "changes", name, "tasks.md"), WORK_TASKS);
+		writeFileSync(join(neither, "openspec", "changes", name, "work.json"), JSON.stringify({ stages: APPROVED_STAGES }));
 	}
 	const fresh = tool(fakeDeps(), "openspec_work");
 	const next = text(await fresh.execute("t11", { action: "next", project: neither }));
@@ -2054,6 +2073,7 @@ async function twoChanges(extra) {
 	for (const name of ["alpha-change", "beta-change"]) {
 		mkdirSync(join(root, "openspec", "changes", name), { recursive: true });
 		writeFileSync(join(root, "openspec", "changes", name, "tasks.md"), WORK_TASKS);
+		writeFileSync(join(root, "openspec", "changes", name, "work.json"), JSON.stringify({ stages: APPROVED_STAGES }));
 	}
 	if (extra) extra(root);
 	return root;
@@ -2427,10 +2447,13 @@ test("the writing tool writes the four artifacts where the layout names them and
 test("a row asked of a change with no checklist writes the checklist and the row in one call (1.1, 2.1)", async () => {
 	const f = fakeDeps();
 	const root = mkdtempSync(join(tmpdir(), "no-checklist-project-"));
-	const openDir = (name, files) => {
+	// Row 1.1 of the-goal-follows-his-approval-and-the-archive: a row is written on a change his word cleared, so the
+	// directories this case builds carry his word - except the one built to hold nothing at all.
+	const openDir = (name, files, approved) => {
 		const dir = join(root, "openspec", "changes", name);
 		mkdirSync(dir, { recursive: true });
 		for (const [file, body] of files) writeFileSync(join(dir, file), body);
+		if (approved !== false) writeFileSync(join(dir, "work.json"), JSON.stringify({ stages: APPROVED_STAGES }));
 		return dir;
 	};
 	const w = tool(f, "openspec_write");
@@ -2472,7 +2495,7 @@ test("a row asked of a change with no checklist writes the checklist and the row
 	assert.ok(!existsSync(join(root, "openspec", "changes", "no-such-change-here")), "the refused call wrote no directory and no checklist");
 
 	// A directory that holds nothing is no change either: the refusal names what it holds, not a tasks.md path.
-	const bare = openDir("bare-directory-change", []);
+	const bare = openDir("bare-directory-change", [], false);
 	const fromBare = await rowCall("w-bare-directory", { change: "bare-directory-change", title: "A row asked of a directory that holds nothing.", verify: "the refusal names what the directory holds.", notes: ["no metadata, no proposal"] });
 	assert.ok(fromBare.details.refused && !fromBare.details.created, "a row asked of a directory holding nothing is refused: " + JSON.stringify(fromBare.details).slice(0, 200));
 	assert.match(fromBare.content[0].text, /holds nothing this project keeps as a change/, "the refusal says what the directory holds: " + fromBare.content[0].text);
@@ -3061,6 +3084,8 @@ function aboveTwoRepos(opts) {
 		const rows = ["# Tasks", "", "## 1. A group", ""];
 		for (let i = 1; i <= pair[2]; i++) rows.push("- [ ] 1." + i + " One open row of " + pair[0] + ".\n  Verify: the tool answers.");
 		writeFileSync(join(dir, "tasks.md"), rows.join("\n") + "\n");
+		// Row 1.1 of the-goal-follows-his-approval-and-the-archive: the writing tool writes in a change his word cleared.
+		writeFileSync(join(dir, "work.json"), JSON.stringify({ stages: APPROVED_STAGES }));
 	}
 	return f;
 }

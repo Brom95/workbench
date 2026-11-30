@@ -47,7 +47,12 @@ function tools() {
 
 // This unit's own bounds: the largest tool today is openspec_work at 5155 characters, the total 22957 over
 // ten tools, measured 2026-11-28 after the local decision model was removed from this unit.
-const PER_TOOL_BOUND = 5400;
+// Row 1.1 of the-goal-follows-his-approval-and-the-archive: the approve action, its `stage` argument and the
+// sentences that say a stage waits on the reader's word add 155 characters to openspec_work (5338 measured on
+// this checkout before the change, 5493 after it, measured 2026-11-30), so the per-tool bound moves
+// 5400 -> 5550 on that figure with the headroom named. The total stands at 24351 over the ten tools, under the
+// 24400 that already stands.
+const PER_TOOL_BOUND = 5550;
 const TOTAL_BOUND = 24400;
 
 function violations(texts, perBound, totalBound) {
@@ -70,6 +75,7 @@ test("the composed tool text of this unit's tools stands inside this unit's boun
 test("the bound bites: a tool text over it is named, not tolerated", () => {
 	const texts = new Map([["openspec_work", 5135], ["openspec_read", 4980]]);
 	assert.deepEqual(violations(texts, 5400, 10000), ["the tools of this unit together carry 10115 characters, over the total bound 10000"], "the total bound refuses an over-run");
-	const inflated = new Map([["openspec_work", 5135], ["openspec_read", 5501]]);
-	assert.deepEqual(violations(inflated, PER_TOOL_BOUND, TOTAL_BOUND), ["openspec_read carries 5501 characters of composed tool text, over the per-tool bound 5400"], "a grown tool is named by name and by figure");
+	const grown = PER_TOOL_BOUND + 1;
+	const inflated = new Map([["openspec_work", 5135], ["openspec_read", grown]]);
+	assert.deepEqual(violations(inflated, PER_TOOL_BOUND, TOTAL_BOUND), ["openspec_read carries " + grown + " characters of composed tool text, over the per-tool bound " + PER_TOOL_BOUND], "a grown tool is named by name and by figure");
 });

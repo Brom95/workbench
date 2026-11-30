@@ -29,13 +29,29 @@ const HELD = [
 	"",
 ].join("\n");
 
+// Row 1.1 of the-goal-follows-his-approval-and-the-archive: the rewrite cases stand on a change his word has
+// cleared - the gate over a change he has not approved is proved in goal-arms-on-approved-propose.test.mjs.
+const APPROVED_STAGES = JSON.stringify({
+	stages: {
+		explore: { state: "approved", at: "2026-11-17", set_at: "2026-11-17T09:00:00Z", set_by: "the reader", reason: "the reader's word, recorded by the tool" },
+		propose: { state: "approved", at: "2026-11-17", set_at: "2026-11-17T09:05:00Z", set_by: "the reader", reason: "the reader's word, recorded by the tool" },
+	},
+});
+
 function project(opts) {
 	const o = opts || {};
 	const root = mkdtempSync(join(tmpdir(), "rewrite-guard-project-"));
 	const dir = join(root, "openspec", "changes", CHANGE);
 	mkdirSync(dir, { recursive: true });
 	if (o.tasks !== undefined) writeFileSync(join(dir, "tasks.md"), o.tasks);
-	if (o.work !== undefined) writeFileSync(join(dir, "work.json"), o.work);
+	// A fixture that names its own record still stands on his word unless it says it does not (approved: false).
+	let record = o.work === undefined ? APPROVED_STAGES : (o.work === false ? "" : o.work);
+	if (typeof record === "string" && record !== "" && o.approved !== false) {
+		const held = JSON.parse(record);
+		if (!held.stages) held.stages = JSON.parse(APPROVED_STAGES).stages;
+		record = JSON.stringify(held);
+	}
+	writeFileSync(join(dir, "work.json"), record);
 	return root;
 }
 

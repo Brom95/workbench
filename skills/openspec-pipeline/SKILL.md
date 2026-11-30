@@ -29,7 +29,9 @@ the boundaries between the steps, the quality bar for an artifact, and what belo
    the findings written down - what was read, what was measured with its numbers, which options the reading
    leaves, and what the explore rules out - in the change's `proposal.md` (its Why names the measured fact) and
    in `design.md` (each option the explore left, with what was rejected). No code, no test, no fix is written
-   here, and a change whose proposal claims a fact the explore did not read is not explored.
+   here, and a change whose proposal claims a fact the explore did not read is not explored. His approval opens
+   the next step. `openspec_work` action=approval with `stage: "explore"` records his word. Until the record
+   carries it, artifact writes and the checklist write are refused.
 2. **propose** - `openspec_change` action=new when no change was opened at the explore, then write proposal,
    spec delta, design, tasks. This step
    writes artifacts and nothing else: no code, no test, no fix. Before writing, ask the artifact's own
@@ -38,7 +40,9 @@ the boundaries between the steps, the quality bar for an artifact, and what belo
    standard - what a section has to carry, how a requirement and a row are named, how a Verify line is
    written so that it can fail, what a MODIFIED requirement repeats - is the skill
    `openspec-artifact-writing`'s; read it, and do not re-derive the shape from the last change you happened
-   to see.
+   to see. His approval of propose starts the work, and it arms the goal. The same call with `stage: "propose"`
+   clears every rest in the record and names his hand as the setter. No separate goal write starts a change, and
+   a second armed goal in one project is refused.
 3. **apply** - work the rows of one change in order, writing the code the rows ask for. The step opens at the
    work tool, not at the checklist: `openspec_work` action=next asks which row is next with its Verify line, its
    files and the notes attached to it, and action=ready asks the preflight before the first edit; neither reads
@@ -53,7 +57,9 @@ the boundaries between the steps, the quality bar for an artifact, and what belo
    closed - it is not a substitute for his review, and a change with a row still open is never archived.
 4. **archive** - `openspec_change` action=archive with confirm equal to the change name, taken by the run
    itself once every row of the change is closed with its evidence. It moves the directory and syncs the
-   specs; a refusal that lists open rows is the criterion speaking, not an obstacle to pass.
+   specs; a refusal that lists open rows is the criterion speaking, not an obstacle to pass. The archive clears
+   the goal of the change it moves. The moved record holds no goal of its own, the state it held closing its
+   cleared trail. The journal names the change whose goal went with the move.
 
 Pipeline discussion is a chain of questions in both directions. When the reader raises an idea, the answer
 is a proposal, a number, or a question - never an implementation done in advance.
@@ -127,7 +133,8 @@ the work is waiting on, in the shape `openspec_work` writes and reads.
   not say, one short sentence each - and `block` with its `reason` and `whose` hands it is in.
 - `hold`: which session took the change, and when.
 
-Only the tool writes it: `openspec_work` with action `note`, `block`, `unblock` or `goal`. A record edited by
+Only the tool writes it: `openspec_work` with action `note`, `block`, `unblock`, `goal` or `approval`. An approval
+entry carries his word about a stage, with his hand named and the stage written in his own words. A record edited by
 hand is a record the next reader cannot trust, and a row whose `Verify:` line carries a blocker buries the fact
 where the status line cannot read it. A row declared `block`ed is stepped over by the hand that offers the next
 task, and the reason travels with it; setting a goal to `blocked` or `paused` is one of the ways the pushing at

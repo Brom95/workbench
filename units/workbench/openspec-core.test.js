@@ -825,7 +825,8 @@ test("a write to a row the checklist does not hold is refused with the rows it d
 	const badBlock = core.renderWork("", { kind: "block", row: "1.2", reason: "only a reason" }, rows);
 	assert.ok(badBlock.error && /hands it is in/.test(badBlock.error), "a block without the hands is refused with the shape of a good one: " + JSON.stringify(badBlock));
 	const badKind = core.renderWork("", { kind: "tick", row: "1.2" }, rows);
-	assert.ok(badKind.error && /note, block, unblock, goal and close/.test(badKind.error), JSON.stringify(badKind));
+	// Row 1.1 of the-goal-follows-his-approval-and-the-archive: approve joined the list of writes the record takes.
+	assert.ok(badKind.error && /note, block, unblock, goal, close and approve/.test(badKind.error), JSON.stringify(badKind));
 });
 
 test("the goal write answers a state it holds, owes a reason, and names its holder (1.2)", () => {
