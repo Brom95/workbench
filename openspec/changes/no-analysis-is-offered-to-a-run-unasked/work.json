@@ -1,0 +1,66 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-30",
+    "set_at": "2026-11-30T12:59:42Z",
+    "set_by": "agent",
+    "holder": "01a22bab-9ad1-71f2-9658-d4a221c04a57",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/archive-offers-analysis.test.mjs"
+      ],
+      "notes": [
+        "sessionAnalysisOffer stands at units/workbench/index.ts:1135 and is called at the settle boundary at :5076; the archive answer appends the analysis sentence at :2732 and marks its result analysisOffered: true.",
+        "the offer text claims the reading is open work at the boundary rather than something to be asked for - that claim is what the reader's word of 2026-11-30 stops.",
+        "the new cases are written first and run against the code as it stands; the failure is read before index.ts changes."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/analysis-skill.test.mjs",
+        "units/workbench/skill-rules-not-triggers.test.mjs",
+        "units/workbench/archive-offers-analysis.test.mjs"
+      ],
+      "notes": [
+        "archive-offers-analysis.test.mjs asserts today at lines 102, 124 and 134 that an offer is handed, that exactly one is handed, and that it names the analysis skill.",
+        "the skill file skills/session-harness-analysis/SKILL.md and the rule that an analysis is worked through it are not touched by this row."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "openspec/changes/no-analysis-is-offered-to-a-run-unasked/specs/agent-tool-review/spec.md"
+      ],
+      "notes": [
+        "the removed requirement is copied whole from openspec/specs/agent-tool-review/spec.md:1222 with its reason named.",
+        "the added requirement carries four scenarios: no offer at the boundary, an archive answer naming only the moved directory, the archive fact still in the log, and nothing sent to the reader by the kernel."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "~/.pi/agent/RULES.md"
+      ],
+      "notes": [
+        "his wording of 2026-11-30: automatically only a question to the user may be sent; an offer of analysis to the agent is removed.",
+        "the line that a finished run is analysed through the skill session-harness-analysis keeps its place and gains whose word starts it."
+      ]
+    },
+    "2.3": {
+      "files": [
+        "install-extension.sh",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "install after the commits and the work record are written; the session that made the change restarts after that, because its process holds the older extension.",
+        "the restart is not taken to escape unfinished work and is named in the report."
+      ]
+    }
+  }
+}
