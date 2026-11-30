@@ -3,7 +3,11 @@
 // rule of the machine's rules text as kept, broken, or untraceable over a named window.
 //
 //   bun run measure/rules-compliance-reading.mjs [--store DIR] [--since YYYY-MM-DD] [--until YYYY-MM-DD]
-//                                                 [--rules-file PATH]
+//                                                 [--rules-file PATH] [--brief]
+//
+// --brief answers every rule on one line each, without the quoted traces: the measure tool cuts its answer at
+// 6000 characters, and 16 rules with their quoted traces run past that, so the shorter ask is named here rather
+// than left for the run to guess at.
 //
 // Two readings stand in one report. This file turns session records into trace events - what a run actually did,
 // read out of the record rather than out of what the run said about itself. The kernel (units/workbench/kernel.js)
@@ -32,9 +36,14 @@ const BACKTICK = String.fromCharCode(96);
 // a planning file under openspec/.
 const PLANNING_TOOLS = ["openspec_write", "openspec_close", "openspec_change", "openspec_work", "openspec_read"];
 const PLANNING_PATH = /(?:^|\/)openspec\/(?:changes|specs)\//;
-// The drafts scratch path (the machine's own rules text names it). A draft is a message on its way to the reader,
-// not a document or a piece of code, so the written-in-english trace does not count it.
+// Scratch ground is not documentation. The drafts path the machine's own rules text names, and the temporary
+// directories a run writes a message or a payload into, hold text on its way to the reader rather than a document
+// or a piece of code, so the written-in-english trace counts none of them (row 1.1).
 const DRAFTS_ROOT = "/dev/shm/pi-drafts";
+const SCRATCH_ROOTS = ["/tmp/", "/var/tmp/", "/dev/shm/"];
+function scratchPath(path) {
+	return path.startsWith(DRAFTS_ROOT) || SCRATCH_ROOTS.some((root) => path.startsWith(root));
+}
 // A message this long is one the reader reads as an answer rather than a line of passage. The bound is named here
 // so the draft-pair count can be re-run against a different number rather than argued about.
 const REPORT_MESSAGE_MIN_CHARACTERS = 700;
@@ -187,7 +196,7 @@ export function complianceEventsOf(file) {
 		for (const door of doors) {
 			if (door.tool !== "write" && door.tool !== "edit") continue;
 			const path = fieldOf(door.region, "path");
-			if (path === "" || path.startsWith(DRAFTS_ROOT)) continue;
+			if (path === "" || scratchPath(path)) continue;
 			const foreign = NON_LATIN_SCRIPT.test(door.region);
 			events.push({ traceKind: "written-document", breach: foreign, detail: foreign ? "non-Latin script written into " + path : "" });
 		}
@@ -241,18 +250,19 @@ export function complianceReadingFor(options) {
 }
 
 if (process.argv[1] && process.argv[1].endsWith("rules-compliance-reading.mjs")) {
-	const args = { store: storeDefault(), since: Date.parse("2026-11-18"), until: Number.POSITIVE_INFINITY, rulesFile: liveRulesPathOf(defaultRulesSource()) };
+	const args = { store: storeDefault(), since: Date.parse("2026-11-18"), until: Number.POSITIVE_INFINITY, rulesFile: liveRulesPathOf(defaultRulesSource()), brief: false };
 	const argv = process.argv.slice(2);
 	for (let i = 0; i < argv.length; i += 1) {
 		if (argv[i] === "--store") { args.store = argv[i + 1]; i += 1; }
 		else if (argv[i] === "--rules-file") { args.rulesFile = argv[i + 1]; i += 1; }
 		else if (argv[i] === "--since") { args.since = Date.parse(String(argv[i + 1])); i += 1; }
 		else if (argv[i] === "--until") { args.until = Date.parse(String(argv[i + 1])); i += 1; }
+		else if (argv[i] === "--brief") { args.brief = true; }
 		else { console.error("rules-compliance-reading: unknown argument " + argv[i]); process.exit(2); }
 	}
 	if (!existsSync(args.rulesFile)) {
 		console.error("rules-compliance-reading: no rules text at " + args.rulesFile + " - name one with --rules-file, and the machine's own stands where liveRulesPathOf points.");
 		process.exit(1);
 	}
-	console.log(complianceReadingReport(complianceReadingFor(args)));
+	console.log(complianceReadingReport(complianceReadingFor(args), { brief: Boolean(args.brief) }));
 }

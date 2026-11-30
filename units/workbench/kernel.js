@@ -308,7 +308,7 @@ export const RUN_ACTION_SHAPES = Object.freeze([
 		shape: "written-in-english",
 		markers: [/written in English/i, /documentation and code/i],
 		traceKind: "written-document",
-		trace: "the text write and edit doors carried into files, read for the script it was written in (the drafts scratch path holds a message rather than a document and is not counted)",
+		trace: "the text write and edit doors carried into files, read for the script it was written in (scratch ground - the drafts path, /tmp, /var/tmp, /dev/shm - holds a message rather than a document and is not counted)",
 	},
 	{
 		shape: "edit-follows-read",
@@ -396,7 +396,10 @@ export function complianceReadingOf(input) {
 
 /** The reading as lines. It quotes the trace it ran and names no rule of its own: beside a rule number stands
  *  its cost, the shapes that reached it, the counts, and the trace - never the wording of the rule. */
-export function complianceReadingReport(reading) {
+/** The reading as lines. Pass { brief: true } for one line per rule, without the quoted traces - the reading
+ *  an installed tool can carry whole, since its answer is cut at a bound. */
+export function complianceReadingReport(reading, options) {
+	const brief = Boolean(options && options.brief);
 	const lines = [];
 	lines.push("RULES COMPLIANCE READING - ground " + reading.source.ground + ", rules text " + reading.source.rulesPath + " (" + reading.answers.length + " rules, " + reading.source.rulesChars + " characters)");
 	lines.push("window: since " + reading.window.since + (reading.window.until ? " until " + reading.window.until : "") + ", sessions " + reading.window.sessions + ", trace events read " + reading.totals.events);
@@ -408,6 +411,7 @@ export function complianceReadingReport(reading) {
 			continue;
 		}
 		lines.push(head + " - shapes: " + answer.shapes.join(", ") + " - traces: " + answer.traces + " - breaches: " + answer.breaches + " - trace: " + answer.traceNamed);
+		if (brief) continue;
 		answer.examples.forEach((example, i) => lines.push("    quoted trace " + (i + 1) + ": " + JSON.stringify(example)));
 	}
 	lines.push("totals: " + reading.totals.kept + " kept, " + reading.totals.broken + " broken, " + reading.totals.untraceable + " untraceable");

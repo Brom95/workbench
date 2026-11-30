@@ -163,3 +163,29 @@ test("the window and the ground it read are named in the reading (1.1)", () => {
 	assert.deepEqual(files, [ground.file], "the ground walk answered " + JSON.stringify(files));
 	assert(sessionFilesIn(join(ground.dir, "no-such-dir")).length === 0, "a ground that does not exist answered files");
 });
+
+// Row 1.1: the written-document trace answers the rule about the language of documentation and code, so a file
+// of scratch ground is not its subject. A planted run writes Cyrillic into /tmp/msg-42.txt (a message on its way
+// to the reader, not a document) and Cyrillic into a source file. Only the second is a breach.
+test("scratch ground is not documentation, so the written-document trace does not count it (1.1)", () => {
+	const ground = plantedStore();
+	const dir = mkdtempSync(join(tmpdir(), "rules-compliance-scratch-"));
+	const sessions = join(dir, "sessions");
+	mkdirSync(sessions, { recursive: true });
+	const scratchWrite = "await tools.write({ path: \"/tmp/msg-42.txt\", content: \"\u0417\u0430\u043a\u043e\u043d\u0447\u0438 \u0440\u0430\u0431\u043e\u0442\u0443\" });";
+	const sourceWrite = "await tools.write({ path: \"internal/ui/plain_answer_test.go\", content: \"package ui // \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\" });";
+	const lines = [
+		JSON.stringify({ type: "session", timestamp: "2026-11-25T10:00:00.000Z" }),
+		scriptCall("2026-11-25T10:00:01.000Z", "w1", scratchWrite),
+		scriptResult("2026-11-25T10:00:02.000Z", "w1", "written"),
+		scriptCall("2026-11-25T10:00:03.000Z", "w2", sourceWrite),
+		scriptResult("2026-11-25T10:00:04.000Z", "w2", "written"),
+	];
+	writeFileSync(join(sessions, "scratch.jsonl"), lines.join("\n") + "\n");
+	const written = complianceEventsOf(join(sessions, "scratch.jsonl")).filter((event) => event.traceKind === "written-document");
+	assert.equal(written.length, 1, "the scratch write was counted as a document: " + JSON.stringify(written));
+	assert.equal(written[0].breach, true, "the source file written in another script was not counted as a breach");
+	const plantedWritten = complianceEventsOf(ground.file).filter((event) => event.traceKind === "written-document");
+	assert(plantedWritten.length >= 1, "the planted run writes into a source file; the trace answered " + plantedWritten.length);
+	assert(plantedWritten.every((event) => event.breach === false), "a Latin source write was answered as a breach: " + JSON.stringify(plantedWritten));
+});
