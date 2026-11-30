@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { RULES_REMINDER_LINE } from "../units/workbench/kernel.js";
+import { RULES_REMINDER_LINE, STEP_REMINDER_MARK } from "../units/workbench/kernel.js";
 import { carriesReminder, reminderChannelsOf, reminderComparison, reminderComparisonReport } from "./reminder-before-after.mjs";
 
 function userLine(timestamp, text) {
@@ -91,6 +91,42 @@ function stampedUserLine(timestamp, text) {
 //   bun test measure/reminder-before-after.test.mjs
 // answered "SyntaxError: Export named 'reminderChannelsOf' not found in .../measure/reminder-before-after.mjs" -
 // the reading sorted a whole file by a substring search of its body.
+
+// Row 3.1 of rules-are-kept-by-reminders-at-the-step: the reminder a run is given inside the answer of the call
+// that acted is a channel of its own, counted over the same records as the reader-message channel and the
+// step-reminder line, with the refused work named on both sides of it.
+function stepRun(carried) {
+	const closing = carried
+		? "Closed row 1.1 of change the-planted-change" + NL2 + "  " + STEP_REMINDER_MARK + " write-planning-record (rule 1): the row's own Verify line, satisfied by the evidence written with the tick."
+		: "Closed row 1.1 of change the-planted-change";
+	return [
+		JSON.stringify({ type: "session", timestamp: "2026-11-30T10:00:00.000Z" }),
+		userLine("2026-11-30T10:00:01.000Z", "do the work"),
+		JSON.stringify({ type: "message", timestamp: "2026-11-30T10:00:02.000Z", message: { role: "assistant", content: [{ type: "toolCall", id: "s1", name: "codemode", arguments: { code: "await tools.openspec_close({ change: 'the-planted-change', row: '1.1', evidence: 'Measured: 2 pass 0 fail.' })" } }] } }),
+		JSON.stringify({ type: "message", timestamp: "2026-11-30T10:00:03.000Z", message: { role: "toolResult", toolCallId: "s1", toolName: "codemode", content: [{ type: "text", text: closing }] } }),
+	].join("\n") + "\n";
+}
+const NL2 = String.fromCharCode(10);
+
+test("the step reminder in a tool's own answer is its own channel and its own axis (3.1)", () => {
+	const store = mkdtempSync(join(tmpdir(), "reminder-step-"));
+	mkdirSync(join(store, "carried"), { recursive: true });
+	mkdirSync(join(store, "notcarried"), { recursive: true });
+	writeFileSync(join(store, "carried", "step-carried.jsonl"), stepRun(true));
+	writeFileSync(join(store, "notcarried", "step-quiet.jsonl"), stepRun(false));
+	const channels = reminderChannelsOf(join(store, "carried", "step-carried.jsonl"));
+	assert.equal(channels.stepAnswer, true, "the line written by the tool about its own step was not seen as a channel: " + JSON.stringify(channels));
+	assert.equal(reminderChannelsOf(join(store, "notcarried", "step-quiet.jsonl")).stepAnswer, false, "a close that named nothing was counted as carrying a step reminder");
+	const comparison = reminderComparison({ store, since: Date.parse("2026-11-01") });
+	assert.equal(comparison.channels.stepAnswer.sessions, 1, "the step channel counted: " + JSON.stringify(comparison.channels));
+	assert.equal(comparison.step.present.sessions, 1, "the axis of runs the step reminder reached: " + JSON.stringify(comparison.step.present));
+	assert.equal(comparison.step.absent.sessions, 1, "the axis of runs it did not reach: " + JSON.stringify(comparison.step.absent));
+	assert(comparison.step.present.calls >= 1 && comparison.step.absent.calls >= 1, "an axis answered with no tool calls: " + JSON.stringify({ present: comparison.step.present.calls, absent: comparison.step.absent.calls }));
+	const report = reminderComparisonReport(comparison);
+	assert(report.indexOf("step reminder carried in the answer of the call that acted") !== -1, "the report says nothing about the step channel: " + report);
+	assert(report.indexOf("step reminder absent from that answer") !== -1, "the report names no absent side of the step channel: " + report);
+});
+
 test("the reminder is counted by the channel it reaches, not by the file quoting it (1.1)", () => {
 	const dir = mkdtempSync(join(tmpdir(), "reminder-channels-"));
 	const opened = (stamped) => [

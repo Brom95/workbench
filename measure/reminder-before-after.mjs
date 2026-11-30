@@ -14,7 +14,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { RULES_REMINDER_LINE } from "../units/workbench/kernel.js";
+import { RULES_REMINDER_LINE, STEP_REMINDER_MARK } from "../units/workbench/kernel.js";
 
 import { requireSessionsHome } from "./agent-home.mjs";
 
@@ -46,22 +46,34 @@ function startedAt(file) {
 // standing in a tool result are told apart, because since row 1.5 the reminder rides both, and a record whose
 // tool merely quoted the line in what it printed carries nothing - sorted by a search of the whole file body it
 // counted as carried, which is how the window since 2026-11-30 lost its absent side.
+// The text blocks of a message, as strings - what a reminder can stand in.
+function textBlocksOf(message) {
+	const content = message && message.content;
+	return Array.isArray(content) ? content.filter((block) => block && block.type === "text").map((block) => String(block.text)) : [];
+}
+
 export function reminderChannelsOf(file) {
 	const body = readFileSync(file, "utf8");
 	let readerMessage = false;
 	let toolResult = false;
+	// Row 3.1 of rules-are-kept-by-reminders-at-the-step: the third channel is a reminder the run is
+	// given inside the answer of the call that acted - the line a tool wrote about the step it just did.
+	let stepAnswer = false;
 	for (const line of body.split("\n")) {
 		if (!line.trim()) continue;
 		let entry;
 		try { entry = JSON.parse(line); } catch { continue; }
 		const message = entry && entry.message;
-		if (!message || !Array.isArray(message.content)) continue;
-		const own = message.content.some((block) => block && block.type === "text" && String(block.text).trim() === RULES_REMINDER_LINE);
-		if (!own) continue;
-		if (message.role === "user") readerMessage = true;
-		else if (message.role === "toolResult") toolResult = true;
+		const texts = textBlocksOf(message);
+		if (texts.length === 0) continue;
+		const role = String(message.role || "");
+		if (texts.some((text) => text.trim() === RULES_REMINDER_LINE)) {
+			if (role === "user") readerMessage = true;
+			else if (role === "toolResult") toolResult = true;
+		}
+		if (role === "toolResult" && texts.some((text) => text.indexOf(STEP_REMINDER_MARK) !== -1)) stepAnswer = true;
 	}
-	return { readerMessage, toolResult, quotedOnly: !readerMessage && !toolResult && body.indexOf(RULES_REMINDER_LINE) !== -1 };
+	return { readerMessage, toolResult, stepAnswer, quotedOnly: !readerMessage && !toolResult && body.indexOf(RULES_REMINDER_LINE) !== -1 };
 }
 
 // Carried means carried by a channel: a reader message or a tool result holding the line as a block of its own.
@@ -78,6 +90,16 @@ function scanWindows(files) {
 	const deaths = windows.reduce((sum, one) => sum + Object.values(one.classes || {}).reduce((a, b) => a + Number(b), 0), 0);
 	const refused = windows.reduce((sum, one) => sum + REFUSED_CLASSES.reduce((a, name) => a + Number((one.classes || {})[name] || 0), 0), 0);
 	return { windows, calls, refused, deaths };
+}
+
+// The refused-and-omitted total of a set of scanned windows, cut from one scan (row 3.1 of
+// rules-are-kept-by-reminders-at-the-step): every axis of the comparison is summed this way, so two
+// axes of one record set can never disagree about what a window cost.
+function windowSum(sessions, taken) {
+	const calls = taken.reduce((sum, one) => sum + Number(one.calls || 0), 0);
+	const deaths = taken.reduce((sum, one) => sum + Object.values(one.classes || {}).reduce((a, b) => a + Number(b), 0), 0);
+	const refused = taken.reduce((sum, one) => sum + REFUSED_CLASSES.reduce((a, name) => a + Number((one.classes || {})[name] || 0), 0), 0);
+	return { sessions: sessions, calls: calls, refused: refused, deaths: deaths, rate: calls ? (100 * refused) / calls : 0 };
 }
 
 export function reminderComparison(options) {
@@ -102,18 +124,28 @@ export function reminderComparison(options) {
 		quoteOnly: sessionsOf((one) => one.quotedOnly),
 		noLine: sessionsOf((one) => !one.readerMessage && !one.toolResult && !one.quotedOnly),
 	};
-	// Each window is scanned once: a comparison whose numbers are computed twice can disagree with itself.
-	const rate = (window) => (window.calls ? (100 * window.refused) / window.calls : 0);
-	const absentWindow = scanWindows(absent);
-	const presentWindow = scanWindows(present);
+	// One scan of every record; each bucket is then cut out of the same answer. A comparison that scans
+	// a window twice can disagree with itself (row 1.1 of rules-are-complied-with-and-reconciled-at-every-
+	// boundary), and the step reminder is a second axis over the same records, not a second pass over them.
+	const all = scanWindows(files);
+	const windowOf = new Map();
+	for (const one of all.windows) windowOf.set(String(one.record || ""), one);
+	const sumOf = (list) => windowSum(list.length, list.map((file) => windowOf.get(file.split("/").pop())).filter((one) => one !== undefined));
+	const stepPresent = files.filter((file) => channelsOf.get(file).stepAnswer);
+	const stepAbsent = files.filter((file) => !channelsOf.get(file).stepAnswer);
+	const absentSum = sumOf(absent);
+	const presentSum = sumOf(present);
 	return {
 		store,
 		since,
-		absent: { sessions: absent.length, ...absentWindow, rate: rate(absentWindow) },
-		present: { sessions: present.length, ...presentWindow, rate: rate(presentWindow) },
-		channels: channels,
-		rateAbsent: rate(absentWindow),
-		ratePresent: rate(presentWindow),
+		absent: absentSum,
+		present: presentSum,
+		// Row 3.1 of rules-are-kept-by-reminders-at-the-step: the reminder the run is given inside the
+		// answer of the call that acted, counted on its own axis over the same records.
+		step: { present: sumOf(stepPresent), absent: sumOf(stepAbsent) },
+		channels: { ...channels, stepAnswer: sessionsOf((one) => one.stepAnswer) },
+		rateAbsent: absentSum.rate,
+		ratePresent: presentSum.rate,
 	};
 }
 
@@ -123,7 +155,9 @@ export function reminderComparisonReport(comparison) {
 		`REMINDER BEFORE AND AFTER - store ${comparison.store}, window since ${new Date(comparison.since).toISOString().slice(0, 10)}`,
 		`reminder absent from the reader's message - ${line("absent", comparison.absent)}`,
 		`reminder present in the reader's message - ${line("present", comparison.present)}`,
-		`channels: reader message only ${comparison.channels.readerOnly.sessions}, reader message and tool result ${comparison.channels.readerAndResult.sessions}, tool result only ${comparison.channels.resultOnly.sessions}, quoted but not carried ${comparison.channels.quoteOnly.sessions}, no line at all ${comparison.channels.noLine.sessions}`,
+		`channels: reader message only ${comparison.channels.readerOnly.sessions}, reader message and tool result ${comparison.channels.readerAndResult.sessions}, tool result only ${comparison.channels.resultOnly.sessions}, step reminder in the answer of the call that acted ${comparison.channels.stepAnswer.sessions}, quoted but not carried ${comparison.channels.quoteOnly.sessions}, no line at all ${comparison.channels.noLine.sessions}`,
+		`step reminder carried in the answer of the call that acted - ${line("step present", comparison.step.present)}`,
+		`step reminder absent from that answer - ${line("step absent", comparison.step.absent)}`,
 		`the difference the reminder has to answer for: ${(comparison.ratePresent - comparison.rateAbsent).toFixed(2)} refused-and-omitted calls per 100 calls (present minus absent)`,
 	].join("\n");
 }
