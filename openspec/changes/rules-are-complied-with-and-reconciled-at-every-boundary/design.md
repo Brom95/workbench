@@ -7,7 +7,19 @@
 - `units/self-review/review-core.js`: families are already keyed by what a script did, not by which rule it broke - the vocabulary the reader asks for is half-built.
 - Today's measurements, quoted from the readings rather than remembered: 26 half-applied edits, 23 measures that could not run, 18 edits without a read, 125 quoting sightings over 3842 script calls in the window 2026-11-30; the scratch draft home holds nine draft blocks and the run's later answer sent with none.
 
-## Decisions
+5. **The reminder is the mechanism, not an injected rule list** (the reader's words of 2026-11-30, first
+«Если бы агент сверял каждый свой шаг с правилами, то мы бы смогли отказаться от тригеров и просто вводить
+правила», then «Это вызовет разбухание контекста. Нам необходимо регулярно напоминать агенту сверять свои
+действия с правилами, а правила у него всегда в контексте»). A per-step answer naming the matching rules would
+be paid in characters at every step and is dropped. The rules already stand in the prompt of every request; what
+is missing is that the run is met with the instruction to consult them during the work, at an interval, rather
+than once beside the reader's message.
+6. **The reminder today, measured.** units/workbench/kernel.js carries the line "Check this rulebook against the
+step you are about to take, before you take it." and rulesUserMessageReminder appends it to a reader's message
+that lacks it. measure/reminder-before-after.mjs over the window since 2026-11-18: present in 1 run of 3872 tool
+calls at 1.29 refused-and-omitted calls per hundred, absent in 52 runs of 16773 calls at 1.26 per hundred. The
+line as it stands moved nothing; what the change has to prove is that a recurring reminder moves the count, and
+the same reading is what proves it.
 
 1. **One reading, not one mechanism per rule.** The reconciliation is a standing reading over a window. A rule is not given its own guard unless the reconciliation names a gate at the step as the outcome it needs.
 2. **A fixed trace vocabulary.** Each rule is matched by the shape of the action it governs - script, write or edit, message to the reader, search, wait, scratch ground, record written - against traces the machine already produces. The wording of a rule never selects a trace; a rule whose action shape has no trace is reported as untraceable with its character cost.
