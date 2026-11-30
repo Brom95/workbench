@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { buildMeasureTools } from "./measure-tools.js";
-import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, DEFAULT_SHELL_BOUND_SECONDS, SKILL_TRIGGERS, shellBoundNotice, shellCallBound, skillBodiesFor, rulesLimitsViolation, scriptParseAdvice, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, rulesStepReminder, DEFAULT_SHELL_BOUND_SECONDS, SKILL_TRIGGERS, shellBoundNotice, shellCallBound, skillBodiesFor, rulesLimitsViolation, scriptParseAdvice, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesSection, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesMovedNotice, rulesReading, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesSection, markedRulesBlock, rulesReading, standingMachineRules, defaultRulesSource };
 
 /**
@@ -4691,6 +4691,12 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			if (cut !== undefined) work.steppedOverBound = true;
 			return cut;
 		});
+		// Row 1.5 of rules-are-complied-with-and-reconciled-at-every-boundary: the reminder to check the step against
+		// the rules reaches the run on this same channel at a named interval, so it recurs during the work instead of
+		// riding only the reader's message. What it adds is the line alone (kernel.js names the interval and the text),
+		// and the tool's own answer and structured content stand beside it.
+		const rulesReminder = rulesStepReminder(deps);
+		pi.on("tool_result", async (event: any) => rulesReminder.onToolResult(event));
 		pi.on("agent_end", async () => { boundedCalls.clear(); });
 		// A session's first run in a project holding an open change is handed the state of that work, unasked, so
 		// a fresh context window does not spend its first turns rediscovering what the checklist already says.

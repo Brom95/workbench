@@ -365,6 +365,30 @@ export function shellBoundNotice(deps, bounded) {
 	};
 }
 
+// Row 1.5 of rules-are-complied-with-and-reconciled-at-every-boundary: the reminder to check the step against the
+// rules recurs during the work rather than riding only the reader's message. It carries the line alone - no copy
+// of the rules text and no list of rules that match the step - and the interval is named here so the cost is a
+// constant a test can quote.
+export const RULES_REMINDER_INTERVAL_CALLS = 6;
+
+export function rulesStepReminder(deps) {
+	let calls = 0;
+	return {
+		onToolResult(event) {
+			if (!event || typeof event.toolCallId !== "string") return undefined;
+			calls += 1;
+			if (calls % RULES_REMINDER_INTERVAL_CALLS !== 0) return undefined;
+			const blocks = Array.isArray(event.content) ? event.content.slice() : [];
+			for (const block of blocks) if (block && block.text === RULES_REMINDER_LINE) return undefined;
+			if (deps) deps.log("rules reminder: the line reaches the run again at tool call " + String(calls));
+			return {
+				content: blocks.concat([{ type: "text", text: RULES_REMINDER_LINE }]),
+				structuredContent: event.structuredContent,
+			};
+		},
+	};
+}
+
 export function rulesUserMessageReminder(deps) {
 	return {
 		onMessageEnd(event) {
