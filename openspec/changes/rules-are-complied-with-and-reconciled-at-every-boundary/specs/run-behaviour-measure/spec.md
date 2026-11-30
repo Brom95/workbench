@@ -1,11 +1,11 @@
-  The capability states no rule of its own: which rules exist and what they say is the reader's own text, individual to him, and the extension only reads it. - ## ADDED Requirements
+## ADDED Requirements
 
 ### Requirement: The rules a run worked under are answered against what the run did
 
 A standing reading SHALL answer, for the rules the machine's rules text carries and over a window it names,
 whether each rule held, broke, or has no trace that could show it, and SHALL quote the trace it ran rather than
 restate the rule. A rule SHALL be matched to a trace by the shape of the action it governs from a fixed vocabulary
-of what a run does, and a rule no trace can reach SHALL be named untraceable with the characters it costs.
+of what a run does, and a rule no trace can reach SHALL be named untraceable with the characters it costs. The capability states no rule of its own: which rules exist and what they say is the reader's own text, individual to him, and the extension only reads it.
 
 #### Scenario: A rule whose trace shows a breach
 
