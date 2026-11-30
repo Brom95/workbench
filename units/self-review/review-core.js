@@ -56,8 +56,21 @@ function toolAnswer(line) {
 	return parts.map((p) => (typeof p === "string" ? p : String(p && p.text || ""))).join("\n");
 }
 
-export function scanSessions(dir) {
-	const files = sessionFiles(dir);
+function recordDay(file) {
+	return statSync(file).mtime.toISOString().slice(0, 10);
+}
+
+export function scanSessions(dir, opts) {
+	const bounds = opts || {};
+	const since = String(bounds.since || "");
+	const until = String(bounds.until || "");
+	const files = sessionFiles(dir).filter((file) => {
+		const day = recordDay(file);
+		if (since !== "" && day < since) return false;
+		if (until !== "" && day > until) return false;
+		return true;
+	});
+	const days = files.map(recordDay).sort();
 	const groups = new Map();
 	for (const f of FAMILIES) groups.set(f.family, { family: f.family, count: 0, samples: [], files: [], measure: f.measure, guardWords: f.guardWords });
 	const readings = new Map();
@@ -91,9 +104,30 @@ export function scanSessions(dir) {
 	return {
 		records: files.length,
 		calls: calls,
+		window: { from: days.length ? days[0] : "", to: days.length ? days[days.length - 1] : "", since: since, until: until },
 		groups: [...groups.values()].filter((g) => g.count > 0).sort((a, b) => b.count - a.count),
 		readings: [...readings.values()].filter((g) => g.count > 0).sort((a, b) => b.count - a.count),
 	};
+}
+
+// Row 3.1 of self-analysis-starts-at-a-boundary-and-ends-in-a-named-outcome: two windows of different size are
+// not comparable by count, so a comparison is a pair of rates per thousand script calls over each window.
+export function compareWindows(before, after, split) {
+	const rateOf = (count, calls) => (calls > 0 ? Math.round((count * 1000 / calls) * 10) / 10 : 0);
+	const names = [];
+	for (const group of before.groups) if (names.indexOf(group.family) === -1) names.push(group.family);
+	for (const group of after.groups) if (names.indexOf(group.family) === -1) names.push(group.family);
+	const rows = names.map((family) => {
+		const b = before.groups.find((g) => g.family === family);
+		const a = after.groups.find((g) => g.family === family);
+		const beforeCount = b ? b.count : 0;
+		const afterCount = a ? a.count : 0;
+		const beforeRate = rateOf(beforeCount, before.calls);
+		const afterRate = rateOf(afterCount, after.calls);
+		const higher = afterRate > beforeRate ? "after" : (beforeRate > afterRate ? "before" : "level");
+		return { family: family, beforeCount: beforeCount, afterCount: afterCount, beforeRate: beforeRate, afterRate: afterRate, higher: higher };
+	}).sort((x, y) => (y.beforeCount + y.afterCount) - (x.beforeCount + x.afterCount) || x.family.localeCompare(y.family));
+	return { split: split, rows: rows };
 }
 
 // A change guards something once its checklist is closed. A proposal with an open row, or with no rows at all,

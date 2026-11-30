@@ -1104,10 +1104,10 @@ export type MovedRule = { number: string; state: string; body: string };
 
 export type MovedRuleText = { added: string[]; gone: string[]; truncated: boolean };
 
-export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[]; rulesTextLast: string; rulesMoved: string[] | null; rulesMovedEntries: MovedRule[] | null; rulesMovedText: MovedRuleText | null; rulesOutOfDate: boolean; readerMessages: number; steppedOverBound: boolean };
+export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[]; rulesTextLast: string; rulesMoved: string[] | null; rulesMovedEntries: MovedRule[] | null; rulesMovedText: MovedRuleText | null; rulesOutOfDate: boolean; readerMessages: number; steppedOverBound: boolean; analysisCarried: boolean };
 
 export function makeWorkState(): WorkState {
-	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [], rulesTextLast: "", rulesMoved: null, rulesMovedEntries: null, rulesMovedText: null, rulesOutOfDate: false, readerMessages: 0, steppedOverBound: false };
+	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [], rulesTextLast: "", rulesMoved: null, rulesMovedEntries: null, rulesMovedText: null, rulesOutOfDate: false, readerMessages: 0, steppedOverBound: false, analysisCarried: false };
 }
 
 /**
@@ -1120,6 +1120,49 @@ export function makeWorkState(): WorkState {
  * less - and names the skill the run reads before analysing, so the method is read from a file rather than
  * recalled mid-analysis.
  */
+/**
+ * Which of the run's own boundaries stand right now (row 1.1 of
+ * self-analysis-starts-at-a-boundary-and-ends-in-a-named-outcome). Both answers are read off state the extension
+ * already holds - a session that called tools and is settling, a session that moved a change into the archive - and
+ * neither is asked of the run: the withdrawn 2026-11-13 finish guard is why this stays a fact the machine sees
+ * rather than a question put to a run about what it left open.
+ */
+export function boundaryTriggersOf(_deps: Deps, work: WorkState): Record<string, boolean> {
+	return { "run-ending": work.sawToolCall, "change-archived": work.archives.length > 0 };
+}
+
+/**
+ * The carry a boundary earns (row 1.2 of the same change): a skill that declares one of these boundaries as its
+ * situation is carried whole into the session at that moment, and one line names the skill, the boundary that
+ * carried it, and the characters it cost. A skill declaring a trigger this machine does not accept is refused by
+ * the kernel and named here rather than carried on a guess.
+ */
+export function runBoundaryCarryOf(deps: Deps, work: WorkState, skillDirs: string[]): { entry: Record<string, unknown> | null; carried: { name: string; trigger: string; characters: number }[]; unknown: string[] } {
+	const holds = boundaryTriggersOf(deps, work);
+	if (!holds["run-ending"] && !holds["change-archived"]) return { entry: null, carried: [], unknown: [] };
+	// The boundary is met once per session. pi's own docs warn that an unconditional continue can loop, and a
+	// session settling twice would otherwise be handed the same body and asked for a further turn twice over; the
+	// mark is spent here exactly as the archive offer spends its own.
+	if (work.analysisCarried) return { entry: null, carried: [], unknown: [] };
+	const found = skillBodiesFor(deps, skillDirs, holds);
+	const unknown = found.refused.map((entry: { name: string; unknown: string[] }) => entry.name + ": " + entry.unknown.join(", "));
+	if (found.carried.length === 0) {
+		if (unknown.length > 0) deps.log("session-analysis", "self-analysis carry: no body was carried because a skill declared a trigger this machine does not accept (" + unknown.join("; ") + ")");
+		return { entry: null, carried: [], unknown };
+	}
+	const carried: { name: string; trigger: string; characters: number }[] = [];
+	const lines: string[] = ["Self-analysis opens at a boundary this session reached on its own."];
+	for (const entry of found.carried) {
+		const trigger = entry.triggers.indexOf("change-archived") !== -1 ? "change-archived" : "run-ending";
+		carried.push({ name: entry.name, trigger: trigger, characters: entry.body.length });
+		lines.push("The boundary is " + trigger + ". Read " + entry.name + " and follow it, taking no step the reader has not agreed to.");
+		lines.push(entry.body);
+	}
+	work.analysisCarried = true;
+	deps.log("session-analysis", "self-analysis carry: " + carried.map((c) => c.name + " by " + c.trigger + " (" + c.characters + " characters)").join(", "));
+	return { entry: { customType: "self-analysis-boundary", content: lines.join("\n\n"), details: { carried: carried } }, carried: carried, unknown: unknown };
+}
+
 export function sessionAnalysisOffer(deps: Deps, work: WorkState): Record<string, unknown> | null {
 	if (work.archives.length === 0) return null;
 	const archives = work.archives;
@@ -4101,6 +4144,11 @@ function skillTriggerStateOf(deps: Deps, work: WorkState): { holds: Record<strin
 	mark("rules-file-moved", work.rulesMoved !== null);
 	mark("reader-message", work.readerMessages > 0);
 	mark("step-over-bound", work.steppedOverBound);
+	// Row 1.1 of self-analysis-starts-at-a-boundary-and-ends-in-a-named-outcome: the run's own boundary is a
+	// trigger the kernel computes, but it never holds at run start - a run that is beginning is not ending. It is
+	// computed at the settle boundary by boundaryTriggersOf below, which is where carrying a body there costs one
+	// body per run instead of a body per request.
+	mark("run-ending", false);
 	return { holds, computed };
 }
 
@@ -4899,10 +4947,16 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// offered at this same boundary, because the offer is a thing the reader has to be told and this is the
 			// last moment a run can still be asked to say it. The mark is spent when the offer is handed, so the ask
 			// below is one turn per archive and cannot repeat itself.
+			// Row 1.2 of self-analysis-starts-at-a-boundary-and-ends-in-a-named-outcome: the boundary that offers the
+			// analysis also carries the skill that says how an analysis is done, because the bound on what an analysis
+			// may produce has to stand in front of the run before it finishes. The carry is read before the offer
+			// spends the archive marks, so the archive boundary is still standing when it is asked about.
+			const carry = runBoundaryCarryOf(deps, work, [join(deps.agentHome(), "skills"), join(deps.sourceRoot(), "skills")]);
 			const offer = sessionAnalysisOffer(deps, work);
 			const added: Record<string, unknown>[] = [];
 			if (got.kind === "continue" && got.entry) added.push(got.entry);
 			if (offer !== null) added.push(offer);
+			if (carry.entry !== null) added.push(carry.entry);
 			if (added.length === 0) return undefined;
 			// The decider writes the one line this decision deserves; the handler adds nothing else, so a quiet run
 			// leaves one line, a pushing run leaves one line naming the row it handed, and an archive leaves the offer.

@@ -265,6 +265,10 @@ export const SKILL_TRIGGERS = Object.freeze([
 	"change-open", "change-archived", "rules-file-moved", "session-compacted", "test-run-red", "edit-targeted",
 	"shell-over-source", "argument-refused", "workbench-tool-fault", "reader-message", "reader-rule-proposed",
 	"artifact-stale", "step-over-bound", "draft-due",
+	// Row 1.1 of self-analysis-starts-at-a-boundary-and-ends-in-a-named-outcome: the reader's word of 2026-11-29 named
+	// the two moments self-analysis may open at - a session settling after work, and a change it moved into the
+	// archive. The second was already here; this is the first.
+	"run-ending",
 ]);
 
 // The triggers line of a skill's own frontmatter, split into the names it declares and the names this

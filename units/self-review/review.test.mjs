@@ -6,10 +6,13 @@
 // Run: bun test units/self-review/review.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { FAMILIES, scanSessions, coveredBy, proposalFor } from "./review-core.js";
+
+const HERE = dirname(new URL(import.meta.url).pathname);
 
 function fixture() {
 	const dir = mkdtempSync(join(tmpdir(), "review-sessions-"));
@@ -115,4 +118,56 @@ test("a family that repeats and is uncovered becomes one proposal, and a family 
 	assert(text.includes(one.measure), "the proposal does not name the reading that counted it: " + text.slice(0, 300));
 	assert(text.includes(one.count + " times"), "the proposal does not carry the count: " + text.slice(0, 300));
 	assert(!text.includes("## Tasks"), "the review wrote a checklist, which is the reader's named word: " + text.slice(0, 200));
+});
+
+// Row 3.1 of self-analysis-starts-at-a-boundary-and-ends-in-a-named-outcome: a count the machine reports about
+// its own runs carries the window it was counted over, and either carries a window beside it or says that none
+// exists. The CLI is run over a scratch fixture rather than this machine's records, and the split date arrives as
+// an argument so no measurement waits on a hand.
+const REVIEW_CLI = join(HERE, "review.mjs");
+
+function datedSession(dir, name, day, lines) {
+	const file = join(dir, name);
+	writeFileSync(file, lines.map((text) => JSON.stringify({ type: "message", message: { role: "toolResult", content: [{ type: "text", text: text }] } }) + "\n").join(""));
+	const stamp = new Date(day + "T12:00:00Z");
+	utimesSync(file, stamp, stamp);
+}
+
+function runReview(args) {
+	const spawned = spawnSync(process.execPath, [REVIEW_CLI].concat(args), { encoding: "utf8" });
+	return String(spawned.stdout || "") + String(spawned.stderr || "");
+}
+
+function windowFixture() {
+	const dir = mkdtempSync(join(tmpdir(), "review-window-"));
+	datedSession(dir, "old.jsonl", "2026-11-20", [
+		"Script error:\nSyntaxError: Unexpected token",
+		"Script error:\nSyntaxError: Unexpected identifier",
+		"Edit without read: you have not read /media/x/index.ts in this conversation",
+	]);
+	datedSession(dir, "new.jsonl", "2026-11-27", [
+		"Script error:\nSyntaxError: Unexpected token",
+		"a plain tool answer with nothing wrong in it",
+		"another plain tool answer with nothing wrong in it",
+	]);
+	return dir;
+}
+
+test("a family line names the window it was counted over (3.1)", () => {
+	const out = runReview(["--sessions=" + windowFixture()]);
+	const families = out.split("\n").filter((line) => line.startsWith("family: "));
+	assert(families.length > 0, "the reading printed no families over the fixture: " + out.slice(0, 300));
+	const bare = families.filter((line) => !/window [0-9]{4}-[0-9]{2}-[0-9]{2} to [0-9]{4}-[0-9]{2}-[0-9]{2}, [0-9]+ records, [0-9]+ script calls/.test(line));
+	assert.deepEqual(bare, [], "a family line carries a count with no window beside it: " + bare.join(" | "));
+	assert(/no comparison window/.test(out), "the reading leaves a fix with no window beside it unstated instead of saying the comparison does not exist: " + out.slice(0, 400));
+});
+
+test("a split date prints the same families on both sides with the rate each was measured at (3.1)", () => {
+	const out = runReview(["--sessions=" + windowFixture(), "--split=2026-11-24"]);
+	assert(/both windows/.test(out), "the reading printed no comparison over the split date: " + out.slice(0, 400));
+	const rows = out.split("\n").filter((line) => /before 2026-11-24: [0-9]+ \([0-9.]+ per 1000/.test(line));
+	assert(rows.length > 0, "no family was counted on both sides of the split: " + out.slice(0, 500));
+	const oneSide = rows.filter((line) => !/after 2026-11-24: [0-9]+ \([0-9.]+ per 1000/.test(line));
+	assert.deepEqual(oneSide, [], "a comparison row names one side only: " + oneSide.join(" | "));
+	assert(/higher per 1000 script calls: (before|after|level)/.test(rows[0]), "the comparison does not say which side is higher: " + rows[0]);
 });

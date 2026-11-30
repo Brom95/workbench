@@ -1,0 +1,78 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-30",
+    "set_at": "2026-11-30T04:44:45Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts",
+        "units/workbench/skill-triggers.test.mjs"
+      ],
+      "notes": [
+        "The settle boundary already exists in the extension: it is where the analysis offer is handed today (the work state keeps what the session archived and the offer is logged at the settle boundary), so the new trigger name is computed from the same state.",
+        "Measured 2026-11-29 in the window since 2026-11-01: 29 of 75 sessions archived something, 32 carried a compaction; the boundary is rare enough that a carried body costs a body per run rather than a body per step.",
+        "Carried-body prices measured over the same window: 1082 and 1067 characters per request while `reader-message` and `step-over-bound` hold."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/skill-triggers.test.mjs"
+      ],
+      "notes": [
+        "The settle boundary already exists: it is where the session-analysis offer is handed today, so the carry stands beside that offer and does not replace it.",
+        "Measured 2026-11-29 over the window since 2026-11-01 (measure/skill-offer-and-use.mjs): 69 of 75 sessions carry a skill list, 9.75 skills offered on average, 7123 characters of prompt per run - the carried body is priced against that figure, not against nothing."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "skills/self-analysis/SKILL.md"
+      ],
+      "notes": [
+        "The instruments the skill may name are the ones already in the tree: units/self-review/review.mjs, measure/wrapper-call-scan.py, measure/session-scan.mjs, measure/shell-versus-tool.mjs, measure/python-through-shell-count.mjs, measure/tool-call-friction.mjs, measure/tool-wall-time.mjs, measure/tool-discovery-probe.mjs, measure/skill-offer-and-use.mjs, measure/rules-length-budget.mjs, measure/reminder-before-after.mjs, measure/rules-resend-payments.mjs, measure/reader-message-language.mjs, measure/web-engine-sweep.mjs, measure/checkout-sweep.mjs, measure/temp-roots-sweep.mjs.",
+        "The outcome ladder the skill carries: one sighting owes nothing; a repeat inside one run owes a proposal with no task rows in the store whose code the mistake lives in; the same reason in three or more sessions owes a change with rows in the unit holding the code; a covered family still firing owes a fix at the moment of the action; a new measuring script is owed only by the family named for a measure that could not run.",
+        "Paths are named under the store the skill belongs to, never this machine's absolute paths - the extension is meant to install on machines that are not this one."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "skills/self-analysis/SKILL.md"
+      ],
+      "notes": [
+        "Measured 2026-11-29: the untraceable rules include the research-beyond-the-checkout rule at 271 characters, the red-first rule at 1369, the script-as-written and edit-follows-a-read rule at 830, and the check-that-lies rule at 828.",
+        "Traces that already exist and are unwired, measured over the window since 2026-11-01 (units/self-review/review.mjs): 1012 answers in the script's-own-quoting family and 89 in the edit-without-a-read family answer for the script-and-edit rule.",
+        "A rule with no trace is named untraceable with its character cost and one of three outcomes - a check, a gate at the step, or a proposal to drop it; restating the rule is none of the three."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/self-review/review-core.js",
+        "units/self-review/review.mjs",
+        "units/self-review/review.test.mjs"
+      ],
+      "notes": [
+        "Measured 2026-11-29 by running the reading twice over symbolic links to the machine's records split at 2026-11-26: before, 25610 script lines - quoting 23.0 per thousand, refused argument 5.9, name-as-tool-call 7.5, half-applied edit 7.5, edit without a read 2.0, measure that could not run 0.9; after, 7366 lines - 32.7, 12.0, 11.1, 7.1, 5.0, 5.2. The reading cannot today print a comparison, which is why a landed fix currently has no evidence.",
+        "The comparison must not be routed through the reader's hands: the reading takes the split date as an argument."
+      ]
+    },
+    "4.1": {
+      "files": [
+        "units/self-review/review.mjs"
+      ],
+      "notes": [
+        "Measured 2026-11-29 over 111 records and 39392 script lines: owed - a half-applied edit 245 times, an edit without a read 89 times; covered - the script's own quoting (1012) by 2026-11-26-a-python-door-shaped-like-bash, a name written as a tool call (329) by 2026-11-19-a-written-call-to-a-hidden-tool-name-is-corrected-in-the-run, a refused argument (253) by 2026-11-29-the-tool-surface-answers-its-own-failures, a measure that could not run (70) by 2026-11-28-the-session-review-says-what-each-family-actually-counts.",
+        "This row writes no code: it is the analysis's own output, recorded where the next session can read it."
+      ]
+    }
+  }
+}
