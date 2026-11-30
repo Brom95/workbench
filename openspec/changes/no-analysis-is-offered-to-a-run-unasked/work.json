@@ -59,7 +59,9 @@
       ],
       "notes": [
         "install after the commits and the work record are written; the session that made the change restarts after that, because its process holds the older extension.",
-        "the restart is not taken to escape unfinished work and is named in the report."
+        "the restart is not taken to escape unfinished work and is named in the report.",
+        "measured 2026-11-30 before the row closes: bun test 669 pass 1 fail across 89 files (the standing red being the mode-notice character bound of the-doors-write-whole-refuse-unknown-ground-and-stop-in-time), bun run typecheck clean, ./install-extension.sh --check answers 0 differs and rules: 0 missing, and units/workbench/index.ts md5 e70d3d1ee2be7fb5c803ef44519589d8 equals the installed copy's md5.",
+        "what still waits on the run that closes it: the live journal line naming an archive boundary with no offer handed. This session's process holds the extension as it stood before commit 2ac74d6, so an archive made here would still hand the offer the change removes; the archive of this change and its journal line belong to the run started after the host restart."
       ]
     }
   }
