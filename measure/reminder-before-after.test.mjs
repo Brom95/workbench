@@ -14,7 +14,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RULES_REMINDER_LINE } from "../units/workbench/kernel.js";
-import { carriesReminder, reminderComparison, reminderComparisonReport } from "./reminder-before-after.mjs";
+import { carriesReminder, reminderChannelsOf, reminderComparison, reminderComparisonReport } from "./reminder-before-after.mjs";
 
 function userLine(timestamp, text) {
 	return JSON.stringify({ type: "message", timestamp, message: { role: "user", content: [{ type: "text", text }] } });
@@ -28,16 +28,18 @@ function refusedCall(timestamp, id, text) {
 }
 
 // One scratch session store holding a single run: a reader message, one refused call. When asked for the
-// reminder, the reader message carries it as its last line.
+// reminder, the reader message carries it as a block of its own (stampedUserLine, below).
 function storeWith(reminderLine) {
 	const dir = mkdtempSync(join(tmpdir(), "reminder-window-"));
 	const sessions = join(dir, "sessions");
 	mkdirSync(sessions, { recursive: true });
-	const readerText = reminderLine ? `do the work\n${RULES_REMINDER_LINE}` : "do the work";
+	const reader = reminderLine
+		? JSON.stringify({ type: "message", timestamp: "2026-11-29T10:00:01.000Z", message: { role: "user", content: [{ type: "text", text: "do the work" }, { type: "text", text: RULES_REMINDER_LINE }] } })
+		: userLine("2026-11-29T10:00:01.000Z", "do the work");
 	const name = reminderLine ? "present.jsonl" : "absent.jsonl";
 	const lines = [
 		JSON.stringify({ type: "session", timestamp: "2026-11-29T10:00:00.000Z" }),
-		userLine("2026-11-29T10:00:01.000Z", readerText),
+		reader,
 		...refusedCall("2026-11-29T10:00:02.000Z", "r1", "openspec_write: the call was refused. Nothing was written."),
 	];
 	writeFileSync(join(sessions, name), lines.join("\n") + "\n");
@@ -68,4 +70,63 @@ test("the reading names refused work beside both the window with the reminder an
 	const report = reminderComparisonReport(comparison);
 	assert(report.indexOf("absent") !== -1 && report.indexOf("present") !== -1, `the report names neither window: ${report}`);
 	assert(/the difference the reminder has to answer for/.test(report), `the report names no difference between the windows: ${report}`);
+});
+
+// The shape the machine actually writes: rulesUserMessageReminder appends the line to the reader's message as a
+// block of its own (units/workbench/kernel.js), and that is how the records hold it - read 2026-11-30 over this
+// machine's own sessions, 17 user messages carrying it as their own block in the run of 2026-11-27, one each in
+// the two runs of 2026-11-30. The fixture above used to glue the line onto the end of the reader's text, which no
+// record of this machine looks like; row 1.1 of rules-are-complied-with-and-reconciled-at-every-boundary sighted it.
+function stampedUserLine(timestamp, text) {
+	return JSON.stringify({ type: "message", timestamp, message: { role: "user", content: [{ type: "text", text }, { type: "text", text: RULES_REMINDER_LINE }] } });
+}
+
+// Row 1.1 of rules-are-complied-with-and-reconciled-at-every-boundary: the reminder line is carried by a channel,
+// and a record that only quotes it carries nothing. Four planted records: the line as its own block in the
+// reader's message, as its own block in a tool result, in both, and one record where it appears only inside text
+// a tool printed. Sorted by a search of the whole file body, that last one counted as carrying the reminder -
+// which is how the window since 2026-11-30 ended up with no absent side to compare against.
+//
+// Red first (2026-11-30, against pi-workbench commit c57af21, before the channels existed):
+//   bun test measure/reminder-before-after.test.mjs
+// answered "SyntaxError: Export named 'reminderChannelsOf' not found in .../measure/reminder-before-after.mjs" -
+// the reading sorted a whole file by a substring search of its body.
+test("the reminder is counted by the channel it reaches, not by the file quoting it (1.1)", () => {
+	const dir = mkdtempSync(join(tmpdir(), "reminder-channels-"));
+	const opened = (stamped) => [
+		JSON.stringify({ type: "session", timestamp: "2026-11-29T10:00:00.000Z" }),
+		stamped ? stampedUserLine("2026-11-29T10:00:01.000Z", "do the work") : userLine("2026-11-29T10:00:01.000Z", "do the work"),
+	];
+	// A tool result carrying the line as a block of its own, and one that only quotes it inside text it printed.
+	const resultCarried = (id) => JSON.stringify({
+		type: "message", timestamp: "2026-11-29T10:00:02.000Z",
+		message: { role: "toolResult", toolCallId: id, toolName: "codemode", content: [{ type: "text", text: "the answer" }, { type: "text", text: RULES_REMINDER_LINE }] },
+	});
+	const resultQuoting = (id) => JSON.stringify({
+		type: "message", timestamp: "2026-11-29T10:00:02.000Z",
+		message: { role: "toolResult", toolCallId: id, toolName: "codemode", content: [{ type: "text", text: "the run printed: " + RULES_REMINDER_LINE }] },
+	});
+	const lines = (parts) => parts.join("\n") + "\n";
+	writeFileSync(join(dir, "quote-only.jsonl"), lines([...opened(false), resultQuoting("q1")]));
+	writeFileSync(join(dir, "result-only.jsonl"), lines([...opened(false), resultCarried("r1")]));
+	writeFileSync(join(dir, "reader-only.jsonl"), lines([...opened(true), resultQuoting("q2")]));
+	writeFileSync(join(dir, "reader-and-result.jsonl"), lines([...opened(true), resultCarried("r2")]));
+
+	const quotedChannels = reminderChannelsOf(join(dir, "quote-only.jsonl"));
+	assert.equal(quotedChannels.readerMessage, false, "a reader message that carries no line was counted as carrying one");
+	assert.equal(quotedChannels.toolResult, false, "a tool result that only quotes the line was counted as carried by it: " + JSON.stringify(quotedChannels));
+	assert.equal(carriesReminder(join(dir, "quote-only.jsonl")), false, "a record that only quotes the line was counted as carrying the reminder");
+
+	const resultChannels = reminderChannelsOf(join(dir, "result-only.jsonl"));
+	assert.equal(resultChannels.toolResult, true, "a tool result carrying the line as its own block was not seen");
+	assert.equal(resultChannels.readerMessage, false, "no line stood in the reader message, and the channel said otherwise");
+
+	const comparison = reminderComparison({ store: dir, since: Date.parse("2026-11-01") });
+	const channels = comparison.channels;
+	assert.equal(channels.readerOnly.sessions, 1, "the reader-message-only window: " + JSON.stringify(channels.readerOnly));
+	assert.equal(channels.readerAndResult.sessions, 1, "the reader-and-tool-result window: " + JSON.stringify(channels.readerAndResult));
+	assert.equal(channels.resultOnly.sessions, 1, "the tool-result-only window: " + JSON.stringify(channels.resultOnly));
+	assert.equal(channels.quoteOnly.sessions, 1, "a record that only quotes the line was put in a carrying window: " + JSON.stringify(channels.quoteOnly));
+	assert.equal(channels.noLine.sessions, 0, "a ground with no bare record answered " + channels.noLine.sessions);
+	assert(/channels:/.test(reminderComparisonReport(comparison)), "the report names no channel: " + reminderComparisonReport(comparison));
 });

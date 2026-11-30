@@ -6,7 +6,31 @@
     "set_at": "2026-11-30T07:30:09Z",
     "set_by": "agent",
     "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
     "history": []
   },
-  "tasks": {}
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts",
+        "measure/reminder-before-after.mjs",
+        "measure/rules-compliance-reading (to be written)"
+      ],
+      "notes": [
+        "run_measure works on the installed machine from commit c57af21 and names the measure directory it ran from - take the readings through the tool, not the shell.",
+        "measure/reminder-before-after.mjs sorts a whole session file by whether the reminder line appears anywhere in it, so a window whose absent side is empty gives no comparison: since 2026-11-30 it counts present 1 run / 58 calls / 0 refused-and-omitted (0.00 per 100), absent 0 runs. The baseline row 1.5 left is since 2026-11-18: present 1 run of 3872 calls at 1.29 per hundred, absent 52 runs of 16773 calls at 1.26.",
+        "units/workbench/rules-reminder-recurs.test.mjs is 2 pass 0 fail in the checkout at 2026-11-30T07:32Z, and the installed copy carries RULES_REMINDER_INTERVAL_CALLS = 6 with rulesStepReminder; the process that ran this note loaded the pre-66d720d copy, so the recurring line had not yet reached it - the next process must read back the installed kernel.js md5 against its own start time before quoting any live reminder figure.",
+        "Row 1.1's planted rules text goes in scratch, never in ~/.pi/agent/RULES.md (5 skill pointers, 16 rules, 12179 characters as of 2026-11-30).",
+        "Restart read-back (2026-11-30): this process (pid 3587175) started 10:50:24 local, after c57af21 (10:48:32) and after the installed kernel.js was rewritten (10:47:16); installed units/workbench/kernel.js md5 ebe8f23ef17a55333e478cc6caccc03c equals the checkout's. The recurring line is live: the journal carries rulesStepReminder firing at tool calls 6, 12, 18, 24, 30, 36, 42, 48, 54.",
+        "Sighted on that read-back: in a codemode-only session the counter counts the doors a script calls, not only the script calls, so a firing lands on a nested door and is absorbed by the script - measured here: 9 firings, 1 of 17 pi-level tool results carrying the line as its own block (a journal tool result echoed it to the script at call 42; bash object results never showed it, probes at 12 and 3 calls).",
+        "That is why reminder-before-after.mjs changed: carriesReminder sorted a file by a substring of its body, so a record whose tool merely quoted the line counted as carried. reminderChannelsOf now classifies per channel and only a block of its own counts; the old fixture glued the line into the reader's text, which no record of this machine looks like (17 user messages in the 2026-11-27 run carry it as their own block).",
+        "The reading: measure/rules-compliance-reading.mjs extracts trace events from session records (reusing walk and SHELL_FOR_A_TOOL from measure/session-scan.mjs); units/workbench/kernel.js holds RUN_ACTION_SHAPES (7 shapes), ruleShapesOf, complianceReadingOf, complianceReadingReport, rulesListedOf (rulesShapeOf now counts through it). 6 tests, red first against c57af21.",
+        "Outside method read for the shape of the check (web_search, strata-search route; freeCodeCamp, 'Agentic AI Reliability', 2026-10-16, ch. 1): grade the executed trajectory from the authoritative record, not the wording of the answer - 'the words were never the evidence'. A second engine route returned only unrelated pages.",
+        "Sighted and NOT mine: units/workbench/mode-notice-catalog.test.mjs fails in this checkout (3807 characters against its 3800 bound) and passes in a worktree of the same commit c57af21 (3641). The surface line names the directories it counted: 1 in the worktree, 3 in the checkout (the installed copy's units and measure directories). A guard whose verdict depends on which checkout of one commit it ran from is a defect in the check; queued as its own change."
+      ]
+    }
+  }
 }

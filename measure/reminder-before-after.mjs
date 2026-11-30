@@ -41,10 +41,32 @@ function startedAt(file) {
 	try { return Date.parse(String(JSON.parse(readFileSync(file, "utf8").split("\n")[0]).timestamp)); } catch { return NaN; }
 }
 
-// The reminder rides at the end of a reader message; a record carrying it anywhere carried it.
-export function carriesReminder(file) {
+// Row 1.1 of rules-are-complied-with-and-reconciled-at-every-boundary: the reminder reaches a run through a
+// channel, and only a block of its own counts as carrying it. The line standing in a reader message and the line
+// standing in a tool result are told apart, because since row 1.5 the reminder rides both, and a record whose
+// tool merely quoted the line in what it printed carries nothing - sorted by a search of the whole file body it
+// counted as carried, which is how the window since 2026-11-30 lost its absent side.
+export function reminderChannelsOf(file) {
 	const body = readFileSync(file, "utf8");
-	return body.indexOf(RULES_REMINDER_LINE) !== -1;
+	let readerMessage = false;
+	let toolResult = false;
+	for (const line of body.split("\n")) {
+		if (!line.trim()) continue;
+		let entry;
+		try { entry = JSON.parse(line); } catch { continue; }
+		const message = entry && entry.message;
+		if (!message || !Array.isArray(message.content)) continue;
+		const own = message.content.some((block) => block && block.type === "text" && String(block.text).trim() === RULES_REMINDER_LINE);
+		if (!own) continue;
+		if (message.role === "user") readerMessage = true;
+		else if (message.role === "toolResult") toolResult = true;
+	}
+	return { readerMessage, toolResult, quotedOnly: !readerMessage && !toolResult && body.indexOf(RULES_REMINDER_LINE) !== -1 };
+}
+
+// Carried means carried by a channel: a reader message or a tool result holding the line as a block of its own.
+export function carriesReminder(file) {
+	return reminderChannelsOf(file).readerMessage || reminderChannelsOf(file).toolResult;
 }
 
 function scanWindows(files) {
@@ -62,8 +84,24 @@ export function reminderComparison(options) {
 	const store = (options && options.store) || storeDefault();
 	const since = options && options.since !== undefined ? options.since : Date.parse("2026-11-18");
 	const files = walk(store, []).filter((file) => { const at = startedAt(file); return Number.isFinite(since) ? at >= since : true; });
-	const present = files.filter((file) => carriesReminder(file));
-	const absent = files.filter((file) => !carriesReminder(file));
+	// One classification per record, then every bucket is cut from the same answer (row 1.1 of
+	// rules-are-complied-with-and-reconciled-at-every-boundary).
+	const channelsOf = new Map();
+	for (const file of files) channelsOf.set(file, reminderChannelsOf(file));
+	const carried = (file) => {
+		const one = channelsOf.get(file);
+		return one.readerMessage || one.toolResult;
+	};
+	const sessionsOf = (pick) => ({ sessions: files.filter((file) => pick(channelsOf.get(file))).length });
+	const present = files.filter(carried);
+	const absent = files.filter((file) => !carried(file) && !channelsOf.get(file).quotedOnly);
+	const channels = {
+		readerOnly: sessionsOf((one) => one.readerMessage && !one.toolResult),
+		readerAndResult: sessionsOf((one) => one.readerMessage && one.toolResult),
+		resultOnly: sessionsOf((one) => !one.readerMessage && one.toolResult),
+		quoteOnly: sessionsOf((one) => one.quotedOnly),
+		noLine: sessionsOf((one) => !one.readerMessage && !one.toolResult && !one.quotedOnly),
+	};
 	// Each window is scanned once: a comparison whose numbers are computed twice can disagree with itself.
 	const rate = (window) => (window.calls ? (100 * window.refused) / window.calls : 0);
 	const absentWindow = scanWindows(absent);
@@ -73,6 +111,7 @@ export function reminderComparison(options) {
 		since,
 		absent: { sessions: absent.length, ...absentWindow, rate: rate(absentWindow) },
 		present: { sessions: present.length, ...presentWindow, rate: rate(presentWindow) },
+		channels: channels,
 		rateAbsent: rate(absentWindow),
 		ratePresent: rate(presentWindow),
 	};
@@ -84,6 +123,7 @@ export function reminderComparisonReport(comparison) {
 		`REMINDER BEFORE AND AFTER - store ${comparison.store}, window since ${new Date(comparison.since).toISOString().slice(0, 10)}`,
 		`reminder absent from the reader's message - ${line("absent", comparison.absent)}`,
 		`reminder present in the reader's message - ${line("present", comparison.present)}`,
+		`channels: reader message only ${comparison.channels.readerOnly.sessions}, reader message and tool result ${comparison.channels.readerAndResult.sessions}, tool result only ${comparison.channels.resultOnly.sessions}, quoted but not carried ${comparison.channels.quoteOnly.sessions}, no line at all ${comparison.channels.noLine.sessions}`,
 		`the difference the reminder has to answer for: ${(comparison.ratePresent - comparison.rateAbsent).toFixed(2)} refused-and-omitted calls per 100 calls (present minus absent)`,
 	].join("\n");
 }

@@ -237,9 +237,12 @@ export function rulesShapeOf(text) {
 	const lines = String(text || "").split("\n");
 	// A rule is a bullet at the left margin, whether its opening is bold (the machine's own text) or plain (what
 	// the writing tool appends). Indented bullets are sub-points of the rule above them, not rules.
-	const rules = lines.filter((line) => /^-\s+/.test(line));
+	// One split, counted once: the shape and the compliance reading cannot disagree about what a rule is,
+	// because the shape counts the rules rulesListedOf lists (row 1.1 of
+	// rules-are-complied-with-and-reconciled-at-every-boundary).
+	const rules = rulesListedOf(text);
 	let longestRule = 0;
-	for (const line of rules) if (line.length > longestRule) longestRule = line.length;
+	for (const rule of rules) if (rule.characters > longestRule) longestRule = rule.characters;
 	return { characters: String(text || "").length, lines: lines.length, rules: rules.length, longestRule };
 }
 
@@ -259,6 +262,157 @@ export function rulesLimitsViolation(text) {
 		return { limit: item.limit, held: item.held, bound: item.bound, shape, rule: rules.length ? rules[rules.length - 1] : "" };
 	}
 	return null;
+}
+
+// Rows 1.1-1.2 of rules-are-complied-with-and-reconciled-at-every-boundary: a rule is answered by what a run
+// did, not by how the rule is worded. This module holds the closed vocabulary of action shapes, the match from a
+// rule to a shape, and the counting of the events a shape reads; the detectors that turn a session record into
+// those events stand in measure/rules-compliance-reading.mjs, which names the reading each event came from.
+// Nothing here reads a file, so a later row can hand the same reading to a boundary it already fires.
+
+/** The rules of a rules text, in the order the text carries them, each with the characters it costs the run
+ *  that reads it. A rule is the same left-margin bullet rulesShapeOf counts; indented bullets belong to the
+ *  rule above them. */
+export function rulesListedOf(text) {
+	const rules = [];
+	for (const line of String(text || "").split("\n")) {
+		if (!/^-\s+/.test(line)) continue;
+		rules.push({ number: rules.length + 1, text: line, characters: line.length });
+	}
+	return rules;
+}
+
+/** The fixed vocabulary of what a run does. Closed on purpose: a rule no shape reaches is reported as
+ *  untraceable rather than left to a model guessing which trace it might mean. Each shape names the kind of
+ *  event it reads and the reading that produces it, so an answer can name the trace instead of the rule. */
+export const RUN_ACTION_SHAPES = Object.freeze([
+	{
+		shape: "shell-step",
+		markers: [/through the shell/i, /through a shell/i, /here-document/i, /\bcommand line\b/i],
+		traceKind: "shell-repeats-a-tool",
+		trace: "shell calls whose command repeats work a tool of this machine answers, classified by SHELL_FOR_A_TOOL in measure/session-scan.mjs",
+	},
+	{
+		shape: "planning-record",
+		markers: [/with that tool/i, /the tool that records/i, /\bopenspec\b/i, /planning (?:file|document|artifact)/i],
+		traceKind: "planning-write",
+		trace: "planning documents under openspec/ changed by a write or an edit door rather than by the tool that records them",
+	},
+	{
+		shape: "research-step",
+		markers: [/search the internet/i, /beyond the checkout/i, /on the internet/i],
+		traceKind: "research-step",
+		trace: "the web readings a run called, beside the windows of the same records that worked a planning document",
+	},
+	{
+		shape: "written-in-english",
+		markers: [/written in English/i, /documentation and code/i],
+		traceKind: "written-document",
+		trace: "the text write and edit doors carried into files, read for the script it was written in (the drafts scratch path holds a message rather than a document and is not counted)",
+	},
+	{
+		shape: "edit-follows-read",
+		markers: [/an edit follows a read/i, /read with the read tool/i, /about to edit is read/i],
+		traceKind: "edit-after-read",
+		trace: "edit doors beside the read doors of the same session record: an edit of a file no read door opened first",
+	},
+	{
+		shape: "reader-message-shape",
+		markers: [/plain continuous prose/i, /bullet scaffolding/i, /no headings/i, /no section labels/i],
+		traceKind: "reader-message",
+		trace: "the text a run answers the reader with, read for a markdown heading or a bullet line",
+	},
+	{
+		shape: "drafts-written-down",
+		markers: [/drafted twice/i, /drafts are written down/i, /memory-backed scratch/i],
+		traceKind: "draft-write",
+		trace: "writes into the drafts scratch path beside the long reader-facing messages of the same window",
+	},
+]);
+
+/** The shapes a rule reaches, through the markers the vocabulary declares and nothing else. Two rules worded
+ *  differently reach the same shape and so the same trace; a rule the vocabulary does not reach answers empty,
+ *  which is the answer the reading reports as untraceable rather than a gap to fill in. */
+export function ruleShapesOf(ruleText) {
+	const body = String(ruleText || "");
+	return RUN_ACTION_SHAPES.filter((shape) => shape.markers.some((marker) => marker.test(body)));
+}
+
+// The three outcomes a run may take for a rule no trace reaches. Which one is named comes from what the rule text
+// structurally carries - a number a check could compare, an action a step could be gated at, or neither - and
+// never from what the rule says.
+export const UNTRACEABLE_OUTCOMES = Object.freeze([
+	"a check a test can run",
+	"a gate at the step where the action happens",
+	"a proposal to drop the rule",
+]);
+
+const RULE_ACTION_WORDS = /\b(write|read|edit|run|start|restart|stop|add|archive|propose|send|answer|search|test|check|carry|continue|hold|open|close)\b/i;
+
+export function untraceableOutcomeOf(ruleText) {
+	const body = String(ruleText || "");
+	if (/\d/.test(body)) return { outcome: UNTRACEABLE_OUTCOMES[0], because: "its text carries a number a check can compare" };
+	if (RULE_ACTION_WORDS.test(body)) return { outcome: UNTRACEABLE_OUTCOMES[1], because: "its text names an action a step could be gated at" };
+	return { outcome: UNTRACEABLE_OUTCOMES[2], because: "its text carries neither a number a check can compare nor an action a step could gate" };
+}
+
+/** Answer each rule against the events the window produced. An event carries { traceKind, breach, detail } as the
+ *  reading that extracted it names it. Rules are answered in the order the rules text carries them, so a later
+ *  reading of the same window can be compared line by line. */
+export function complianceReadingOf(input) {
+	const rules = Array.isArray(input.rules) ? input.rules.slice() : [];
+	const events = Array.isArray(input.events) ? input.events.slice() : [];
+	const window = input.window || { since: "not named", until: "", sessions: 0 };
+	const source = input.source || { ground: "not named", rulesPath: "not named", rulesChars: 0, reading: "measure/rules-compliance-reading.mjs" };
+	const answers = rules.map((rule) => {
+		const shapes = ruleShapesOf(rule.text);
+		if (shapes.length === 0) {
+			const outcome = untraceableOutcomeOf(rule.text);
+			return {
+				number: rule.number, characters: rule.characters, verdict: "untraceable", shapes: [], traces: 0, breaches: 0,
+				traceNamed: "no trace this machine produces reaches an action shape in this vocabulary",
+				examples: [], outcome: outcome.outcome, because: outcome.because,
+			};
+		}
+		const kinds = shapes.map((shape) => shape.traceKind);
+		const matched = events.filter((event) => kinds.indexOf(event.traceKind) !== -1);
+		const breaches = matched.filter((event) => event.breach === true);
+		return {
+			number: rule.number, characters: rule.characters, verdict: breaches.length ? "broken" : "kept",
+			shapes: shapes.map((shape) => shape.shape), traces: matched.length, breaches: breaches.length,
+			traceNamed: shapes.map((shape) => shape.trace).join(" | "),
+			examples: breaches.slice(0, 3).map((event) => String(event.detail || "")),
+			outcome: "", because: "",
+		};
+	});
+	const totals = {
+		kept: answers.filter((answer) => answer.verdict === "kept").length,
+		broken: answers.filter((answer) => answer.verdict === "broken").length,
+		untraceable: answers.filter((answer) => answer.verdict === "untraceable").length,
+		events: events.length,
+	};
+	return { source, window, answers, totals };
+}
+
+/** The reading as lines. It quotes the trace it ran and names no rule of its own: beside a rule number stands
+ *  its cost, the shapes that reached it, the counts, and the trace - never the wording of the rule. */
+export function complianceReadingReport(reading) {
+	const lines = [];
+	lines.push("RULES COMPLIANCE READING - ground " + reading.source.ground + ", rules text " + reading.source.rulesPath + " (" + reading.answers.length + " rules, " + reading.source.rulesChars + " characters)");
+	lines.push("window: since " + reading.window.since + (reading.window.until ? " until " + reading.window.until : "") + ", sessions " + reading.window.sessions + ", trace events read " + reading.totals.events);
+	lines.push("answers stand in the order the rules text carries them; a rule is named by its number and its cost, never by its wording");
+	for (const answer of reading.answers) {
+		const head = "rule " + answer.number + " " + answer.verdict + " - " + answer.characters + " characters";
+		if (answer.verdict === "untraceable") {
+			lines.push(head + " - shapes: none of the vocabulary reaches it - outcome: " + answer.outcome + " (" + answer.because + ")");
+			continue;
+		}
+		lines.push(head + " - shapes: " + answer.shapes.join(", ") + " - traces: " + answer.traces + " - breaches: " + answer.breaches + " - trace: " + answer.traceNamed);
+		answer.examples.forEach((example, i) => lines.push("    quoted trace " + (i + 1) + ": " + JSON.stringify(example)));
+	}
+	lines.push("totals: " + reading.totals.kept + " kept, " + reading.totals.broken + " broken, " + reading.totals.untraceable + " untraceable");
+	lines.push("counted by " + reading.source.reading);
+	return lines.join("\n");
 }
 
 export const SKILL_TRIGGERS = Object.freeze([
