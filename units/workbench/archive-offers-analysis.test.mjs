@@ -1,7 +1,6 @@
-// Rows 1 and 2 of the-analysis-run-and-the-readers-words-are-kernel-work: the reader's word of 2026-12-03 is that
-// the session analysis is kernel work and not a line in the standing rules. The kernel notices a change being
-// archived and puts the offer into the session that archived it; whether an analysis runs is his alone. The standing
-// rules no longer carry the obligation, so nothing but the kernel can make the offer.
+// Rows 1.1-1.2 of no-analysis-is-offered-to-a-run-unasked: the reader's word of 2026-11-30 is that at a boundary
+// the machine offers the agent nothing it was not asked for; an automatic appeal to him stands only as a question
+// he is asked, never as work handed to a run. The archive is still a fact the machine records about itself.
 //
 // Run: bun test units/workbench/archive-offers-analysis.test.mjs
 import test from "node:test";
@@ -14,7 +13,6 @@ import { makeDeps, default as activate } from "./index.ts";
 
 const CAP = "planning-tools";
 const CHANGE = "a-change-whose-rows-are-closed";
-const SECOND = "a-second-archived-change";
 
 // One change planted in a scratch root: a live spec, a proposal that promises the capability, a delta that holds it,
 // and a checklist whose single row is closed - the shape an archive is allowed to move.
@@ -49,7 +47,7 @@ function recorder(root, runs) {
 		if (argv[0] === "archive") {
 			const name = String(argv[1] || CHANGE);
 			moved += 1;
-			const where = join(root, "openspec", "changes", "archive", "2026-12-0" + moved + "-" + name);
+			const where = join(root, "openspec", "changes", "archive", "2026-11-3" + moved + "-" + name);
 			mkdirSync(join(root, "openspec", "changes", "archive"), { recursive: true });
 			renameSync(join(root, "openspec", "changes", name), where);
 			return Promise.resolve({ code: 0, stdout: JSON.stringify({ archived: name, moved_to: where }), stderr: "", killed: false });
@@ -88,7 +86,9 @@ function changeTool(run) {
 	return tool;
 }
 
-test("a change archived during a run leaves an analysis offer in the session that archived it", async () => {
+// Row 1.1: the archive itself is reported, and the answer says where the change moved - and nothing about an
+// analysis, in its text or in its details.
+test("the answer of an archive names the directory the change moved into and carries no analysis sentence (1.1)", async () => {
 	const root = fixture();
 	const logs = [];
 	const run = session(root, logs);
@@ -97,63 +97,44 @@ test("a change archived during a run leaves an analysis offer in the session tha
 	const answer = await tool.execute("call-1", { action: "archive", change: CHANGE, confirm: CHANGE });
 	const said = String((answer && answer.content && answer.content[0] && answer.content[0].text) || "");
 	assert(/archiv/i.test(said) && !/refus/i.test(said), "the fixture archive never happened: " + said.slice(0, 300));
-	const handed = await run.fire("agent_before_settle", {}, { cwd: root });
-	const offer = handed.filter((entry) => /analysis/i.test(String((entry && entry.content) || "")))[0];
-	assert(offer !== undefined, "the archive was reported as done and no analysis offer reached the session; the settle boundary handed " + handed.length + " entries: " + JSON.stringify(handed).slice(0, 400));
-	const body = String(offer.content);
-	assert(/reader/i.test(body), "the offer does not say the analysis runs on the reader's word: " + body.slice(0, 400));
-	assert(/extension/i.test(body) && /rule/i.test(body), "the offer does not name what an analysis may change: " + body.slice(0, 400));
+	assert(/archive\/2026-11-3/.test(said), "the answer does not name the directory the change moved into: " + said.slice(0, 400));
+	assert(!/analysis offer|the analysis|an analysis/i.test(said), "the archive answer still speaks about an analysis: " + said.slice(0, 500));
+	const details = (answer && answer.details) || {};
+	assert(details.analysisOffered === undefined, "the archive answer still marks that an analysis was offered: " + JSON.stringify(details).slice(0, 300));
 });
 
-test("the offer names the run's tool and rule use, not the change's own record, and the kernel starts nothing itself", async () => {
+// Row 1.1: the settle boundary of a run that archived a change hands the session nothing at all.
+test("a settle boundary after an archive hands the session no analysis offer (1.1)", async () => {
 	const root = fixture();
 	const logs = [];
 	const run = session(root, logs);
 	await run.fire("session_start", { reason: "startup" }, { cwd: root });
 	const tool = changeTool(run);
-
-	// The offer belongs to an archive and to nothing else: a settle with no archive behind it hands no message.
-	const quiet = await run.fire("agent_before_settle", {}, { cwd: root });
-	assert.equal(quiet.length, 0, "a settle with no archive behind it hands no offer: " + JSON.stringify(quiet).slice(0, 300));
-
 	await tool.execute("call-2", { action: "archive", change: CHANGE, confirm: CHANGE });
 	const handed = await run.fire("agent_before_settle", {}, { cwd: root });
 	const kinds = handed.map((entry) => (entry && entry.customType) || "");
-	const offers = kinds.filter((kind) => kind === "workbench-analysis-offer").length;
-	const carries = kinds.filter((kind) => kind === "self-analysis-boundary").length;
-	assert.equal(offers, 1, "the archive handed " + offers + " analysis offers where one is owed: " + JSON.stringify(kinds).slice(0, 300));
-	assert.equal(carries, 0, "the archive boundary still carried a skill body whole - row 1.6 took the carriage out: " + JSON.stringify(kinds).slice(0, 300));
-	const offer = handed.filter((entry) => ((entry && entry.customType) || "") === "workbench-analysis-offer")[0];
-	const body = String(offer.content);
-	assert(body.indexOf("tasks.md") === -1 && body.indexOf("work.json") === -1, "the offer still hands the analysis the change's own checklist and record: " + body.slice(0, 400));
-	assert(/tool/i.test(body) && /rule/i.test(body), "the offer does not name the run's tool use and the rules it worked under as what the analysis reads: " + body.slice(0, 400));
-	assert(/not the subject/.test(body), "the offer does not say the change's own paperwork is not the subject: " + body.slice(0, 400));
-	assert(/reader's named word|only on the reader/.test(body), "the offer does not name the reader's named word for what it does not do: " + body.slice(0, 400));
-	// Row 1 of the-analysis-rules-live-in-a-skill-the-offer-names: the offer states what the
-	// analysis is for and names the skill that carries how it is run.
-	assert(/session-harness-analysis/.test(body), "the offer does not name the skill that carries how an analysis is run: " + body.slice(0, 500));
-	assert(/works faster and fail less/.test(body), "the offer does not state what the analysis is for: " + body.slice(0, 500));
-
-	// Declining it costs nothing, and the kernel started nothing while waiting for his word: no new change, no
-	// analysis of its own, and no second ask at the next settle.
-	const left = readdirSync(join(root, "openspec", "changes")).filter((n) => n !== "archive").sort();
-	assert.deepEqual(left, [], "the session that was handed the offer opened no change and started no analysis of its own: " + left.join(", "));
-	const second = await run.fire("agent_before_settle", {}, { cwd: root });
-	assert.equal(second.length, 0, "the offer is handed once, so the boundary asks for no further turn after it: " + JSON.stringify(second.map((e) => e && e.customType)).slice(0, 300));
-	const lines = logs.filter((line) => /session-analysis/.test(line));
-	assert(lines.length > 0, "the hand is nameable in the journal after the fact: " + logs.slice(0, 6).join(" | "));
-
-	// And a later archive offers again: the offer is not a once-per-session favour.
-	plantChange(root, SECOND);
-	await tool.execute("call-3", { action: "archive", change: SECOND, confirm: SECOND });
-	const later = await run.fire("agent_before_settle", {}, { cwd: root });
-	const named = later.filter((e) => /analysis/i.test(String((e && e.content) || "")) && String((e && e.content) || "").indexOf(SECOND) !== -1)[0];
-	assert(named !== undefined, "the next archive offers again, naming its own change: " + JSON.stringify(later.map((e) => e && e.customType)).slice(0, 300));
+	assert.equal(kinds.filter((kind) => kind === "workbench-analysis-offer").length, 0, "the archive handed an analysis offer where none is owed: " + JSON.stringify(kinds).slice(0, 300));
+	assert.equal(handed.filter((entry) => /analysis/i.test(String((entry && entry.content) || ""))).length, 0, "a settling session was handed text about an analysis: " + JSON.stringify(handed.map((entry) => String((entry && entry.content) || "").slice(0, 80))).slice(0, 400));
 });
-// Row 2 of the-analysis-rules-live-in-a-skill-the-offer-names: the method the offer points at is a file the
-// workbench ships, and its aim is the first thing it states. This reads the checkout's own skill directory -
-// not a temp ground - because the shipped bytes are what the installer copies.
-test("the shipped analysis skill states its aim in its first lines", () => {
+
+// Row 1.1: the fact that a run archived a change stays readable in the machine's own log, which is where a reading
+// looks for it; nothing about it reaches the session.
+test("the archive of a run is nameable in the machine's own log without reaching the session (1.1)", async () => {
+	const root = fixture();
+	const logs = [];
+	const run = session(root, logs);
+	await run.fire("session_start", { reason: "startup" }, { cwd: root });
+	const tool = changeTool(run);
+	await tool.execute("call-3", { action: "archive", change: CHANGE, confirm: CHANGE });
+	await run.fire("agent_before_settle", {}, { cwd: root });
+	const lines = logs.filter((line) => line.indexOf(CHANGE) !== -1 && /archiv/i.test(line));
+	assert(lines.length > 0, "the machine's log holds no line naming this run's archive: " + logs.slice(0, 8).join(" | "));
+	const offered = logs.filter((line) => /analysis offer/i.test(line));
+	assert.equal(offered.length, 0, "the log still reports an analysis offer as handed: " + offered.join(" | ").slice(0, 300));
+});
+
+// Row 1.2: the method of an analysis is a shipped file, unchanged by this change; only the automatic hand-over went.
+test("the shipped analysis skill states its aim in its first lines (1.2)", () => {
 	const here = dirname(fileURLToPath(import.meta.url));
 	const skill = join(here, "..", "..", "skills", "session-harness-analysis", "SKILL.md");
 	const text = readFileSync(skill, "utf8");
@@ -162,25 +143,17 @@ test("the shipped analysis skill states its aim in its first lines", () => {
 	assert(/faster/i.test(head) && /fail less/i.test(head), "the skill does not state its aim of a harness that works faster and fails less in its first lines: " + head.slice(0, 300));
 	assert(/session's own record|its own record/i.test(text), "the skill does not name the session's own record as what the analysis reads: " + text.slice(0, 300));
 	assert(/rule|extension/.test(text), "the skill does not name the shapes an outcome takes: " + text.slice(0, 300));
-	// Row 1 of an-analysis-says-what-stops-happening: a finding is reported by what stops
-	// happening once it is worked, and a mechanism left alone is named as such.
 	assert(/stops happening/i.test(text), "the skill does not state that a finding is reported by what stops happening once it is worked: " + text.slice(-400));
 	assert(/left alone|deliberately not proposed/i.test(text), "the skill does not say that a mechanism considered and not changed is reported as such: " + text.slice(-400));
 });
 
-test("the offer states what its own boundary already did (1.4)", async () => {
-	const root = fixture();
-	const logs = [];
-	const run = session(root, logs);
-	await run.fire("session_start", { reason: "startup" }, { cwd: root });
-	const tool = changeTool(run);
-	await tool.execute("call-3", { action: "archive", change: CHANGE, confirm: CHANGE });
-	const handed = await run.fire("agent_before_settle", {}, { cwd: root });
-	const offer = handed.filter((entry) => ((entry && entry.customType) || "") === "workbench-analysis-offer")[0];
-	assert(offer !== undefined, "no offer reached the session: " + JSON.stringify(handed.map((entry) => entry && entry.customType)));
-	const body = String(offer.content);
-	assert(/carried/.test(body), "the offer says nothing about the analysis skill the same boundary carried: " + body.slice(0, 600));
-	assert(/proposal per finding/.test(body) && /or nothing/.test(body), "the offer does not state what the session may write at this boundary and what it may leave unwritten: " + body.slice(0, 700));
-	assert(/wrote nothing itself/.test(body), "the offer does not say the kernel wrote nothing of its own at the boundary: " + body.slice(0, 700));
-	assert(/task rows/.test(body) && /reader's named word/.test(body), "the offer does not name opening a change with rows, working it and archiving as the reader's named word: " + body.slice(0, 700));
+// Row 1.2: no other change of this repository is left asserting that a boundary hands an analysis to a run.
+test("no test of this repository asserts that an analysis offer reaches a run (1.2)", () => {
+	const here = dirname(fileURLToPath(import.meta.url));
+	const files = readdirSync(here).filter((name) => name.endsWith(".test.mjs"));
+	const claiming = files.filter((name) => {
+		const text = readFileSync(join(here, name), "utf8");
+		return /workbench-analysis-offer/.test(text) && !/no analysis offer|none is owed|no offer/i.test(text);
+	});
+	assert.deepEqual(claiming, [], "test files still assert that an analysis offer reaches a run: " + claiming.join(", "));
 });

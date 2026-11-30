@@ -1112,16 +1112,6 @@ export function makeWorkState(): WorkState {
 }
 
 /**
- * The offer an archive earns (row 2 of the-analysis-run-and-the-readers-words-are-kernel-work, restated by
- * the-analysis-reads-the-tools-and-rules-the-run-used): one message for this session, naming what the analysis
- * reads - the session's own tool use and the rules it worked under - and what it may propose, with starting it
- * left to the reader. The archived change's own paperwork is named as where it moved and not as the subject.
- * The marks are spent here - one archive buys one offer, the boundary asks for no further turn after it, and a
- * later archive offers again. The offer states what the analysis is for - a harness that works faster and fails
- * less - and names the skill the run reads before analysing, so the method is read from a file rather than
- * recalled mid-analysis.
- */
-/**
  * Which of the run's own boundaries stand right now (row 1.1 of
  * self-analysis-starts-at-a-boundary-and-ends-in-a-named-outcome). Both answers are read off state the extension
  * already holds - a session that called tools and is settling, a session that moved a change into the archive - and
@@ -1132,35 +1122,6 @@ export function runBoundariesOf(_deps: Deps, work: WorkState): Record<string, bo
 	return { "run-ending": work.sawToolCall, "change-archived": work.archives.length > 0 };
 }
 
-export function sessionAnalysisOffer(deps: Deps, work: WorkState): Record<string, unknown> | null {
-	if (work.archives.length === 0) return null;
-	const archives = work.archives;
-	work.archives = [];
-	const lines: string[] = ["The session analysis offer, from the workbench kernel."];
-	for (const a of archives) {
-		if (a.dir === "") {
-			lines.push("- " + a.change + " was archived in " + a.root + ", and this reading found no single archive directory ending with that name; ask openspec_read { action: \"changes\", args: { archived: true } } for the directory it moved into.");
-			continue;
-		}
-		lines.push("- " + a.change + " moved to " + relative(a.root, a.dir) + " in " + a.root + ".");
-	}
-	lines.push("What the analysis reads: this session's own use of its tools - which tools it called, how each call went, what it cost - and the rules it worked under in " + liveRulesPathOf(deps) + ". What it does not read: the archived change's checklist or its work record; that change is finished work, already written, and it is not the subject.");
-	lines.push("What the analysis is for: that the harness this session ran in works faster and fail less - fewer steps, fewer calls that end in error, less time spent waiting. Every finding is judged against that aim.");
-	lines.push("Read the workbench skill session-harness-analysis before analysing: it carries how the reading is done and what an outcome may be. The method is held there and in this kernel, not in " + liveRulesPathOf(deps) + ".");
-	lines.push("What an analysis may propose, in one of those shapes or in none of them: an extension, a change to an extension, a rule, a change to a rule, or nothing.");
-	lines.push("This same boundary carried the analysis skill into the session, so the reading of this session's own tool use and of the rules it worked under is open work here, not something to be asked for.");
-	lines.push("What a session may write at this boundary on its own is one proposal per finding - the mistake, the reading that counted it, its count - carrying no task rows, in the store whose code the mistake lives in, or nothing. Opening a change with task rows, working those rows, writing rules text and archiving a change stay the reader's named word.");
-	lines.push("This kernel wrote nothing itself at this boundary: it carried the skill and said whose word the rest waits for.");
-	lines.push("Say to the reader what the reading found and what stands as a proposal waiting for his word.");
-	deps.log("session-analysis: the analysis offer for " + archives.map((a) => a.change).join(", ") + " was handed at this session's settle boundary; the analysis starts only on the reader's word");
-	return {
-			type: "custom_message",
-			customType: "workbench-analysis-offer",
-			content: lines.join("\n"),
-			display: false,
-			details: { archives: archives.map((a) => ({ change: a.change, root: a.root, dir: a.dir })) },
-	};
-}
 /**
  * A rule written into the machine's own rules file by this session's own call (row 3 of
  * the-analysis-run-and-the-readers-words-are-kernel-work): the held text is dropped, the session is marked
@@ -2728,9 +2689,8 @@ const STEP_PAYS: Record<string, string> = {
 						root: where.root,
 						dir: moved.dir,
 				});
-				deps.log("session-analysis: the archive of " + name + " in " + where.root + " is marked for this session's settle boundary; the analysis starts only on the reader's word");
-				const analysisNote = "\n\nthe analysis offer for this archive stands at the end of this run, naming " + (moved.dir === "" ? archiveDir(deps, where.root) : relative(where.root, moved.dir)) + " as where the change moved; the analysis reads this session's own tool and rule use rather than that directory, and it starts only on the reader's word.";
-				return textResult(clip(answer.stdout, deps.maxAnswerChars) + unpromisedNote + purposeNote + analysisNote, { moved: true, change: name, argv: built.argv, unpromised: promised.unpromised, placeholderPurposes: placeholderSpecs.map((p: { cap: string; at: string }) => p.cap), archivedDir: moved.dir, analysisOffered: true });
+				deps.log("session-analysis: the archive of " + name + " in " + where.root + " is recorded for this run; nothing is offered to the session at this boundary, and an analysis starts only on the reader's word");
+								return textResult(clip(answer.stdout, deps.maxAnswerChars) + unpromisedNote + purposeNote, { moved: true, change: name, argv: built.argv, unpromised: promised.unpromised, placeholderPurposes: placeholderSpecs.map((p: { cap: string; at: string }) => p.cap), archivedDir: moved.dir });
 			}
 			return textResult("openspec_change: action is new or archive, not " + JSON.stringify(action), { refused: true, ran: false });
 		},
@@ -5059,24 +5019,25 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// Row 1.3 of rules-are-complied-with-and-reconciled-at-every-boundary: this same boundary answers the run
 			// against the rules it worked under. The reading is written to the journal whatever it finds; the entry - the
 			// reading plus the ask that the run name which of the three outcomes it took for every rule that broke - is
-			// handed once per session, and only when something stands to be closed. The boundaries are read before the
-			// offer spends the archive marks, so the archive boundary is still standing when it is asked about.
+			// handed once per session, and only when something stands to be closed. The boundaries are read
+			// before the archive mark is spent, so the archive boundary is still standing when it is asked about.
 			const holds = runBoundariesOf(deps, work);
 			const boundaries = Object.keys(holds).filter((name) => holds[name]);
+			// The archive mark is spent at the first boundary that stands after it (row 1.1 of
+			// no-analysis-is-offered-to-a-run-unasked): nothing else consumes it now.
 			// The reading is computed and stated whatever the marks say, because a run that worked no planning
 			// document still broke rules: measured on this machine's own 14 last session records, 11 of them break at
 			// least one. What a marked boundary decides is whether the run is asked for anything - the entry and the
 			// further turn it asks for are handed only where this machine marks the boundary the run stands at.
+			if (work.archives.length > 0) work.archives = [];
 			const reconciliation = boundaryReconciliationOf(deps, {
 				boundaries: boundaries,
 				messages: (event && event.context && event.context.contextMessages) || [],
 				startedAt: work.sessionStartedAt,
 				planningTools: core.PLANNING_RECORD_TOOLS,
 			});
-			const offer = sessionAnalysisOffer(deps, work);
 			const added: Record<string, unknown>[] = [];
 			if (got.kind === "continue" && got.entry) added.push(got.entry);
-			if (offer !== null) added.push(offer);
 			const handPhrase = boundaries.length === 0
 				? " - not handed: the run met no boundary this machine marks"
 				: (reconciliation.entry === null ? "" : (work.reconciliationCarried ? " - not handed: this session was asked once already" : " - handed to the run"));
@@ -5087,7 +5048,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			}
 			if (added.length === 0) return undefined;
 			// The decider writes the one line this decision deserves; the handler adds nothing else, so a quiet run
-			// leaves one line, a pushing run leaves one line naming the row it handed, and an archive leaves the offer.
+			// leaves one line, a pushing run leaves one line naming the row it handed, and an archive leaves no offer at all.
 			return { entries: [...((event && event.entries) || []), ...added], continue: true };
 		});
 		pi.on("agent_settled", async (event: any, ctx: any) => {
