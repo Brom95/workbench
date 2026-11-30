@@ -45,7 +45,7 @@ test("the boundary triggers are computed from the state of the work, not asked o
 
 test("the settle boundary carries the analysis skill and names what it cost (1.2)", () => {
 	const lines = [];
-	const deps = makeDeps({ cwd: () => SOURCE_ROOT, log: (area, message) => { lines.push(area + ": " + message); } });
+	const deps = makeDeps({ cwd: () => SOURCE_ROOT, log: (line) => { lines.push(line); } });
 	const work = makeWorkState();
 	work.sawToolCall = true;
 	const carry = runBoundaryCarryOf(deps, work, [SKILLS_DIR]);

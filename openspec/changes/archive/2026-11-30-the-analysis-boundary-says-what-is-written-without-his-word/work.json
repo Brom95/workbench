@@ -1,0 +1,36 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.3",
+    "at": "2026-11-30",
+    "set_at": "2026-11-30T05:02:55Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.3": {
+      "files": [
+        "skills/session-harness-analysis/SKILL.md",
+        "units/workbench/analysis-skill.test.mjs"
+      ],
+      "notes": [
+        "The live self-review capability already says the reading opens nothing and edits nothing and that a repeated mistake puts no task rows in its proposal (openspec/specs/self-review/spec.md, requirement \"A repeated mistake becomes a proposal and nothing else\"), so the ladder written by 2026-11-30-self-analysis-starts-at-a-boundary-and-ends-in-a-named-outcome is the text out of step, not the capability.",
+        "The shapes an analysis may recommend stay as the reader named them on 2026-11-29: a rule, a change to a rule, a skill carried by a trigger, a change to an extension, a gate at the step."
+      ]
+    },
+    "1.4": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/archive-offers-analysis.test.mjs"
+      ],
+      "notes": [
+        "Measured in this run: the settle boundary hands two entries after an archive - workbench-analysis-offer and self-analysis-boundary - so the two texts reach the same session in the same hand.",
+        "The reading is still not allowed to start a change, edit rules text or archive: that is the standing word of the self-review capability, not a new limit."
+      ]
+    }
+  }
+}

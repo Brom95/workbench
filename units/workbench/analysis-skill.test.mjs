@@ -70,3 +70,13 @@ test("the readings a finding has to start from are among the named instruments (
 		assert(body.indexOf(rel) !== -1, "the instrument list leaves out " + rel + ", the reading a finding about that shape starts from");
 	}
 });
+
+test("the ladder says what the analysis writes and what waits for the reader's word (1.3)", () => {
+	const body = sectionOf("What an outcome is");
+	assert(/no task rows/.test(body), "the ladder lets an analysis write a checklist: " + body.slice(0, 400));
+	assert(/store whose code the mistake lives in/.test(body), "the ladder does not name where the proposal is written: " + body.slice(0, 400));
+	assert(/reader's named word/.test(body), "the ladder names nobody's word for opening a change with rows, working it and writing rules text: " + body.slice(0, 500));
+	for (const shape of ["rule", "skill", "extension", "gate"]) {
+		assert(body.indexOf(shape) !== -1, "the ladder no longer names " + shape + " among the shapes an analysis recommends");
+	}
+});

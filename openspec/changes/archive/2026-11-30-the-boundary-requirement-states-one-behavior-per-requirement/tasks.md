@@ -1,0 +1,7 @@
+# Tasks
+
+## 1. The requirement states one behaviour
+
+- [x] 1.1 The strict spec reading answers no length warning for the restated requirements
+  Verify: Not a test. bun run openspec validate self-review --type spec --strict --json answers with no line naming a long requirement for self-review, where today it answers 'WARNING requirements[7]: Requirement text is very long (>500 characters)'.
+  Measured 2026-11-30: Not a test - a measurement of the shape the strict reading complains about. Red first, the shape the run wrote before it was corrected: openspec_read { action: "validate", args: { change, strict: true } } answered INFO 'Archive would refuse this delta: self-review MODIFIED failed for header "### Requirement: What an analysis writes at a boundary" - not found', because a MODIFIED delta has to name a requirement the live spec holds and the live spec holds the combined one. The delta was rewritten as two ADDED requirements and one REMOVED requirement with its reason and migration, and the same command then answered 'valid: true, issues: []'. The two requirement bodies measure 286 and 157 characters (measured 2026-11-30 by splitting the delta on '### Requirement: ' and '#### Scenario'), each inside the 500-character bound the live spec was warned for at 559.

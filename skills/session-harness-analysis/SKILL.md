@@ -144,21 +144,24 @@ the trigger the finding needs is not computed by the machine, that is said, and 
 stays until the vocabulary grows.
 
 How big a finding is decides what it buys, and the bound is what keeps an analysis from
-spending itself on measuring:
+spending itself on measuring. What an analysis writes on its own is one thing: a proposal per
+finding - the mistake, the reading that counted it, its count - carrying no task rows, opened in
+the store whose code the mistake lives in. Everything bigger is named and recommended, not
+worked: opening a change with task rows, working those rows, writing rules text and archiving a
+change wait for the reader's named word.
 
-- A single sighting: nothing is written.
-- A shape that repeats inside one run: one proposal, no task rows, opened in the store whose
-  code the mistake lives in. It is listed beside the worked business and waits for the reader's
-  word.
-- The same reason in three or more sessions: a change with rows, opened in the unit that holds
-  the code the rows will change.
-- A family a finished change already covers and still counts: the fix belongs where the action
-  happens - the refusal a tool answers, a gate at the step, a line in the catalog the run is
-  handed - not in another reading of the same record.
+- A single sighting: nothing is written, and that is a complete result.
+- A shape that repeats inside one run, or the same reason in three or more sessions: the
+  proposal, with the shape it recommends named in it - a rule, a change to a rule, a skill
+  carried by a named trigger, a change to an extension, a gate at the step where the action
+  happens - and the row it would deserve, written as a recommendation the reader names.
+- A family a finished change already covers and still counts: the recommendation is a fix where
+  the action happens - the refusal a tool answers, a gate at the step, a line in the catalog the
+  run is handed - rather than another reading of the same record.
 - Another measuring script: only for the family named for a measure that could not run. Every
-  other finding is worked with the instruments above and the code they point at, because a
-  change that touches nothing but measurement files has changed what the machine reports and
-  not what it does.
+  other finding is worked with the instruments above and the code they point at, because a change
+  that touches nothing but measurement files has changed what the machine reports and not what it
+  does.
 
 An extension is prepared for another machine when the finding is about what the extension
 assumes about the rig it runs on - the paths it names, the agent home it expects, the

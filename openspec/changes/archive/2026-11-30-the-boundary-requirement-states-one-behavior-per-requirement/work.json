@@ -1,0 +1,22 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "the work is carried on: the closing of row 1.1",
+    "at": "2026-11-30",
+    "set_at": "2026-11-30T05:04:59Z",
+    "set_by": "agent",
+    "holder": "01a21de7-5eb9-72f1-b007-ba9d43130088",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "openspec/changes/the-boundary-requirement-states-one-behavior-per-requirement/specs/self-review/spec.md"
+      ],
+      "notes": [
+        "Measured 2026-11-30 after archiving 2026-11-30-the-analysis-boundary-says-what-is-written-without-his-word: the whole-tree strict check printed 'self-review (spec): WARNING requirements[7]: Requirement text is very long (>500 characters)'. The two pre-existing ERROR lines about changes holding no deltas (every-limit-default-and-threshold-names-its-source, the-record-a-change-leaves-is-checked-against-the-tree) belong to those changes and are untouched here.",
+        "A MODIFIED requirement is copied whole and then split, and the removed one is declared with its reason and migration, which is how this repository retires a requirement it wrote the same day."
+      ]
+    }
+  }
+}

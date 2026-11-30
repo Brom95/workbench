@@ -1147,7 +1147,7 @@ export function runBoundaryCarryOf(deps: Deps, work: WorkState, skillDirs: strin
 	const found = skillBodiesFor(deps, skillDirs, holds);
 	const unknown = found.refused.map((entry: { name: string; unknown: string[] }) => entry.name + ": " + entry.unknown.join(", "));
 	if (found.carried.length === 0) {
-		if (unknown.length > 0) deps.log("session-analysis", "self-analysis carry: no body was carried because a skill declared a trigger this machine does not accept (" + unknown.join("; ") + ")");
+		if (unknown.length > 0) deps.log("session-analysis: self-analysis carry: no body was carried because a skill declared a trigger this machine does not accept (" + unknown.join("; ") + ")");
 		return { entry: null, carried: [], unknown };
 	}
 	const carried: { name: string; trigger: string; characters: number }[] = [];
@@ -1159,7 +1159,7 @@ export function runBoundaryCarryOf(deps: Deps, work: WorkState, skillDirs: strin
 		lines.push(entry.body);
 	}
 	work.analysisCarried = true;
-	deps.log("session-analysis", "self-analysis carry: " + carried.map((c) => c.name + " by " + c.trigger + " (" + c.characters + " characters)").join(", "));
+	deps.log("session-analysis: self-analysis carry: " + carried.map((c) => c.name + " by " + c.trigger + " (" + c.characters + " characters)").join(", "));
 	return { entry: { customType: "self-analysis-boundary", content: lines.join("\n\n"), details: { carried: carried } }, carried: carried, unknown: unknown };
 }
 
@@ -1179,8 +1179,10 @@ export function sessionAnalysisOffer(deps: Deps, work: WorkState): Record<string
 	lines.push("What the analysis is for: that the harness this session ran in works faster and fail less - fewer steps, fewer calls that end in error, less time spent waiting. Every finding is judged against that aim.");
 	lines.push("Read the workbench skill session-harness-analysis before analysing: it carries how the reading is done and what an outcome may be. The method is held there and in this kernel, not in " + liveRulesPathOf(deps) + ".");
 	lines.push("What an analysis may propose, in one of those shapes or in none of them: an extension, a change to an extension, a rule, a change to a rule, or nothing.");
-	lines.push("Starting it is the reader's word alone. This session started nothing while it waited for that word: it opened no change and wrote no rules text, and it will not until he names the analysis.");
-	lines.push("Say the offer to the reader in the closing words of this run and take no further step on it.");
+	lines.push("This same boundary carried the analysis skill into the session, so the reading of this session's own tool use and of the rules it worked under is open work here, not something to be asked for.");
+	lines.push("What a session may write at this boundary on its own is one proposal per finding - the mistake, the reading that counted it, its count - carrying no task rows, in the store whose code the mistake lives in, or nothing. Opening a change with task rows, working those rows, writing rules text and archiving a change stay the reader's named word.");
+	lines.push("This kernel wrote nothing itself at this boundary: it carried the skill and said whose word the rest waits for.");
+	lines.push("Say to the reader what the reading found and what stands as a proposal waiting for his word.");
 	deps.log("session-analysis: the analysis offer for " + archives.map((a) => a.change).join(", ") + " was handed at this session's settle boundary; the analysis starts only on the reader's word");
 	return {
 			type: "custom_message",

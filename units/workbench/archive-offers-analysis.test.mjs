@@ -128,7 +128,7 @@ test("the offer names the run's tool and rule use, not the change's own record, 
 	assert(body.indexOf("tasks.md") === -1 && body.indexOf("work.json") === -1, "the offer still hands the analysis the change's own checklist and record: " + body.slice(0, 400));
 	assert(/tool/i.test(body) && /rule/i.test(body), "the offer does not name the run's tool use and the rules it worked under as what the analysis reads: " + body.slice(0, 400));
 	assert(/not the subject/.test(body), "the offer does not say the change's own paperwork is not the subject: " + body.slice(0, 400));
-	assert(/only on the reader|reader's word/.test(body), "the offer says the analysis starts only on the reader's word: " + body.slice(0, 400));
+	assert(/reader's named word|only on the reader/.test(body), "the offer does not name the reader's named word for what it does not do: " + body.slice(0, 400));
 	// Row 1 of the-analysis-rules-live-in-a-skill-the-offer-names: the offer states what the
 	// analysis is for and names the skill that carries how it is run.
 	assert(/session-harness-analysis/.test(body), "the offer does not name the skill that carries how an analysis is run: " + body.slice(0, 500));
@@ -166,4 +166,21 @@ test("the shipped analysis skill states its aim in its first lines", () => {
 	// happening once it is worked, and a mechanism left alone is named as such.
 	assert(/stops happening/i.test(text), "the skill does not state that a finding is reported by what stops happening once it is worked: " + text.slice(-400));
 	assert(/left alone|deliberately not proposed/i.test(text), "the skill does not say that a mechanism considered and not changed is reported as such: " + text.slice(-400));
+});
+
+test("the offer states what its own boundary already did (1.4)", async () => {
+	const root = fixture();
+	const logs = [];
+	const run = session(root, logs);
+	await run.fire("session_start", { reason: "startup" }, { cwd: root });
+	const tool = changeTool(run);
+	await tool.execute("call-3", { action: "archive", change: CHANGE, confirm: CHANGE });
+	const handed = await run.fire("agent_before_settle", {}, { cwd: root });
+	const offer = handed.filter((entry) => ((entry && entry.customType) || "") === "workbench-analysis-offer")[0];
+	assert(offer !== undefined, "no offer reached the session: " + JSON.stringify(handed.map((entry) => entry && entry.customType)));
+	const body = String(offer.content);
+	assert(/carried/.test(body), "the offer says nothing about the analysis skill the same boundary carried: " + body.slice(0, 600));
+	assert(/proposal per finding/.test(body) && /or nothing/.test(body), "the offer does not state what the session may write at this boundary and what it may leave unwritten: " + body.slice(0, 700));
+	assert(/wrote nothing itself/.test(body), "the offer does not say the kernel wrote nothing of its own at the boundary: " + body.slice(0, 700));
+	assert(/task rows/.test(body) && /reader's named word/.test(body), "the offer does not name opening a change with rows, working it and archiving as the reader's named word: " + body.slice(0, 700));
 });
