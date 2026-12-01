@@ -1,0 +1,80 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/rules-watch-carries-no-message.test.mjs"
+      ],
+      "notes": [
+        "The removed shape stands in git HEAD: the seam at index.ts:101, the implementation at index.ts:303 watching the directory, openRulesWatch at 4931, closeRulesWatch at 4955, the handlers at 5001-5002.",
+        "The watch is opened by session_start and closed by session_shutdown and the handle is unref'd, because pi forbids a watcher started from the factory; the upstream text for that ban was not reachable in the explore reading.",
+        "forgetRulesReading (units/workbench/kernel.js:1154) clears the readings held for a deps record - both rules texts - so one call covers the pair."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The HEAD filter 'if (file !== \"\" && file !== rulesFileName()) return;' skipped every change not named RULES.md; ls names both ~/.pi/agent/RULES.md and ~/.pi/agent/MACHINE_RULES.md in the same home.",
+        "journalctl --user over 2026-11-25 00:00 - 2026-12-02 00:00: 128 'rules watch: watching' lines and 256 'the live rules text at ... moved' lines - the watch was live and fired often."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/rules-watch-carries-no-message.test.mjs"
+      ],
+      "notes": [
+        "The notice builder and its guard were removed on 2026-12-01 by row 1.1 and row 1.2 of a-changed-rules-file-rebuilds-context-and-prompt (archived as 2026-12-01-a-changed-rules-file-rebuilds-context-and-prompt); nothing of them returns.",
+        "The moved-text fact (work.rulesMovedEntries, work.rulesMovedText) is spent by the request guard and is not held for a boundary."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/workbench.wiring.test.mjs"
+      ],
+      "notes": [
+        "Today's measured list from activate(): agent_before_settle 3, session_start 1, session_shutdown 1, before_agent_start 6, tool_result 5; the watch adds its session_start and session_shutdown pair back.",
+        "The old guard 'the factory that starts no session opens no watcher' lived in the deleted units/workbench/rules-watched-not-re-read.test.mjs; its case is rewritten inside the new test file rather than resurrected as it was."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "openspec/changes/the-rules-file-watch-is-put-back-and-says-nothing/specs/rules-reach-a-running-session/spec.md"
+      ],
+      "notes": [
+        "The live spec holds 'A changed rules text reaches the session through the standing text' (added yesterday) and 'The rules block is checked at the named moments, not only at the start' restated without the watch; this delta names the watch as a moment again.",
+        "rules-reach-a-running-session also holds 'A stale rules block is not kept to save a prompt cache', which the watch feeds and which stays as it stands."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T18:43:51Z",
+      "set_by": "the reader",
+      "reason": "the reader's word of 2026-12-01 through ask_user_question, answering the question about the explore stage: «Слово на explore дано»"
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T18:47:49Z",
+      "set_by": "the reader",
+      "reason": "the reader's word of 2026-12-01 through ask_user_question, answering the question about the propose stage: «Слово на propose дано»"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: the reader's word of 2026-12-01 through ask_user_question, answering the question about the propose stage: «Слово на propose дано»",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T18:47:49Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a231f5-bff9-76b6-87a5-fd0f87a6c9e7"
+    }
+  ]
+}

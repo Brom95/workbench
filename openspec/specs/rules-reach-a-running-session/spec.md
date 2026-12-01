@@ -8,27 +8,6 @@ sends.
 
 ## Requirements
 
-### Requirement: A rule that moved while a session runs is handed to that session as its own text
-
-The workbench SHALL hand a session already running the rule that moved in the words the rule now stands in,
-and SHALL NOT tell that session to read the rules file to find out what changed. The standing-rules part of
-the request the session is about to send keeps carrying the whole live text, as it does today.
-
-#### Scenario: A wording change reaches the run as text
-
-- **WHEN** the wording of one standing rule moves while a session is working
-- **THEN** the session is given that rule's entry as it now stands, naming its number, and is not told to read the rules file
-
-#### Scenario: Nothing moved, nothing is said
-
-- **WHEN** a session runs while the rules file is untouched
-- **THEN** the session is told nothing about the rules
-
-#### Scenario: Several rules moved before one run settles
-
-- **WHEN** three standing rules move before the run settles
-- **THEN** the session is given the three entries once each, in the order their numbers stand
-
 ### Requirement: The path a moved rule travels is measured in the request the run actually sends
 
 The workbench SHALL keep a standing reading that answers whether a rule moved while a run is in flight reaches
@@ -45,54 +24,59 @@ conversation body rather than searching the whole request.
 - **WHEN** the reading runs
 - **THEN** the rules file it moves stands in a scratch agent home, and the machine's own rules file is left byte for byte as it was
 
-### Requirement: The agent home holds one rules text and a second one is named
-
-The workbench SHALL read the machine's rules from the one live rules text it greets a session with, and SHALL fail its suite while another file at the top level of the agent home presents itself as a rules text, naming that file and the live path. Retiring such a file into a subdirectory of the agent home clears the guard.
-
-#### Scenario: A second rules text is sighted
-- **WHEN** the agent home holds the live rules text and another file named as a rules text beside it
-- **THEN** the suite is red, naming the second file and the live path it was written instead of
-
-#### Scenario: A retired copy stops counting
-- **WHEN** that file stands under a subdirectory of the agent home
-- **THEN** the guard is green and names the live text as the only rules text
-
-#### Scenario: Ordinary files are not rules texts
-- **WHEN** the agent home holds markdown files that are not named as rules texts
-- **THEN** the guard says nothing about them
-
 ### Requirement: The standing rules stand in every request the run sends
 
-The workbench SHALL carry the rules text it holds in memory in the named rules section of the prompt pi rebuilds for each request, meeting a run with that section at its start, and SHALL NOT rely on a request arriving with the rules already in it. Rewriting an assembled request stands only as the guard for a request carrying no such section.
+The workbench SHALL carry each watched rules text it holds in memory as its own marked block in the standing text it composes as the whole prompt a run is greeted with, meeting a run with that text at its start, and SHALL NOT rely on a request arriving with the rules already in it. Rewriting an assembled request stands only as the guard for a text carrying no marked block, and it replaces a block that stands rather than adding a copy beside it.
+
+#### Scenario: The composed prompt carries the marked block and no block of the harness
+
+- **WHEN** the workbench composes the standing text for a run of a project whose rules files it can read
+- **THEN** the text carries one marked block per watched rules text, and the harness preamble, its tool snippet list, its own rules bullets, its docs block and its project context stand nowhere in it
 
 #### Scenario: A request carrying no rules section gets one
 
-- **WHEN** a request the run sends carries a system text without the rules section
-- **THEN** the held rules text is added to it and the journal line names the text as added
+- **WHEN** a request the run sends carries a system text with no marked rules block
+- **THEN** the held rules texts are added to it and the journal line names the text as added
 
 #### Scenario: A request carrying the section is rewritten with the held text
 
-- **WHEN** a request carries the rules section
-- **THEN** only that section changes, the rest of the system text stands as it was, and the line names the text as replaced
+- **WHEN** a request carries a marked rules block
+- **THEN** only that block changes, the rest of the system text stands as it was, and the line names the text as replaced
+
+#### Scenario: A text carrying its block is not paid twice
+
+- **WHEN** the standing text already carries the marked block of a watched rules text
+- **THEN** no second copy of that block is added to the request and the character count of the request does not grow by a rules block
 
 #### Scenario: A change refreshes what is held rather than the request path
 
-- **WHEN** the rules file moves while a run is in flight
-- **THEN** the held reading is the moved text, and the next request carries it without a second reading of the file
+- **WHEN** either watched rules text moves while a run is in flight
+- **THEN** the held reading of that text is the moved text, and the next request carries it without a second reading of the file
 
 ### Requirement: The rules block is checked at the named moments, not only at the start
 
-The workbench SHALL look for its rules block in the context a run works in whenever the rules file moves, a compaction happens or fails, a session starts or is replaced, the session is moved through the tree, another handler returns a conversation with fewer messages, or a rule is written by this run's own tool call, and SHALL keep one comparison standing before every model call.
+The workbench SHALL look for its rules block in the context a run works in whenever a watched rules file is noticed
+by the watch over its home, a compaction happens or fails, a session starts or is replaced, the session is moved
+through the tree, another handler returns a conversation with fewer messages, or a rule is written by this run's own
+tool call. It SHALL keep one comparison standing before every model call.
 
 #### Scenario: The comparison that stands before every call reads no file
 
 - **WHEN** a model call is about to be made and no named moment has fired since the last comparison
-- **THEN** the held rules text was compared against the block standing in the context, and the rules file was not read for that comparison
+- **THEN** the held rules text was compared against the block standing in the context, and the rules file was not
+  read for that comparison
 
 #### Scenario: A block that vanished from the conversation is put back
 
-- **WHEN** another handler returns a conversation with fewer messages than it was given and the rules block stood among the removed ones
+- **WHEN** another handler returns a conversation with fewer messages than it was given and the rules block stood
+  among the removed ones
 - **THEN** the next request is met with the block standing again
+
+#### Scenario: A rules text changed by other hands is met at the next composition
+
+- **WHEN** a watched rules text is written while the session runs and its file stamp changed since the held reading
+- **THEN** the next standing text carries the new text read from the file, and the session is given no message about
+  the change
 
 ### Requirement: A stale rules block is not kept to save a prompt cache
 
@@ -136,24 +120,6 @@ The workbench SHALL count, for its rules check, the requests it examined, the re
 - **WHEN** the block was added to or replaced in a request
 - **THEN** that request is counted as rewritten, in the same window as the examined count
 
-### Requirement: The notice for a text-level move names which moved text left and which stands
-
-When the notice a running session is given names moved lines rather than a numbered entry, it SHALL say for each
-quoted line whether the line left the standing text or stands in it now, and its closing sentence SHALL describe
-only what stands. Text named as gone SHALL NOT be presented as part of the standing rules, whatever it is quoted
-beside. Text that arrived SHALL still be quoted whole, so a rewritten instruction text can be checked against it.
-
-#### Scenario: A run is told what left and told nothing stands of it
-
-- **WHEN** the standing rules lost text during the run and the notice is written for that move
-- **THEN** the notice names the lines that left as gone
-- **AND** no sentence of the notice asserts that the standing rules say what those lines said
-
-#### Scenario: Added text is quoted whole and named as standing
-
-- **WHEN** the standing rules gained text during the run
-- **THEN** the notice quotes each added line whole and names it as standing now
-
 ### Requirement: A reminder reaches the run at the step the rule governs, and stops nothing
 
 The workbench SHALL, when a call performs an action a standing rule governs, carry in that call's own answer one
@@ -175,3 +141,103 @@ delay, refuse, or undo the action it travels with.
 
 - **WHEN** a reminder line is composed for a step
 - **THEN** it quotes no wording of the rule and stands within the character bound the change names
+
+### Requirement: The installer of the workbench writes the rules that bind its own skills and tools
+
+The installer that places the workbench extension in an agent home SHALL ensure that the rule lines naming the workbench's own skills and tools stand in that home's machine rules text, reading them from a file the checkout names. It SHALL add only the lines that do not already stand, SHALL leave every other line of that text and every line of the reader's own text as they are, and SHALL say how many lines it added and how many already stood.
+
+#### Scenario: A machine installed from the checkout is greeted with the rules
+
+- **WHEN** the installer runs against an agent home whose machine rules text holds none of the named lines
+- **THEN** the machine rules text holds every named line and the answer says how many were added
+
+#### Scenario: A second install adds nothing
+
+- **WHEN** the installer runs again over an agent home where the named lines already stand
+- **THEN** the machine rules text is byte-identical and the answer says every line already stood
+
+#### Scenario: What the reader wrote is not the installer's to touch
+
+- **WHEN** the reader's own text holds lines the installer does not name
+- **THEN** those lines stand in the same order and with the same bytes, in a file the installer never opens
+
+### Requirement: The agent home holds the two rules texts the machine reads
+
+The workbench SHALL read its standing rules from two watched texts at the agent home - the reader's own text and the machine rules text that fills `<machine_rules>` - and SHALL fail its suite while a third file at the top level of that home presents itself as a rules text, naming that file and the paths it was written instead of.
+
+#### Scenario: Both texts are read and each names the block it fills
+
+- **WHEN** the agent home holds the reader's text and the machine rules text
+- **THEN** the answer names both paths and says which block of the run's standing text each one fills
+
+#### Scenario: A third rules text is sighted
+
+- **WHEN** a third file at the top level of the agent home presents itself as a rules text
+- **THEN** the suite is red, naming that file and the two paths the machine actually reads
+
+#### Scenario: A machine rules text is absent
+
+- **WHEN** the machine rules text is missing while the reader's text stands
+- **THEN** the composition names the missing path and greets the run with no invented machine rules
+
+### Requirement: The standing text composes no section beside the rules blocks
+
+The standing text the workbench composes as the whole prompt a run is greeted with SHALL carry the marked block of each watched rules text and the line naming the directory the run works in, and SHALL NOT compose a preamble sentence, a section about calling or finding a tool, a skills section, or the text of a project's own instructions.
+
+#### Scenario: A run is greeted with the rules blocks and the directory line
+
+- **WHEN** the composition runs for a project whose rules files the machine reads
+- **THEN** the text carries the marked block of each watched rules text and the line naming the working directory, and names no section heading of its own beside them
+
+#### Scenario: The host hands project instructions to the run
+
+- **WHEN** the harness offers the text of a project's AGENTS.md as context for the prompt
+- **THEN** that text stands nowhere in the composed prompt, and a standing rule names the file a run reads it from
+
+#### Scenario: The way to call a tool is carried by the rules text
+
+- **WHEN** the machine rules text carries the rule about calling a tool from a script
+- **THEN** the composed prompt carries that rule inside the machine block and composes no section that says it again
+
+### Requirement: A changed rules text reaches the session through the standing text
+
+The workbench SHALL carry a rules text that changed - the reader's own or the machine's - into the standing text a
+run is met with, into the marked rules block of the requests it sends, and into the summary that carries the block
+through a compaction, and SHALL NOT write a message about that change into the session's conversation.
+
+#### Scenario: A rules file rewritten while the machine works is met by the next composition
+
+- **WHEN** either watched rules text is written while a session runs
+- **THEN** the next standing text and the next request carry the new text, each block naming the file it was read
+  from and the moment of that reading
+
+#### Scenario: No message about the change arrives
+
+- **WHEN** either watched rules text changes while a session runs
+- **THEN** no custom message about the rules stands in that session's conversation, and nothing in the standing
+  text tells the run to look for a change
+
+### Requirement: A change in the home of the live rules texts is noticed when it happens
+
+The workbench SHALL watch the directory that holds the live rules texts - the reader's own and the machine's - for
+the life of a session, opened when that session starts and closed when it ends, and SHALL open no such watch before
+a session exists. Any change noticed in that directory SHALL retire the readings the session holds of both rules
+texts, so that the next composition reads them again, and SHALL NOT write anything about the change into the
+session's conversation.
+
+#### Scenario: A manual edit of either rules text is noticed without choosing the file
+
+- **WHEN** either live rules text is rewritten by hand while a session runs
+- **THEN** the change is noticed without waiting for a composition, whichever of the two files was written, and the
+  next request carries the new text
+
+#### Scenario: The notice is not a message
+
+- **WHEN** the watch retires the held readings of a session
+- **THEN** no entry of any kind naming the change stands in that session's conversation, and the standing text
+  carries no instruction to look for a change
+
+#### Scenario: The watch ends with the session
+
+- **WHEN** a session shuts down
+- **THEN** the watch over that directory is closed with it, and no watch stands between sessions

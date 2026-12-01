@@ -139,14 +139,21 @@ function tool(f, name) {
 // Row 5.2 added the fourteenth: bg_stop, because the background queue could cancel a task and no tool of the
 // session reached that cancel. Row 2.2 added the fifteenth: run_measure, the measures this repository keeps handed
 // to the run as a tool instead of a shell command the run has to assemble.
-test("the workbench unit registers exactly the fifteen tools the project keeps here", () => {
+// Row 3.7 of the-system-prompt-holds-rules-not-tool-or-skill-lists added the sixteenth: prompt_surface, the carrier of
+// the prepareLoadout decision - a tool the model is never meant to call and its own hook hides, named here because an
+// inventory that leaves a registered tool out is an inventory nobody can check.
+// Row 3.2 of rules-carry-routes-and-machine-rules-stand-alone added the seventeenth: find_tool, the finding answer a
+// run asks once the run-start message composes no catalog of tools (row 3.1) - the name is asked for instead of read.
+// Row 3.3 added the eighteenth: foreign_tools, the reading of what other extensions register and the one rule sentence
+// a foreign tool earns - offered, never written into the reader's text.
+test("the workbench unit registers exactly the eighteen tools the project keeps here", () => {
 	const registered = [];
 	activate({ registerTool: (t) => registered.push(t.name) }, {
 		runCli: async () => ({ code: 0, stdout: "{}", stderr: "", killed: false, failedToStart: null }),
 		cwd: () => process.cwd(),
 		stateFile: join(tmpdir(), "openspec-activate-" + process.pid + ".json"),
 	});
-	assert.deepEqual(registered.sort(), ["agent_files", "bg_start", "bg_status", "bg_stop", "bg_take", "openspec_change", "openspec_close", "openspec_installed", "openspec_project", "openspec_read", "openspec_update", "openspec_work", "openspec_write", "python", "run_measure"].sort());
+	assert.deepEqual(registered.sort(), ["agent_files", "bg_start", "bg_status", "bg_stop", "bg_take", "find_tool", "foreign_tools", "openspec_change", "openspec_close", "openspec_installed", "openspec_project", "openspec_read", "openspec_update", "openspec_work", "openspec_write", "prompt_surface", "python", "run_measure"].sort());
 });
 
 // Row 2.1 of bridge-tools-and-session-handoff: the three tools whose act is the bridge's or the process's own are
@@ -171,9 +178,12 @@ test("the workbench registers none of the three tools the bridge unit owns", () 
 
 test("and it subscribes to the events its guards and its settle probe need", () => {
 	const events = [];
+	// Task 2.1 of the-rules-file-watch-is-put-back-and-says-nothing records every watch this call opens.
+	const watches = [];
 	activate({ registerTool: () => undefined, on: (name) => events.push(name) }, {
 		runCli: async () => ({ code: 0, stdout: "{}", stderr: "", killed: false, failedToStart: null }),
 		stateFile: join(tmpdir(), "openspec-events-" + process.pid + ".json"),
+		watchHome: (dir) => { watches.push({ dir: String(dir) }); return { close: () => undefined }; },
 	});
 	assert.deepEqual(
 		events.sort(),
@@ -181,7 +191,6 @@ test("and it subscribes to the events its guards and its settle probe need", () 
 			"agent_before_settle",
 			"agent_before_settle",
 			"agent_before_settle",
-			"agent_before_settle",
 			"agent_end",
 			"agent_end",
 			"agent_end",
@@ -189,6 +198,7 @@ test("and it subscribes to the events its guards and its settle probe need", () 
 			"agent_settled",
 			"agent_start",
 			"agent_start",
+			"before_agent_start",
 			"before_agent_start",
 			"before_agent_start",
 			"before_agent_start",
@@ -216,8 +226,12 @@ test("and it subscribes to the events its guards and its settle probe need", () 
 			"tool_result",
 			"turn_end",
 		],
-		"tool_call for the two pointers, and tool_result five times - the source-search pointer of row 1.2 of guards-declare-instead-of-refusing, which travels with the result of a search that ran rather than in front of a call it would have stopped, the shell bound of row 3.2 of no-foreground-shell-step-runs-unbounded, the wrapper-parse advice of row 1.1 of the-tool-surface-answers-its-own-failures, and the count of a rule-named skill opened once per session that row 1.7 of rules-are-complied-with-and-reconciled-at-every-boundary adds, which writes a journal line and injects nothing; before_agent_start five times - the mode notice of row 3.1 and the work briefing, because one run-start handler injects one message, the standing machine rules of row 1.1 of the-machine-rules-come-from-the-extension, which mutates systemPromptOptions.sections in place instead of injecting a message, the code-pattern declaration of row 3.1 of enforced-drafts-and-mechanical-tool-choice, which widens the declared set and hands no message, and the skill selection of rows 1.2-1.3 of a-run-is-told-the-skills-it-chose, which restates the skills section in place for the same reason the standing rules do; session_compact once for the recall pointer of row 4.1 of that change, which appends one entry to the agent's own record and writes nothing into the prompt; agent_end, agent_before_settle and agent_settled for the settle events whose arrival the loop and the probe write down; and for rows 1.1-1.4 of unexecuted-calls-are-carried-back-in-the-run a second agent_before_settle, plus message_end, turn_end and agent_start - the written-call correction reads the closing assistant message at message_end, asks at both boundaries because pi dispatches turn_end only when the loop continues, and clears its own bound at agent_start; and for rows 1.2-1.3 of the-standing-rules-are-watched-not-re-read-every-run a third agent_before_settle, which names the numbered rules that moved while that run was going, together with session_start and session_shutdown - the watch over the live rules text lives exactly as long as a session does and not one moment from the factory; and before_provider_request for row 1.5, which rewrites the machine_rules block of a request the run is about to send when the watched rules text moved - once per change, and a run whose rules never moved is sent the payload it was given; and for rows 1.2-1.4 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives a second session_start, session_tree, context and session_compact_failed - the named moments each ask for a look at the block from the held reading rather than a new reading of the file - a second agent_end, which names what that look examined, and session_before_compact with a second session_compact, which carry the marked block through a summary and put it back when the summary came from pi, together with cache_warming_decision, which stops a prompt whose rules moved from being kept warm; and for rows 1.7-1.8 of the-standing-rules-block-is-placed-and-counted a second message_end, which writes the reminder onto the last line of every user message the run receives and onto no message of another role; and for rows 1.1-1.4 of no-foreground-shell-step-runs-unbounded a third agent_end, which forgets the shell calls this extension bounded so the next run starts with none, and a second tool_result, which says beside a call the bound stopped that the bound stopped it; and for row 1.5 of rules-are-complied-with-and-reconciled-at-every-boundary a fourth tool_result, which carries the reminder to check the step against the rules at the interval kernel.js names, so the reminder recurs during the work instead of riding only the reader's message"
+		"and for task 2.1 of the-rules-file-watch-is-put-back-and-says-nothing a second session_start and a second session_shutdown - the watch over the home of the live rules texts is opened by a session start and closed by the session end, and it names no file it cares about; tool_call for the two pointers, and tool_result five times - the source-search pointer of row 1.2 of guards-declare-instead-of-refusing, which travels with the result of a search that ran rather than in front of a call it would have stopped, the shell bound of row 3.2 of no-foreground-shell-step-runs-unbounded, the wrapper-parse advice of row 1.1 of the-tool-surface-answers-its-own-failures, and the count of a rule-named skill opened once per session that row 1.7 of rules-are-complied-with-and-reconciled-at-every-boundary adds, which writes a journal line and injects nothing; before_agent_start six times - the mode notice of row 3.1 and the work briefing, because one run-start handler injects one message, the standing machine rules of row 1.1 of the-machine-rules-come-from-the-extension, which mutates systemPromptOptions.sections in place instead of injecting a message, the code-pattern declaration of row 3.1 of enforced-drafts-and-mechanical-tool-choice, which widens the declared set and hands no message, the skill selection of rows 1.2-1.3 of a-run-is-told-the-skills-it-chose, which restates the skills section in place for the same reason the standing rules do, and the standing prompt of row 3.2 of the-system-prompt-holds-rules-not-tool-or-skill-lists, which forces the composed text as the whole prompt and hands no message; session_compact once for the recall pointer of row 4.1 of that change, which appends one entry to the agent's own record and writes nothing into the prompt; agent_end, agent_before_settle and agent_settled for the settle events whose arrival the loop and the probe write down; and for rows 1.1-1.4 of unexecuted-calls-are-carried-back-in-the-run a second agent_before_settle, plus message_end, turn_end and agent_start - the written-call correction reads the closing assistant message at message_end, asks at both boundaries because pi dispatches turn_end only when the loop continues, and clears its own bound at agent_start; and for rows 1.2-1.3 of the-standing-rules-are-watched-not-re-read-every-run a third agent_before_settle, which names the numbered rules that moved while that run was going - the boundary that used to name the moved rules to the run is gone with row 1.1 of a-changed-rules-file-rebuilds-context-and-prompt - a rule a session writes with its own tool call reaches its requests, not its conversation; the session_start left in the list is the named moment of the paragraph below it, and the session_shutdown ends the queue of written calls that were never run; and before_provider_request for row 1.5, which rewrites the machine_rules block of a request the run is about to send when that section stands stale or stands nowhere - once per request that needs it, and a request that already carries the block is sent the payload it was given; and for rows 1.2-1.4 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives session_start, session_tree, context and session_compact_failed - the named moments each ask for a look at the block from the held reading rather than a new reading of the file - a second agent_end, which names what that look examined, and session_before_compact with a second session_compact, which carry the marked block through a summary and put it back when the summary came from pi, together with cache_warming_decision, which stops a prompt whose rules moved from being kept warm; and for rows 1.7-1.8 of the-standing-rules-block-is-placed-and-counted a second message_end, which writes the reminder onto the last line of every user message the run receives and onto no message of another role; and for rows 1.1-1.4 of no-foreground-shell-step-runs-unbounded a third agent_end, which forgets the shell calls this extension bounded so the next run starts with none, and a second tool_result, which says beside a call the bound stopped that the bound stopped it; and for row 1.5 of rules-are-complied-with-and-reconciled-at-every-boundary a fourth tool_result, which carries the reminder to check the step against the rules at the interval kernel.js names, so the reminder recurs during the work instead of riding only the reader's message"
 	);
+	// The watch of task 2.1 is opened by a session start: a factory that registers its handlers and starts no session
+	// has opened no watcher - the case the removed watch carried as "the factory that starts no session opens no
+	// watcher", stated again in the shape this change gives it.
+	assert.equal(watches.length, 0, "activate() opened a watcher before any session started: " + JSON.stringify(watches.map((w) => w.dir)));
 });
 
 test("changes: every active change comes back with its open and closed row counts", async () => {
@@ -2491,7 +2505,7 @@ test("a row asked of a change with no checklist writes the checklist and the row
 	const ghost = await rowCall("w-ghost-row", { change: "no-such-change-here", title: "A row for a name that is not a change.", verify: "nothing is written for a name nobody opened.", notes: ["the name is wrong"] });
 	assert.ok(ghost.details.refused && !ghost.details.created, "a row asked of a name that is no change stays refused: " + JSON.stringify(ghost.details).slice(0, 200));
 	assert.match(ghost.content[0].text, /holds no change named "no-such-change-here"/, "the refusal says the change is what is missing: " + ghost.content[0].text);
-	assert.match(ghost.content[0].text, /openspec_change \{ action: "new"/, "and names the tool and action that opens one: " + ghost.content[0].text);
+	assert.doesNotMatch(ghost.content[0].text, /openspec_change \{/, "the refusal names a call to make instead of stopping at the change it could not find: " + ghost.content[0].text);
 	assert.ok(!existsSync(join(root, "openspec", "changes", "no-such-change-here")), "the refused call wrote no directory and no checklist");
 
 	// A directory that holds nothing is no change either: the refusal names what it holds, not a tasks.md path.
