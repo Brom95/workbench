@@ -22,10 +22,9 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
-import { buildMeasureTools } from "./measure-tools.js";
 import { standingPromptReplacement } from "./standing-prompt.js";
 import { declarationCarrierTool } from "./declaration-carrier.js";
-import { MACHINE_RULES_SECTION, carriesRulesMark, rulesUserMessageReminder, rulesStepReminder, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, skillsListedFor, ruleNamedSkillsOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, scriptParseAdvice, changedRuleNumbers, forgetRulesReading, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, rulesUserMessageReminder, rulesStepReminder, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, skillBodyFiguresOf, SKILL_BODY_FIGURES_MARK, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
 /**
@@ -100,9 +99,10 @@ export type Deps = {
 	writeFile: (p: string, text: string) => void;
 	/** Whether a file changed since it was last looked at: its size and modification time, or null when it is not there. */
 	stat: (p: string) => { size: number; mtimeMs: number } | null;
-	/** Watch one directory for as long as the handle is open, naming the file that moved - or naming nothing when the
-	 * watcher cannot say which file it was. The returned handle closes it. */
-	watchHome: (dir: string, onChange: (file: string) => void) => { close: () => void };
+	/** Watch one file for as long as the handle is open, naming the file that moved. The watch is opened again when
+	 * the file is replaced rather than written, because a watch stands on the file that was there. The returned
+	 * handle closes it. */
+	watchFile: (path: string, onChange: (file: string) => void) => { close: () => void };
 	existsDir: (p: string) => boolean;
 	listDir: (p: string) => string[];
 	mkdir: (p: string) => void;
@@ -236,7 +236,7 @@ export function legacySettingWarnings(env: Record<string, string | undefined>): 
 		const carried = BRIDGE_SETTING_PREFIX + suffix;
 		if (env[carried] === undefined) continue;
 		if (env[mine] !== undefined) continue;
-		out.push("workbench-settings: " + carried + " is set, this unit reads " + mine + "; move the value to " + mine + " (the names are listed in this repository's AGENTS.md)");
+		out.push("workbench-settings: " + carried + " is set, this unit reads " + mine + "; move the value to " + mine);
 	}
 	return out;
 }
@@ -301,20 +301,52 @@ export function defaultDeps(): Deps {
 				return null;
 			}
 		},
-		// Watching the home rather than the file: pi's own footer provider carries the comment that a watch on a
-		// file stops working after the inode changes (dist/core/footer-data-provider.js:288), and an editor writes a
-		// rules file by replacing it.
-		watchHome: (dir, onChange) => {
-			try {
-				const watcher = watch(dir, (_type, file) => { onChange(file ? String(file) : ""); });
-				watcher.on("error", () => { /* the home moved; the next session start opens the watch again */ });
-				// A watch must not be the reason a process stays alive after its session is gone.
-				const releasable = watcher as { unref?: () => void };
-				if (releasable.unref) releasable.unref();
-				return { close: () => { try { watcher.close(); } catch { /* already gone */ } } };
-			} catch {
-				return { close: () => {} };
-			}
+		// A watch stands on one named file, and it is put back when that file is replaced rather than written: an
+		// editor that saves a rules file moves a new file into its name, a watch stands on the old inode, and the
+		// event arrives as a rename (pi's own footer provider carries the same comment, dist/core/footer-data-provider.js:288).
+		// The re-open stands for that case only, for a bounded number of tries: a name that was never there is not
+		// watched, and a rules text that appears is read by the next composition because a reading that found no
+		// file is never held.
+		watchFile: (path, onChange) => {
+			const name = path.slice(path.lastIndexOf("/") + 1);
+			let watcher: { close: () => void } | null = null;
+			let timer: ReturnType<typeof setTimeout> | null = null;
+			let tries = 0;
+			let armed = true;
+			const open = () => {
+				timer = null;
+				if (!armed) return;
+				try {
+					const handle = watch(path, (type, file) => {
+						onChange(file ? String(file) : name);
+						if (type !== "rename") return;
+						try { handle.close(); } catch { /* the inode this watch stood on is gone */ }
+						if (watcher === handle) watcher = null;
+						if (tries >= 10) return;
+						tries += 1;
+						timer = setTimeout(open, 200);
+					});
+					handle.on("error", () => { /* the name moved away; the next session start opens the watch again */ });
+					// A watch must not be the reason a process stays alive after its session is gone.
+					const releasable = handle as { unref?: () => void };
+					if (releasable.unref) releasable.unref();
+					watcher = handle;
+					tries = 0;
+				} catch {
+					// Between the rename that carries a file away and the rename that puts the new one in its place.
+					if (tries >= 10) return;
+					tries += 1;
+					timer = setTimeout(open, 200);
+				}
+			};
+			open();
+			return {
+				close: () => {
+					armed = false;
+					if (timer !== null) clearTimeout(timer);
+					if (watcher !== null) { try { watcher.close(); } catch { /* already gone */ } }
+				},
+			};
 		},
 		existsDir: (p) => {
 			try {
@@ -866,16 +898,17 @@ function archivedChangeDir(deps: Deps, root: string, name: string): { dir: strin
 	return { dir: "", candidates: hits };
 }
 
-// The open rows of one checklist, listed with the criterion each demands. A bound cuts the list and never the
+// The open rows of one checklist, listed as the file holds them. A bound cuts the list and never the
 // counts, and what the bound leaves out is named with the call that lists the rest. Shared by the active row
 // answer and the archived one, so finished work is not answered in a second shape.
-function rowListLines(core: any, summary: { rows: { id: string; title: string; verify: string; done: boolean }[] }, limit: unknown, change: string) {
+// Row 1.3 of the-verify-line-leaves-the-checklist: a row is its labelled line, and no criterion line is printed
+// beside it - what a row waits on is said by the preflight, which reads the work record.
+function rowListLines(core: any, summary: { rows: { id: string; title: string; done: boolean }[] }, limit: unknown, change: string) {
 	const cut = core.cutRowList(summary.rows.filter((r) => !r.done), Number(limit || 0));
 	const lines: string[] = [];
 	for (const r of cut.listed) {
 		const label = r.title.indexOf(r.id + " ") === 0 ? r.title : r.id + " " + r.title;
 		lines.push("  [ ] " + label);
-		if (r.verify) lines.push("      Verify: " + r.verify);
 	}
 	if (cut.open === 0) lines.push("  (every row is closed)");
 	const left = core.rowListOmission({ change: change, open: cut.open, shown: cut.shown });
@@ -1019,7 +1052,7 @@ function queryParameters() {
 				// tool's question. It belongs to openspec_work, asked with { action: "next", change: "<change>" };
 				// the two tools answer different questions and each names the other's call.
 					description:
-						"What to ask: changes (every active change with its open/closed counts), rows (one change's open rows with their Verify lines), status, linked (one call, six parts: identity, artifact states, open rows with their Verify lines, the delta's capabilities, validation, and the counts), validate, show, spec, list, context, instructions, schemas, doctor. A write verb (new, archive, init) is refused here and belongs to openspec_change / openspec_project. Which row of a change is next to work, and what is attached to it, is not answered here: that is openspec_work, asked with { action: \"next\", change: \"<change>\" }.",
+						"What to ask: changes (every active change with its open/closed counts), rows (one change's open rows as the file holds them), status, linked (one call, six parts: identity, artifact states, open rows as the file holds them, the delta's capabilities, validation, and the counts), validate, show, spec, list, context, instructions, schemas, doctor. A write verb (new, archive, init) is refused here and belongs to openspec_change / openspec_project. Which row of a change is next to work, and what is attached to it, is not answered here: that is openspec_work, asked with { action: \"next\", change: \"<change>\" }.",
 			},
 			args: {
 				type: "object",
@@ -1072,7 +1105,7 @@ function closeParameters() {
 			evidence: {
 				type: "string",
 				description:
-					"What satisfies the row's Verify line, in the words that were measured: the test named and its result, the commit, the command and its number. Required - a tick without evidence is refused.",
+					"What was measured, in the words you would quote in the report: the test named and its result, the commit, the command and its number. Required - a tick without evidence is refused.",
 			},
 			store: { type: "string", description: "Which OpenSpec root this call works in: a registered store id, or the name of a sub-project of the working directory that holds an openspec/ directory of its own. Leave it out for the working directory's own root." },
 			root: { type: "string", description: "Accepted as the same thing as store: the OpenSpec root this call works in, named by its id. store wins when both are present (row 1.1 of the-workbench-tools-take-the-shape-they-name)." },
@@ -1159,7 +1192,7 @@ export function runBoundariesOf(_deps: Deps, work: WorkState): Record<string, bo
  * the other one to notice in time, and a text that did not move marks nothing.
  */
 export function rulesWrittenDuringRun(deps: Deps, work: WorkState, after: string) {
-	forgetRulesReading(deps);
+	forgetRulesReadingOf(deps, liveRulesPathOf(deps));
 	if (after === work.rulesTextLast) return;
 	const moved = changedRuleNumbers(work.rulesTextLast, after);
 	const entries = movedRulesOf(work.rulesTextLast, after);
@@ -1229,7 +1262,7 @@ export function boundaryContinue(deps: Deps, work: WorkState) {
 		const work0 = n.context || {};
 		const content = core.pushHand({
 			change: change,
-			next: { id: n.row.id, title: n.row.title, verify: n.row.verify, note: (work0.notes || []).join("; ") || core.rowNote(n.row), files: work0.files || [], block: null },
+			next: { id: n.row.id, title: n.row.title, note: (work0.notes || []).join("; ") || core.rowNote(n.row), files: work0.files || [], block: null },
 			counts: { done: counts.done, open: counts.open, total: counts.total, share: share.percent },
 			goal: goal,
 			blocked: n.blocked,
@@ -1729,11 +1762,6 @@ function wireBackgroundWork(pi: any, deps: Deps, mode: string) {
 	return { queue, tools };
 }
 
-// The price of one step reminder line, named where the line is written (rules-are-kept-by-reminders-at-the-step,
-// row 2.2): a guard compares a composed line against this number, and a line that cannot carry every rule it
-// found says how many it left out.
-export const STEP_REMINDER_BOUND_CHARACTERS = 800;
-
 export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: string = SCRIPT_ONLY_MODE) {
 	// The lines about the record itself that every answer reading it says in the same words: whether it is
 	// there, what it complains about, which of its entries name no row of the checklist.
@@ -1970,7 +1998,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				for (const a of status.artifacts) lines.push("  " + a.id + ": " + a.status);
 				if (status.artifacts.length === 0) lines.push("  (none)");
 			} else lines.push("  the CLI answer named no artifacts");
-			// Part 3: the open rows and the Verify lines they demand - the project's own completion criterion.
+			// Part 3: the open rows, listed as the checklist holds them - the project's own work list.
 			lines.push("");
 			const rel = relative(root, file);
 			if (!s.present) lines.push("open rows (from " + rel + "): no tasks.md for this change");
@@ -1981,7 +2009,6 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				for (const r of cut.listed) {
 					const label = r.title.indexOf(r.id + " ") === 0 ? r.title : r.id + " " + r.title;
 					lines.push("  [ ] " + label);
-					if (r.verify) lines.push("      Verify: " + r.verify);
 				}
 				if (cut.open === 0) lines.push("  (every row is closed)");
 				const left = core.rowListOmission({ change: change, open: cut.open, shown: cut.shown });
@@ -2054,8 +2081,8 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		description:
 			"Ask this OpenSpec project about itself without a shell - it never writes:" +
 			" what changes are active, how many rows each has open and what each one is" +
-			" about in its own words, which rows of one change are open and what their" +
-			" Verify lines demand, status, a spec, validate with strict, doctor, the" +
+			" about in its own words, which rows of one change are open, each one" +
+			" listed as the file holds it, status, a spec, validate with strict, doctor, the" +
 			" linked set. rows and status read args.change; validate reads args.item" +
 			" (args.change names the same value); show and spec read args.item narrowed" +
 			" by args.requirements or args.requirement. Several questions travel in one" +
@@ -2078,9 +2105,9 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			" may sit inside args or at the top of the call - either names the root the answer" +
 			" reads." +
 			" " + core.toolNote("openspec_read"),
-		promptSnippet: "Ask an OpenSpec project: active changes with row counts, a change's open rows with their Verify lines, status, validate, linked set.",
+		promptSnippet: "Ask an OpenSpec project: active changes with row counts, a change's open rows as the file holds them, status, validate, linked set.",
 		promptGuidelines: [
-			"For what is open across changes, or a change's open rows and their Verify lines, call openspec_read (actions changes, rows) instead of grepping tasks.md files.",
+			"For what is open across changes, or a change's open rows as the file holds them, call openspec_read (actions changes, rows) instead of grepping tasks.md files.",
 			"A rows answer is the completion criterion: quote its open count in a report from the answer, not from memory.",
 			"When openspec_read says there is no OpenSpec root here, believe it: it checked the directory and created nothing. Name the path of the project you meant.",
 			"To open a change or archive one, use openspec_change, not the shell: it checks the name before anything runs.",
@@ -2288,23 +2315,16 @@ function stepReminderLineOf(owed: { action: string; owes: string; rule: number }
 		parts.push({ rules: group.rules, text: text });
 	}
 	const head = STEP_REMINDER_MARK + " ";
+	// No length bound over the line (row 5.1 of the-machine-stops-measuring-its-runs): every group the step reaches
+	// is composed in, and the only thing a group leaves out is the rules past the twelve it names.
 	const compose = (kept: string[], leftOut: number) =>
-		head + kept.join("; ") + (leftOut > 0 ? " - " + String(leftOut) + " more rules left out at the " + String(STEP_REMINDER_BOUND_CHARACTERS) + "-character bound." : ".");
-	let kept = parts.map((part) => part.text);
-	let leftOut = cutRules;
-	let line = compose(kept, leftOut);
-	while (line.length > STEP_REMINDER_BOUND_CHARACTERS && kept.length > 1) {
-		const dropped = parts[kept.length - 1];
-		kept.pop();
-		leftOut += dropped.rules.length;
-		line = compose(kept, leftOut);
-	}
-	return line;
+		head + kept.join("; ") + (leftOut > 0 ? " - " + String(leftOut) + " more rules named by their group rather than here." : ".");
+	return compose(parts.map((part) => part.text), cutRules);
 }
 
 const STEP_PAYS: Record<string, string> = {
 	"write-planning-record": "openspec_close with measured evidence, or openspec_write action \"row\" for a new row",
-	"research-step": "web_search or web_fetch naming the engine and the day, run_measure, journal, agent_files, vcc_recall - recorded with openspec_work action \"note\"",
+	"research-step": "web_search or web_fetch naming the engine and the day, journal, agent_files, vcc_recall - recorded with openspec_work action \"note\"",
 	"edit-file": "read, read_symbol, read_enclosing",
 };
 
@@ -2315,10 +2335,10 @@ const STEP_PAYS: Record<string, string> = {
 			"Tick one task row in a change's tasks.md and write the evidence under it, in the shape this repository already uses. Evidence is required: a tick without measured evidence is refused, and the refusal quotes the row's Verify line. A close never refuses for a reading the change lacks: it ticks the row and names the gap in its own answer, with the files it read for a reading and the calls that would pay it. It writes two files and says so: the checklist, and one line of the change's work record - the goal, which the closing of a row carries back to active unless open rows of that change are still declared blocked. In the shell this is an editor over one line of a tasks.md, a note written by hand in the shape of the notes around it, and a grep to count what the tick changed. It answers one row per call, and its own arguments are those four: the change, the row by number or by a part of its title, the evidence that satisfies that row's Verify line, and the project when the work is not in the working directory. What it does not answer is the state of a change - that is openspec_read, whose `rows` and `linked` answers count the rows and quote the Verify lines - and no other OpenSpec file is written.",
 		promptSnippet: "Close one OpenSpec task row: tick it, write the measured evidence as its note, return the diff and the new counts.",
 		promptGuidelines: [
-			"Put in the evidence what the Verify line asked for - the test named and its result, the commit, the number measured - in the words you would quote in the report.",
+			"Put in the evidence what was measured - the test named and its result, the commit, the number measured - in the words you would quote in the report.",
 			"quote those counts from the answer.",
-			"If the refusal names a Verify line you have not satisfied, the row stays open: say so in the report instead of ticking it.",
-			"If the answer carries the line naming a reading the change lacks, pay it in the same change - web_search or web_fetch naming the engine and the day, run_measure, journal, agent_files - and record it with openspec_work action \"note\". The close is not stopped by the gap, and the gap is not left unspoken.",
+			"If the closer refuses for want of evidence, the row stays open: say so in the report instead of ticking it.",
+			"If the answer carries the line naming a reading the change lacks, pay it in the same change - web_search or web_fetch naming the engine and the day, journal, agent_files - and record it with openspec_work action \"note\". The close is not stopped by the gap, and the gap is not left unspoken.",
 		],
 			parameters: closeParameters(),
 		async execute(_id: string, params: Record<string, unknown>, _signal?: AbortSignal, _onUpdate?: unknown, ctx?: any) {
@@ -2336,7 +2356,9 @@ const STEP_PAYS: Record<string, string> = {
 				return textResult("openspec_close: no tasks.md for change " + JSON.stringify(change) + " at " + file, { refused: true, file: file });
 			}
 			const res = core.renderClose(text, params.row as string, params.evidence as string, { now: new Date(deps.now()).toISOString().slice(0, 10) });
-			if (res.error) return textResult("openspec_close: " + res.error, { refused: true, verify: res.verify || "", file: file });
+			// Row 1.2 of the-verify-line-leaves-the-checklist: a close refusal carries the row it refused and the
+			// file it did not touch - no criterion travels with it.
+			if (res.error) return textResult("openspec_close: " + res.error, { refused: true, row: String(params.row || ""), file: file });
 			// What the refusal used to gate, now carried as a line instead (rules-are-kept-by-reminders-at-the-step,
 			// row 1.1; the reader's word of 2026-11-30: rules are established, tools are not restricted). The explore
 			// stage owes one reading taken from outside the checkout; a close that finds the change holds none ticks the
@@ -2369,7 +2391,7 @@ const STEP_PAYS: Record<string, string> = {
 			const stepOwed = stepReminderOf(rulesReading(deps).text, gate.found.length ? ["write-planning-record"] : ["write-planning-record", "research-step"]);
 			const readingLine = [
 				stepOwed.length ? stepReminderLineOf(stepOwed) : "",
-				gate.found.length ? "" : "change " + JSON.stringify(change) + " names no reading beyond its own checkout. The calls that pay one are web_search or web_fetch (naming the engine and the day it was read), run_measure, journal, agent_files, vcc_recall; record it with openspec_work { action: \"note\", change: " + JSON.stringify(change) + ", row: " + JSON.stringify(String(params.row)) + ", notes: [\"<what was read, where it came from, and the day>\"] }. Read for it in: " + gateFiles.map((entry) => entry.file + (entry.text === "" ? " (absent)" : "")).join(", ") + "; looked for: " + gate.looked.join("; ") + ".",
+				gate.found.length ? "" : "change " + JSON.stringify(change) + " names no reading beyond its own checkout. The calls that pay one are web_search or web_fetch (naming the engine and the day it was read), journal, agent_files, vcc_recall; record it with openspec_work { action: \"note\", change: " + JSON.stringify(change) + ", row: " + JSON.stringify(String(params.row)) + ", notes: [\"<what was read, where it came from, and the day>\"] }. Read for it in: " + gateFiles.map((entry) => entry.file + (entry.text === "" ? " (absent)" : "")).join(", ") + "; looked for: " + gate.looked.join("; ") + ".",
 			].filter((line) => line !== "").map((line) => "  " + line).join("\n");
 			// SAFETY: renderClose answers with the refusal shape or with this whole shape, never a mix, and the
 			// refusal shape was returned a line ago - so every field named below is present on this path. The
@@ -2449,7 +2471,7 @@ const STEP_PAYS: Record<string, string> = {
 		promptSnippet: "Write one OpenSpec artifact whole, or create one task row with the context it was created with; a refusal writes nothing.",
 		promptGuidelines: [
 		"Write artifacts with openspec_write, not by hand: first ask openspec_read for the shape the kind keeps - openspec_read { action: \"instructions\", args: { kind: \"proposal | specs | design | tasks | apply\" }, change: ... } - then write it whole in one call.",
-		"A comment of the reader's about how the agent should behave is a rule (a rule answers HOW, work answers WHAT) and goes into the rules text in the same run: into the machine's own rules file, with scope: \"every project\", when it holds for every project, and into that repository's rules file when it holds for one.",
+		"A comment of the reader's about how the agent should behave is a rule (a rule answers HOW, work answers WHAT) and goes into a live rules text in the same run, through agent_rules: into the machine's own rules text, with scope saying every project, when it binds every project the machine works in, and into the reader's own rules text when it is his to write. No rules file stands in a repository on this machine; work that belongs to one repository is worked as its OpenSpec change.",
 		],
 		parameters: {
 			type: "object",
@@ -2458,7 +2480,7 @@ const STEP_PAYS: Record<string, string> = {
 				action: {
 					type: "string",
 					description:
-						"\"artifact\" writes one artifact whole into the change directory; \"row\" adds one task row to that change's checklist with the context it was created with; \"rule\" appends one standing rule to the rules file named by `file`, creating that file when the project holds none. This tool takes no other action, and the questions it does not answer live in the tools its description names: openspec_read for the project's own questions and the guidance a kind keeps, openspec_work for the next row to work, openspec_close to close a row with its evidence, openspec_change to open or archive a change."
+						"\"artifact\" writes one artifact whole into the change directory; \"row\" adds one task row to that change's checklist with the context it was created with; \"requirement\" replaces one requirement of a delta whole. A standing rule is not written here: that write belongs to agent_rules, and a call asking for it is refused. This tool takes no other action, and the questions it does not answer live in the tools its description names: openspec_read for the project's own questions and the guidance a kind keeps, openspec_work for the next row to work, openspec_close to close a row with its evidence, openspec_change to open or archive a change."
 				},
 				kind: { type: "string", description: "For action artifact: proposal | design | tasks | specs (specs is the delta under specs/<capability>/spec.md)." },
 				capability: { type: "string", description: "For a specs delta: the capability it is about - a directory name under openspec/specs/. A delta of ADDED requirements may open a capability the project does not hold yet; a MODIFIED or REMOVED delta aimed at an absent one is refused." },
@@ -2468,12 +2490,9 @@ const STEP_PAYS: Record<string, string> = {
 				verify: { type: "string", description: "For action row: the criterion that says the row is done - the test named and run, or the command with the number it prints, or the document read. A row enters a checklist carrying one." },
 				group: { type: "string", description: "For action row: which numbered group of the checklist takes the row, given by its number (\"2\"); leave it out and the row joins the last group the file holds." },
 				files: { type: "array", items: { type: "string" }, description: "For action row: the paths this row touches." },
-				notes: { type: "array", items: { type: "string" }, description: "For action row: what the row needs that its Verify line does not say." },
+				notes: { type: "array", items: { type: "string" }, description: "For action row: what the row needs that its title does not say - the fact a later session would otherwise rediscover." },
 				store: { type: "string", description: "Which OpenSpec root this call works in: a registered store id, or the name of a sub-project of the working directory that holds an openspec/ directory of its own. Leave it out for the working directory's own root." },
 				root: { type: "string", description: "Accepted as the same thing as store: the OpenSpec root this call works in, named by its id. store wins when both are present (row 1.1 of the-workbench-tools-take-the-shape-they-name)." },
-				file: { type: "string", description: "For action rule: the rules file to append to - AGENTS.md or another path relative to the directory the call resolves, or a whole absolute path. The machine's own rules text is its absolute path (the refusal of a ~ path names it); a ~ form is accepted for no file but that one." },
-				scope: { type: "string", description: "For action rule aimed at the machine's own rules file: the words \"every project\", saying the rule holds for every project a run works in - the reader's rule for that file. A rule that holds for one repository goes into that repository's rules file and needs no scope. Without it, the machine's rules file is refused." },
-				rule: { type: "string", description: "For action rule: the standing sentence to write, one sentence, in the voice the rules file already uses. A rule the file already carries is refused." },
 				project: { type: "string", description: "Which OpenSpec project; leave it out for the working directory's own." },
 			},
 			// Row 1.2 of the-workbench-tools-take-the-shape-they-name: the action is no longer required by the
@@ -2481,85 +2500,15 @@ const STEP_PAYS: Record<string, string> = {
 			// works out which one, and a call that could mean two is refused by the dispatch, naming both.
 		},
 		async execute(_id: string, params: Record<string, unknown>, _signal?: AbortSignal, _onUpdate?: unknown, _ctx?: any) {
-			// Rows 1.1-1.3 of a-readers-message-becomes-work-or-a-rule: a message the reader sends during work lands in a
-			// row, a rules file, or a new proposal. This is the rules-file branch, and it deliberately does not resolve an
-			// OpenSpec root - the point of the action is that a project without an openspec/ directory (and without any
-			// rules file yet) can still be told a standing rule. The directory it writes under is the `project` argument
-			// when one is given, else the session's working directory.
+			// Rows 1.1-1.3 of a-readers-message-becomes-work-or-a-rule: a message the reader sends during work lands in
+			// a row, the rules text, or a new proposal. The rules-text route left this tool (row 2.1 of
+			// the-rule-the-readers-word-is-written-by-its-own-tool): the dispatch below works out which action the
+			// arguments mean, and a rule shape is refused here and named to agent_rules.
 			const writeAction = writeActionOf(params);
-			if (writeAction === "rule") {
-				const ruleFile = String(params.file || "").trim();
-				const ruleText = String(params.rule || "").trim();
-				if (ruleFile === "") return textResult("openspec_write: action rule needs the rules file to append to - pass file (AGENTS.md, a path under the directory this call resolves, or an absolute path). Nothing was written.", { refused: true, wrote: false, missing: "file" });
-				if (ruleText === "") return textResult("openspec_write: action rule needs the sentence to write - pass rule. Nothing was written.", { refused: true, wrote: false, missing: "rule" });
-				const base = params.project ? String(params.project) : deps.cwd();
-				// Row 3 of the-analysis-run-and-the-readers-words-are-kernel-work: the machine's own rules file is one path
-				// (the kernel names it), and the ~/ form the reader writes it in is honoured only when it points at exactly
-				// that file. Handed on as it stands, a ~ path is a directory literally named ~ under whatever directory
-				// the call resolves - measured 2026-11-27, when the guard written first for this row printed
-				// «openspec_write: created ~/.pi/agent/RULES.md» and left a ~ directory in the repository.
-				const machineRules = liveRulesPathOf(deps);
-				const home = homedir();
-				const machineRulesTilde = home !== "" && machineRules.startsWith(home + "/") ? "~/" + relative(home, machineRules) : "";
-				if (ruleFile.startsWith("~") && ruleFile !== machineRulesTilde) {
-					return textResult("openspec_write: a path starting with ~ is not expanded here - it is written as a directory literally named ~ under " + base + ". Name the rules file by its whole path; the machine's own rules text stands at " + machineRules + ". Nothing was written.", { refused: true, wrote: false, path: ruleFile, liveRules: machineRules });
-				}
-				let path = join(base, ruleFile);
-				if (ruleFile === machineRulesTilde) path = machineRules;
-				else if (ruleFile.startsWith("/")) path = ruleFile;
-				const forMachine = path === machineRules;
-				// Row 1.4 of the-standing-rules-come-from-a-file-the-extension-re-reads and row 2.1 of
-				// the-rules-file-is-one-file-in-the-agent-home: the extension ships no rules text at all, so a rules write aimed
-				// at its own source tree is refused and names the one file the machine's rules stand in.
-				const sourceTree = deps.sourceRoot();
-				if (path === sourceTree || path.startsWith(sourceTree + "/")) {
-					return textResult(
-						"openspec_write: " + path + " stands inside the source tree of the extension, which ships no rules text; the rules a run rewrites are the one file the extension reads at " + liveRulesPathOf(deps) + ". Nothing was written.",
-						{ refused: true, wrote: false, path: path, liveRules: liveRulesPathOf(deps) },
-					);
-				}
-				// The reader's word of 2026-11-27: "Rules that fall under RULES.md must be universal for any project."
-				// The tool does not judge whether a sentence holds everywhere - the call names the scope it writes for,
-				// and the one rules text every project's runs are greeted with is written only by a call that says so.
-				const scope = String(params.scope || "").trim();
-				if (forMachine && scope !== "every project") {
-					return textResult(
-						"openspec_write: " + path + " is the one rules text every project's runs are greeted with, so a rule written into it must hold for every project a run works in - the reader's word of 2026-11-27. Say that in the call too, with scope: \"every project\", or write the rule into the rules file of the repository it belongs to. Nothing was written.",
-						{ refused: true, wrote: false, path: path, missing: "scope", scope: scope, liveRules: machineRules },
-					);
-				}
-				let held: string | null = null;
-				try { held = deps.readFile(path); } catch { held = null; }
-				if (held !== null && core.ruleAlreadyPresent(held, ruleText)) {
-					return textResult("openspec_write: the rule is already carried by " + path + "; nothing was written. " + core.ruleLine(ruleText), { refused: true, wrote: false, path: path });
-				}
-				const written = core.appendRule(held, ruleText);
-				// Row 1.2 of the-standing-rules-block-is-placed-and-counted: the bounds are measured on the text
-				// this call would produce, so a run that would push the rules text past one says so instead of writing,
-				// and the refusal names the rule it could not keep beside the ones already held.
-				// Row 2.3 of rules-carry-routes-and-machine-rules-stand-alone: the bound measured is the one belonging to
-				// the file this call writes - the machine rules text carries its own figures, not the reader's.
-				const crossed = rulesLimitsViolationFor(path, written.text);
-				if (crossed !== null) {
-					return textResult(
-						"openspec_write: " + path + " would carry " + crossed.held + " " + crossed.limit + " and its own bound is " + crossed.bound + " (RULES_LIMITS and MACHINE_RULES_LIMITS in units/workbench/kernel.js). The rule this call would add cannot be kept beside the ones already held: " + core.ruleLine(ruleText) + ". Nothing was written - trade it for a rule the file already carries, or write it into the rules file of the repository it belongs to.",
-						{ refused: true, wrote: false, path: path, limit: crossed.limit, held: crossed.held, bound: crossed.bound },
-					);
-				}
-				deps.mkdir(dirname(path));
-				deps.writeFile(path, written.text);
-				// Row 3: the write is the fact, not a file watch that happens to notice it. When the machine's own rules
-				// text moved, this session is marked, and the boundary that reads the mark rewrites the request about to
-				// leave. Row 1.1 of a-changed-rules-file-rebuilds-context-and-prompt removed the second thing that mark
-				// used to drive: the run is told nothing about the move.
-				if (forMachine) rulesWrittenDuringRun(deps, work, written.text);
-				return textResult(
-					"openspec_write: " + (written.created ? "created " : "appended to ") + path + (written.created ? " and wrote the rule into it" : " with the rule") + ". " + core.ruleLine(ruleText) +
-					(written.created ? "\n\nThe file had no rules of its own before this call, so it starts with a Rules heading." : "") +
-					(forMachine ? "\n\nThis is the one rules text every project's runs are greeted with: the standing text this run is met with and the request it sends next carry the rule, and nothing about the move is written into the session. It carries rules that hold for every project, not for one repository." : ""),
-					{ wrote: true, created: written.created, path: path, machineRulesFile: forMachine, scope: forMachine ? "every project" : "" },
-				);
-			}
+			// Row 1.2 of the-rule-the-readers-word-is-written-by-its-own-tool: a standing rule is not OpenSpec work - the
+			// reader's word of 2026-11-30 - so this tool refuses the shape and names the tool that answers it. The write
+			// itself stands in rulesWriteAnswer, reached from agent_rules.
+			if (writeAction === "rule") return textResult("openspec_write: a standing rule is not OpenSpec work - the reader's word of 2026-11-30 - and this tool no longer writes one. agent_rules answers the write: agent_rules { action: \"write\", file: <the rules file>, rule: <one sentence> }, with scope: \"every project\" for the machine's own rules text. Nothing was written here.", { refused: "rule write belongs to agent_rules", wrote: false, useTool: "agent_rules" });
 			// The root the call names - a store, a sub-project, a path - the way the reading tools read it.
 			const where = await rootNamed(deps, params);
 			if (where.reason !== "") return textResult("openspec_write: " + where.reason, { refused: true, created: false });
@@ -2888,7 +2837,7 @@ const STEP_PAYS: Record<string, string> = {
 		name: "openspec_work",
 		label: "OpenSpec work state",
 		description:
-			"Where one change's work stands, in one call: which row to work now (its number, its title, its Verify line whole, the files and notes attached to it) and how far the checklist has come (closed, open, total, and their share, counted from the file); everything the work record holds (the goal state with its reason and holder, each row's attached context, the blocked rows and whose hands they are in); whether the change can be carried to its close at all (the preflight: artifacts, strict validation, rows with no Verify line, rows waiting on a still-open row of the same change); and how to move that record (note, block, unblock, goal, approve - a stage waits on his word for the stage before it). In the shell this is a hand read of tasks.md and a grep for the next unchecked box: the reading this replaces. The record is one file beside the checklist, openspec/changes/<change>/" + core.WORK_FILE + ", and a write here never touches the checklist: the row, its Verify line, its tick and its Measured evidence stay in tasks.md, and a row closes only through openspec_close. " + " " + core.toolNote("openspec_work"),
+			"Where one change's work stands, in one call: which row to work now (its number, its title, the files and notes attached to it) and how far the checklist has come (closed, open, total, and their share, counted from the file); everything the work record holds (the goal state with its reason and holder, each row's attached context, the blocked rows and whose hands they are in); whether the change can be carried to its close at all (the preflight: artifacts, strict validation, rows with no Verify line, rows waiting on a still-open row of the same change); and how to move that record (note, block, unblock, goal, approve - a stage waits on his word for the stage before it). In the shell this is a hand read of tasks.md and a grep for the next unchecked box: the reading this replaces. The record is one file beside the checklist, openspec/changes/<change>/" + core.WORK_FILE + ", and a write here never touches the checklist: the row, its Verify line, its tick and its Measured evidence stay in tasks.md, and a row closes only through openspec_close. " + " " + core.toolNote("openspec_work"),
 		promptSnippet: "One change's work: the next task with its attached context, its preflight, its blockers and its goal state.",
 		promptGuidelines: [
 			"When you learn something about a row that the next session would otherwise rediscover - which files it touches, a trap in it - record it with openspec_work action=note; say why a row is blocked with openspec_work action=block instead of leaving it open silently.",
@@ -2910,7 +2859,7 @@ const STEP_PAYS: Record<string, string> = {
 				project: { type: "string", description: "Which OpenSpec project: leave it out for the working directory's own; it names a project, never a file inside one." },
 				row: { type: "string", description: "For note, block and unblock: the row the writing belongs to - its number (2.1), its title, or a distinctive part of a title. A row the checklist does not hold is refused with the numbers it does hold." },
 				files: { type: "array", items: { type: "string" }, description: "For note: the paths this row touches, as paths - the files a session would otherwise go and find again. Stored against the row's number in the record, never in the checklist." },
-				notes: { type: "array", items: { type: "string" }, description: "For note: what the row needs that its Verify line does not say - a trap in it, an invariant to hold, the seam to use - one short sentence each. These travel with the row to whoever works it next." },
+				notes: { type: "array", items: { type: "string" }, description: "For note: what the row needs that its title does not say - a trap in it, an invariant to hold, the seam to use - one short sentence each. These travel with the row to whoever works it next." },
 				reason: { type: "string", description: "For block, goal and approve: why. A blocked row's reason and a blocked or paused goal's reason are what /status quotes and what the next session reads first; a state set without one is refused." },
 				whose: { type: "string", description: "For block: whose hands the row is in - the reader, another change, another row. It is what makes a block an end rather than a pause. For goal: the hand that set the state - \"the reader\" when his word chose it, a pause he asked for or a rest he agreed to; left out (or \"agent\") when your own judgement did. An approval names only \"the reader\". The clearing at the start of his next run answers to this name, and an unrecognised one is refused rather than guessed." },
 				stage: { type: "string", enum: ["explore", "propose"], description: "For approve: the stage his word cleared." },
@@ -2979,8 +2928,7 @@ const STEP_PAYS: Record<string, string> = {
 				];
 				if (n.row) {
 					lines.push("row " + n.row.id + ": " + n.row.title);
-					lines.push(n.row.verify ? "  Verify: " + n.row.verify : "  this row carries no Verify line, so no measurement closes it: ask openspec_work { action: \"ready\", change: " + JSON.stringify(change) + " }");
-					const c = n.context;
+							const c = n.context;
 					if (c && (c.files.length || c.notes.length)) {
 						if (c.files.length) lines.push("  files this row touches: " + c.files.join(", "));
 						for (const note of c.notes) lines.push("  note: " + note);
@@ -3078,28 +3026,26 @@ const STEP_PAYS: Record<string, string> = {
 					: "the archive has nothing to refuse: every capability the proposal names holds its delta, and every requirement a delta removes has its retirement declared.");
 				if (!tasksPresent) {
 					lines.push("no tasks.md at " + relative(root, tasksFile) + ": the change has no checklist to carry to a close, so there are no rows to name and no numbers to quote");
-					return textResult(clip(lines.join("\n"), deps.maxAnswerChars), { root: root, change: change, ready: false, noVerify: 0, noContext: 0, waiting: 0, validation: validation, cliRuns: 1 });
+					return textResult(clip(lines.join("\n"), deps.maxAnswerChars), { root: root, change: change, ready: false, noContext: 0, waiting: 0, validation: validation, cliRuns: 1 });
 				}
-				if (p.noVerify.length) {
-					lines.push("open rows carrying no Verify line: " + p.noVerify.length + " - a row without a criterion cannot be closed by anybody:");
-					for (const r of p.noVerify) lines.push("  " + r.id + ": " + r.title);
-				} else lines.push("open rows carrying no Verify line: none");
+				// Row 1.3 of the-verify-line-leaves-the-checklist: what the preflight names is a row created with nothing
+				// attached to it - no files and no notes in the record - and it says the call that attaches them.
 				if (p.noContext.length) {
-					lines.push("open rows with no attached context: " + p.noContext.length + " - whoever works one starts by finding its files again:");
+					lines.push("open rows with nothing attached: " + p.noContext.length + " - whoever works one starts by finding its files again; attach them with openspec_work { action: \"note\", change: " + JSON.stringify(change) + ", row: \"<number>\", files: [<paths>], notes: [<what was learned>] }:");
 					for (const r of p.noContext.slice(0, 20)) lines.push("  " + r.id + ": " + r.title);
 					if (p.noContext.length > 20) lines.push("  (" + (p.noContext.length - 20) + " more: openspec_read { action: \"rows\", args: { change: " + JSON.stringify(change) + " } })");
-				} else lines.push("open rows with no attached context: none");
+				} else lines.push("open rows with nothing attached: none");
 				if (p.waiting.length) {
 					lines.push("open rows that wait on another open row of this change: " + p.waiting.length + " - a checklist should not carry a dependency of that shape, and it blocks the row asked for next:");
 					for (const w of p.waiting) lines.push("  " + w.id + " waits on " + w.waitsOn + ", which is still open: put the rows in order, or open a change for what waits");
 				} else lines.push("open rows that wait on another open row of this change: none - the checklist does not hold that shape");
 				const goal = core.parseWork(recordText).goal;
 				if (goal && (goal.state === "blocked" || goal.state === "paused" || goal.state === "interrupted")) lines.push(core.goalLine(goal) + (goal.state === "interrupted" ? " - the agent stopped working in order to speak, and this change's work waits on that answer" : ", so this change's work is not being carried on from here"));
-				const ready = !p.noVerify.length && !p.waiting.length && !totals?.failed;
+				const ready = !p.noContext.length && !p.waiting.length && !totals?.failed;
 				const nextRow = ready && p.open ? core.nextTask(tasksText, recordText).row : null;
 				lines.push("answer: " + (ready ? "ready - " + (nextRow ? "work row " + nextRow.id + " first" : "nothing is open") : "not ready: the parts named above are what has to be fixed before the first row of work"));
 				lines.push(...recordLines(core.parseWork(recordText), p.stale));
-				return textResult(clip(lines.join("\n"), deps.maxAnswerChars), { root: root, change: change, ready: ready, noVerify: p.noVerify.length, noContext: p.noContext.length, waiting: p.waiting.length, validation: validation, cliRuns: 1 });
+				return textResult(clip(lines.join("\n"), deps.maxAnswerChars), { root: root, change: change, ready: ready, noContext: p.noContext.length, waiting: p.waiting.length, validation: validation, cliRuns: 1 });
 			}
 
 			if (["note", "block", "unblock", "goal", "approve"].indexOf(action) === -1) {
@@ -3273,7 +3219,7 @@ const STEP_PAYS: Record<string, string> = {
 	// would be claimed twice; the wiring test for the workbench asserts that neither name is here.
 	// Rows 1.2-1.3 of a-python-tool-shaped-like-bash: python reaches this machine through a tool of its own rather than
 	// a here-document inside a shell command. Measured over 2026-11-18 to 2026-11-26 by
-	// measure/python-through-shell-count.mjs: 542 of 14381 codemode scripts ran python through a shell - 569 runs over
+	// The python-through-shell the reading, since removed with the measure directory: 542 of 14381 codemode scripts ran python through a shell - 569 runs over
 	// 13 of 48 sessions - each paying for quoting, an escaping layer and a temp file this tool has none of, because
 	// the source is one argument of the interpreter's own and no shell is started to hold it.
 	const PYTHON_HEAD_CHARS = 6000;
@@ -3316,70 +3262,119 @@ const STEP_PAYS: Record<string, string> = {
 	const findTool = {
 		name: "find_tool",
 		description:
-			"The finding answer: ask what tool this process reports for the work you describe. Exactly one tool is named, with the argument names and action words its own declaration carries, and the alternative it passed over. Nothing fitting says so plainly and names bash; a question naming no rankable work is refused with nothing guessed. It takes query (the work, in the words you would use for it). It never names a tool this process does not report, and it is not the way to do the work - the answer is a name and its declaration, not a call made for you.",
-		promptSnippet: "one question in, one tool named with its declaration out - or bash named when nothing fits.",
+			"The finding answer: ask what tool this process reports for the work you describe. Up to three tools are named, in the order the finding answer ranked them, each with the argument names and action words its own declaration carries and the description it gives; the answer names the candidates it passed over, and any of the three its own text bound left out. Nothing fitting says so plainly and names bash; a question naming no rankable work is refused with nothing guessed. It takes action (find | surface | offer | place, find when the call names none) with query for find and work for offer and place. It never names a tool this process does not report, and it is not the way to do the work - the answer is a shortlist of names and their declarations, not a call made for you.",
+		promptSnippet: "one question in, up to three tools named with their declarations out - or bash named when nothing fits.",
 		parameters: {
 			type: "object",
 			properties: {
-				query: { type: "string", description: "The work asked about, in the words you would use for it." },
+				action: { type: "string", enum: ["find", "surface", "offer", "place"], description: "find (the default when the call names none) answers up to three tools that fit the work; surface answers the tools extensions other than this unit register; offer weighs one piece of work against them and offers one rule sentence for the reader own text; place names the home of a tool or skill another extension ships." },
+				query: { type: "string", description: "For action find: the work asked about, in the words you would use for it." },
+				work: { type: "string", description: "For action offer or place: the work asked about, in the words you would use for it." },
+				name: { type: "string", description: "For action place: the name of a tool or skill another extension ships, whose home this call weighs; it never names a thing this unit registers." },
+				package: { type: "string", description: "For action place: the package that ships it, when the run already knows one; left out, the answer weighs only the rules texts and skills this machine reads." },
 			},
-			required: ["query"],
 		},
 		execute: async (_id: string, params: Record<string, unknown>) => {
+			const action = String((params && params.action) || "find");
+			if (action !== "find") {
+				if (["surface", "offer", "place"].indexOf(action) < 0) {
+					return textResult("the finding tool answers find, surface, offer and place; " + JSON.stringify(action) + " is none of them. Nothing was guessed.", { refused: "action" });
+				}
+				return await surfaceReadingsAnswer(params, action);
+			}
 			const entries: CatalogEntry[] = tools.map((tool: Record<string, unknown>) => {
 				const parameters = (tool.parameters || {}) as Record<string, unknown>;
 				const props = (parameters.properties || {}) as Record<string, Record<string, unknown>>;
 				const actionProp = props.action;
 				const actionValues = actionProp && Array.isArray(actionProp.enum) ? (actionProp.enum as unknown[]).map(String) : null;
-				return { name: String(tool.name), args: Object.keys(props), actionValues };
+				return { name: String(tool.name), args: Object.keys(props), actionValues, description: typeof tool.description === "string" ? tool.description : "" };
 			});
 			const inventory = deps.sessionToolInventory ? deps.sessionToolInventory() : null;
 			if (inventory && Array.isArray(inventory.registered)) {
 				for (const reported of inventory.registered) {
 					const name = typeof reported === "string" ? reported : String(((reported as Record<string, unknown>) && (reported as Record<string, unknown>).name) || "");
-					if (name && !entries.some((entry) => (typeof entry === "string" ? entry : entry.name) === name)) entries.push(name);
+					if (!name || entries.some((entry) => (typeof entry === "string" ? entry : entry.name) === name)) continue;
+					// Row 3.2 of the-finding-tool-ranks-the-tools-the-script-reports: a tool this unit does not own
+					// reached the answer as a bare name, so even when the process reported its declaration the answer
+					// named it with no argument and no description. The declaration travels with the name.
+					const shape = reported as Record<string, unknown>;
+					if (typeof reported === "string") { entries.push(name); continue; }
+					const args = Array.isArray(shape.args) ? (shape.args as unknown[]).map(String) : [];
+					// A reported tool whose parameter list the harness does not answer stays a bare name: the shape
+					// it prints then comes from TOOL_SHAPE_EXCEPTIONS, and the answer never says "no arguments" about
+					// a call whose declaration it never read.
+					if (!args.length) { entries.push(name); continue; }
+					const actionValues = Array.isArray(shape.actionValues) ? (shape.actionValues as unknown[]).map(String) : null;
+					const description = typeof shape.description === "string" ? shape.description : "";
+					entries.push({ name, args, actionValues, description });
 				}
 			}
 			const answer = findingAnswerOf(entries, String((params && params.query) || ""));
-			return textResult(answer.text === "" ? answer.refused || "" : answer.text, { tool: answer.tool, passed_over: answer.passedOver, no_fit: answer.noFit === true, refused: answer.refused || null });
+			return textResult(answer.text === "" ? answer.refused || "" : answer.text, { tool: answer.tool, tools: answer.tools, passed_over: answer.passedOver, no_fit: answer.noFit === true, refused: answer.refused || null });
 		},
 		exposure: "deferred",
 	};
-	// Row 3.3 of rules-carry-routes-and-machine-rules-stand-alone: the reading of the tools other extensions register,
-	// and the offer of one rule sentence for the reader's own text - offered, never written.
-	const foreignToolsTool = {
-		name: "foreign_tools",
+
+	// Row 1.2 of one-finding-door-answers-a-wrong-or-missing-tool-call: the three readings the foreign-tool door
+// carried answer under the finding tool under their own action words. Each keeps its own guarantee: the offer
+// writes nothing until the reader says so, and a placement names the home it weighed without touching another
+// package file. An action word this tool does not answer is refused naming the words it does.
+	const surfaceReadingsAnswer = async (params: Record<string, unknown>, action: string) => {
+		const inventory = deps.sessionToolInventory ? deps.sessionToolInventory() : null;
+		if (!inventory || !Array.isArray(inventory.registered)) {
+			return textResult("the finding tool refuses: this harness answers no tool inventory, so nothing outside this unit can be read.", { refused: "no inventory" });
+		}
+		const oursNames = tools.map((tool: Record<string, unknown>) => String(tool.name));
+		const declaredNames = Array.isArray(inventory.declared) ? inventory.declared.map((n: unknown) => String(n)) : [];
+		const rows = foreignToolRowsOf(inventory.registered, declaredNames, oursNames);
+		if (action === "place") {
+			const agentHome = deps.agentHome();
+			const machineText = readTextOr(deps, join(agentHome, "MACHINE_RULES.md"));
+			const heldSkills = skillsListedFor(deps, [join(agentHome, "skills"), join(deps.sourceRoot(), "skills"), join(agentHome, "packages", "pi-workbench", "skills")]);
+			const routes = skillRoutesOf(machineText, heldSkills).map((route: { skill: string; file: string; line: string }) => ({ skill: route.skill, file: route.file, rulesText: join(agentHome, "MACHINE_RULES.md"), situation: routeSituationOf(route.line) }));
+			const place = core.foreignPlaceReadingOf({ name: String(params.name || ""), work: String(params.work || ""), package: String(params.package || "") }, routes, declaredPackageSkills(deps), join(deps.sourceRoot(), "skills"));
+			return textResult("the finding tool: " + place.name + " - " + place.home + (place.package ? " (shipped by " + place.package + ")" : "") + (place.grows !== "" ? "; the skill file this machine would have to grow: " + place.grows + ", not grown" : "") + ". Nothing was written.", { home: place.home, entrySkill: place.entrySkill, rulesText: place.rulesText, package: place.package, grows: place.grows, wrote: false });
+		}
+		if (action === "offer") {
+			const offer = foreignOfferOf(rows, String((params && params.work) || ""), oursNames);
+			return textResult(offer.sentence, { kind: offer.kind, tool: offer.tool, workbench_tool: offer.workbenchTool, target: offer.target, written: offer.written });
+		}
+		if (rows.length === 0) return textResult("This process reports no tool registered outside this unit - the machine runs alone.", { foreign: 0 });
+		const lines = rows.map((row) => "- " + row.name + " { " + row.args.join(", ") + " } - " + (row.declared ? "declared to the model" : "hidden from the model"));
+		return textResult("Tools this process reports outside this unit: " + rows.length + ". " + lines.join("\n"), { foreign: rows.length });
+	};
+	// Row 1.1 of the-rule-the-readers-word-is-written-by-its-own-tool: a standing rule is written by a tool that
+	// answers no OpenSpec question - the reader's word of 2026-11-30. The guards the old action of the writing tool
+	// held travel with the write rather than being copied: the two bounds, the duplicate refusal, the refusal of a
+	// call naming no file, the refusal of a ~ path that is not the machine's rules file, the refusal of the
+	// extension's own source tree, and the words every project for the machine's rules text.
+	const agentRulesTool = {
+		name: "agent_rules",
+		label: "Write a standing rule",
 		description:
-			"Read the tools that extensions other than this unit register, and ask whether one of them deserves a rule sentence in the reader's own text. action list answers each foreign tool by name with the arguments its declaration carries and whether this session is shown that tool. action offer takes work (the work a run of this machine actually does in the shell or through the finding answer) and answers one rule sentence for the reader's text, or names the workbench tool that already answers that work and says the foreign one is not offered. It writes nothing to any rules text: the sentence stands offered until the reader says so. It takes action (list | offer) and work (the work, in the words you would use for it), and it never calls the tool it names.",
-		promptSnippet: "what other extensions register, read from the process - and one rule sentence offered, never written.",
+			"Write one standing rule into a rules text, through a tool that answers no OpenSpec question. " +
+			"action write takes file (the machine's own rules text at the agent home, or a path under the directory this call resolves) and rule (one sentence in the voice that file already uses), and it needs the scope argument saying every project when the call aims at the machine's own rules text. It creates a rules file that does not exist with a Rules heading, refuses a rule the file already carries, a call naming no file or no sentence, a ~ path that is not the machine's rules file, the extension's own source tree, and a text whose bound this write would cross - and it writes nothing in any refusal. The answer names the file it wrote, the rule it wrote and how many rules that file now holds. A rule sentence is not written into a skill file, and the artifacts of a change go to openspec_write.",
+		promptSnippet: "Append one standing rule to a rules text; every refusal writes nothing.",
 		parameters: {
 			type: "object",
 			properties: {
-				action: { type: "string", enum: ["list", "offer"], description: "list answers the foreign tools this process reports; offer weighs one piece of work against them." },
-				work: { type: "string", description: "For action offer: the work asked about, in the words you would use for it." },
+				action: { type: "string", description: "write is the only action this tool answers today: it appends one rule sentence to the rules file named by file." },
+				file: { type: "string", description: "For action write: the rules file to append to - the machine's own rules text at the agent home (its whole path, or the ~/ form, which is accepted for no other file), or a path relative to the directory this call resolves, or a whole absolute path." },
+				rule: { type: "string", description: "For action write: the standing sentence, one sentence, in the voice the rules file already uses. A rule the file already carries is refused." },
+				scope: { type: "string", description: "For action write aimed at the machine's own rules text: the words every project, saying the rule holds for every project a run works in. A rule that is the reader's own goes into his rules text and needs no scope." },
+				project: { type: "string", description: "The directory a relative file is resolved under; leave it out for the session's working directory." },
 			},
-			required: ["action"],
 		},
 		execute: async (_id: string, params: Record<string, unknown>) => {
-			const inventory = deps.sessionToolInventory ? deps.sessionToolInventory() : null;
-			if (!inventory || !Array.isArray(inventory.registered)) {
-				return textResult("foreign_tools refuses: this harness answers no tool inventory, so nothing outside this unit can be read.", { refused: "no inventory" });
+			const action = String((params && params.action) || "").trim();
+			if (action !== "write") {
+				return textResult("agent_rules: the action this tool answers is write - file plus rule, and scope saying every project for the machine's own rules text." + (action === "" ? " The call named no action." : " " + JSON.stringify(action) + " is not an action this tool answers.") + " Nothing was written.", { refused: true, wrote: false, missing: "action" });
 			}
-			const oursNames = tools.map((tool: Record<string, unknown>) => String(tool.name));
-			const declaredNames = Array.isArray(inventory.declared) ? inventory.declared.map((n: unknown) => String(n)) : [];
-			const rows = foreignToolRowsOf(inventory.registered, declaredNames, oursNames);
-			const action = String((params && params.action) || "list");
-			if (action !== "offer") {
-				if (rows.length === 0) return textResult("This process reports no tool registered outside this unit - the machine runs alone.", { foreign: 0 });
-				const lines = rows.map((row) => `- ${row.name} { ${row.args.join(", ")} } - ${row.declared ? "declared to the model" : "hidden from the model"}`);
-				return textResult(`Foreign tools this process reports: ${rows.length}. ` + lines.join("\n"), { foreign: rows.length });
-			}
-			const offer = foreignOfferOf(rows, String((params && params.work) || ""), oursNames);
-			return textResult(offer.sentence, { kind: offer.kind, tool: offer.tool, workbench_tool: offer.workbenchTool, target: offer.target, written: offer.written });
+			return await rulesWriteAnswer(deps, work, params, "agent_rules");
 		},
 		exposure: "deferred",
 	};
-	const tools = [openspecQuery, openspecRowClose, openspecWrite, openspecWork, openspecChange, openspecInstallState, openspecInstallUpdate, openspecProject, agentFilesTool, pythonTool, findTool, foreignToolsTool];
+	const tools = [openspecQuery, openspecRowClose, openspecWrite, openspecWork, openspecChange, openspecInstallState, openspecInstallUpdate, openspecProject, agentFilesTool, pythonTool, findTool, agentRulesTool];
 	if (mode !== "codemode-only") return tools;
 	return tools.map((tool: Record<string, unknown>) => ({ ...tool, exposure: "deferred" }));
 }
@@ -3876,6 +3871,15 @@ export type CatalogGroup = { work: string; tools: string[]; replaces: string };
 // notice is composed the process reports no declaration for it, and the line says what a run has to do first.
 export const TOOL_SHAPE_EXCEPTIONS: Record<string, string> = {
 	lens_diagnostic_mark: "activated by pi_lens_activate_tools { tools }",
+	// Row 3.2 of the-finding-tool-ranks-the-tools-the-script-reports, on the reader's word of 2026-12-02. The
+	// harness reports these four calls by name and answers no parameter list for them - measured through the finding
+	// tool's own surface answer the same day, the reported line for each of them is a bare name - so the finding
+	// answer would name the work a run asks for most often with no shape at all. The four shapes are read off the
+	// declarations themselves (describeTool, 2026-12-02) and stand here, where a shape is stated in the open.
+	read: "{ path, offset, limit }",
+	write: "{ path, content }",
+	edit: "{ path, edits }",
+	bash: "{ command, timeout }",
 };
 
 // Row 1.1 of tool-catalog-in-the-mode-message-names-what-a-tool-replaces: the catalog the mode message carries, one
@@ -3885,6 +3889,17 @@ export const TOOL_SHAPE_EXCEPTIONS: Record<string, string> = {
 // message, and the check in mode-notice-catalog.test.mjs refuses it, so adding a tool pays for its line in the change
 // that adds it.
 export const TOOL_CATALOG: CatalogGroup[] = [
+	// Rows 3.2 of the-finding-tool-ranks-the-tools-the-script-reports, on the reader's word of 2026-12-02:
+	// «Надо сделать стандартные инструменты read, write, edit, bash обнаруживаемыми через поиск» and «bash для
+	// листинга директории подходит больше питона». These four calls belong to the script tool the harness ships, and
+	// until this line no group carried them, so the finding answer could not name one however often a run asked for
+	// that work. Measured in the session record 2026-12-02T19-29-32-494Z_01a2383b-cb4d-7061-9177-280bd87b9fa2.jsonl:
+	// "read the contents of a file" reached agent_files, effective_config, lsp_navigation, and "run a bash command in
+	// the working directory" reached python.
+	{ work: "a file's contents, or a slice of it by line", tools: ["read"], replaces: "cat, head and sed -n over a file" },
+	{ work: "writing a whole file at once", tools: ["write"], replaces: "a here-document redirected to a path" },
+	{ work: "one file edited by exact text replacement", tools: ["edit"], replaces: "sed -i, and a python snippet that rewrites a file" },
+	{ work: "a command run in the working directory, and the shapes one command answers - listing a directory, finding a file by name, counting lines, moving a file", tools: ["bash"], replaces: "nothing in the shell - this is the call the shell work goes to when no narrower tool answers it" },
 	{ work: "what a change holds and where it stands", tools: ["openspec_read"], replaces: "grep over openspec/ and the reading of tasks.md and specs/" },
 	{ work: "which row is next, and the preflight before the first edit", tools: ["openspec_work"], replaces: "the openspec command line, and a guess read off tasks.md" },
 	{ work: "a change's artifacts, its checklist rows and their close", tools: ["openspec_write", "openspec_close", "openspec_change"], replaces: "editing proposal.md and tasks.md by hand, and git add of what they write" },
@@ -3896,7 +3911,6 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	// into read by hand until the run trusts the job is done.
 	// Row 5.2 of the-rules-and-tools-are-measured-then-cut added bg_stop: the queue could cancel a task while no tool reached the cancel.
 	// Row 2.2 of the-rules-and-tools-are-measured-then-cut: the measures this repository keeps, handed as a tool.
-	{ work: "what this machine's own runs cost", tools: ["run_measure"], replaces: "starting the shell to run a measure script and reading the text it printed" },
 	{ work: "work this run starts and does not wait for", tools: ["bg_start", "bg_status", "bg_take", "bg_stop"], replaces: "a job launched with & or nohup, and the file it writes its output into read by hand until the run believes the job finished" },
 	// Row 6.1/6.2 of bridge-tools-and-session-handoff: the tool the bridge unit installs. Its tag names no shell
 	// command because the work it takes over is not a command - it is the next session being started by hand, and
@@ -3923,15 +3937,14 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	{ work: "what a setting resolves to, and what the types say about a file", tools: ["effective_config", "lsp_navigation", "lens_diagnostic_mark", "lens_diagnostics"], replaces: "config files read by hand, and a compile waited out to find the type error" },
 	{ work: "what an earlier session of this machine decided", tools: ["vcc_recall"], replaces: "grep over the session files under ~/.pi/agent/sessions" },
 	{ work: "a question put to the reader instead of written into the answer", tools: ["ask_user_question"], replaces: "a question left in the prose of a reply" },
-	{ work: "naming the one tool that answers the work a run describes", tools: ["find_tool"], replaces: "nothing in the shell - this is the answer a run asks instead of walking a list of tools" },
-	{ work: "what other extensions register, and the one rule sentence one of them earns", tools: ["foreign_tools"], replaces: "reading another extension's manifest by hand, and a rule sentence written straight into the reader's file" },
+	{ work: "naming the one tool that answers the work a run describes, and what extensions other than this unit register", tools: ["find_tool"], replaces: "nothing in the shell - this is the answer a run asks instead of walking a list of tools, and instead of reading another extension's manifest by hand" },
 ];
 
 // The catalog lines for the tools one process reports, and the untagged tail: a name the process reports that no
 // group carries arrives in the message named as such, so a run never mistakes it for a tool that answers the work.
 // A catalog entry is a tool the process reports: its name, and - when the harness answers its declaration - the
 // argument names and the words its `action` parameter may take. A bare name is still accepted, and prints bare.
-export type CatalogEntry = string | { name: string; args?: string[]; actionValues?: string[] | null };
+export type CatalogEntry = string | { name: string; args?: string[]; actionValues?: string[] | null; description?: string };
 
 function catalogName(entry: CatalogEntry): string { return typeof entry === "string" ? entry : String(entry.name); }
 
@@ -3987,7 +4000,10 @@ export function toolCatalog(entries: CatalogEntry[]): string[] {
 // used to risk getting wrong (row 2.2 of a-run-reaches-a-tool-by-its-own-words). Nothing fitting says so plainly and
 // names bash, which the rules already hold as the last resort; a question naming no rankable work is refused with
 // nothing guessed.
-export type FindingAnswer = { tool: string; text: string; passedOver: string; noFit?: boolean; refused?: string };
+// Row 4.2 of find-tool-three-results-ranked-by-declaration, on the reader's word of 2026-12-03 («Только три
+// результата»): the finding answer carries the candidates it shows in `tools` as well as the first one in
+// `tool`, so a guard or a caller can read the shortlist without re-reading its prose.
+export type FindingAnswer = { tool: string; tools: string[]; text: string; passedOver: string; noFit?: boolean; refused?: string };
 
 const FINDING_STOP_WORDS = new Set(["the", "and", "for", "its", "from", "with", "this", "that", "into", "own", "says", "are", "was", "not", "does", "way", "one", "too", "how", "when", "then", "them", "they", "you", "your", "our", "who", "what", "which", "instead", "instead"]);
 
@@ -4051,10 +4067,31 @@ export function foreignOfferOf(rows: ForeignToolRow[], work: string, oursNames: 
 	};
 }
 
+// Rows 4.2 and 4.3 of find-tool-three-results-ranked-by-declaration, on the reader's word of 2026-12-03: the depth
+// the finding answer shows. The ranking that produced the candidates is untouched - this is the answer's shape, not
+// its judgement.
+export const FINDING_ANSWER_CANDIDATES = 3;
+
+// Row 4.3 of the same change: the bound the answer keeps for its own text, measured rather than picked. Read over
+// this unit's own declarations (bun /dev/shm/pi-drafts/answer-len.mjs and answer-len2.mjs, 2026-12-02): a
+// one-candidate answer stands at 843 to 1839 characters, a three-candidate answer at 4344 to 4369 for the asks that
+// reach the openspec tools, and 5401 for "read a change's status and write its proposal, design and tasks". The
+// bound sits above the common three-candidate answer and below the heavy one, so the answer shows three when three
+// fit and says which one it left out when they do not.
+export const FINDING_ANSWER_CHAR_LIMIT = 4500;
+
+// The one line a candidate is shown with: the shape its own declaration carries, and what that declaration says
+// the tool does. Composed here so no argument name and no description is written into this file by hand.
+export function candidateFindingLine(entry: CatalogEntry): string {
+	const shape = catalogShape(entry);
+	const description = typeof entry !== "string" && typeof entry.description === "string" ? entry.description.trim() : "";
+	return description !== "" ? shape + " - it does: " + description : shape;
+}
+
 export function findingAnswerOf(entries: CatalogEntry[], query: string): FindingAnswer {
 	const words = String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !FINDING_STOP_WORDS.has(w));
 	if (words.length === 0) {
-		return { tool: "", text: "", passedOver: "", refused: "the finding answer takes a question naming the work asked; this one names none, and nothing is guessed." };
+		return { tool: "", tools: [], text: "", passedOver: "", refused: "the finding answer takes a question naming the work asked; this one names none, and nothing is guessed." };
 	}
 	const reported = new Map<string, CatalogEntry>();
 	for (const entry of entries) if (!reported.has(catalogName(entry))) reported.set(catalogName(entry), entry);
@@ -4077,13 +4114,71 @@ export function findingAnswerOf(entries: CatalogEntry[], query: string): Finding
 		}
 	}
 	if (scored.length === 0) {
-		return { tool: "", passedOver: "", noFit: true, text: "No tool this process reports answers that work. What is left is the shell (bash), and it is the last resort, not the first call of a run." };
+		return { tool: "", tools: [], noFit: true, passedOver: [...reported.keys()].slice(6).join(", "), text: "No tool this process reports answers that work. It weighed the request against " + [...reported.keys()].slice(0, 6).join(", ") + ". What is left is the shell (bash), and it is the last resort, not the first call of a run." };
 	}
 	scored.sort((a, b) => b.score - a.score);
-	const chosen = scored[0];
-	const declared = catalogShape(reported.get(chosen.name) || chosen.name);
-	const other = scored.length > 1 ? scored[1].name : "";
-	return { tool: chosen.name, passedOver: other, text: declared + (other ? ` (chosen over ${other}, which the same question reached at a lower score)` : "") + " - the arguments and action words are the ones this tool's own declaration carries." };
+	// Rows 4.2 and 4.3 of find-tool-three-results-ranked-by-declaration, on the reader's word of 2026-12-03: the
+	// answer shows up to three of the candidates its ranking reached, each carrying the shape and the description
+	// that tool's own declaration reports, and it names what it did not show - the candidates the ranking reached
+	// past the three, and any of the three the answer's own character bound could not fit.
+	const shown = scored.slice(0, FINDING_ANSWER_CANDIDATES);
+	const passedOver = scored.slice(FINDING_ANSWER_CANDIDATES).map((candidate) => candidate.name);
+	const lines: string[] = [];
+	const names: string[] = [];
+	const droppedForBound: string[] = [];
+	for (const candidate of shown) {
+		const entry = reported.get(candidate.name);
+		const line = candidateFindingLine(entry || candidate.name);
+		// The first candidate is never dropped: an answer that shows one tool still shows the tool it ranked first.
+		if (lines.length && lines.join("\n").length + line.length + 1 > FINDING_ANSWER_CHAR_LIMIT) {
+			droppedForBound.push(candidate.name);
+			continue;
+		}
+		lines.push(line);
+		names.push(candidate.name);
+	}
+	// Row 3.1 of the-codemode-description-stands-in-the-rules-alone: every line was composed from the declaration
+	// the process reports for that tool, so no second call is spent learning what a named tool does.
+	const carriesDeclaration = lines.some((line) => line.indexOf(" - it does: ") !== -1);
+	const parts = [
+		lines.join("\n"),
+		`Ranking reached ${scored.length} candidate${scored.length === 1 ? "" : "s"} for that question; ${lines.length} shown.`,
+		passedOver.length ? `Passed over: ${passedOver.join(", ")}.` : "",
+		droppedForBound.length ? `Left out for the answer's own bound of ${FINDING_ANSWER_CHAR_LIMIT} characters: ${droppedForBound.join(", ")}.` : "",
+		carriesDeclaration
+			? "The arguments, the action words and what each tool does are taken from that tool's own declaration; nothing else has to be asked for."
+			: "The arguments and action words are the ones each named tool's own declaration carries.",
+	];
+	return { tool: names[0] || "", tools: names, passedOver: passedOver.join(", "), text: parts.filter((part) => part !== "").join("\n") };
+}
+
+
+// Row 2.3 of one-finding-door-answers-a-wrong-or-missing-tool-call: a script that reaches for a tool name this
+// process does not report is answered with the finding answer's own result for the name the run wrote - the one
+// tool that fits, with the shape and the description its declaration carries, or the plain statement that no tool
+// fits and the work goes to bash. The name is asked of the finding answer as the run wrote it: no near name is
+// guessed, and the line names no tool the finding answer did not name. The same ground as the refusal answer -
+// a script that got a call through before it faulted is passed as it arrived.
+const SCRIPT_MISSING_TOOL_NAME = /tools\.([A-Za-z_][A-Za-z0-9_]*) does not exist/;
+
+export function scriptMissingToolNameAdvice(deps: Deps) {
+	return async function onToolResult(event: Record<string, unknown>): Promise<Record<string, unknown> | undefined> {
+		if (!event || event.toolName !== "codemode" || !Array.isArray(event.content)) return undefined;
+		const text = (event.content as unknown[]).map((block) => String((block as Record<string, unknown>) && ((block as Record<string, unknown>).text || (block as Record<string, unknown>).content) || "")).join("\n");
+		if (!SCRIPT_DEAD_TEXT.test(text)) return undefined;
+		const match = SCRIPT_MISSING_TOOL_NAME.exec(text);
+		if (!match) return undefined;
+		if (SCRIPT_TOOL_WORK_RAN.test(text)) return undefined;
+		const name = String(match[1]);
+		const inventory = typeof deps.sessionToolInventory === "function" ? deps.sessionToolInventory() : null;
+		// The live reading carries each tool's own argument names, action words and description (activate: core.declarationShape
+		// over pi.getAllTools()); the Deps type names only the three fields the counts need.
+		const entries: CatalogEntry[] = inventory && Array.isArray(inventory.registered) ? (inventory.registered as unknown as CatalogEntry[]) : [];
+		const answer = findingAnswerOf(entries, name);
+		const line = "workbench: the script reached for " + name + ", a name this process does not report. " + (answer.refused || answer.text);
+		deps.log("script missing tool name: " + name + " is not a name this process reports; the answer carries the finding result - " + (answer.tool !== "" ? answer.tool : answer.noFit === true ? "no tool fits and the work goes to bash" : "nothing guessed"));
+		return { content: (event.content as unknown[]).slice().concat([{ type: "text", text: line }]) };
+	};
 }
 
 export function modeNoticeText(
@@ -4093,20 +4188,18 @@ export function modeNoticeText(
 ): string {
 	const names = Array.isArray(declaredNames) ? declaredNames.map((n) => String(n)) : [];
 	const holds = names.indexOf(MODEL_SIDE_FINDING_CALL) >= 0;
-	// The clause the counts can show: what the declared set holds now, named from the same reading that produced
-	// the counts above it. Row 2.1 of the-notice-says-what-it-did-to-the-declared-set.
+	// The clause names what the declared set holds now. Row 2.1 of the-notice-says-what-it-did-to-the-declared-set;
+	// row 1.1 of the-machine-stops-counting-lengths-and-time took the tool counts out of the notice this clause sits in.
 	const outcome = holds ? `This session's declared tools still name ${MODEL_SIDE_FINDING_CALL}.` : `This session's declared tools do not name ${MODEL_SIDE_FINDING_CALL}.`;
-	return [
-		`This session runs in pi's ${SCRIPT_ONLY_MODE} tool mode (codemode.mode "only"): every tool call this agent makes goes through a codemode script, and a tool call written as a call of its own is not executed.`,
-		`Surface of this repository as this process reports it: registered ${reading.ours.length}, declared to the model ${reading.shown.length}, hidden ${reading.hidden.length}.${(reading.dirs && reading.dirs.length) ? " Counted over the units installed under: " + reading.dirs.join(", ") + "." : ""}`,
-		// Row 3.1 of rules-carry-routes-and-machine-rules-stand-alone: no catalog of tools is composed here. The names
-		// and the shapes each tool declares reach a run through the finding answer instead, which names one tool for the
-		// work asked about. What the notice keeps is the way to find a tool, cheap route first - not a price paragraph
-		// and not a line per tool the process reports.
-		`Ready-made tools a script can call, declared or not - call one inside a script as tools.<name>({ ... }). To find one, cheapest call first: find_tool("<question>" as { query }) answers exactly one tool for the work asked or names bash when nothing fits, searchTools("<question>", { limit: 3 }) ranks the tools by the work asked, describeTool("<name>") answers that one tool's arguments and its declaration, and ALL_TOOLS brings every description at once - the dear route, read it last. These are the script's own helpers - never tools.searchTools calls - and none of them declares anything to the model.`,
-		"A ready-made tool comes before redoing its work in bash: the shell is the last resort, not the first call of a run.",
-		findingCallSentence(findingCall, outcome),
-	].join("\n\n");
+	// Row 2.1 of the-codemode-description-stands-in-the-rules-alone, on the reader's word of 2026-12-02 that the tool
+	// catalog leaves the standing text (убираем каталог инструментов полностью из правил). The notice keeps the two
+	// facts only this process can state: which state of the model-side finding call was measured, and - added beside
+	// it by stepBoundSentence - the stop time a step that names none is given. The mode itself, the way to call a
+	// tool and the way to find one stand in the machine rules text and in the script door's own declaration
+	// (units/workbench/declaration-carrier.js); a shell step that found nothing names the finding answer back.
+	// The measurement this row rests on stands from 2026-12-02: a script of this machine answered
+	// "find_tool is not defined" for the bare call form and one tool for await tools.find_tool({ query }).
+	return findingCallSentence(findingCall, outcome);
 }
 
 // Row 1.1 of the-notice-says-what-it-did-to-the-declared-set: the notice names which of these states it measured,
@@ -4114,16 +4207,15 @@ export function modeNoticeText(
 export type FindingCallState = "withdrawn" | "refused" | "not-declared" | "kept-for-measurement";
 
 function findingCallSentence(state: FindingCallState, outcome: string): string {
-	const priced = ` Measured 2026-11-26 in fresh processes asked a question only a hidden tool answers (bun run measure/tool-discovery-probe.mjs): that tool was reached in 1 call with the finding call declared and in 1 call with it withdrawn, and ${MODEL_SIDE_FINDING_CALL} itself was used 0 times on either route.`;
 	switch (state) {
 		case "withdrawn":
-			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} was withdrawn from this session's declared tools, because every tool it would load is already callable from a script.${priced} ${outcome}`;
+			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} was withdrawn from this session's declared tools, because every tool it would load is already callable from a script. ${outcome}`;
 		case "refused":
 			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} is still declared: this harness answers no call to change the declared set. ${outcome}`;
 		case "not-declared":
 			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} is not declared to this session: nothing had to be taken out. ${outcome}`;
 		case "kept-for-measurement":
-			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} is declared because WORKBENCH_KEEP_FINDING_CALL asked for it - the arm of measure/tool-discovery-probe.mjs that compares the two routes. ${outcome}`;
+			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} is declared because WORKBENCH_KEEP_FINDING_CALL asked for it - the switch this machine carries for comparing the two routes. ${outcome}`;
 		default:
 			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} stands as this harness reported it. ${outcome}`;
 	}
@@ -4172,7 +4264,7 @@ function withdrawModelSideFindingCall(deps: Deps): FindingCallState {
 	const inv = deps.sessionToolInventory();
 	if (!inv || !inv.declared || inv.declared.indexOf(MODEL_SIDE_FINDING_CALL) < 0) return "not-declared";
 	if (deps.keepModelSideFindingCall) {
-		deps.log(`codemode-mode-notice: ${MODEL_SIDE_FINDING_CALL} is kept declared because WORKBENCH_KEEP_FINDING_CALL asks for it - the switch exists for measure/tool-discovery-probe.mjs, which compares the two routes to a tool a session is not shown; an ordinary run leaves it unset`);
+		deps.log(`codemode-mode-notice: ${MODEL_SIDE_FINDING_CALL} is kept declared because WORKBENCH_KEEP_FINDING_CALL asks for it - the switch exists to compare the two routes to a tool a session is not shown; an ordinary run leaves it unset`);
 		return "kept-for-measurement";
 	}
 	const kept = inv.declared.filter((n: string) => n !== MODEL_SIDE_FINDING_CALL);
@@ -4332,7 +4424,7 @@ export function writtenCallCorrection(deps: Deps, activeNames: () => string[] = 
 			  (nestedInnerToolName(asked) !== ""
 					? "The shape tools_<name> says how a codemode script addresses a tool; this session's script declares no tool of that inner name, and no form is being claimed for it. "
 					: "This session's script declares no tool of that name, and no form is being claimed for it. ") +
-			  "From inside a codemode script, searchTools('what you need the machine to do'), describeTool('<name>') and ALL_TOOLS answer what a script can call. Ask there, then make the call, or write the answer the reader is waiting for.";
+			  "From inside a codemode script, await tools.find_tool({ query }) answers the tool that fits the work asked, with its arguments, its action words and what it does. Ask there, then make the call, or write the answer the reader is waiting for.";
 		deps.log(
 			// The boundary the correction answers is named because pi fires both of them, and which one a
 			// given ending reached is the thing a later reading asks of the journal (row 2.1 measured the live process
@@ -4396,7 +4488,7 @@ function stepBoundSentence(deps: Deps): string {
 export function codemodeModeNotice(deps: Deps, work: WorkState) {
 	return async function onRunStart(): Promise<Record<string, unknown> | undefined> {
 		if (deps.sessionMode() !== "only") return undefined;
-		// The withdrawal first: the counts the notice carries are then the counts of the session as it now stands.
+		// The withdrawal first: the clause the notice carries then states the declared set as it now stands.
 		const findingCall = withdrawModelSideFindingCall(deps);
 		const declaredAfter = (deps.sessionToolInventory() || { declared: [] }).declared || [];
 		if (work.modeNoticed) return undefined;
@@ -4420,7 +4512,7 @@ export function codemodeModeNotice(deps: Deps, work: WorkState) {
 // guard the rules text ask this module for them.
 
 // Rows 1.2-1.3 of a-run-is-told-the-skills-it-chose: which skills carry the work in front of the session, stated in
-// the skills section that run already reads. The measure beside this change (measure/skill-offer-and-use.mjs, 48
+// the skills section that run already reads. The reading beside this change (the skill-offer the reading, since removed with the measure directory, 48
 // sessions since 2026-11-18) found 8.65 skills offered per run for 4594 characters of prompt, 62 skill files opened
 // between them, and four offered names never opened - which is why the choice is stated rather than the list cut:
 // the four that stood unused in that window are the ones a source-search run opens, and nothing at run start knows
@@ -4428,6 +4520,26 @@ export function codemodeModeNotice(deps: Deps, work: WorkState) {
 const SKILL_SELECTION_MARK = "Skills in play for this session:";
 const PIPELINE_SKILLS = ["openspec-pipeline", "openspec-artifact-writing"];
 
+
+// Row 3.3 of the-rule-the-readers-word-is-written-by-its-own-tool: the two live rules texts and the skills every
+// declared package ships, read for the standing skill reading. Nothing here writes.
+function readTextOr(deps: Deps, path: string): string {
+	try { return String(deps.readFile(path)); } catch { return ""; }
+}
+
+function declaredPackageSkills(deps: Deps): { id: string; skillsDir: string; names: string[] }[] {
+	const root = join(deps.agentHome(), "packages");
+	let ids: string[] = [];
+	try { ids = deps.listDir(root) || []; } catch { return []; }
+	const found: { id: string; skillsDir: string; names: string[] }[] = [];
+	for (const id of ids) {
+		const skillsDir = join(root, id, "skills");
+		let names: string[] = [];
+		try { names = deps.listDir(skillsDir) || []; } catch { continue; }
+		found.push({ id: id, skillsDir: skillsDir, names: names });
+	}
+	return found;
+}
 
 export function skillSelectionOf(deps: Deps, dir: string): { carrying: string[]; because: string } {
 	const where = locateRoot(deps, dir);
@@ -4460,11 +4572,31 @@ export function skillSelectionSection(deps: Deps, _work?: WorkState) {
 		// into the run. Row 1.7 of the same change stands in its place - the reader's own rules text names a skill
 		// by name, the run is told which names its rules carry, and the body stays in the file the run opens when
 		// its own description names the moment.
-		const named = ruleNamedSkillsOf(rulesReading(deps).text, skillsListedFor(deps, [join(deps.agentHome(), "skills"), join(deps.sourceRoot(), "skills")]));
+		const skillDirs = [join(deps.agentHome(), "skills"), join(deps.sourceRoot(), "skills"), join(deps.agentHome(), "packages", "pi-workbench", "skills")];
+		const heldSkills = skillsListedFor(deps, skillDirs);
+		const named = ruleNamedSkillsOf(rulesReading(deps).text, heldSkills);
 		sections.skills += "\n" + SKILL_RULE_SECTION_MARK + " " + (named.length
 			? named.map((skill: { name: string }) => skill.name).join(", ") + " - named by a rule of the rules text this run works under, opened by the run when its own description names the moment; no body is carried."
 			: "none - the rules text this run works under names no skill by name.");
 		deps.log("skill-rules: " + (named.length ? named.map((skill: { name: string }) => skill.name).join(", ") : "none") + " named by a rule of the reader's rules text");
+		// Row 3.3 of the-rule-the-readers-word-is-written-by-its-own-tool: the same reading states a rule that
+		// names a skill this machine does not hold - with the path a declared package gives when one carries it.
+		const agentHome = deps.agentHome();
+		const machineText = readTextOr(deps, join(agentHome, "MACHINE_RULES.md"));
+		const dangling = ruleSkillsDanglingOf([
+			{ path: join(agentHome, "RULES.md"), text: rulesReading(deps).text },
+			{ path: join(agentHome, "MACHINE_RULES.md"), text: machineText },
+		], heldSkills, declaredPackageSkills(deps));
+		// Row 4.3 of the-rule-the-readers-word-is-written-by-its-own-tool: the bound is printed beside every shipped
+		// body, and the entry skills are the ones the machine rules text names by path.
+		const entryNames = skillRoutesOf(machineText, heldSkills).map((route: { skill: string }) => route.skill).filter((name: string) => name !== "");
+		const figures = skillBodyFiguresOf(heldSkills, entryNames);
+		sections.skills += "\n" + SKILL_BODY_FIGURES_MARK + " " + figures;
+		deps.log("skill-figures: " + figures);
+		sections.skills += "\n" + SKILL_RULE_DANGLING_MARK + " " + (dangling.length
+			? dangling.map((entry: { name: string; path: string; rulesText: string }) => entry.name + " (" + (entry.path !== "" ? entry.path : "no skill file the machine holds") + ", named in " + entry.rulesText + ")").join("; ")
+			: "no rule names a skill the machine does not hold");
+		deps.log("skill-rules: " + (dangling.length ? dangling.map((entry: { name: string }) => entry.name).join(", ") + " named by a rule with no skill the machine holds" : "no rule names a skill the machine does not hold"));
 	};
 }
 // The longest directory path shared by every recorded source. For a one-line record that is the directory of that
@@ -4655,7 +4787,7 @@ export function rowTickGuard(deps: Deps) {
 		const ids = hit.ticks.map((t: any) => t.id);
 		const lines = hit.ticks.map((t: any) =>
 			"  - " + t.id + ": " + t.title.slice(0, 80) +
-			(t.verify ? " - its Verify line asks for: " + t.verify.slice(0, 160) : " - this row carries no Verify line")
+			" - open in the checklist, and this call would tick it by hand"
 		);
 		const one = hit.ticks[0];
 		deps.log("openspec-rowtick: a hand tick of row(s) " + ids.join(", ") + " of " + hit.change + " was refused; the closer is openspec_close");
@@ -4665,7 +4797,7 @@ export function rowTickGuard(deps: Deps) {
 				"A row of an OpenSpec change closes with its evidence, and this call ticks the box without carrying any, so nothing ran. " +
 				"It came to close, by hand, " + hit.ticks.length + " row(s) of " + hit.change + ":\n" + lines.join("\n") +
 				"\nMake this call instead: openspec_close { change: " + JSON.stringify(hit.change) + ", row: " + JSON.stringify(one.id) +
-				", evidence: \"<what you measured, in the words the Verify line above asks for>\" } - it ticks the row and writes the evidence under it, in the shape this repository already uses."
+				", evidence: \"<what you measured>\" } - it ticks the row and writes the evidence under it, in the shape this repository already uses."
 				+ (hit.ticks.length > 1 ? " (one call per row, so each row keeps its own evidence)" : "") +
 				" The file stays yours to edit: prose, a new row, a retitle all pass untouched. A hand tick with no evidence under it is refused every time it is asked, and the call above is the one that carries the evidence."
 		};
@@ -4726,6 +4858,101 @@ async function artifactWriteGuard(deps: Deps, root: string, file: string, rel: s
 	lines.push("restored from the history version " + hash + " of " + gitRel + "; the artifact was not retyped.");
 	deps.log("openspec-collapse: " + rel + " restored from " + hash);
 	return lines;
+}
+
+// Row 1.1 of the-rule-the-readers-word-is-written-by-its-own-tool: the standing-rule write is one body that the
+// rules tool reaches, so the guards stand in one place. Row 1.2 closed the old action with a refusal naming
+// agent_rules, and row 2.1 moved the texts that pointed at that action. The tool name travels into every
+// refusal, so an answer says which tool spoke.
+async function rulesWriteAnswer(deps: Deps, work: WorkState, params: Record<string, unknown>, toolName: string) {
+		const ruleFile = String(params.file || "").trim();
+		const ruleText = String(params.rule || "").trim();
+		if (ruleFile === "") return textResult(toolName + ": the write needs the rules file to append to - pass file (the machine's own rules text at the agent home, or a path under the directory this call resolves, or an absolute path). Nothing was written.", { refused: true, wrote: false, missing: "file" });
+		if (ruleText === "") return textResult(toolName + ": the write needs the sentence to write - pass rule. Nothing was written.", { refused: true, wrote: false, missing: "rule" });
+		// Row 3.1 of the-rule-the-readers-word-is-written-by-its-own-tool: the four homes an instruction can
+		// live in are weighed before a byte is written, and the chosen home travels into the answer with the
+		// fact the choice was read from. A situation an entry skill of the machine carries is answered, not written.
+		const heldSkills = skillsListedFor(deps, [join(deps.agentHome(), "skills"), join(deps.sourceRoot(), "skills"), join(deps.agentHome(), "packages", "pi-workbench", "skills")]);
+		const homeReading = core.ruleHomeReadingOf(ruleText, ruleFile, heldSkills);
+		if (homeReading.home === "skill") {
+				return textResult(toolName + ": the situation belongs to a skill this machine holds at " + homeReading.path + " - no rules sentence was written. The sentence that skill body would carry: " + homeReading.sentence + ". A skill body moves through the change that carries it.", { wrote: false, refused: false, home: "skill", skillFile: homeReading.path });
+		}
+		const base = params.project ? String(params.project) : deps.cwd();
+		// Row 3.2 of the-rule-the-readers-word-is-written-by-its-own-tool: a skill body is not a rules text.
+		// The call aimed at one is refused, and the answer names the route - the skill file a run opens for
+		// the situation - and the sentence that body would have carried. Nothing is written.
+		if (/(?:^|\/)SKILL\.md$/.test(ruleFile)) {
+			const skillPath = ruleFile.startsWith("/") ? ruleFile : join(base, ruleFile);
+			return textResult(toolName + ": " + skillPath + " is a skill body, and a rule sentence is not written into a skill file. The route this call names is the skill file a run opens for the situation: " + skillPath + ". The sentence that body would have carried: " + ruleText + ". A skill body moves through the change that carries it.", { refused: true, wrote: false, skillFile: skillPath, rule: ruleText });
+		}
+		// Row 3 of the-analysis-run-and-the-readers-words-are-kernel-work: the machine's own rules file is one path
+		// (the kernel names it), and the ~/ form the reader writes it in is honoured only when it points at exactly
+		// that file. Handed on as it stands, a ~ path is a directory literally named ~ under whatever directory
+		// the call resolves - measured 2026-11-27, when the guard written first for this row printed
+		// «openspec_write: created ~/.pi/agent/RULES.md» and left a ~ directory in the repository.
+		const machineRules = liveRulesPathOf(deps);
+		const home = homedir();
+		const machineRulesTilde = home !== "" && machineRules.startsWith(home + "/") ? "~/" + relative(home, machineRules) : "";
+		if (ruleFile.startsWith("~") && ruleFile !== machineRulesTilde) {
+			return textResult(toolName + ": a path starting with ~ is not expanded here - it is written as a directory literally named ~ under " + base + ". Name the rules file by its whole path; the machine's own rules text stands at " + machineRules + ". Nothing was written.", { refused: true, wrote: false, path: ruleFile, liveRules: machineRules });
+		}
+		let path = join(base, ruleFile);
+		if (ruleFile === machineRulesTilde) path = machineRules;
+		else if (ruleFile.startsWith("/")) path = ruleFile;
+		const forMachine = path === machineRules;
+		// Row 1.4 of the-standing-rules-come-from-a-file-the-extension-re-reads and row 2.1 of
+		// the-rules-file-is-one-file-in-the-agent-home: the extension ships no rules text at all, so a rules write aimed
+		// at its own source tree is refused and names the one file the machine's rules stand in.
+		const sourceTree = deps.sourceRoot();
+		if (path === sourceTree || path.startsWith(sourceTree + "/")) {
+			return textResult(
+				toolName + ": " + path + " stands inside the source tree of the extension, which ships no rules text; the rules a run rewrites are the one file the extension reads at " + liveRulesPathOf(deps) + ". Nothing was written.",
+				{ refused: true, wrote: false, path: path, liveRules: liveRulesPathOf(deps) },
+			);
+		}
+		// The reader's word of 2026-11-27: "Rules that fall under RULES.md must be universal for any project."
+		// The tool does not judge whether a sentence holds everywhere - the call names the scope it writes for,
+		// and the one rules text every project's runs are greeted with is written only by a call that says so.
+		const scope = String(params.scope || "").trim();
+		if (forMachine && scope !== "every project") {
+			return textResult(
+				toolName + ": " + path + " is the one rules text every project's runs are greeted with, so a rule written into it must hold for every project a run works in - the reader's word of 2026-11-27. Say that in the call too, with scope: \"every project\", or write the rule into the rules file of the repository it belongs to. Nothing was written.",
+				{ refused: true, wrote: false, path: path, missing: "scope", scope: scope, liveRules: machineRules },
+			);
+		}
+		let held: string | null = null;
+		try { held = deps.readFile(path); } catch { held = null; }
+		if (held !== null && core.ruleAlreadyPresent(held, ruleText)) {
+			return textResult(toolName + ": the rule is already carried by " + path + "; nothing was written. " + core.ruleLine(ruleText), { refused: true, wrote: false, path: path });
+		}
+		const written = core.appendRule(held, ruleText);
+		// Row 1.2 of the-standing-rules-block-is-placed-and-counted: the bounds are measured on the text
+		// this call would produce, so a run that would push the rules text past one says so instead of writing,
+		// and the refusal names the rule it could not keep beside the ones already held.
+		// Row 2.3 of rules-carry-routes-and-machine-rules-stand-alone: the bound measured is the one belonging to
+		// the file this call writes - the machine rules text carries its own figures, not the reader's.
+		const crossed = rulesLimitsViolationFor(path, written.text);
+		if (crossed !== null) {
+			return textResult(
+				toolName + ": " + path + " would carry " + crossed.held + " " + crossed.limit + " and its own bound is " + crossed.bound + " (RULES_LIMITS and MACHINE_RULES_LIMITS in units/workbench/kernel.js). The rule this call would add cannot be kept beside the ones already held: " + core.ruleLine(ruleText) + ". Nothing was written - trade it for a rule the file already carries, or write it into the rules file of the repository it belongs to.",
+				{ refused: true, wrote: false, path: path, limit: crossed.limit, held: crossed.held, bound: crossed.bound },
+			);
+		}
+		deps.mkdir(dirname(path));
+		deps.writeFile(path, written.text);
+		// Row 3: the write is the fact, not a file watch that happens to notice it. When the machine's own rules
+		// text moved, this session is marked, and the boundary that reads the mark rewrites the request about to
+		// leave. Row 1.1 of a-changed-rules-file-rebuilds-context-and-prompt removed the second thing that mark
+		// used to drive: the run is told nothing about the move.
+		if (forMachine) rulesWrittenDuringRun(deps, work, written.text);
+		return textResult(
+			toolName + ": " + (written.created ? "created " : "appended to ") + path + (written.created ? " and wrote the rule into it" : " with the rule") + ". " + core.ruleLine(ruleText) +
+			(written.created ? "\n\nThe file had no rules of its own before this call, so it starts with a Rules heading." : "") +
+				"\n\nThe file now carries " + rulesShapeOf(written.text).rules + " rules." +
+				"\n\nHome weighed: " + homeReading.home + " - " + homeReading.fact +
+			(forMachine ? "\n\nThis is the one rules text every project's runs are greeted with: the standing text this run is met with and the request it sends next carry the rule, and nothing about the move is written into the session. It carries rules that hold for every project, not for one repository." : ""),
+			{ wrote: true, created: written.created, path: path, rules: rulesShapeOf(written.text).rules, machineRulesFile: forMachine, scope: forMachine ? "every project" : "" },
+		);
 }
 
 async function writeArtifactAnswer(deps: Deps, root: string, change: string, params: Record<string, unknown>, namedStore?: string) {
@@ -4887,9 +5114,9 @@ async function writeRowAnswer(deps: Deps, root: string, change: string, params: 
 	// SAFETY: composeRowWrites answers with a refusal shape or with this whole shape, never a mix; the cast states
 	// which of the two the lines below read. TypeScript cannot see the either/or the pure module keeps.
 	const res = core.composeRowWrites(tasksText, readRecord(deps, recordFile), {
-		group: params.group, title: params.title, verify: params.verify, files: params.files, notes: params.notes,
+		group: params.group, title: params.title, files: params.files, notes: params.notes,
 	}) as unknown as { error?: string; verify?: string; tasksText?: string; workText?: string; rowId?: string; title?: string; counts?: { open: number; done: number; total: number }; context?: { files: string[]; notes: string[] } };
-	if (res.error) return textResult("openspec_write: " + res.error, { refused: true, created: false, verify: res.verify || "" });
+	if (res.error) return textResult("openspec_write: " + res.error, { refused: true, created: false });
 	deps.writeFile(file, String(res.tasksText));
 	deps.mkdir(dirname(recordFile));
 	deps.writeFile(recordFile, String(res.workText));
@@ -4960,11 +5187,29 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 	// prepareLoadout hook of a tool in the active set (dist/core/agent-session.js:1253-1256, 1273-1290), so it rides a
 	// model-only carrier of our own: activated on registration, hidden by its own hook, never callable, and the single
 	// declaration left standing is the script door (units/workbench/declaration-carrier.js).
-	pi.registerTool(declarationCarrierTool(deps));
-	// Row 2.2 of the-rules-and-tools-are-measured-then-cut: the measures of this repository reach the run as a tool
-	// instead of a shell command the run has to assemble, under the same exposure rule as every other tool here.
-	const measureMode = modeFromHarness(deps.sessionMode());
-	for (const tool of buildMeasureTools({ measureDir: join(WORKBENCH_SOURCE_ROOT, "measure"), runProgram: deps.runProgram }).all.map((tool: Record<string, unknown>) => (measureMode === SCRIPT_ONLY_MODE ? { ...tool, exposure: "deferred" } : tool))) pi.registerTool(tool);
+	// Row 2.2 of the-codemode-description-stands-in-the-rules-alone: the description of the one declaration left
+	// standing is composed from the calls the live machine rules text names, read the same way the standing prompt
+	// reads that text. A reading that names no call hands no description, and the harness's own one stands.
+	// Row 3.2 of one-finding-door-answers-a-wrong-or-missing-tool-call: the two readings the standing text hands
+	// the script door - the calls it names in the form a script writes, and the rule sentences that line carries
+	// beside them. The machine rules text is their only source; a text carrying neither leaves the harness's own
+	// description standing.
+	pi.registerTool(declarationCarrierTool(deps, () => {
+		try {
+			return standingCallSpansOf(rulesReadingsOf(deps).machine.text);
+		} catch {
+			return [];
+		}
+	}, () => {
+		try {
+			return scriptDoorRulesOf(rulesReadingsOf(deps).machine.text);
+		} catch {
+			return [];
+		}
+	}));
+	// Row 2.2 of the-rules-and-tools-are-measured-then-cut used to hand the measures of this repository to the run
+	// as a tool. Row 1.2 of the-machine-stops-measuring-its-runs took that registration out: nothing here runs a
+	// reading over the machine's own runs.
 	// Row 3.2: what this process was actually shown. A session resumed under its own transcript restores the tool
 	// loadout recorded there - measured 2026-11-18 in the process restarted for row 2.2, where all ten tools were
 	// still declared and `tool_search` answered "No matching tools found." to four queries including the exact tool
@@ -4984,7 +5229,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			return {
 				registered: (all as any[]).map((t: any) => {
 					const shape = core.declarationShape(t.parameters);
-					return { name: String(t.name), exposure: String(t.exposure ?? ""), source: String((t.sourceInfo && t.sourceInfo.path) || ""), args: shape.args, actionValues: shape.actionValues };
+					return { name: String(t.name), exposure: String(t.exposure ?? ""), source: String((t.sourceInfo && t.sourceInfo.path) || ""), args: shape.args, actionValues: shape.actionValues, description: typeof t.description === "string" ? t.description : "" };
 				}),
 				declared: (active as any[]).map(String),
 			};
@@ -5030,6 +5275,13 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// Row 1.1 of the-tool-surface-answers-its-own-failures: the same channel, the second guard on it - a
 		// wrapper call whose script never parsed answers with the shape that broke and the cheaper form.
 		pi.on("tool_result", scriptParseAdvice(deps));
+		// Row 2.2 of one-finding-door-answers-a-wrong-or-missing-tool-call: the same channel, the other misfire on it -
+		// a tool call the machine refused for its arguments answers with the argument names and action words its own
+		// declaration carries, and only where nothing in the script ran.
+		pi.on("tool_result", scriptToolRefusalAdvice(deps));
+		// Row 2.3 of one-finding-door-answers-a-wrong-or-missing-tool-call: the name the script reached for that this
+		// process does not report is answered with the finding result for that name, on the same channel.
+		pi.on("tool_result", scriptMissingToolNameAdvice(deps));
 		// Row 1.4 of no-foreground-shell-step-runs-unbounded: a step the bound stopped says so in the answer the run
 		// reads back and in the journal line.
 		pi.on("tool_result", async (event: any) => {
@@ -5139,33 +5391,38 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		});
 
 
-		// Tasks 1.1-1.3 of the-rules-file-watch-is-put-back-and-says-nothing, on the reader's word of 2026-12-01
-		// (through the question tool, «Вернуть молчаливым»): the watch over the home of the live rules texts stands again,
-		// and it writes nothing into the session. It watches the directory rather than a file - an editor writes a rules
-		// file by replacing it, and a watch on a file stops working once the inode changes - and it asks nothing about
-		// which entry moved: the reader's own text and the machine's stand in this one home, so a change to either is a
-		// reason to retire the readings the session holds. The request guard is what carries the fresh text, and no
-		// message about the change is produced.
+		// The watch over the live rules texts, on the reader's word of 2026-12-01 («Вернуть молчаливым») and his word of
+		// 2026-12-02 that it stands on the two rules files and on nothing more. One watch per watched rules text -
+		// the reader's own file and the machine's - because the home those files stand in is the agent home, which
+		// holds the machine's own state beside the rules. Measured on this machine 2026-12-02, a watch over that home
+		// wrote 307 lines in one day over settings.json and its .lock siblings, trust.json.lock, auth.json.lock,
+		// models-store.json.lock, pibot-runs.json and its .tmpNNNN-NN write siblings and pibot-poll.json, and every
+		// one of them retired the held reading: 54 request rewrites that day, each logging "no rule had moved since
+		// the last reading". A retired reading costs nothing when the text stands (kernel.js keeps the moment of the
+		// reading a re-read answers unchanged), the request guard is what carries a text that moved, and no message
+		// about the change is produced.
 		// Opened with the session and closed with it, never from the factory: pi documents that a factory must not start a
 		// watcher, because no session shutdown closes a watcher made before a session exists.
-		let rulesWatcher: { close: () => void } | undefined;
+		let rulesWatchers: { close: () => void }[] = [];
 		pi.on("session_start", () => {
-			if (rulesWatcher) return;
-			const rulesHome = dirname(liveRulesPathOf(deps));
-			rulesWatcher = deps.watchHome(rulesHome, (file) => {
-				forgetRulesReading(deps);
-				work.rulesOutOfDate = true;
-				deps.log(`rules watch: ${file || "an unnamed entry"} of ${rulesHome} changed - the readings held for this session are retired and the standing text is out of date`);
-			});
-			deps.log(`rules watch: watching ${rulesHome} for the life of this session`);
+			if (rulesWatchers.length > 0) return;
+			const watched = watchedRulesTextsOf(deps);
+			for (const path of watched) {
+				rulesWatchers.push(deps.watchFile(path, (file) => {
+					forgetRulesReadingOf(deps, path);
+					work.rulesOutOfDate = true;
+					deps.log(`rules watch: ${file || path} changed - the reading this session held of it is retired and the standing text is out of date`);
+				}));
+			}
+			deps.log(`rules watch: watching ${watched.join(", ")} for the life of this session`);
 		});
 
 
 		pi.on("session_shutdown", () => {
-			if (rulesWatcher) {
-				rulesWatcher.close();
-				rulesWatcher = undefined;
+			for (const handle of rulesWatchers) {
+				try { handle.close(); } catch { /* already gone */ }
 			}
+			rulesWatchers = [];
 		});
 		pi.on("context", async () => { rulesLook("a conversation another handler rewrote", true); });
 		// Row 1.3 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives, on the reader's word of 2026-11-29:
@@ -5228,8 +5485,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			let fresh = "";
 			try { fresh = [markedRulesBlock(deps), markedMachineRulesBlock(deps)].filter((block) => block !== "").join("\n\n"); } catch { fresh = ""; }
 			if (fresh === "") return undefined;
-			const instructionsBefore = systemTextOfPayload(event && event.payload);
-			const rewritten = payloadWithRules(event && event.payload, fresh);
+					const rewritten = payloadWithRules(event && event.payload, fresh);
 			if (!rewritten.patched) return undefined;
 			work.rulesOutOfDate = false;
 			// What was rewritten is worth one line. On 2026-11-27 the rewrite was followed three times in a row by the
@@ -5242,8 +5498,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			const instructionsAfter = systemTextOfPayload(rewritten.payload);
 			const probe = movedTextProbe(work.rulesMovedEntries, work.rulesMovedText);
 			const movedStands = probe !== "" && instructionsAfter.found && instructionsAfter.text.includes(probe);
-			const carried = Array.isArray(rewritten.payload && rewritten.payload.messages) ? rewritten.payload.messages.length + " message(s)" : "no messages field of its own";
-			deps.log(`rules carry: the request this run is sending was rewritten with the live rules text (${fresh.length} characters, ${rewritten.action} in its ${rewritten.where} part; the request carries ${carried}; instruction text ${instructionsBefore.found ? instructionsBefore.text.length : 0} -> ${instructionsAfter.found ? instructionsAfter.text.length : 0} characters, ${movedStands ? "it now carries the moved text" : (probe === "" ? "no rule had moved since the last reading" : "the moved text was not found in it")})`);
+							deps.log(`rules carry: the request this run is sending was rewritten with the live rules text (${rewritten.action} in its ${rewritten.where} part; ${work.rulesMoved && work.rulesMoved.length ? "rules moved: " + work.rulesMoved.join(", ") : "no rule had moved since the last reading"}; ${movedStands ? "it now carries the moved text" : (probe === "" ? "nothing had moved to carry" : "the moved text was not found in it")})`);
 			// Row 1.1 of a-changed-rules-file-rebuilds-context-and-prompt: that a rule moved is a fact this
 			// rewrite spends. It says what the request now carries; it is not a thing the run is told, and
 			// nothing keeps it standing for a later boundary.
@@ -5348,7 +5603,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// below is one turn per archive and cannot repeat itself.
 			// Row 1.1 of measures-of-a-run-wait-for-the-readers-word, the reader's word of 2026-12-01: a settle or an
 			// archive boundary hands no reading over the run's rules and writes no journal line about handing one. The
-			// standing reading stays reachable through run_measure - inside an analysis the reader opened.
+			// nothing at this boundary reaches for a standing reading; an analysis the reader opened reads the run's own record.
 			// The archive mark is spent at the first boundary that stands after it (row 1.1 of
 			// no-analysis-is-offered-to-a-run-unasked): nothing else consumes it now.
 			if (work.archives.length > 0) work.archives = [];
@@ -5451,7 +5706,11 @@ function sourceSearchGuard(deps: Deps, pointers: Map<string, string>, advised: S
 			hit.verb + " over " + hit.target + " searches the text of files of a source kind (*." + hit.suffix + ")." +
 			(tool
 				? " That question answers more directly from " + tool + ", called from a codemode script."
-				: " No ready-made tool is reported by this process for that question; the catalog of the mode notice names what this process does carry.") +
+				// Row 3.2 of the-codemode-description-stands-in-the-rules-alone: the half that used to send the run to
+				// "the catalog of the mode notice" names the finding answer - the mode notice carries no catalog since row 3.1
+				// of rules-carry-routes-and-machine-rules-stand-alone, and no tool list stands in the standing text since the
+				// reader's word of 2026-12-02.
+				: " No ready-made tool of this machine answers that question; ask await tools.find_tool({ query }) from the script for the tool that does.") +
 			(hit.pattern ? " The pattern you were looking for stands in the call: " + hit.pattern.slice(0, 120) + "." : "") +
 			" This search ran; the shell is not held back here.";
 		if (event && typeof event.toolCallId === "string" && event.toolCallId) {
@@ -5482,15 +5741,42 @@ function pointerTool(deps: Deps, pattern: string): string {
 
 // The second half of the same guard, on the channel that can speak beside a call: the call ran, and the pointer to
 // the ready-made tools is added to what the model reads back.
+// What a shell step that found nothing is answered with. Row 3.2 of the-codemode-description-stands-in-the-
+// rules-alone, on the reader's word of 2026-12-02: «Bash должен возвращать инструмент поиска инструментов,
+// если ничего не нашел». Measured 2026-12-02 in this machine's own process through its own shell tool: grep -R and rg
+// of a pattern no file holds answer an empty output with exit 1, and ls of a missing path answers its own line with
+// exit 2 - a step carrying a fact, which gains nothing. Nothing found is read as a step whose answer carries no
+// output of its own while the step did not succeed, on either signal the harness gives: the isError flag of the
+// result, or the exit code the shell answer prints. A step that succeeded, or one whose answer carries text of
+// its own, is passed as it arrived, and the line is never added beside a pointer that already travelled.
+const SHELL_FOUND_NOTHING_LINE = "This step ran and answered with nothing of its own. Nothing found is a question for the finding answer: ask await tools.find_tool({ query }) from the script, or go on with what the step answered.";
+function shellFoundNothingAdvice(content: unknown, isError: boolean): string {
+	const text = (Array.isArray(content) ? content : []).map((part) => (part && typeof part.text === "string" ? part.text : "")).join("");
+	const at = text.indexOf('"output":"');
+	const rest = at === -1 ? text : text.slice(at + 10);
+	const carriesText = at === -1 ? text.trim() !== "" : rest.length > 0 && rest[0] !== "\"";
+	if (carriesText) return "";
+	const exit = text.match(/"exit_code"\s*:\s*(-?\d+)/);
+	const failed = isError === true || (exit !== null && exit[1] !== "0");
+	if (!failed) return "";
+	return SHELL_FOUND_NOTHING_LINE;
+}
+
 function carryCallAdvice(deps: Deps, pointers: Map<string, string>) {
 	return async function onToolResult(event: any): Promise<unknown> {
 		if (!event || event.toolName !== "bash" || typeof event.toolCallId !== "string") return undefined;
-		const advice = pointers.get(event.toolCallId);
-		if (!advice) return undefined;
-		pointers.delete(event.toolCallId);
 		const content = Array.isArray(event.content) ? event.content.slice() : [];
-		content.push({ type: "text", text: "workbench: " + advice });
-		deps.log("source-search: the pointer travelled with the result of " + event.toolCallId);
+		const advice = pointers.get(event.toolCallId);
+		if (advice) {
+			pointers.delete(event.toolCallId);
+			content.push({ type: "text", text: "workbench: " + advice });
+			deps.log("source-search: the pointer travelled with the result of " + event.toolCallId);
+			return { content };
+		}
+		const found = shellFoundNothingAdvice(event.content, event.isError === true);
+		if (!found) return undefined;
+		content.push({ type: "text", text: "workbench: " + found });
+		deps.log("shell-found-nothing: the finding answer travelled with the result of " + event.toolCallId + " (the step carried no output of its own and did not succeed)");
 		return { content };
 	};
 }

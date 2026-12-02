@@ -1,0 +1,147 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/catalog-names-its-tools.test.mjs",
+        "pibot/tools/agent-measure/tool-surface.mjs"
+      ],
+      "notes": [
+        "Measured 2026-12-02 with node tools/agent-measure/tool-surface.mjs from the pibot checkout: this repository registers 16 tools from 2 units (workbench.ts 13, pibot-integration.ts 3); find_tool carries 697 characters of declaration text, foreign_tools 1143; both are deferred, so 0 characters of either stand on the request.",
+        "The door's ranking weighs the work words of a TOOL_CATALOG group (19 groups, 36 names) and not the action verb the query names: find_tool({query: \"open a new OpenSpec change with its description\"}) answered openspec_read, not openspec_change, 2026-12-02.",
+        "findingAnswerOf stands at index.ts:4042-4085, foreignOfferOf at index.ts:4005-4040."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/script-failure-answers.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Measured over 13 session records since 2026-12-01 (python3 pass over ~/.pi/agent/sessions, 2026-12-02): 3321 tool results, 26 carrying a call refused for its arguments, 28 carrying a tool name the process does not report, 4 finding answers.",
+        "pi docs (@earendil-works/pi-coding-agent/docs/extensions.md, lines 364-369, 1040-1046, read 2026-12-02): invalid arguments or an unknown tool skip tool_call and the call ends before tool_result; only tool_result is documented as able to modify a result; every finalized call still gets tool_execution_end with an error result.",
+        "The answer boundary to stand beside is scriptParseAdvice (kernel.js:1121-1130), which appends one line to a codemode result and speaks only where no work ran. In the same 13 records: 3079 codemode calls, 0 session-level find_tool, foreign_tools or tool_search calls."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "rules/skill-and-tool-rules.md",
+        "units/workbench/declaration-carrier.js",
+        "units/workbench/kernel.js",
+        "units/workbench/script-door-description.test.mjs"
+      ],
+      "notes": [
+        "scriptDoorDescription (units/workbench/declaration-carrier.js) composes the one declaration a script-only session is given, from the call spans standingCallSpansOf (kernel.js:288-295) reads out of the live machine rules text.",
+        "Measured 2026-12-02 in 2026-12-02-the-codemode-description-stands-in-the-rules-alone: the request's system message is 3957 characters holding only the two marked rules blocks and the working-directory line, and the request carries exactly one tool declaration - codemode.",
+        "His word of 2026-12-02: rules about codemode move into the machine rules text and must not move into skills - «без них агент не сможет прочитать навыки»."
+      ]
+    },
+    "4.2": {
+      "files": [
+        "pibot/tools/agent-measure/tool-surface.mjs"
+      ],
+      "notes": [
+        "Baseline to compare against: window 2026-12-01 to 2026-12-02, 13 records, 3321 tool results - 28 answers naming a tool the process does not report, 26 answers naming a refused call shape, 4 finding answers. review.mjs over the same window counts family \"a name written as a tool call\" 82 and \"a refused argument\" 37 over 4151 script calls, both already covered by finished changes."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "findingAnswerOf (index.ts:4042-4085) scores a query against the work words of TOOL_CATALOG groups (19 groups, 36 names) and never against the shell route a group replaces; foreignOfferOf (index.ts:4005-4040) scores the same catalog and answers already-answered, offer or refused with written false.",
+        "Guarantees to carry over unchanged: a foreign offer writes nothing until the reader says so, and a placement names the home it weighed without touching another package files."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/index.ts",
+        "pibot/tools/agent-measure/tool-surface.mjs"
+      ],
+      "notes": [
+        "Today 16 tools from 2 units; foreign_tools carries 1143 characters of deferred declaration (description 757, parameter descriptions 285, snippet 101), find_tool 697.",
+        "The mode message a run is greeted with is built from the same catalog (modeNoticeText) and costs 130 characters for the 16 tools this extension registers."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js",
+        "units/workbench/tool-call-shape.test.mjs"
+      ],
+      "notes": [
+        "The refusal text this machine already answers with names the accepted values - seen 2026-12-02: Validation failed for tool foreign_tools - action: expected one of [list, offer, place].",
+        "The accepted argument names and declared action words must come from the process own declaration, the same source catalog-names-its-tools.test.mjs compares the catalog against."
+      ]
+    },
+    "2.3": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The missing-name text seen in this machine records: TypeError: tools.ls does not exist. Did you mean ... ? ALL_TOOLS lists every tool; searchTools(query) finds tools by topic. 28 such answers over 3321 tool results in 13 records since 2026-12-01.",
+        "pi near-miss hint lives in its codemode runtime and is not editable from this repository; the finding result is appended beside it, never instead of it."
+      ]
+    },
+    "2.4": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/script-failure-answers.test.mjs"
+      ],
+      "notes": [
+        "scriptParseAdvice (kernel.js:1121-1130) gates on SCRIPT_DEAD_TEXT and SCRIPT_PARSE_SIGNATURE and returns nothing where work ran; its test names the same boundary. The two new answers inherit that gate."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "units/workbench/declaration-carrier.js",
+        "units/workbench/kernel.js",
+        "units/workbench/script-door-description.test.mjs",
+        "units/workbench/prompt-is-ours.test.mjs"
+      ],
+      "notes": [
+        "The carrier is registered exposure model-only, hides its own declaration and every other declaration, and rewrites the codemode description with scriptDoorDescription(spans) where spans come from standingCallSpansOf (kernel.js:288-295) reading the live machine rules text.",
+        "Measured 2026-12-02: the request carries exactly one declaration (codemode) and its system message is 3957 characters holding only the two marked rules blocks and the directory line."
+      ]
+    },
+    "4.1": {
+      "files": [
+        "units/workbench"
+      ],
+      "notes": [
+        "Checks the change touches, from today file list: catalog-names-its-tools, finding-answer-names-one-tool, foreign-tool-rules-offer, script-door-description, script-failure-answers, tool-call-shape, prompt-is-ours, rules-have-one-source (each .test.mjs in units/workbench).",
+        "Run: bun test units/workbench, then openspec_read action=validate with strict on this change and over the store active changes."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T17:01:43Z",
+      "set_by": "the reader",
+      "reason": "His words of 2026-12-02, answering the question about recording the explore reading: «записывай, но сразу вкину правку, давай вынесем правила codemode в машинные правила, чтобы машинные и пользовательские правила были единственным источником заполнения системного промпта. только надо учесть, что правила codemode нельзя убирать в навыки, потому что без них агент не сможет прочитать навыки»"
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T17:15:50Z",
+      "set_by": "the reader",
+      "reason": "His word of 2026-12-02, answering the report that propose was closed and no row was offered: «apply»."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: His word of 2026-12-02, answering the report that propose was closed and no row was offered: «apply».",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T17:15:50Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a23788-bbbc-75f1-8cb7-273f34221638"
+    }
+  ]
+}

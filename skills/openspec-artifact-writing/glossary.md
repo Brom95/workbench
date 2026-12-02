@@ -11,7 +11,7 @@ page.
 | delta | the file under a change's specs/ that says what its requirements add, copy or remove |
 | requirement | one "### Requirement:" block: a sentence of behaviour plus its scenarios |
 | scenario | one "#### Scenario:" block: WHEN something, THEN what the reader can observe |
-| task row | one numbered line of tasks.md, with a Verify line and a note that closes it |
-| Verify line | what has to be true for the row to close - the thing that goes red without the code |
+| task row | one numbered line of tasks.md: its number and its own sentence, nothing attached under it while it is open |
+| evidence line | the `Measured` line a closed row carries - what was measured, and what it printed |
 | archive | move a finished change into openspec/changes/archive/ and sync its delta into the specs |
 | validate | the check that a change's artifacts are whole and its deltas fit the specs |

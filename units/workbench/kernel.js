@@ -228,7 +228,7 @@ export function rulesReadingOf(deps, livePath) {
 		heldReadings.set(deps, held);
 	}
 	const heldEntry = held.get(livePath);
-	if (heldEntry && heldEntry.stamp === stamp) {
+	if (heldEntry && heldEntry.stamp !== RETIRED_RULES_STAMP && heldEntry.stamp === stamp) {
 		const kept = heldEntry.answer;
 		return { livePath: kept.livePath, liveChars: kept.liveChars, seeded: false, reRead: false, problem: kept.problem, text: kept.text, readAt: kept.readAt };
 	}
@@ -242,7 +242,12 @@ export function rulesReadingOf(deps, livePath) {
 	}
 	// The moment of the reading travels with the text: the marked block names it, and a later run can tell a
 	// carried block from a stale one (row 1.4 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives).
-	const answer = { livePath: livePath, liveChars: text.length, problem: "", text: text, readAt: new Date().toISOString() };
+	// A re-read that answers the text it already held is no rule that moved, so it keeps the moment of the reading
+	// it replaces. The moment stands inside the block text, and a block stamped with a new moment is a block the
+	// request guard rewrites: measured on this machine 2026-12-02, 54 requests were rewritten with the same line
+	// saying "no rule had moved since the last reading", every one of them paid for a stamp rather than for a rule.
+	const keptReading = heldEntry === undefined ? null : heldEntry.answer;
+	const answer = { livePath: livePath, liveChars: text.length, problem: "", text: text, readAt: keptReading !== null && keptReading.text === text ? keptReading.readAt : new Date().toISOString() };
 	// A reading that could not read anything is not held: the next composition has to try the file again rather
 	// than answer from an empty text it failed to read.
 	// The stamp is taken again after the reading: a composition that had to seed the file wrote it on the way
@@ -256,6 +261,15 @@ export function rulesReading(deps) {
 	return rulesReadingOf(deps, liveRulesPathOf(deps));
 }
 
+// The two rules texts a session stands over, answered as the paths this machine reads them from. The watch stands
+// on these files and on nothing else: the home they stand in is the agent home, which also holds the settings,
+// the lock files, the model store and the run records of the machine, and those move between the steps of every
+// run (measured 2026-12-02: 307 watch lines over such entries in one day, none of them naming a rule).
+export function watchedRulesTextsOf(deps) {
+	const source = deps || defaultRulesSource();
+	return [liveRulesPathOf(source), machineRulesPathOf(source)];
+}
+
 // Row 1.1 of rules-carry-routes-and-machine-rules-stand-alone: the two watched texts answered together, each with
 // its own path, its own moment and its own problem when its file is absent.
 export function rulesReadingsOf(deps) {
@@ -265,6 +279,36 @@ export function rulesReadingsOf(deps) {
 
 export function standingMachineRules(deps) {
 	return rulesReading(deps || defaultRulesSource()).text;
+}
+
+// Row 2.2 of the-codemode-description-stands-in-the-rules-alone, on the reader's word of 2026-12-02 that the tool
+// catalog leaves the standing text: the one declaration a script-only session keeps is written from the calls the
+// standing rules name, so the two lists cannot drift apart. A call is a backtick span naming a tool in the form a
+// script writes it in; the placeholder shape (await tools.<name>({ ...args })) names no tool and is not one.
+export function standingCallSpansOf(text) {
+	const spans = [];
+	for (const match of String(text || "").matchAll(/`([^`\n]*tools\.[a-z_]+\x28[^`\n]*)`/g)) {
+		const span = match[1].trim();
+		if (span && spans.indexOf(span) === -1) spans.push(span);
+	}
+	return spans;
+}
+
+// Row 3.2 of one-finding-door-answers-a-wrong-or-missing-tool-call: the sentences the script door's own rule line
+// carries beside the call spans - the ask-first step and the shape a call is written in - are read out of the same
+// standing text and lifted whole, so the description of the one declaration a script-only session is given is filled
+// from the machine rules text rather than composed beside it. The marks are the words the rule line opens with;
+// a text that carries neither sentence hands nothing, and the harness's own description stands.
+export const SCRIPT_DOOR_SENTENCE_MARKS = Object.freeze(["Ask it before", "Write every call"]);
+
+export function scriptDoorRulesOf(text) {
+	const sentences = String(text || "").split(/(?<=[.!?])\s+/);
+	const carried = [];
+	for (const mark of SCRIPT_DOOR_SENTENCE_MARKS) {
+		const found = sentences.find((sentence) => String(sentence).startsWith(mark));
+		if (found && carried.indexOf(found.trim()) === -1) carried.push(found.trim());
+	}
+	return carried;
 }
 
 // The mark the standing rules stand in. It is written by this extension and by nothing else, it names the file the
@@ -298,9 +342,8 @@ export const RULES_CHECK_LINE = RULES_REMINDER_LINE + " The standing rulebook st
 // load, because an open list would let a skill decide when it is carried.
 //
 // Which of these the kernel computes today, and where it says so: change-open and change-archived come from
-// the OpenSpec roots and the archives of the session; rules-file-moved from the rule-write path alone (the watch
-// over the rules file was removed on 2026-12-01 by row 2.4 of
-// change-artifacts-are-written-by-the-tools-that-own-them); session-compacted from session_compact; reader-message from message_end; step-over-bound from the shell
+// the OpenSpec roots and the archives of the session; rules-file-moved from the rule-write path and from the watch
+// that stands on each rules file (both retire the reading the session holds of that file); session-compacted from session_compact; reader-message from message_end; step-over-bound from the shell
 // bound this kernel already applies. The rest are named so a skill can declare them and stay uncarried until
 // the state beside them is computed - a declared trigger is not a carried body.
 // Row 1.2 of the-standing-rules-block-is-placed-and-counted: the bounds the standing rules text stays
@@ -313,7 +356,7 @@ export const RULES_LIMITS = Object.freeze({ characters: 20000, lines: 60, rules:
 // not by the reader's. Its shipped source - the rule list the installer writes from, measured 2026-12-01: 2543
 // characters, 21 lines, 8 rules, longest rule 478 - is the shape these numbers were rounded up from, so a machine
 // text outgrowing them is a fact about what the machine started carrying. Read the live shape of both texts with:
-// bun run measure/rules-length-budget.mjs
+// (the rules-length-budget the reading, since removed with the measure directory) ran over this file
 export const MACHINE_RULES_LIMITS = Object.freeze({ characters: 6000, lines: 30, rules: 14 });
 
 // The shape of a rules text: what it costs, how many lines it runs to, how many rules it carries. A rule is
@@ -371,7 +414,7 @@ function rulesLimitsAgainst(text, limits) {
 // Rows 1.1-1.2 of rules-are-complied-with-and-reconciled-at-every-boundary: a rule is answered by what a run
 // did, not by how the rule is worded. This module holds the closed vocabulary of action shapes, the match from a
 // rule to a shape, and the counting of the events a shape reads; the detectors that turn a session record into
-// those events stand in measure/rules-compliance-reading.mjs, which names the reading each event came from.
+// those events stood in the rules-compliance the reading, since removed with the measure directory; it named the reading each event came from.
 // Nothing here reads a file, so a later row can hand the same reading to a boundary it already fires.
 
 /** The rules of a rules text, in the order the text carries them, each with the characters it costs the run
@@ -435,7 +478,7 @@ function namesAny(patterns, body) {
 }
 
 // The classification of what a run does in the shell instead of in a tool of this machine. It moved here from
-// measure/session-scan.mjs in row 1.3 of rules-are-complied-with-and-reconciled-at-every-boundary, because the
+// the session-scan the reading, since removed with the measure directory stood in row 1.3 of rules-are-complied-with-and-reconciled-at-every-boundary, because the
 // reading that matches a rule to a trace and the reconciliation that meets one run at its boundary now share it.
 // What the shell is doing when it repeats a call a tool of this machine exists to make. The verb is matched
 // where it runs, at the start of a command segment, so a path or a command named inside prose, an argument,
@@ -603,7 +646,7 @@ export function untraceableOutcomeOf(ruleText) {
 
 // The trace itself: the doors a run opened, read out of what it did rather than out of what it said about
 // itself. Row 1.1 of rules-are-complied-with-and-reconciled-at-every-boundary put this extraction in
-// measure/rules-compliance-reading.mjs; row 1.3 moved it here so the standing reading over a window of records and
+// the rules-compliance the reading, since removed with the measure directory; row 1.3 moved it here so the standing reading over a window of records and
 // the answer handed to one run at its boundary are answered by one classifier.
 const WRAPPER_TOOL = "codemode";
 const BACKTICK = String.fromCharCode(96);
@@ -650,7 +693,7 @@ function regionOf(text, openAt) {
 }
 
 /** The tools a codemode script called, each with the text of its arguments. In a wrapper-only session this is
- *  the only place a real call is visible (measure/session-scan.mjs, wrapperShare). */
+ *  the only place a real call is visible (the session-scan the reading, since removed with the measure directory, wrapperShare). */
 function doorsOfScript(code) {
 	const doors = [];
 	for (const match of String(code).matchAll(DOOR_OPEN)) {
@@ -694,7 +737,7 @@ function shapedLinesOf(text) {
 
 /** The doors one window's calls opened. In a wrapper-only session the calls a run really made stand inside the
  *  script text it handed to codemode, so a wrapper call is read for the doors its script named (the same reading
- *  measure/session-scan.mjs calls wrapperShare). */
+ *  the session-scan the reading, since removed with the measure directory called wrapperShare). */
 export function doorsOfCalls(calls) {
 	const doors = [];
 	for (const call of calls || []) {
@@ -708,7 +751,7 @@ export function doorsOfCalls(calls) {
 }
 
 /** The trace events of one window: the doors it opened and the text it answered with. A window of a session
- *  record (measure/rules-compliance-reading.mjs) and the whole conversation of one run (the boundary
+ *  record (the rules-compliance the reading, since removed with the measure directory) and the whole conversation of one run (the boundary
  *  reconciliation below) are answered by this one classifier, so a rule is measured the same way at both.
  *  readPaths travels between windows of one record, because a read in an earlier window stands. */
 export function traceEventsOfWindow(input) {
@@ -794,7 +837,7 @@ export function complianceReadingOf(input) {
 	const rules = Array.isArray(input.rules) ? input.rules.slice() : [];
 	const events = Array.isArray(input.events) ? input.events.slice() : [];
 	const window = input.window || { since: "not named", until: "", sessions: 0 };
-	const source = input.source || { ground: "not named", rulesPath: "not named", rulesChars: 0, reading: "measure/rules-compliance-reading.mjs" };
+	const source = input.source || { ground: "not named", rulesPath: "not named", rulesChars: 0, reading: "no standing reading stands" };
 	const answers = rules.map((rule) => {
 		const named = ruleVocabularyOf(rule.text);
 		const shapes = ruleShapesOf(rule.text, named);
@@ -901,6 +944,36 @@ export function standingReadingAnswerOf(deps) {
 // row 1.6 of rules-are-complied-with-and-reconciled-at-every-boundary, the reader's word of 2026-11-30:
 // "От тригеров отказываемся". What puts a skill in front of a run instead is the reader's own rules text
 // naming it, read by ruleNamedSkillsOf below.
+// Row 4.1 of the-rule-the-readers-word-is-written-by-its-own-tool: the bound an entry skill's own body splits
+// at. 8 000 characters was taken against the pair measured 2026-12-02 - the entry skills the rules name carry
+// 1 294 and 6 305 characters of their own body, while leaf skills run from 1 418 to 14 801 and are read once
+// when a run opens them, so they stand outside this bound (design.md decision 7). A body over the bound is
+// named for the child split it calls for: the parts answering one situation move into a child skill the entry
+// names by path, and the entry keeps the order and the route lines.
+export const ENTRY_SKILL_BODY_BOUND = 8000;
+
+// Row 4.3 of the-rule-the-readers-word-is-written-by-its-own-tool: the standing skill reading says the figures
+// it measured. Every shipped body is printed beside the bound, and a body passing the bound is named for the
+// child split it calls for - the parts answering one situation moving into a skill the entry names by path.
+export const SKILL_BODY_FIGURES_MARK = "Shipped skill bodies:";
+
+export function skillBodyFiguresOf(skills, entryNames, bound) {
+	const limit = Number.isFinite(bound) && bound > 0 ? Number(bound) : ENTRY_SKILL_BODY_BOUND;
+	const figures = (skills || []).map((skill) => skill.name + " " + skill.characters).join(", ");
+	const over = entrySkillSplitsOf(skills, entryNames, limit);
+	return "bound " + limit + ": " + figures + (over.length
+		? " - " + over.map((skill) => skill.name + " " + skill.characters + " passes the bound and calls for a child skill its entry names by path").join("; ")
+		: "");
+}
+
+export function entrySkillSplitsOf(skills, entryNames, bound) {
+	const limit = Number.isFinite(bound) && bound > 0 ? Number(bound) : ENTRY_SKILL_BODY_BOUND;
+	const entries = new Set(entryNames || []);
+	return (skills || [])
+		.filter((skill) => entries.has(skill.name) && skill.characters > limit)
+		.map((skill) => ({ name: skill.name, file: skill.file, characters: skill.characters, bound: limit }));
+}
+
 export function skillsListedFor(source, dirs) {
 	const listed = [];
 	const seen = new Set();
@@ -965,13 +1038,49 @@ export function routeDuplicatesOf(routes) {
 	}
 	const duplicates = [];
 	for (const [situation, held] of bySituation) {
-		if (held.length > 1) duplicates.push({ situation: situation, lines: held.map((route) => route.line) });
+		if (held.length > 1) duplicates.push({ situation: situation, lines: held.map((route) => route.line), rulesTexts: held.map((route) => String(route.rulesText || "")) });
 	}
 	return duplicates;
 }
 
 // Which of the listed skills the reader's own rules text names, in the order the rules text first names them
 // (row 1.7 of the same change). A skill is named when its directory name stands in a rule line as a whole word.
+// Row 3.3 of the-rule-the-readers-word-is-written-by-its-own-tool: the standing skill reading reads the live
+// rules texts for the skills they name by name. A name no skill the machine holds carries is dangling: the
+// answer names the rule, the text that holds it, and the path a declared package gives for that name - or no
+// path at all when no package carries it. The reading writes no byte into a rules text and creates no skill file.
+const RULE_SKILL_NAME_RE = /\bskills?\s+(?:named\s+|at\s+|through\s+|called\s+)?[\s`]*([a-z][a-z0-9]*(?:-[a-z0-9]+)+)/g;
+
+export function ruleSkillsDanglingOf(texts, listed, packages) {
+	const held = new Set((listed || []).map((entry) => entry.name));
+	const shipped = [];
+	for (const pkg of packages || []) {
+		for (const name of (pkg && pkg.names) || []) shipped.push({ name: name, path: join((pkg && pkg.skillsDir) || "", name, "SKILL.md") });
+	}
+	const found = [];
+	const seen = new Set();
+	for (const entry of texts || []) {
+		const rulesText = (entry && entry.path) || "";
+		for (const raw of String((entry && entry.text) || "").split("\n")) {
+			const line = raw.trim();
+			if (!/^(?:[-*]|\d+\.)/.test(line)) continue;
+			RULE_SKILL_NAME_RE.lastIndex = 0;
+			let match = RULE_SKILL_NAME_RE.exec(line);
+			while (match !== null) {
+				const name = match[1];
+				const key = rulesText + "|" + name + "|" + line;
+				if (!held.has(name) && !seen.has(key)) {
+					seen.add(key);
+					const carrier = shipped.find((entry2) => entry2.name === name);
+					found.push({ rulesText: rulesText, line: line, name: name, path: carrier ? carrier.path : "" });
+				}
+				match = RULE_SKILL_NAME_RE.exec(line);
+			}
+		}
+	}
+	return found;
+}
+
 export function ruleNamedSkillsOf(rulesText, listed) {
 	const text = String(rulesText || "");
 	const named = [];
@@ -985,6 +1094,9 @@ export function ruleNamedSkillsOf(rulesText, listed) {
 // The line a run is told when its own rules text names a skill: the names, and the plain statement that the
 // machine carries no body for them.
 export const SKILL_RULE_SECTION_MARK = "Named by a rule of the reader's rules text:";
+
+// Row 3.3 of the-rule-the-readers-word-is-written-by-its-own-tool: the standing skill reading states the rules that name a skill this machine does not hold.
+export const SKILL_RULE_DANGLING_MARK = "Named by a rule with no skill the machine holds:";
 
 // The count owed once per session for a rule-named skill, at the moment the run opens the skill's file: the
 // body characters that opening cost, said in the log and injected nowhere. The named set is built at the first
@@ -1019,7 +1131,9 @@ export function ruleSkillOpenCountingOf(deps, skillDirs) {
 // the wrapper's own failure prefix plus a parser signature, answered with one line naming the shape and the
 // cheaper form. A script that ran and faulted, and a parser message quoted inside a living answer, are left
 // alone: the guard speaks only where the script never started.
-const SCRIPT_DEAD_TEXT = /(^|\n)\s*Script error:/;
+// The two guards below are shared by both answers on this channel, so the dead-script mark and the
+// statement that a call got through are named once, here.
+export const SCRIPT_DEAD_TEXT = /(^|\n)\s*Script error:/;
 const SCRIPT_PARSE_SIGNATURE = /SyntaxError|Unexpected token|Unexpected identifier|unexpected end of string|expecting '\s*;'|expected '\s*;'|Invalid character/i;
 export const SCRIPT_PARSE_ADVICE_LINE = "workbench: the script never parsed - the text it was carrying closed the script's own line (an apostrophe inside a single-quoted string, a backtick ending a template literal, a here-document ending at its own name, or an escape left over from a nested literal). Write that text into a file and pass the path, or hand it to a tool that takes it as its own value; no work ran here, so rewriting the payload costs less than guessing at the parser.";
 
@@ -1031,6 +1145,50 @@ export function scriptParseAdvice(deps) {
 		const content = event.content.slice().concat([{ type: "text", text: SCRIPT_PARSE_ADVICE_LINE }]);
 		deps.log("script never parsed: the answer to " + String(event.toolCallId || "a codemode call") + " carries the shape that broke and the file-and-path form beside it");
 		return { content };
+	};
+}
+// Row 2.2 of one-finding-door-answers-a-wrong-or-missing-tool-call: a tool call the machine refused for its
+// arguments is answered with the shape the process declares. The refusal names the one argument it stopped on;
+// the argument names the tool accepts and the words its `action` parameter may take are read from the declaration
+// the process reports - the same reading the catalog and the shell pointer are composed from - so the run does not
+// pay a second call to learn them. The line speaks only where no tool work ran: a script that got a call through
+// before the refusal, or a living answer that only quotes one, is passed as it arrived.
+const SCRIPT_TOOL_REFUSAL = /Validation failed for tool "([^"]+)"/;
+export const SCRIPT_TOOL_WORK_RAN = /Tool calls made before the failure[^\n]*\(ok\)/;
+
+// The accepted shape in the words the answer carries: the declaration's argument names, and the action words
+// beside the parameter they belong to. A tool that declares no action parameter says that plainly.
+export function toolRefusalShapeOf(name, row) {
+	const args = Array.isArray(row && row.args) ? row.args.map(String) : [];
+	const words = Array.isArray(row && row.actionValues) ? row.actionValues.map(String) : [];
+	return {
+		shape: String(name) + " { " + (args.length ? args.join(", ") : "no arguments") + " }",
+		actions: words.length ? words.join(" | ") : "",
+	};
+}
+
+export function scriptToolRefusalAdvice(deps) {
+	return async function onToolResult(event) {
+		if (!event || event.toolName !== "codemode" || !Array.isArray(event.content)) return undefined;
+		const text = event.content.map((block) => String((block && (block.text || block.content)) || "")).join("\n");
+		if (!SCRIPT_DEAD_TEXT.test(text)) return undefined;
+		const match = SCRIPT_TOOL_REFUSAL.exec(text);
+		if (!match) return undefined;
+		// The guard the requirement names: work that ran is not this line's ground, and the refusal quoted inside an
+		// answer that carried a call is the same case in the other direction.
+		if (SCRIPT_TOOL_WORK_RAN.test(text)) return undefined;
+		const name = match[1];
+		const inventory = typeof deps.sessionToolInventory === "function" ? deps.sessionToolInventory() : null;
+		const registered = inventory && Array.isArray(inventory.registered) ? inventory.registered : null;
+		if (!registered) return undefined;
+		const row = registered.find((entry) => String(entry && entry.name) === name);
+		if (!row) return undefined;
+		const shape = toolRefusalShapeOf(name, row);
+		const actions = shape.actions !== "" ? " answers action " + shape.actions : " declares no action word";
+		const line = "workbench: that call was refused for its arguments - " + shape.shape + actions
+			+ ". The shape is read from the declaration this process reports; nothing in the script ran, so it is written here instead of paid for with a second call.";
+		deps.log("script tool refusal: " + name + " came back refused for its arguments; the answer carries " + shape.shape + actions + " read from the declaration");
+		return { content: event.content.slice().concat([{ type: "text", text: line }]) };
 	};
 }
 
@@ -1149,12 +1307,19 @@ export function rulesCompactionSummary(deps, preparation, reason) {
 	return { summary: summary, firstKeptEntryId: kept, tokensBefore: tokensBefore };
 }
 
-// A rules write marks itself. The stamp usually catches a write on its own, but a rule replaced by text of the
-// same length in the same millisecond does not move it, so the write path drops the held reading and the next
-// composition reads the file again. Since 2026-12-01 nothing else drops it: the watch over the rules file was
-// removed by row 2.4 of change-artifacts-are-written-by-the-tools-that-own-them.
-export function forgetRulesReading(deps) {
-	heldReadings.delete(deps);
+// A rules write retires the reading of the file it wrote, and so does the watch that stands on a rules text: the
+// next composition reads that file again. What a retirement keeps is the text and the moment it was read at - a
+// composition that reads the file again and finds the same text carries the moment it already carried, so the
+// block it builds is the block already standing in the run's prompt. Dropping a reading whole was the half that
+// made a retirement cost a request rewrite when no rule had moved.
+const RETIRED_RULES_STAMP = "";
+
+export function forgetRulesReadingOf(deps, livePath) {
+	const held = heldReadings.get(deps);
+	if (!held) return;
+	const entry = held.get(livePath);
+	if (entry === undefined) return;
+	entry.stamp = RETIRED_RULES_STAMP;
 }
 
 // The numbered rules of a composed text, as number and body. The standing-voice guard splits the text the same way,
@@ -1442,8 +1607,8 @@ export function machineRulesSection(deps) {
 		sections[RULES_CHECK_SECTION] = RULES_CHECK_LINE;
 		// Row 2.2 of the-machine-rules-come-from-the-extension: this is the only trace, per process, that the standing text
 		// was sent. pibot pipes pi's stderr into the journal (internal/agent/pi/stderr_journal_test.go), so a later
-		// review asks the journal for this line and the character count instead of trying to read a prompt.
-		deps.log("machine-rules-section: " + (harnessRules ? "rewrote inside" : "created") + " the \"" + HARNESS_RULES_SECTION + "\" part of this run's prompt with " + watchedBlocks.reduce((sum, block) => sum + block.length, 0) + " characters of standing rules over " + watchedBlocks.length + " watched rules text(s)" + (harnessRules ? ", the harness's own guidance standing beside it" : "") + (hasOwnRulesSection(sections) ? "" : " (no separate " + MACHINE_RULES_SECTION + " section is added)"));
+		// review asks the journal for this line instead of trying to read a prompt.
+		deps.log("machine-rules-section: " + (harnessRules ? "rewrote inside" : "created") + " the \"" + HARNESS_RULES_SECTION + "\" part of this run's prompt with the standing rules read from " + watchedBlocks.map((block) => blockFileOf(block) || "(a rules text of no named file)").join(", ") + (harnessRules ? ", the harness's own guidance standing beside it" : "") + (hasOwnRulesSection(sections) ? "" : " (no separate " + MACHINE_RULES_SECTION + " section is added)"));
 		return standing ? "replaced" : "added";
 	};
 }

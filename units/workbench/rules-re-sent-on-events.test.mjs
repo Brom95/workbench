@@ -48,7 +48,7 @@ function host() {
 		dataHome: () => dataHome,
 		agentHome: () => agentHome,
 		stat: (p) => { const s = statSafe(p); return s === null ? null : { size: s.size, mtimeMs: s.mtimeMs }; },
-		watchHome: () => ({ close: () => undefined }),
+		watchFile: () => ({ close: () => undefined }),
 		readFile: (p) => { if (live !== "" && p === live) reads += 1; return readFileSync(p, "utf8"); },
 	});
 	const live = liveRulesPathOf(deps);

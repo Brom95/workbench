@@ -7,7 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, appendFileSync, existsSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, appendFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -132,34 +132,7 @@ test("the check answers what differs, and a copy somebody else edited is kept un
 // fixture is the measure this repository keeps for the rules reminder (measure/reminder-before-after.mjs) and the
 // scanner it starts through import.meta.dir (measure/wrapper-call-scan.py) - the pair that failed on the installed
 // machine at 2026-11-30T07:34Z with "Module not found".
-test("the installed package carries the measures its measure tool runs, and the record names each (1.1)", () => {
-	const s = agentScratch();
-	const ran = runExt([], s);
-	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
-	const MEASURES = ["measure/reminder-before-after.mjs", "measure/wrapper-call-scan.py"];
-	for (const rel of MEASURES) {
-		assert(existsSync(join(s.pkg, rel)), "the installed package holds no " + rel + ", so the measure tool of an installed copy has nothing to run: " + ran.stdout);
-		assert(readFileSync(join(s.pkg, rel), "utf8") === readFileSync(join(CHECKOUT, rel), "utf8"), "the shipped copy of " + rel + " is not the checkout's bytes: " + join(s.pkg, rel));
-	}
-	const lines = readFileSync(s.record, "utf8").trim().split("\n").map((l) => l.split("\t"));
-	for (const rel of MEASURES) {
-		assert(lines.some((l) => l[0] === join(s.pkg, rel) && l[2] === join(CHECKOUT, rel)), "the install record names no " + rel + " with the source it came from: " + lines.map((l) => l[0]).join(" | "));
-	}
-	const every = readdirSync(join(CHECKOUT, "measure")).filter((n) => n.endsWith(".mjs") && !n.endsWith(".test.mjs"));
-	for (const name of every) assert(existsSync(join(s.pkg, "measure", name)), "the installed package holds no measure script " + name + ": " + ran.stdout);
-	for (const rel of ["measure/reminder-before-after.test.mjs", "measure/session-scan.test.mjs"]) {
-		assert(!existsSync(join(s.pkg, rel)), "a measure's own test reached the installed package: " + join(s.pkg, rel));
-	}
-});
 
-test("the check names a shipped measure that is missing from the installed copy (1.2)", () => {
-	const s = agentScratch();
-	assert.equal(runExt([], s).status, 0);
-	rmSync(join(s.pkg, "measure", "wrapper-call-scan.py"), { force: true });
-	const check = runExt(["--check"], s);
-	assert.notEqual(check.status, 0, "a shipped measure missing from the installed copy did not fail the check: " + check.stdout);
-	assert(check.stdout.includes("missing") && check.stdout.includes("wrapper-call-scan.py"), "the check names no missing measure: " + check.stdout);
-});
 
 // Rows 1.1-1.2 of the-workbench-installer-writes-its-skill-and-tool-rules, under the reader's word of 2026-11-30:
 // "Написание правил, связанных с навыками и инструментами привязанным к workbench нужно включить в инсталятор".
@@ -172,19 +145,24 @@ function namedRuleLines() {
 	return readFileSync(where, "utf8").split("\n").filter((line) => /^- /.test(line));
 }
 
-test("the installer writes the named skill and tool rules into the agent home's rules file (1.1)", () => {
+// Row 4.1 of rules-carry-routes-and-machine-rules-stand-alone moved the target: the named lines go into the
+// machine's own rules text, and the reader's RULES.md is left as he wrote it.
+test("the installer writes the named skill and tool rules into the machine rules text (1.1)", () => {
 	const named = namedRuleLines();
 	assert(named.length >= 3, "the checkout names " + named.length + " rule lines for the installer where at least three are expected: " + named.join(" | "));
 	const s = agentScratch();
-	const rulesFile = join(s.dir, "RULES.md");
-	writeFileSync(rulesFile, "# Reader" + "\n" + "- a rule the reader wrote himself" + "\n" + named[0] + "\n");
+	const readerFile = join(s.dir, "RULES.md");
+	const rulesFile = join(s.dir, "MACHINE_RULES.md");
+	const readerBefore = "# Reader" + "\n" + "- a rule the reader wrote himself" + "\n";
+	writeFileSync(readerFile, readerBefore);
 	const ran = runExt([], s);
 	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
 	const after = readFileSync(rulesFile, "utf8");
-	for (const line of named) assert(after.split("\n").indexOf(line) !== -1, "the installer left " + line + " out of the agent home's rules file: " + after);
-	assert(after.includes("- a rule the reader wrote himself"), "the installer dropped a line it does not name: " + after);
+	for (const line of named) assert(after.split("\n").indexOf(line) !== -1, "the installer left " + line + " out of the machine rules text: " + after);
+	assert(readFileSync(readerFile, "utf8") === readerBefore, "the installer wrote into the reader's own rules text: " + readFileSync(readerFile, "utf8"));
+	assert(after.indexOf("- a rule the reader wrote himself") < 0, "the machine rules text took a line the installer does not name: " + after);
 	const doubled = after.split("\n").filter((line) => line === named[0]).length;
-	assert(doubled === 1, "the named line that already stood was written " + doubled + " times: " + after);
+	assert(doubled === 1, "the named line was written " + doubled + " times into the machine rules text: " + after);
 	assert(/rules: [0-9]+ added/.test(ran.stdout), "the installer did not say how many rule lines it added: " + ran.stdout);
 	const again = runExt([], s);
 	assert(readFileSync(rulesFile, "utf8") === after, "a second install changed the agent home's rules file: " + readFileSync(rulesFile, "utf8"));
@@ -192,14 +170,165 @@ test("the installer writes the named skill and tool rules into the agent home's 
 	rmSync(s.dir, { recursive: true, force: true });
 });
 
+
+// Row 3.1 of the-system-prompt-holds-rules-not-tool-or-skill-lists, under the reader's word of 2026-11-30:
+// "Самое главное, у нас должно быть описание использование codemode и описание поиска нужных инструментов.
+// Минимально необходимые для работы правила должны быть записаны в RULES.MD целиком как есть (без них инструмент
+// не найдет read)". The two lines are written whole into the one rules file, so a run greeted by the machine's
+// own text still knows how to call a tool and how to reach a tool it was not shown.
+// Row 3.5 tests are appended below the rules tests.
+test("the named rules carry the codemode sentence and the door to a tool the run was not shown (3.1)", () => {
+	const named = namedRuleLines();
+	assert(named.some((l) => /Calling a tool/.test(l) && /await tools\.<name>/.test(l)), "the named rules hold no line stating the step of calling a tool with the call shape a script writes: " + named.join(" | "));
+	assert(named.some((l) => /find_tool/.test(l)), "the named rules hold no line naming the finding answer for a tool the run was not shown: " + named.join(" | "));
+	const extra = named.filter((l) => /searchTools|describeTool|ALL_TOOLS|`bash`/.test(l));
+	assert.deepEqual(extra, [], "the named rules name a second finding call, a tool list or the shell beside the one finding answer: " + extra.map((l) => l.slice(0, 80)).join(" | "));
+	// Row 2.1 of the-standing-text-holds-only-rules-and-machine-rules, on the reader's words of 2026-12-01: the machine
+	// rules text carries the script's own bound, the call shape a run copies and the bounds line, and it names the
+	// harness tools the script reaches with the arguments a script writes for them.
+	assert(named.some((l) => /no file system, no network, no Node API and no timer/.test(l)), "the named rules leave out the script's own bound: " + named.join(" | "));
+	assert(named.some((l) => /max_output_tokens/.test(l)), "the named rules leave out the bounds line a script states on its first line: " + named.join(" | "));
+	const bare = named.filter((l) => /`(read|bash|edit|write)`/.test(l));
+	assert.deepEqual(bare, [], "a named rule prints a tool of the script as a bare name, where the reader's word of 2026-12-02 keeps the tool list out of the standing text (bash уходит из правил): " + bare.map((l) => l.slice(0, 80)).join(" | "));
+	const shaped = named.filter((l) => /await tools\.[a-z_]+\x28/.test(l));
+	assert(shaped.length > 0, "no named rule writes a tool of the script in the shape a script calls it in: " + named.join(" | "));
+	const s = agentScratch();
+	const ran = runExt([], s);
+	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+	const after = readFileSync(join(s.dir, "MACHINE_RULES.md"), "utf8");
+	for (const line of named) assert(after.indexOf(line) !== -1, "the machine rules text does not hold " + line + ": " + after);
+	assert(/rules: [0-9]+ added/.test(ran.stdout), "the install answer names no count over the named lines: " + ran.stdout);
+	rmSync(s.dir, { recursive: true, force: true });
+});
+
+// The guard 'a named rule says where the reader's rules live and how they are written' stood here and is taken out
+// on the reader's word of 2026-12-02: «Удаляй, мы теперь пишем тесты только под use case, а не обкладываем все
+// гардами». The fact it read - where your rules live and which tool writes them - stands in that tool's own
+// declaration, which every request carries, and no line of the rules text repeats it.
+
 test("an agent home with no rules file is given one carrying the named lines, and the check says what stands (1.2)", () => {
 	const named = namedRuleLines();
 	const s = agentScratch();
 	const ran = runExt([], s);
 	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
-	const after = readFileSync(join(s.dir, "RULES.md"), "utf8").split("\n");
-	for (const line of named) assert(after.indexOf(line) !== -1, "an agent home with no rules file was left without " + line + ": " + after.join(" | "));
+	const after = readFileSync(join(s.dir, "MACHINE_RULES.md"), "utf8").split("\n");
+	for (const line of named) assert(after.indexOf(line) !== -1, "an agent home with no machine rules text was left without " + line + ": " + after.join(" | "));
+	assert(!existsSync(join(s.dir, "RULES.md")), "the installer wrote the reader's own rules text on a home that had none, where the named lines belong in MACHINE_RULES.md only");
 	const check = runExt(["--check"], s);
 	assert(/rules: /.test(check.stdout), "the check says nothing about the named rule lines: " + check.stdout);
+	rmSync(s.dir, { recursive: true, force: true });
+});
+// Row 3.5 of the-system-prompt-holds-rules-not-tool-or-skill-lists, on the reader's word of 2026-11-30 that the
+// settings are the installer's to write, read again by the-installer-keeps-built-in-tools-callable-from-a-script:
+// defaultTools decides which tools the session enables, so the install adds the script door with "+codemode" and
+// leaves the harness's own set enabled; codemode.mode "only" is what keeps those tools out of the model's view, and
+// codemode.inlineBudget 0 keeps the codemode description from spending its budget on tool text.
+test("the install writes the three settings that leave the script door the only declaration (3.5)", () => {
+	const s = agentScratch();
+	writeFileSync(join(s.dir, "settings.json"), JSON.stringify({ foreignSetting: { keptWhole: "as the reader wrote it" } }, null, 2));
+	const ran = runExt([], s);
+	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+	const settings = JSON.parse(readFileSync(join(s.dir, "settings.json"), "utf8"));
+	assert.deepEqual(settings.defaultTools, ["+codemode"], "the install left a plain tool list that switches the harness's own tools off: " + JSON.stringify(settings.defaultTools));
+	assert.equal(((settings.codemode || {}).mode) || "", "only", "the install wrote no codemode mode: " + JSON.stringify(settings.codemode));
+	assert.equal(settings.codemode && settings.codemode.inlineBudget !== undefined ? settings.codemode.inlineBudget : "missing", 0, "the install wrote no codemode.inlineBudget 0: " + JSON.stringify(settings.codemode));
+	assert.equal(((settings.foreignSetting || {}).keptWhole) || "", "as the reader wrote it", "the install rewrote a setting that is not its own: " + JSON.stringify(settings));
+	assert(/settings: [0-9]+ written/.test(ran.stdout), "the install answer names no count of settings it wrote: " + ran.stdout);
+	const before = readFileSync(join(s.dir, "settings.json"), "utf8");
+	const again = runExt([], s);
+	assert.equal(again.status, 0, again.stdout + again.stderr);
+	assert(readFileSync(join(s.dir, "settings.json"), "utf8") === before, "a second install changed the settings the first one wrote: " + readFileSync(join(s.dir, "settings.json"), "utf8"));
+	assert(/settings: 0 written/.test(again.stdout), "the second install did not say it wrote nothing: " + again.stdout);
+	rmSync(s.dir, { recursive: true, force: true });
+});
+
+test("the check names a plain tool list that switches the harness's own tools off (3.5)", () => {
+	const s = agentScratch();
+	assert.equal(runExt([], s).status, 0);
+	const settings = JSON.parse(readFileSync(join(s.dir, "settings.json"), "utf8"));
+	settings.defaultTools = ["codemode"];
+	writeFileSync(join(s.dir, "settings.json"), JSON.stringify(settings, null, 2));
+	const check = runExt(["--check"], s);
+	assert.notEqual(check.status, 0, "a plain defaultTools that switches the harness's own tools off passed the check: " + check.stdout);
+	assert(check.stdout.includes('defaultTools stands as ["codemode"]'), "the check does not name the plain defaultTools it refuses: " + check.stdout);
+	rmSync(s.dir, { recursive: true, force: true });
+});
+
+test("the check names a setting that stands wrong or is missing (3.5)", () => {
+	const s = agentScratch();
+	assert.equal(runExt([], s).status, 0);
+	const settings = JSON.parse(readFileSync(join(s.dir, "settings.json"), "utf8"));
+	settings.defaultTools = ["read", "bash"];
+	delete settings.codemode.inlineBudget;
+	writeFileSync(join(s.dir, "settings.json"), JSON.stringify(settings, null, 2));
+	const check = runExt(["--check"], s);
+	assert.notEqual(check.status, 0, "settings that are not what the install writes passed the check: " + check.stdout);
+	assert(/settings:/.test(check.stdout), "the check says nothing about the settings: " + check.stdout);
+	assert(check.stdout.includes("defaultTools"), "the check does not name the defaultTools that stands wrong: " + check.stdout);
+	assert(check.stdout.includes("inlineBudget"), "the check does not name the missing inlineBudget: " + check.stdout);
+	rmSync(s.dir, { recursive: true, force: true });
+});
+
+// Row 3.1 of 2026-12-02-code-rules-gathered-into-one-skill-the-machine-names, on the reader's word of 2026-12-02
+// that the paths to the skills are stated fully: a named line that sends a run to a skill names the file the run
+// opens, and a list whose route line names a skill by a bare name is refused before anything is written.
+test("a named rule that sends a run to a skill names that skill's file, and a list that does not is refused (3.1)", () => {
+	const named = namedRuleLines();
+	const routes = named.filter((line) => /[Ss]kill/.test(line));
+	assert(routes.length >= 4, "the named rules carry " + routes.length + " skill routes where at least four are expected: " + named.join(" | "));
+	const bare = routes.filter((line) => line.indexOf("SKILL.md") === -1);
+	assert.deepEqual(bare, [], "a named rule names a skill without the path a run opens: " + bare.join(" | "));
+	const s = agentScratch();
+	const checkout = mkdtempSync(join(tmpdir(), "workbench-list-"));
+	mkdirSync(join(checkout, "rules"), { recursive: true });
+	writeFileSync(join(checkout, "package.json"), '{\n  "name": "pi-workbench",\n  "pi": { "skills": ["./skills"] }\n}\n');
+	writeFileSync(join(checkout, "install-extension.sh"), readFileSync(EXT_INSTALL, "utf8"));
+	writeFileSync(join(checkout, "rules", "skill-and-tool-rules.md"), "# list\n\n- a step that needs more time goes through the skill named for it\n");
+	const ran = spawnSync("bash", [join(checkout, "install-extension.sh"), "--agent-dir", s.dir, "--repo-dir", checkout, "--pi", s.stub], { encoding: "utf8" });
+	const said = String(ran.stdout || "") + String(ran.stderr || "");
+	assert.notEqual(ran.status, 0, "an install accepted a route line that names no skill file: " + said);
+	assert(/without naming the file a run opens/.test(said), "the refusal did not name the line it refused: " + said);
+	assert(/skill named for it/.test(said), "the refusal named no line: " + said);
+	const wroteRules = existsSync(join(s.dir, "MACHINE_RULES.md"));
+	assert.equal(wroteRules, false, "the install wrote the machine rules text before refusing the list");
+	const checked = spawnSync("bash", [join(checkout, "install-extension.sh"), "--agent-dir", s.dir, "--repo-dir", checkout, "--pi", s.stub, "--check"], { encoding: "utf8" });
+	assert.notEqual(checked.status, 0, "--check accepted a list whose route line names no skill file: " + checked.stdout + checked.stderr);
+	rmSync(checkout, { recursive: true, force: true });
+	rmSync(s.dir, { recursive: true, force: true });
+});
+
+// Row 1.2 of 2026-12-02-the-codemode-description-stands-in-the-rules-alone, on the reader's word of 2026-12-02
+// that the tool catalog and the shell name leave the standing text ("bash уходит из правил"). The installer only
+// appended until this row (ensure_rule_lines, install-extension.sh); the checkout now names the lines it retires in
+// rules/retired-rule-lines.md, and the install takes them out of the live text and says the count. Every line the
+// list does not name - the reader's own words included - keeps its bytes and its place.
+// Row 5.1 of the-finding-tool-ranks-the-tools-the-script-reports, on the reader's word of 2026-12-02 ("Чини здесь"),
+// re-cuts the count this guard tripwires: 2026-12-03-find-tool-three-results-ranked-by-declaration retired a third
+// line - the line about calling a tool as it stood after the ask-first step grew into it - and left this guard
+// asking for two. Measured the same day over the live text of this machine (~/.pi/agent/MACHINE_RULES.md):
+// none of the three retired lines stands there byte for byte, and no line the checkout names is also retired. The
+// claim the guard holds - every retired line out, every other line untouched - is the one the row 1.2 named.
+test("the installer takes the retired lines out of the machine rules text and leaves every other line as it is", () => {
+	const s = agentScratch();
+	const rulesFile = join(s.dir, "MACHINE_RULES.md");
+	const named = readFileSync(join(CHECKOUT, "rules", "skill-and-tool-rules.md"), "utf8").split("\n").filter((line) => /^- /.test(line));
+	const retired = readFileSync(join(CHECKOUT, "rules", "retired-rule-lines.md"), "utf8").split("\n").filter((line) => /^> /.test(line)).map((line) => line.slice(2));
+	assert.equal(retired.length, 3, "the checkout names " + retired.length + " retired lines where the three the file names its own text are asked for");
+	const header = "# The machine rules text";
+	const readerLine = "- **A line the reader wrote.** His own text, which no installer of this repository names.";
+	writeFileSync(rulesFile, [header, readerLine].concat(retired).concat([named[0]]).join("\n") + "\n");
+	const ran = runExt([], s);
+	const said = String(ran.stdout || "") + String(ran.stderr || "");
+	assert.equal(ran.status, 0, "the install refused a list that holds its retired lines: " + said);
+	const after = readFileSync(rulesFile, "utf8").split("\n");
+	for (const line of retired) assert(after.indexOf(line) === -1, "a line the checkout retires still stands in the live text: " + line.slice(0, 80));
+	for (const line of named) assert(after.indexOf(line) !== -1, "a named line is missing from the live text after the install: " + line.slice(0, 80));
+	assert(after[0] === header, "the install rewrote the top of the live text: " + String(after[0]).slice(0, 80));
+	assert(after.indexOf(readerLine) !== -1, "the install removed a line it does not name: " + readerLine.slice(0, 80));
+	assert(/retired/.test(said), "the install said nothing about the lines it took out: " + said);
+	appendFileSync(rulesFile, retired[0] + "\n");
+	const check = runExt(["--check"], s);
+	const checkSaid = String(check.stdout || "") + String(check.stderr || "");
+	assert(/retired/.test(checkSaid), "--check accepted a live text holding a line the checkout retires: " + checkSaid);
 	rmSync(s.dir, { recursive: true, force: true });
 });

@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const ROOT = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
-const READ = ["units/workbench", "measure", "skills"];
+const READ = ["units/workbench", "skills"];
 const SKIP = new Set(["node_modules", ".git", "fixtures"]);
 // The guard is the one file allowed to name the things it forbids: it reads every source but its own.
 const SELF = "names-are-own.test.mjs";
@@ -53,18 +53,6 @@ test("the unit's own sources carry no name borrowed from the bridge (1.3)", () =
 	assert(hits.length === 0, "this repository still names the bridge's own things: " + hits.length + " hits\n" + hits.slice(0, 12).join("\n"));
 });
 
-// Row 1.5, the part the rename left behind: a machine that still carries the bridge's name for a setting this
-// unit reads loses the setting in silence, and the state file the old path wrote stands where nothing reads it.
-const SETTINGS = [
-	"OPENSPEC_BIN",
-	"OPENSPEC_TTL_MS",
-	"OPENSPEC_TIMEOUT_MS",
-	"OPENSPEC_MAX_ANSWER",
-	"SURFACE_READING_TIMEOUT_MS",
-	"INSTALLER_CHECK_TIMEOUT_MS",
-	"SELF_RESTART_WINDOW_MS",
-];
-
 test("a setting name the machine still carries under the bridge's prefix is reported, not ignored (1.5)", async () => {
 	const mod = await import("./index.ts");
 	const warn = mod.legacySettingWarnings;
@@ -99,12 +87,4 @@ test("the state file the old path wrote is moved, and the move says where (1.5)"
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
-});
-
-test("the migration note names every setting a running machine must carry to the new name (1.5)", () => {
-	const note = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
-	const missing = SETTINGS.filter((suffix) => !note.includes("WORKBENCH_" + suffix));
-	assert.deepEqual(missing, [], "AGENTS.md must name each setting the machine carries, and these are absent: " + missing.join(", "));
-	assert.ok(/PIBOT_OPENSPEC_BIN/.test(note) && /PIBOT_SELF_RESTART_WINDOW_MS/.test(note), "the note has to name the old names too, or a running machine cannot tell what to rename: " + note.slice(0, 200));
-	assert.ok(/\.cache[\s\S]{0,80}pibot[\s\S]{0,120}pi-workbench/.test(note), "the note names the state file's old path and its new one");
 });

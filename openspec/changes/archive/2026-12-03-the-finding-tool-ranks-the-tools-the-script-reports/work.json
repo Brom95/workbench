@@ -1,0 +1,104 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/finding-answer-names-one-tool.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Measured 2026-12-02 in sessions/--<masked-session-dir>--/2026-12-02T19-29-32-494Z_01a2383b-cb4d-7061-9177-280bd87b9fa2.jsonl: tools.find_tool for \"read the contents of a file\" answered agent_files, effective_config, lsp_navigation (Ranking reached 5 candidates; 3 shown); the same words through the script tool's own searchTools answer read first.",
+        "Inside a script: tools and ALL_TOOLS hold 38 tools including read, write, edit, bash (measured this run by Object.keys(tools) and ALL_TOOLS).",
+        "Fixture must be quoted from that record with its queries and its reached counts, not written from memory."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/finding-answer-names-one-tool.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Measured 2026-12-02: find_tool for \"list files in a directory\" reached no candidate and printed the fallback naming bash; searchTools for the same words reached 8 candidates (openspec_read, symbol_search, openspec_project, openspec_work, bg_start, lens_diagnostics, agent_rules, vcc_recall) with no bash among them.",
+        "describeTool(\"bash\") measured this run: \"Execute a bash command in the current working directory...\" - a command, a timeout, a truncation, no listing verb."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/finding-answer-names-one-tool.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Today's sentence, quoted from this session's record: \"No tool this process reports answers that work. What is left is the shell (bash), and it is the last resort, not the first call of a run.\" - printed by the finding tool and again by the wrong-name refusal.",
+        "The finding tool already prints \"Ranking reached N candidates for that question; 3 shown. Passed over: ...\" when it ranks several."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js",
+        "units/workbench/finding-answer-names-one-tool.test.mjs"
+      ],
+      "notes": [
+        "Pool: the script tool's own registry (ALL_TOOLS, searchTools) - pi's packages/coding-agent/docs/codemode.md states scripts find tools that way; upstream read, not edited.",
+        "agent_files action=counts for this session: 17 tools registered by this extension, 1 declaration shown to the model (prompt_surface); units/workbench/declaration-carrier.js hides every declaration but codemode.",
+        "The bound of 3 shown names and the refusal of a vague query stay."
+      ]
+    },
+    "4.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "openspec/changes/the-finding-tool-ranks-the-tools-the-script-reports/README.md"
+      ],
+      "notes": [
+        "Reader's word of 2026-12-02: «называй их не дверьми, а инструментами и переименовывай, если оно тебе попадется».",
+        "Already done: the change directory was renamed from the-finding-door-ranks-the-tools-the-script-carries with work.json moved unchanged (approvals and the armed goal read back intact).",
+        "Left where it stands: the standing requirement headings \"One door answers the finding work and the tool surface\" and \"The script door carries the tools the standing text names\" - renaming a heading breaks the delta match."
+      ]
+    },
+    "5.1": {
+      "files": [
+        "units/workbench",
+        "package.json"
+      ],
+      "notes": [
+        "Gate named by the unit: bun test --timeout 30000 (package.json script test) and bun run typecheck."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T20:08:55Z",
+      "set_by": "the reader",
+      "reason": "Reader's words of 2026-12-02: «Даю разрешение и на propose и на apply, только по ходу работы называй их не дверьми, а инструментами и переименовывай, если оно тебе попадется» - his word opens both stages, and his naming word stands for the whole change: name these things tools, not doors."
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T20:08:56Z",
+      "set_by": "the reader",
+      "reason": "Reader's words of 2026-12-02: «Даю разрешение и на propose и на apply, только по ходу работы называй их не дверьми, а инструментами и переименовывай, если оно тебе попадется» - his word opens both stages, and his naming word stands for the whole change: name these things tools, not doors."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: Reader's words of 2026-12-02: «Даю разрешение и на propose и на apply, только по ходу работы называй их не дверьми, а инструментами и переименовывай, если оно тебе попадется» - his word opens both stages, and his naming word stands for the whole change: name these things tools, not doors.",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T20:08:56Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a2383b-cb4d-7061-9177-280bd87b9fa2"
+    },
+    {
+      "state": "active",
+      "reason": "Reader's word of 2026-12-02: «Поставь цель и работай до конца» - carry the change to its last row: the finding tool ranks the tools the script tool reports.",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T20:23:25Z",
+      "set_by": "agent",
+      "left_row": "",
+      "holder": "01a2383b-cb4d-7061-9177-280bd87b9fa2"
+    }
+  ]
+}

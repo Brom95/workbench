@@ -41,7 +41,7 @@ function host() {
 		agentHome: () => agentHome,
 		stat: (p) => { try { const s = statSync(p); return { size: s.size, mtimeMs: s.mtimeMs }; } catch { return null; } },
 		readFile: (p) => { if (String(p) === live) fileReads += 1; return readFileSync(p, "utf8"); },
-		watchHome: () => ({ close: () => undefined }),
+		watchFile: () => ({ close: () => undefined }),
 	});
 	mkdirSync(dirname(live), { recursive: true });
 	writeFileSync(live, "1. **A rule the fixture writes.** The words a later run can verify.\n\n2. **A rule that moved mid-run is named to the run.**\n");
@@ -62,6 +62,23 @@ function host() {
 	});
 	return { handlers, logs, deps, live, fire, promptEvent, readCount: () => fileReads, held: () => rulesReading(deps).text };
 }
+
+// Row 2.1 of the-standing-text-holds-only-rules-and-machine-rules: the way a script calls a tool stands in the
+// machine rules text the run is greeted with, in one place. Red first is the rule line the checkout ships today
+// (rules/skill-and-tool-rules.md), which names the call shape but not the script's own bound nor its bounds line.
+test("the machine rules text carries the script's bound, the call shape and the bounds line (2.1)", async () => {
+	const f = host();
+	const machineLines = readFileSync(join(SOURCE_ROOT, "rules", "skill-and-tool-rules.md"), "utf8").split("\n").filter((line) => line.startsWith("- ")).join("\n") + "\n";
+	writeFileSync(join(dirname(f.live), "MACHINE_RULES.md"), machineLines);
+	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
+	const options = { cwd: SOURCE_ROOT, contextFiles: [], skills: [] };
+	await f.fire("before_agent_start", { type: "before_agent_start", prompt: "carry on", systemPromptOptions: options }, { cwd: SOURCE_ROOT });
+	const text = String(options.forceSystemPrompt || "");
+	assert(text.length > 0, "no standing text was composed for this fixture");
+	const parts = ["no file system, no network, no Node API and no timer", "await tools.read({ path: ", "max_output_tokens"];
+	const missing = parts.filter((part) => text.indexOf(part) === -1);
+	assert.deepEqual(missing, [], "the machine rules text the run is greeted with leaves out the script's own words: " + missing.join(" | ") + " in " + text.slice(0, 400));
+});
 
 test("a run is met with the section holding the held text", async () => {
 	const f = host();

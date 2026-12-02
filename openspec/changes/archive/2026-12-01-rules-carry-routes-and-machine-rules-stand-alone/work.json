@@ -1,0 +1,203 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/two-watched-rules-texts.test.mjs"
+      ],
+      "notes": [
+        "rulesReading keys its held reading by the caller's deps and stamps size plus mtime (units/workbench/kernel.js:150-184) - a second watched text is a second stamp under the same key.",
+        "liveRulesPathOf returns PI_WORKBENCH_RULES_FILE or <agentHome>/RULES.md today; the machine text needs its own name and its own override for the arms gate.",
+        "markedRulesBlock writes [[pi-workbench:rules file=... read=...]] and every patch finds the block by that mark (kernel.js:195-196, 1046-1049)."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/one-live-rules-text.test.mjs"
+      ],
+      "notes": [
+        "the test today asserts others == [machine-rules.md] for a home holding one extra file (units/workbench/one-live-rules-text.test.mjs:31-35) - that case becomes the pair plus a third.",
+        "secondRulesTexts is exported from units/workbench/index.ts and read by the guard the test imports."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/standing-prompt.js",
+        "units/workbench/rules-block-paid-once.test.mjs"
+      ],
+      "notes": [
+        "payloadWithRules falls through to its append branch because the composed prompt carries no <rules> wrapper beside the marked block (kernel.js:1140-1180).",
+        "measure/rules-resend-payments.mjs prices this payment today and is the reading its note compares against.",
+        "the composed length and the rules-block length are printed by the standing prompt journal line (standing prompt: forced 9658 characters ..., 5019 of them the rules block)."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "pi-workbench/units/workbench/kernel.js",
+        "pi-workbench/units/workbench/index.ts",
+        "pi-workbench/rules/RULES.md"
+      ],
+      "notes": [
+        "skillsListedFor in units/workbench/kernel.js reads the machine's skill directories and is the list the composition receives from pi's options.skills.",
+        "measure/skill-offer-and-use.mjs prices the standing offer today (8.65 skills named per run, 4594 characters of prompt - the note beside a-run-is-told-the-skills-it-chose).",
+        "the plain skill list is composed in units/agent-surface/standing-prompt.ts (function skillsText) and reached through skillsListedFor in kernel.js - the Verify line's units/workbench/standing-prompt.js does not exist; the row's cut lands on skillsListedFor and the section it feeds.",
+        "machineRulesSection now carries one marked block per watched rules text and answers already right / replaced / added - the routes are read from ~/.pi/agent/MACHINE_RULES.md, and the shipped default pi-workbench/rules/RULES.md is the seed a fresh install reads.",
+        "a codemode edit of pi-workbench/units/workbench/index.ts is refused while it still imports from ./rules-surface.js; the file was deleted when the reading moved into kernel.js, so re-read the import block before editing."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "pi-workbench/skills/openspec/SKILL.md",
+        "pi-workbench/measure/skill-structure.test.mjs",
+        "pi-workbench/units/workbench/kernel.js",
+        "pi-workbench/units/workbench/standing-prompt.js"
+      ],
+      "notes": [
+        "every machine skill keeps disable-model-invocation: true, so the cascade stays openable by him through /skill:name and carries no body.",
+        "the three-part shape (situation, what following it consists of, where it ends) is what the appeals skill prints and what this scan reads.",
+        "row 2.1 landed the route mechanism: skillRoutesOf in kernel.js reads a route as a rule line naming a SKILL.md, standing-prompt.js composes the skills part from it and no longer lists skills.",
+        "the route lines the installed machine will carry stand in ~/.pi/agent/MACHINE_RULES.md, which row 4.2 writes; until then this machine's standing text says no situation carries a skill.",
+        "row 2.2 also carries the delta's 'One situation, one entry skill' and 'An entry skill points at a skill the machine does not hold' - a second route line for one situation, or a route naming a missing skill file, is named as a defect, not carried."
+      ]
+    },
+    "2.3": {
+      "files": [
+        "pi-workbench/units/workbench/kernel.js",
+        "pi-workbench/measure/rules-length-budget.mjs",
+        "pi-workbench/measure/rules-length-budget.test.mjs"
+      ],
+      "notes": [
+        "today's triple - 20000 characters, 60 lines, 24 rules - was read off the live text on 2026-11-29 and is restated per text by this row, with both figures quoted in its evidence.",
+        "RULES_LIMITS in kernel.js (near line 233) is one frozen triple applied to the single reader text; the row gives each watched text its own bound and its own name in the answer.",
+        "the live texts are ~/.pi/agent/RULES.md (19 rule lines today) and ~/.pi/agent/MACHINE_RULES.md (does not exist yet - row 4.2 writes it)."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "pi-workbench/units/workbench/index.ts",
+        "pi-workbench/units/workbench/mode-notice-catalog.test.mjs",
+        "pi-workbench/units/workbench/catalog-names-its-tools.test.mjs"
+      ],
+      "notes": [
+        "toolCatalog is composed inside modeNoticeText (units/workbench/index.ts:3915-3930) together with the three-route price paragraph.",
+        "the open row 1.1 of the-rules-reminder-and-the-mode-notice-name-their-ground asks which side moves; this row answers it by cutting the message.",
+        "mode-notice-catalog.test.mjs stands and passes today (3807 against a bound of 3800 by its own allowance); the row restates the bound from the message composed after the catalog lines are cut, and the cut belongs to the run-start mode notice composed in index.ts.",
+        "the catalog line shape (name, argument names, declared action words) is what row 3.2's finding answer carries instead.",
+        "units/workbench/mode-notice-catalog.test.mjs is 448 lines and about fifteen cases; most of them guard the catalog lines the row cuts. The cut lands in the before_agent_start mode message composed in units/workbench/index.ts (search for toolCatalog( and the lines carrying - <tool> {args} - replaces ...). toolCatalog stays: row 3.2 hands it to the finding answer.",
+        "the cases guarding the shape of a catalog line (arguments and action words per tool) belong with catalog-names-its-tools.test.mjs, which already reads the live declarations; move them rather than delete them.",
+        "bound figures to restate from the cut: the fixture composes 3807 characters today and the test bound is 3900 (moved 3800 -> 3900 for the openspec_work approve line). Quote the composed length before the cut and after it.",
+        "the mode message keeps: the surface counts line (registered N, declared to the model M, hidden H), the finding-door routes with their prices, the price line naming measure/tool-call-friction.mjs with its counts and window, and the step-bound sentence. Cut: the per-tool catalog lines and the - no tag covers - tail."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "pi-workbench/units/workbench/index.ts",
+        "pi-workbench/units/workbench/finding-answer-names-one-tool.test.mjs"
+      ],
+      "notes": [
+        "searchTools, describeTool and ALL_TOOLS are globals pi's codemode hands a script (pi-coding-agent docs/codemode.md lines 31-33) - the answer ranks the process inventory itself.",
+        "the tool is declared to the session the way CODE_PATTERN_TOOLS are declared (units/workbench/index.ts:3965), and pibot/tools/agent-extensions/tool-surface-budget.test.mjs prices the machine-wide surface.",
+        "the new finding answer reuses toolCatalog(entries) and TOOL_CATALOG tags in units/workbench/index.ts as the data it ranks, and answers exactly one tool with its argument names, its declared action words and the alternative it passed over; no fit answers with the plain statement plus bash; a query naming no rankable work is refused with nothing guessed.",
+        "no such tool is registered today, so the red first is a registration question: buildTools hands the tool list the tests build over."
+      ]
+    },
+    "3.3": {
+      "files": [
+        "pi-workbench/units/workbench/index.ts",
+        "pi-workbench/units/workbench/foreign-tool-rules-offer.test.mjs"
+      ],
+      "notes": [
+        "reading.foreign already carries name, declared, args and actionValues (units/workbench/index.ts:3907-3925).",
+        "the offered sentence is handed to the rules tool owned by the-rule-the-readers-word-is-written-by-its-own-tool; this row writes nothing into any rules text.",
+        "foreign tools are the ones reported with a sourceInfo path outside this extension's directories; today surfaceReading keeps only the foreign tools the harness does not declare and the mode notice counts them.",
+        "the offer is one rule sentence for the reader's rules text - named in the answer, never written: no rules file is touched by this path."
+      ]
+    },
+    "4.1": {
+      "files": [
+        "install-extension.sh",
+        "rules/skill-and-tool-rules.md"
+      ],
+      "notes": [
+        "RULES_SOURCE and RULES_FILE stand at install-extension.sh:51-52, the ensure loop at 83-101 and the missing-line check at 157.",
+        "rules/skill-and-tool-rules.md holds 8 lines and a header sentence that names RULES.md - both move."
+      ]
+    },
+    "4.2": {
+      "files": [
+        "~/.pi/agent/RULES.md",
+        "~/.pi/agent/MACHINE_RULES.md"
+      ],
+      "notes": [
+        "today: 4844 bytes and 19 lines (wc -c, grep -c '^- '), of which the installer's 8 came from pi-workbench/rules/skill-and-tool-rules.md.",
+        "his own 11 lines keep their wording, their order and their bytes; only the machine's 8 move.",
+        "the machine text gains the base lines row 2.1 composes, so its count is stated beside the moved 8, not equal to them.",
+        "grep -c '^- ' over ~/.pi/agent/RULES.md prints 19 today; the split moves the 8 installer lines and the tool-door rule lines into MACHINE_RULES.md and leaves 11 in the reader's text.",
+        "row 1.2's guard test (units/workbench/one-live-rules-text.test.mjs) already reads both paths and refuses a third rules text at the top level of the agent home - it stays green after the split.",
+        "the rules watch drops its held reading on a file change, so the split needs no restart to be seen by the next run."
+      ]
+    },
+    "4.3": {
+      "files": [],
+      "notes": [
+        "the row is answered by the installed machine: journal { action: \"state\", unit: \"pibot.service\" } plus the standing prompt and rules watch lines.",
+        "installing is install-extension.sh; the running unit is restarted by him, not by a row."
+      ]
+    },
+    "4.4": {
+      "files": [
+        "openspec/specs/reader-appeal-procedure/spec.md",
+        "openspec/specs/session-skill-selection/spec.md",
+        "openspec/specs/tool-surface-discovery/spec.md",
+        "openspec/changes/rules-carry-routes-and-machine-rules-stand-alone/specs/tool-surface-discovery/spec.md"
+      ],
+      "notes": [
+        "the archive synced three requirements the strict validator had already warned at (570, 544 and 607 characters), and units/workbench/spec-shape.test.mjs reads the main specs, not the deltas.",
+        "no behaviour was added or dropped: each body was cut to one behaviour and its scenarios travelled to the block stating that behaviour.",
+        "the change's own tool-surface-discovery delta now names both headings the split produced, so the archive removes the pair rather than a heading that no longer stands."
+      ]
+    },
+    "3.4": {
+      "files": [
+        "units/workbench/standing-prompt.js",
+        "units/workbench/standing-routes-composed.test.mjs",
+        "rules/skill-and-tool-rules.md"
+      ],
+      "notes": [
+        "His word of 2026-12-01 cancelled the priced standing text - «Нам плевать на стоимость, мы используем конкретные инструменты и при необходимости будем их оптимизировать» - and in the same run the change's delta requirement was renamed from «The standing text prices the one finding answer» to «The standing text names the finding route, cheap first».",
+        "The figure itself (6543 characters over 8 named tools, measured 2026-11-26) stays in pi-workbench/AGENTS.md as a record; only the standing text loses it.",
+        "find_tool is the registered finding answer row 3.2 added. The live line in ~/.pi/agent/RULES.md mirrors rules/skill-and-tool-rules.md and moves with it."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T07:15:57Z",
+      "set_by": "the reader",
+      "reason": "His word of 2026-12-01: «1) сначала архивируем», the machine rules file stands at the top level as ~/.pi/agent/MACHINE_RULES.md, RULES.md keeps his own skills and new rules go through the tool in the form «Правило: навык», and the tool finding step should answer exactly one tool or name bash."
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T07:37:40Z",
+      "set_by": "the reader",
+      "reason": "His word of 2026-12-01: «Делай» - the checklist of this change is worked, with the classification row of the rules-tool change standing behind it."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: His word of 2026-12-01: «Делай» - the checklist of this change is worked, with the classification row of the rules-tool change standing behind it.",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T07:37:40Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a23053-af05-761b-94ab-65afd92dc960"
+    }
+  ]
+}

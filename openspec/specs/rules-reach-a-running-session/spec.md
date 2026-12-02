@@ -56,7 +56,7 @@ The workbench SHALL carry each watched rules text it holds in memory as its own 
 ### Requirement: The rules block is checked at the named moments, not only at the start
 
 The workbench SHALL look for its rules block in the context a run works in whenever a watched rules file is noticed
-by the watch over its home, a compaction happens or fails, a session starts or is replaced, the session is moved
+by the watch that stands on it, a compaction happens or fails, a session starts or is replaced, the session is moved
 through the tree, another handler returns a conversation with fewer messages, or a rule is written by this run's own
 tool call. It SHALL keep one comparison standing before every model call.
 
@@ -144,7 +144,11 @@ delay, refuse, or undo the action it travels with.
 
 ### Requirement: The installer of the workbench writes the rules that bind its own skills and tools
 
-The installer that places the workbench extension in an agent home SHALL ensure that the rule lines naming the workbench's own skills and tools stand in that home's machine rules text, reading them from a file the checkout names. It SHALL add only the lines that do not already stand, SHALL leave every other line of that text and every line of the reader's own text as they are, and SHALL say how many lines it added and how many already stood.
+The installer that places the workbench extension in an agent home SHALL ensure that the rule lines the checkout
+names stand in that home's machine rules text, reading them from a file the checkout names, and SHALL retire by name
+the lines that checkout names as retired. It SHALL add only lines that do not already stand, leave every other line
+of either rules text as it is, say its counts for both halves, and refuse a named line that sends a run to a skill
+without naming its file.
 
 #### Scenario: A machine installed from the checkout is greeted with the rules
 
@@ -160,6 +164,17 @@ The installer that places the workbench extension in an agent home SHALL ensure 
 
 - **WHEN** the reader's own text holds lines the installer does not name
 - **THEN** those lines stand in the same order and with the same bytes, in a file the installer never opens
+
+#### Scenario: A named line names a skill without the path a run opens
+
+- **WHEN** the installer reads a named line that sends a run to a skill and carries no path to that skill's file
+- **THEN** the install refuses the line, naming it, and writes nothing from it
+
+#### Scenario: A line the checkout retires leaves the live text
+
+- **WHEN** the live machine rules text holds a line the checkout names as retired
+- **THEN** the install takes that line out, says how many lines it retired, and leaves every other line of the text
+  standing with the bytes it had
 
 ### Requirement: The agent home holds the two rules texts the machine reads
 
@@ -182,7 +197,7 @@ The workbench SHALL read its standing rules from two watched texts at the agent 
 
 ### Requirement: The standing text composes no section beside the rules blocks
 
-The standing text the workbench composes as the whole prompt a run is greeted with SHALL carry the marked block of each watched rules text and the line naming the directory the run works in, and SHALL NOT compose a preamble sentence, a section about calling or finding a tool, a skills section, or the text of a project's own instructions.
+The standing text the workbench composes as the whole prompt a run is greeted with SHALL carry the marked block of each watched rules text and the line naming the directory the run works in, and SHALL NOT compose a preamble sentence, a section about calling or finding a tool, a skills section, or the text of a project's own instructions. The rules about writing a call from a script SHALL stand in the machine rules text and in no skill, which a run reaches only once it can write the call.
 
 #### Scenario: A run is greeted with the rules blocks and the directory line
 
@@ -198,6 +213,11 @@ The standing text the workbench composes as the whole prompt a run is greeted wi
 
 - **WHEN** the machine rules text carries the rule about calling a tool from a script
 - **THEN** the composed prompt carries that rule inside the machine block and composes no section that says it again
+
+#### Scenario: The script-door rules are weighed for a home
+
+- **WHEN** the rules about writing a call from a script are weighed between the machine rules text and a skill
+- **THEN** they stand in the machine rules text, no skill carries them, and the text of the script door is filled from the machine rules text
 
 ### Requirement: A changed rules text reaches the session through the standing text
 
@@ -217,27 +237,56 @@ through a compaction, and SHALL NOT write a message about that change into the s
 - **THEN** no custom message about the rules stands in that session's conversation, and nothing in the standing
   text tells the run to look for a change
 
-### Requirement: A change in the home of the live rules texts is noticed when it happens
+### Requirement: Each live rules text is watched by a watch standing on that file
 
-The workbench SHALL watch the directory that holds the live rules texts - the reader's own and the machine's - for
-the life of a session, opened when that session starts and closed when it ends, and SHALL open no such watch before
-a session exists. Any change noticed in that directory SHALL retire the readings the session holds of both rules
-texts, so that the next composition reads them again, and SHALL NOT write anything about the change into the
-session's conversation.
+The workbench SHALL watch each live rules text it reads - the reader's own and the machine's - by a watch standing
+on that file, opened when a session starts and closed when it ends. It opens no such watch before a session exists
+and watches no other file. A change in a watched file retires the reading held of that file, so the next composition
+reads it again, and writes no message into the conversation. A watch stands again on the same name when the file is
+replaced rather than written.
 
-#### Scenario: A manual edit of either rules text is noticed without choosing the file
+#### Scenario: The watches stand on the two rules files and on nothing else
+
+- **WHEN** a session starts above the home that holds its rules texts beside the machine's own state
+- **THEN** one watch stands on each live rules text, no watch stands on any other entry of that home, and a change
+  written to one of those other entries retires no reading and rewrites no request
+
+#### Scenario: A manual edit of either rules text is noticed at the file that holds it
 
 - **WHEN** either live rules text is rewritten by hand while a session runs
 - **THEN** the change is noticed without waiting for a composition, whichever of the two files was written, and the
   next request carries the new text
 
+#### Scenario: A rules file replaced rather than written keeps its watch
+
+- **WHEN** a watched rules file is moved away and another file stands in its name
+- **THEN** the watch is opened again on the same name, and a later change to that file is noticed
+
 #### Scenario: The notice is not a message
 
-- **WHEN** the watch retires the held readings of a session
+- **WHEN** a watch retires the reading a session holds of a rules text
 - **THEN** no entry of any kind naming the change stands in that session's conversation, and the standing text
   carries no instruction to look for a change
 
 #### Scenario: The watch ends with the session
 
 - **WHEN** a session shuts down
-- **THEN** the watch over that directory is closed with it, and no watch stands between sessions
+- **THEN** every watch that session opened is closed with it, and no watch stands between sessions
+
+### Requirement: A re-read that answers the text already held is no rule that moved
+
+The workbench SHALL hold the rules text it read and re-read it when that file's stamp moves or its watch fires. A
+re-read that answers the text already held keeps the moment of the reading it replaces, so the marked block it
+builds is the block already standing in the run's prompt, and no request is rewritten over it.
+
+#### Scenario: A watched rules file touched without its text moving costs no rewrite
+
+- **WHEN** a watched rules file moves its stamp while its text stands as it was
+- **THEN** the next request is sent with the block it already carried, unrewritten, and no prompt cache is thrown
+  away for that touch
+
+#### Scenario: A text that moved is stamped with the moment it was read again
+
+- **WHEN** a re-read answers a text different from the one the session held
+- **THEN** the marked block names the file and the new moment of that reading, and the next request is rewritten
+  with it once

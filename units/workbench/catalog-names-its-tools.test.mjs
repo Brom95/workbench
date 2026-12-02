@@ -1,5 +1,6 @@
-// Rows 2.1-2.3 of a-run-reaches-a-tool-by-its-own-words.
-// The run-start catalog is the only description most of this machine's tools ever get. It used to print an
+// Rows 2.1-2.3 of a-run-reaches-a-tool-by-its-own-words, read against the catalog as it stands after row 3.1 of
+// rules-carry-routes-and-machine-rules-stand-alone: the run-start message composes no catalog, and the catalog this
+// guard reads is the one the finding answer is built from. It used to print an
 // argument line copied by hand into TOOL_SHAPES, and the copy was wrong where it was wrong: openspec_write was
 // named { action, change, row, files, notes }, and `row` is an argument that tool does not take. This guard reads
 // the composed message against the declarations the process itself reports, so a line cannot say more than the
@@ -14,7 +15,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildTools, makeDeps, makeWorkState, modeNoticeText } from "./index.ts";
+import { buildTools, makeDeps, makeWorkState, toolCatalog, findingAnswerOf } from "./index.ts";
 
 // The declarations this process reports for its own tools, read off the tools themselves rather than copied.
 function declaredShape(tool) {
@@ -32,8 +33,7 @@ const foreign = [
 	{ name: "write", args: ["path", "content"], actionValues: null, declared: true },
 ];
 const fixture = [...ours, ...foreign];
-const reading = { ours, shown: [], hidden: ours, foreign, dirs: ["/fixture/unit"] };
-const message = modeNoticeText(reading, true);
+const message = toolCatalog(fixture).join("\n");
 const names = fixture.map((t) => t.name);
 
 // One tool's printed fragment: the text of a catalog line from its name to the next tool name it shares the
@@ -129,7 +129,24 @@ test("the catalog composes the shape the declaration carries for the two names t
 
 // Row 1.2 of the-tools-are-named-for-what-they-do. The names are the product a run reads in every refusal,
 // every catalog line and every standing sentence. The reader asked for plain ones on 2026-11-27.
+// Row 1.3 of one-finding-door-answers-a-wrong-or-missing-tool-call: foreign_tools is no longer among the plain
+// names - the reading of what other extensions register answers under find_tool's action words.
 test("the unit registers its tools under the plain names (1.2)", () => {
-	const expected = ["openspec_read", "openspec_close", "openspec_write", "openspec_work", "openspec_change", "openspec_installed", "openspec_update", "openspec_project", "agent_files", "python"];
+	const expected = ["openspec_read", "openspec_close", "openspec_write", "openspec_work", "openspec_change", "openspec_installed", "openspec_update", "openspec_project", "agent_files", "agent_rules", "python", "find_tool"];
 	assert.deepEqual(ours.map((t) => t.name).slice().sort(), expected.slice().sort(), "the unit registers: " + ours.map((t) => t.name).join(", "));
+});
+
+// Row 1.1 of one-finding-door-answers-a-wrong-or-missing-tool-call: the work of finding a tool and the reading
+// of the tool surface reach one door. Red first, run against the tool set as it stands today: this unit registers
+// find_tool for the finding work and foreign_tools for the surface reading, so the two questions land on two
+// doors and the guard below names the extra one.
+test("the finding work and the tool-surface reading reach one door (1.1)", () => {
+	const askingForATool = findingAnswerOf(fixture, "which tool names the one tool that answers the work a run describes");
+	const askingForTheSurface = findingAnswerOf(fixture, "what tools do extensions other than the workbench register");
+	const ownNames = ours.map((t) => t.name);
+	const doors = [];
+	for (const named of [askingForATool.tool, askingForTheSurface.tool]) {
+		if (named && ownNames.indexOf(named) >= 0 && doors.indexOf(named) < 0) doors.push(named);
+	}
+	assert.deepEqual(doors.slice(1), [], "the unit registers more than one door for finding a tool: " + doors.join(", ") + " - the finding answer lands on " + askingForATool.tool + " and the tool-surface reading on " + askingForTheSurface.tool);
 });

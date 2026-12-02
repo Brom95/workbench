@@ -12,6 +12,8 @@
 // path [\"change\"]: Expected string, got undefined".
 //   bun test units/workbench/reader-rule-write.test.mjs
 
+// Row 1.2 of the-rule-the-readers-word-is-written-by-its-own-tool: the standing-rule write goes through agent_rules;
+// every case here reaches the same guards through that tool (openspec_write refuses the shape now).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync } from "node:fs";
@@ -28,7 +30,7 @@ function scratch() {
 }
 
 function writeTool(root) {
-	const tool = buildTools(makeDeps({ cwd: () => root }), makeWorkState()).find((t) => t.name === "openspec_write");
+	const tool = buildTools(makeDeps({ cwd: () => root }), makeWorkState()).find((t) => t.name === "agent_rules");
 	return tool;
 }
 
@@ -36,7 +38,7 @@ function body(res) { return (res.content || []).map((c) => String(c.text || ""))
 
 test("action rule creates the rules file a project does not have and writes the sentence into it", async () => {
 	const root = scratch();
-	const res = await writeTool(root).execute("rr-1", { action: "rule", file: "AGENTS.md", rule: RULE });
+	const res = await writeTool(root).execute("rr-1", { action: "write", file: "AGENTS.md", rule: RULE });
 	const text = body(res);
 	const path = join(root, "AGENTS.md");
 	assert(existsSync(path), "the call named AGENTS.md and the project has no rules file to append to: " + text);
@@ -49,8 +51,8 @@ test("action rule creates the rules file a project does not have and writes the 
 test("a rule the file already carries is refused and the file keeps one copy", async () => {
 	const root = scratch();
 	const tool = writeTool(root);
-	await tool.execute("rr-2a", { action: "rule", file: "AGENTS.md", rule: RULE });
-	const again = await tool.execute("rr-2b", { action: "rule", file: "AGENTS.md", rule: "  - " + RULE + "  " });
+	await tool.execute("rr-2a", { action: "write", file: "AGENTS.md", rule: RULE });
+	const again = await tool.execute("rr-2b", { action: "write", file: "AGENTS.md", rule: "  - " + RULE + "  " });
 	const text = body(again);
 	assert(/already/.test(text), "the second call repeats a rule the file carries and was accepted: " + text);
 	const written = readFileSync(join(root, "AGENTS.md"), "utf8");
@@ -62,7 +64,7 @@ test("a rule the file already carries is refused and the file keeps one copy", a
 
 test("a rule call that names no file says which argument it wants and writes nothing", async () => {
 	const root = scratch();
-	const res = await writeTool(root).execute("rr-3", { action: "rule", rule: RULE });
+	const res = await writeTool(root).execute("rr-3", { action: "write", rule: RULE });
 	const text = body(res);
 	assert(/file/.test(text), "the refusal does not name the argument it needs: " + text);
 	assert(!existsSync(join(root, "AGENTS.md")), "a refused rule call wrote a file anyway: " + text);
@@ -72,7 +74,7 @@ test("a rule call that names no file says which argument it wants and writes not
 
 test("a rule lands in the rules file the call names under the root the call resolves", async () => {
 	const root = scratch();
-	const res = await writeTool(root).execute("rr-4", { action: "rule", file: "notes/RULES.md", rule: RULE });
+	const res = await writeTool(root).execute("rr-4", { action: "write", file: "notes/RULES.md", rule: RULE });
 	const path = join(root, "notes", "RULES.md");
 	assert(existsSync(path), "the call named notes/RULES.md under the resolved root and nothing stands there: " + body(res));
 	assert(readFileSync(path, "utf8").includes(RULE), "the file holds no rule: " + path);
@@ -96,7 +98,7 @@ function runMachine() {
 		dataHome: () => dataHome,
 		stateFile: join(dataHome, "state.json"),
 		log: (line) => { logs.push(String(line)); },
-		watchHome: () => ({ close: () => undefined }),
+		watchFile: () => ({ close: () => undefined }),
 	});
 	const rulesPath = join(agentHome, "RULES.md");
 	writeFileSync(rulesPath, "- **A rule that already stands.** It says something a run can act on and a check can see.\n");
@@ -115,7 +117,7 @@ function runMachine() {
 test("a rule written during a run reaches the machine's own rules file and the request about to leave", async () => {
 	const mach = runMachine();
 	await mach.fire("session_start", { reason: "startup" }, { cwd: mach.root });
-	const answer = await mach.tool("openspec_write").execute("rr-5", { action: "rule", file: mach.rulesPath, rule: MACHINE_RULE, scope: "every project" });
+	const answer = await mach.tool("agent_rules").execute("rr-5", { action: "write", file: mach.rulesPath, rule: MACHINE_RULE, scope: "every project" });
 	const said = body(answer);
 	assert(existsSync(mach.rulesPath) && readFileSync(mach.rulesPath, "utf8").includes(MACHINE_RULE), "the call named the machine's own rules file and the rule is not in it: " + said);
 	assert(liveRulesPathOf(mach.deps) === mach.rulesPath, "the file the call wrote is not the one the extension reads: " + liveRulesPathOf(mach.deps));
@@ -132,20 +134,39 @@ test("a rule written during a run reaches the machine's own rules file and the r
 	rmSync(mach.rulesPath, { recursive: true, force: true });
 });
 
-test("the run is told the standing rule it wrote moved while it was working", async () => {
+// Row 1.1 of a-changed-rules-file-rebuilds-context-and-prompt, on the reader's word of 2026-12-01:
+// «изменение файла правил ... не должно уведомлять агента, но должно пересобрать контекст и системный
+// промпт». The rule still reaches the request about to leave - the case above guards that - and nothing about
+// the move is written into the session.
+test("a rule the run wrote is not announced to the run at its settle boundary", async () => {
 	const mach = runMachine();
 	await mach.fire("session_start", { reason: "startup" }, { cwd: mach.root });
-	await mach.tool("openspec_write").execute("rr-6", { action: "rule", file: mach.rulesPath, rule: MACHINE_RULE, scope: "every project" });
+	await mach.tool("agent_rules").execute("rr-6", { action: "write", file: mach.rulesPath, rule: MACHINE_RULE, scope: "every project" });
 	const handed = await mach.fire("agent_before_settle", { entries: [], context: { contextMessages: [] } }, { cwd: mach.root });
 	const notice = handed.filter((entry) => /rules/i.test(String((entry && entry.content) || "")))[0];
-	assert(notice !== undefined, "the rule this run wrote into the machine's rules file left the run itself untold: " + JSON.stringify(handed.map((e) => e && e.customType)).slice(0, 300));
+	assert(notice === undefined, "the rule this run wrote was announced to the run at its settle boundary: " + JSON.stringify(handed.map((e) => e && e.customType)).slice(0, 300));
+	rmSync(mach.root, { recursive: true, force: true });
+	rmSync(mach.rulesPath, { recursive: true, force: true });
+});
+
+// Row 2.3 of a-changed-rules-file-rebuilds-context-and-prompt: the tool that writes the rule says what it
+// wrote and where, and promises nothing about telling the run - the moved text reaches the run through its
+// standing text and its requests, not through an announcement.
+test("the answer of a machine rules write names the file and the rule and promises the run no tell", async () => {
+	const mach = runMachine();
+	await mach.fire("session_start", { reason: "startup" }, { cwd: mach.root });
+	const answer = await mach.tool("agent_rules").execute("rr-8", { action: "write", file: mach.rulesPath, rule: MACHINE_RULE, scope: "every project" });
+	const said = body(answer);
+	assert(said.includes(mach.rulesPath), "the answer does not name the rules file it wrote: " + said.slice(0, 240));
+	assert(said.includes(MACHINE_RULE.slice(0, 40)), "the answer does not carry the sentence it wrote: " + said.slice(0, 240));
+	assert(!/is told|will be told|the rule moved/.test(said), "the answer promises the run a tell about the moved rule: " + said.slice(0, 420));
 	rmSync(mach.root, { recursive: true, force: true });
 	rmSync(mach.rulesPath, { recursive: true, force: true });
 });
 
 test("a rule call aimed at a ~ path refuses and names the machine's own rules file instead of writing a ~ directory", async () => {
 	const mach = runMachine();
-	const answer = await mach.tool("openspec_write").execute("rr-7", { action: "rule", file: "~/.pi/agent/RULES.md", rule: MACHINE_RULE });
+	const answer = await mach.tool("agent_rules").execute("rr-7", { action: "write", file: "~/.pi/agent/RULES.md", rule: MACHINE_RULE });
 	const said = body(answer);
 	assert(!existsSync(join(mach.root, "~")), "a ~ path was written as a directory named ~ under the working directory: " + said);
 	assert((answer.details || {}).wrote === false, "a rule call whose path the tool cannot resolve wrote anyway: " + said);
@@ -159,7 +180,7 @@ test("a rule call aimed at a ~ path refuses and names the machine's own rules fi
 test("a rule aimed at the machine's rules file without the statement that it holds in every project is refused", async () => {
 	const mach = runMachine();
 	const before = readFileSync(mach.rulesPath, "utf8");
-	const answer = await mach.tool("openspec_write").execute("rr-8", { action: "rule", file: mach.rulesPath, rule: "Every row of this repository's checklist carries the owner's name." });
+	const answer = await mach.tool("agent_rules").execute("rr-8", { action: "write", file: mach.rulesPath, rule: "Every row of this repository's checklist carries the owner's name." });
 	const said = body(answer);
 	assert(readFileSync(mach.rulesPath, "utf8") === before, "the machine's rules text gained a rule no call said was universal: " + said.slice(0, 300));
 	assert((answer.details || {}).wrote === false, "a rule call the tool should have refused wrote anyway: " + said.slice(0, 300));

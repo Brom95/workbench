@@ -138,13 +138,16 @@ test("the shipped analysis skill states its aim in its first lines (1.2)", () =>
 	const here = dirname(fileURLToPath(import.meta.url));
 	const skill = join(here, "..", "..", "skills", "session-harness-analysis", "SKILL.md");
 	const text = readFileSync(skill, "utf8");
+	// Row 2.10 of the-machine-rules-stand-as-a-catalogue: the outcome shapes and the shape of the answer
+	// moved into the child skill the split named; the aim and the record stay in the entry.
+	const outcomes = readFileSync(join(here, "..", "..", "skills", "session-harness-outcomes", "SKILL.md"), "utf8");
 	const head = text.split("\n").slice(0, 14).join("\n");
 	assert(/session-harness-analysis/.test(text.slice(0, 200)), "the skill file does not carry its own name: " + text.slice(0, 120));
 	assert(/faster/i.test(head) && /fail less/i.test(head), "the skill does not state its aim of a harness that works faster and fails less in its first lines: " + head.slice(0, 300));
 	assert(/session's own record|its own record/i.test(text), "the skill does not name the session's own record as what the analysis reads: " + text.slice(0, 300));
-	assert(/rule|extension/.test(text), "the skill does not name the shapes an outcome takes: " + text.slice(0, 300));
-	assert(/stops happening/i.test(text), "the skill does not state that a finding is reported by what stops happening once it is worked: " + text.slice(-400));
-	assert(/left alone|deliberately not proposed/i.test(text), "the skill does not say that a mechanism considered and not changed is reported as such: " + text.slice(-400));
+	assert(/rule|extension/.test(outcomes), "the outcomes skill does not name the shapes an outcome takes: " + outcomes.slice(0, 300));
+	assert(/stops happening/i.test(outcomes), "the outcomes skill does not state that a finding is reported by what stops happening once it is worked: " + outcomes.slice(-400));
+	assert(/left alone|deliberately not proposed/i.test(outcomes), "the outcomes skill does not say that a mechanism considered and not changed is reported as such: " + outcomes.slice(-400));
 });
 
 // Row 1.2: no other change of this repository is left asserting that a boundary hands an analysis to a run.

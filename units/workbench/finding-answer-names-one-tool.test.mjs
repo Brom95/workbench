@@ -1,0 +1,211 @@
+// Row 3.2 of rules-carry-routes-and-machine-rules-stand-alone: with no catalog in the run-start message, one finding
+// answer takes its place - it names exactly one tool for the work asked, with the arguments and action words that
+// tool's own declaration carries, and the alternative it passed over. Nothing fitting answers plainly and names bash;
+// a question naming no rankable work is refused with nothing guessed.
+//   bun test --timeout 30000 units/workbench/finding-answer-names-one-tool.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildTools, makeDeps, makeWorkState, findingAnswerOf } from "./index.ts";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+
+// The tool set a run of this machine reports, with the shapes its own declarations carry (describeTool answers
+// these for the foreign names on this machine).
+// Row 3.1 of the-codemode-description-stands-in-the-rules-alone, on the reader's word of 2026-12-02:
+// «Инструмент поиска инструментов должен также возвращать описание инструмента, т.е. мы должны избавиться от
+// describeTool». The description below is the shape a declaration of this machine carries beside the argument
+// names, and the answer has to carry it so that reading it is enough to decide whether to call the tool.
+const REPORTED = [
+	{ name: "journal", args: ["action", "unit", "pattern", "since"], actionValues: ["state", "units", "find", "count", "tail", "fold"], description: "Reads this machine's own journal: the state of its units, findings, counts and the tail of an entry." },
+	{ name: "restart_host", args: [], actionValues: null, description: "Ends the one process answering this session and no other." },
+	{ name: "read_symbol", args: ["path", "symbol", "kind"], actionValues: null, description: "Reads one symbol definition out of a source file by its name." },
+	{ name: "read_enclosing", args: ["path", "symbol"], actionValues: null, description: "Reads the block a symbol stands in." },
+	{ name: "python", args: ["code", "timeout"], actionValues: null, description: "Runs a python snippet and answers with what it printed." },
+];
+
+// Row 2.2 of the-standing-text-holds-only-rules-and-machine-rules. Measured 2026-12-01 in a live script of this
+// machine: await find_tool({ query }) answered "find_tool is not defined" while await tools.find_tool({ query })
+// answered one tool. The standing text names the form the script completes.
+// Row 1.1 of the-codemode-description-stands-in-the-rules-alone re-cut the half of this guard that asked for bash
+// beside the finding answer in the rule line: on the reader's word of 2026-12-02 the shell name leaves the standing
+// text, and the fallback stands in the finding answer itself, which the no-fit test below reads from findingAnswerOf.
+test("the calling line names the finding call a script completes and names no second finding call (2.2)", () => {
+	const rules = readFileSync(join(HERE, "..", "..", "rules", "skill-and-tool-rules.md"), "utf8").split("\n");
+	const line = String(rules.find((l) => l.indexOf("find_tool") !== -1) || "");
+	assert(line.length > 0, "the checkout names no line carrying the finding answer in rules/skill-and-tool-rules.md");
+	assert(line.indexOf("await tools.find_tool(") !== -1, "the finding answer is named in no call the script of a run completes: " + line);
+	assert(!/await find_tool\x28/.test(line), "the standing text still names the bare call form a script answers is not defined: " + line);
+	const others = rules.filter((l) => /^- /.test(l) && /searchTools|describeTool|ALL_TOOLS|`bash`/.test(l));
+	assert.deepEqual(others, [], "a second finding call or the shell name stands in the checkout's rule list: " + others.map((l) => l.slice(0, 80)).join(" | "));
+});
+
+// Row 4.2 of find-tool-three-results-ranked-by-declaration: the use case this guard stands for changed on the
+// reader's word of 2026-12-03 - the answer names up to three candidates - so this is the case that changed, and the
+// rest of the file is left alone. The candidates it passed over are guarded by the (4.1) case below.
+test("the finding answer names its candidates with the declaration each one carries (4.2)", () => {
+	const answer = findingAnswerOf(REPORTED, "what this machine's own process log says about its service state");
+	assert.equal(answer.refused, undefined, "the question named work and was refused anyway: " + JSON.stringify(answer));
+	assert.equal(answer.tool, "journal", "the answer did not put the tool that answers the work first: " + JSON.stringify(answer));
+	assert(Array.isArray(answer.tools) && answer.tools.length >= 1 && answer.tools.length <= 3, "the answer named a shortlist outside the one-to-three the reader named: " + JSON.stringify(answer.tools));
+	assert(answer.text.indexOf("journal {") !== -1, "the answer names the tool without the arguments its declaration carries: " + answer.text);
+	assert(answer.text.indexOf("action: state | units | find | count | tail | fold") !== -1, "the answer leaves out the action words the declaration declares: " + answer.text);
+	// Row 3.1: the description the same declaration carries travels in the answer, so no second call is needed to
+	// learn what the named tool does.
+	assert(answer.text.indexOf("Reads this machine's own journal") !== -1, "the answer names the tool without the description its declaration carries: " + answer.text);
+	for (const name of answer.tools) {
+		assert(answer.text.indexOf(name) !== -1, "the answer lists " + name + " and names nothing of it in its text: " + answer.text.slice(0, 240));
+	}
+});
+
+test("a query no reported tool answers says so plainly and names bash", () => {
+	const answer = findingAnswerOf(REPORTED, "reshape a csv into a pivot table and paint the result");
+	assert.equal(answer.noFit, true, "the answer invented a tool for work nothing reported answers: " + JSON.stringify(answer));
+	assert(answer.text.indexOf("bash") !== -1, "the answer that found nothing did not name the shell it leaves: " + answer.text);
+	assert.equal(answer.tool, "", "a tool was named where none fits: " + JSON.stringify(answer));
+});
+
+// Row 5.1 of the-standing-text-holds-only-rules-and-machine-rules. Measured 2026-12-01 against this machine's own
+// finding answer: await tools.find_tool({ query: "play a beep sound through the speakers" }) answered
+// "python { code, timeout }" and "list files in a directory" answered "agent_files { surface, action }", where the
+// requirement says the answer names bash when no reported tool answers the work.
+test("work no reported tool answers names bash, not the nearest tool (5.1)", () => {
+	const sound = findingAnswerOf(REPORTED, "play a beep sound through the speakers");
+	const listing = findingAnswerOf(REPORTED, "list files in a directory");
+	assert(sound.noFit === true && sound.text.indexOf("bash") !== -1 && sound.tool === "", "the answer ranked a tool for work it does not answer: " + JSON.stringify(sound));
+	assert(listing.noFit === true && listing.text.indexOf("bash") !== -1 && listing.tool === "", "the answer named a registered tool for plain shell work: " + JSON.stringify(listing));
+});
+
+test("a question naming no rankable work is refused with nothing guessed", () => {
+	const empty = findingAnswerOf(REPORTED, "");
+	const dots = findingAnswerOf(REPORTED, "??? ???");
+	assert(empty.refused !== undefined && dots.refused !== undefined, "a question naming no work was answered rather than refused: " + JSON.stringify({ empty, dots }));
+	assert(empty.text === "" && dots.tool === "", "a refused question still carried a guess: " + JSON.stringify({ empty, dots }));
+});
+
+// Row 4.1 of find-tool-three-results-ranked-by-declaration: the reader's word of 2026-12-03 is that the finding
+// answer gives up to three results. The declarations these two cases ask about are read off the tools this unit
+// registers, the way find_tool reads them, so no argument name and no description is copied into this file by hand.
+function declaredEntries() {
+	return buildTools(makeDeps({ log: () => {}, sourceRoot: () => HERE }), makeWorkState()).map((tool) => {
+		const props = ((tool.parameters || {}).properties) || {};
+		const actionValues = Array.isArray(props.action && props.action.enum) ? props.action.enum.map(String) : null;
+		return { name: String(tool.name), args: Object.keys(props), actionValues, description: typeof tool.description === "string" ? tool.description : "" };
+	});
+}
+
+// One use case, one case: a question whose ranking reaches more than three candidates is answered with three of
+// them, in the order the ranking put them, each carrying what its own declaration says, and the answer names the
+// ones it did not show. The ask here is one the replay ranked five deep for this unit's own tools
+// (openspec_write, openspec_close, openspec_change, openspec_project, openspec_installed); the ask the reader named
+// on 2026-12-03 - "search file contents for a word across the repository", answered agent_files - reaches four
+// candidates only over the live inventory, which also carries the tools other extensions register, and this file
+// has no inventory to read them from (makeDeps answers none).
+test("the finding answer names up to three candidates with their declarations and what it passed over (4.1)", () => {
+	const entries = declaredEntries();
+	const answer = findingAnswerOf(entries, "list open OpenSpec changes and their checklist rows for a store");
+	const named = answer.tools || [];
+	assert(named.length === 3, "a question whose ranking reaches more than three is not cut at three: " + JSON.stringify({ named: named.length, list: named }));
+	let at = -1;
+	for (const name of named) {
+		const entry = entries.find((one) => one.name === name);
+		const found = answer.text.indexOf(name);
+		assert(found !== -1, "the answer lists " + name + " and names nothing of it: " + answer.text.slice(0, 200));
+		assert(found > at, "the answer lists " + name + " out of the order its own ranking put the candidates in: " + answer.text.slice(0, 300));
+		at = found;
+		for (const arg of entry.args.slice(0, 3)) {
+			assert(answer.text.indexOf(arg) !== -1, "the answer names " + name + " without the argument " + JSON.stringify(arg) + " its declaration carries");
+		}
+		const firstSentence = entry.description.split(".")[0].trim();
+		if (firstSentence !== "") {
+			assert(answer.text.indexOf(firstSentence) !== -1, "the answer names " + name + " without the description its declaration carries: " + firstSentence);
+		}
+	}
+	assert(/passed over/i.test(answer.text), "the answer cut the list and named nothing it left out: " + answer.text.slice(0, 300));
+	const leftOut = entries.map((one) => one.name).filter((name) => named.indexOf(name) < 0);
+	const namedOut = leftOut.filter((name) => answer.text.indexOf(name) !== -1);
+	assert(namedOut.length > 0, "the answer names no candidate it left out of the three it showed: " + answer.text.slice(0, 300));
+});
+
+// Row 4.3 of find-tool-three-results-ranked-by-declaration: the answer keeps its own text inside a bound and says
+// which candidate that bound left out. The case is written against the declarations this unit registers, and the
+// ask is one measured over them at 5401 characters for its three candidates - over the bound this change names.
+test("the answer that would cross its own bound names the candidate it left out and the bound it stopped at (4.3)", () => {
+	const entries = declaredEntries();
+	const answer = findingAnswerOf(entries, "read a change's status and write its proposal, design and tasks");
+	const shown = answer.tools || [];
+	assert(shown.length < 3, "an answer over its own bound still showed all three candidates: " + JSON.stringify({ shown, chars: answer.text.length }));
+	const leftOut = ["openspec_read", "openspec_write", "openspec_close", "openspec_change"].filter((name) => shown.indexOf(name) < 0);
+	assert(leftOut.length > 0, "no candidate of that ranking is missing from the answer: " + JSON.stringify(answer.tools));
+	const namedOut = leftOut.filter((name) => answer.text.indexOf(name) !== -1);
+	assert(namedOut.length > 0, "the answer crossed its bound and named nothing it left out: " + answer.text.slice(0, 300));
+	assert(/bound/i.test(answer.text), "the answer names no bound it stopped at: " + answer.text.slice(-300));
+	const counted = answer.text.match(/bound of ([0-9]+) characters/);
+	assert(counted !== null, "the bound the answer states is not a number the run can compare against: " + answer.text.slice(-300));
+	assert(answer.text.length <= Number(counted[1]), "the answer states a bound it does not itself keep: " + answer.text.length + " over " + counted[1]);
+});
+
+// Row 1.1 of the-finding-tool-ranks-the-tools-the-script-reports, on the reader's word of 2026-12-02:
+// «Надо сделать стандартные инструменты read, write, edit, bash обнаруживаемыми через поиск» and «Использовать bash
+// это нормально и приемлемо». The fixture is the tool set as this machine reported it in the session record
+// sessions/--<masked-session-dir>--/2026-12-02T19-29-32-494Z_01a2383b-cb4d-7061-9177-280bd87b9fa2.jsonl:
+// the script's own ALL_TOOLS answer named 38 tools, among them read, write, edit and bash, and describeTool answered
+// the four descriptions quoted below in that run. Measured in the same record: tools.find_tool for "read the contents
+// of a file" answered agent_files, effective_config, lsp_navigation (Ranking reached 5 candidates; 3 shown), and for
+// "list files in a directory" it reached none.
+const SCRIPT_REPORTED = [
+	{ name: "read", args: ["path", "offset", "limit"], actionValues: null, description: "Read the contents of a file. Use read to examine files instead of cat or sed." },
+	{ name: "write", args: ["path", "content"], actionValues: null, description: "Write content to a file. Creates the file if it doesn't exist, overwrites if it does." },
+	{ name: "edit", args: ["path", "edits"], actionValues: null, description: "Edit a single file using exact text replacement." },
+	{ name: "bash", args: ["command", "timeout"], actionValues: null, description: "Execute a bash command in the current working directory." },
+	{ name: "python", args: ["code", "timeout"], actionValues: null, description: "Runs a python snippet and answers with what it printed." },
+];
+
+const SCRIPT_CALLS = [
+	["read the contents of a file", "read"],
+	["write content into a file", "write"],
+	["edit a single file by exact text replacement", "edit"],
+	["run a bash command in the working directory", "bash"],
+];
+
+test("the finding answer names the tool a script calls for a file read, a file write, a file edit and a command (1.1)", () => {
+	const missed = [];
+	for (const [asked, wanted] of SCRIPT_CALLS) {
+		const answer = findingAnswerOf(SCRIPT_REPORTED, asked);
+		const shown = answer.tools || [];
+		if (shown.indexOf(wanted) === -1) {
+			missed.push(`${asked} -> wanted ${wanted}, the answer said: ${String(answer.text || answer.refused || "").slice(0, 220)}`);
+		}
+	}
+	assert.deepEqual(missed, [], `the finding answer reaches none of the calls a script of this machine writes every step:\n${missed.join("\n")}`);
+});
+
+// Row 2.1 of the-finding-tool-ranks-the-tools-the-script-reports. Measured 2026-12-02 in the same session record:
+// tools.find_tool for "list files in a directory" reached no candidate, while the script's own searchTools ranked 8
+// and left bash out of them; describeTool("bash") answers "Execute a bash command in the current working directory" -
+// a command, a timeout, a truncation, and no listing shape of its own.
+test("a directory listing reaches bash before a runner whose declaration names no listing shape (2.1)", () => {
+	const answer = findingAnswerOf(SCRIPT_REPORTED, "list the files in a directory");
+	const shown = answer.tools || [];
+	assert(shown.indexOf("bash") !== -1, `the answer for a directory listing named no bash: ${String(answer.text || answer.refused || "").slice(0, 240)}`);
+	const runnerAt = shown.indexOf("python");
+	assert(runnerAt === -1 || runnerAt > shown.indexOf("bash"), `the answer placed python - whose declaration names no listing shape - above bash: ${JSON.stringify(shown)}`);
+});
+
+// Row 3.1 of the-finding-tool-ranks-the-tools-the-script-reports. The query is the one the checkout's own comment
+// names (index.ts, the ranking's own note): a request no tool answers. Measured today in this file's run: the answer
+// is the plain sentence about bash and names nothing else the set reports.
+test("the answer that finds no fitting tool names bash and the tools it reached and did not show (3.1)", () => {
+	const answer = findingAnswerOf(SCRIPT_REPORTED, "play a beep sound through the speakers");
+	const text = String(answer.text || answer.refused || "");
+	assert(text.indexOf("bash") !== -1, `the answer for work nothing fits names no bash: ${text.slice(0, 240)}`);
+	const named = SCRIPT_REPORTED.map((entry) => entry.name).filter((name) => name !== "bash" && text.indexOf(name) !== -1);
+	assert(named.length > 0, `the no-fit answer names none of the tools the reported set holds: ${text.slice(0, 240)}`);
+});
+
+test("the finding answer is registered for the session", () => {
+	const names = buildTools(makeDeps({ log: () => {}, sourceRoot: () => HERE }), makeWorkState()).map((tool) => String(tool.name));
+	assert(names.indexOf("find_tool") !== -1, "no finding answer is registered for the session; the unit registers: " + names.join(", "));
+});

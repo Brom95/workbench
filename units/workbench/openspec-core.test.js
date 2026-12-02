@@ -72,12 +72,14 @@ test("the parser counts open and closed rows exactly as grep -c does, over three
 	}
 });
 
-test("a row carries its Verify line and its notes, and is addressed by number, title or a part of it", () => {
+// Row 1.3 of the-verify-line-leaves-the-checklist: a row is the labelled line the file holds; the lines
+// indented under it are its body, and among them the notes are what a run reads as the row's own context.
+test("a row is its labelled line with its notes, and is addressed by number, title or a part of it", () => {
 	const rows = core.parseTasks(fs.readFileSync(tasksFile(OPEN_FIXTURE), "utf8"));
 	const open = rows.filter((r) => !r.done);
 	assert.ok(open.length >= 3, "the fixture keeps open rows");
-	assert.ok(open.every((r) => r.verify.length > 0), "every open row's Verify line is read, not dropped");
-	assert.ok(open.every((r) => r.noteLines.length > 0), "and its note lines belong to it");
+	assert.ok(open.every((r) => !r.noteLines.some((l) => /verify\s*:/i.test(l))), "no line under a row is read back as a criterion: " + open.map((r) => r.id).join(","));
+	assert.ok(open.every((r) => r.body[0].trim().indexOf(r.id) !== -1), "and the row is the labelled line itself: " + open.map((r) => r.id).join(","));
 	const target = open[1];
 	assert.ok(core.findRow(rows, target.id).row === target, "addressing by number works");
 	const part = target.title.replace(/^\d+(\.\d+)?[.)]?\s*/, "").split(/\s+/).slice(1, 4).join(" ");
@@ -120,14 +122,18 @@ test("a second close of the same row is refused", () => {
 	assert.equal(second.text, undefined, "a refusal offers nothing to write");
 });
 
-test("a close without evidence is refused and quotes the row's own Verify line, writing nothing", () => {
+// Row 1.2 of the-verify-line-leaves-the-checklist: the refusal names the row, what the call lacks, and the
+// closer that takes it. It quotes no criterion.
+test("a close without evidence is refused, names the row and the closer, and writes nothing", () => {
 	const s = scratchTasks(fs.readFileSync(tasksFile(OPEN_FIXTURE), "utf8"));
 	const target = core.parseTasks(s.text).filter((r) => !r.done)[0];
 	const before = sha(s.file);
 	const res = core.renderClose(s.text, target.id, "   ", { now: "2026-11-09" });
 	assert.ok(res.error, "an empty evidence is refused");
 	assert.match(res.error, /without evidence/, "and the refusal says why");
-	assert.ok(res.verify && res.error.indexOf(res.verify) >= 0, "the refusal quotes the row's Verify line");
+	assert.ok(res.error.indexOf(target.id) >= 0, "the refusal does not name the row it refused: " + res.error);
+	assert.ok(res.error.indexOf('openspec_close') >= 0, "the refusal does not name the closer to send: " + res.error);
+	assert(!/Verify/.test(res.error), "the refusal quotes a criterion: " + res.error);
 	assert.equal(sha(s.file), before, "the file on disk is byte-identical after a refused close");
 	assert.deepEqual(fs.readdirSync(s.dir), ["tasks.md"], "a refusal leaves nothing else behind");
 });
@@ -520,7 +526,7 @@ test("handTickedRows sees a box flipped, and nothing else", () => {
 	assert.ok(flip, "a flipped box is seen");
 	assert.equal(flip.change, "c");
 	assert.deepEqual(flip.ticks.map((t) => t.id), ["1.1"]);
-	assert.equal(flip.ticks[0].verify, "a number.", "and its Verify line travels with it, for the refusal to quote");
+	assert.deepEqual(Object.keys(flip.ticks[0]).sort(), ["id", "title"], "the handoff names the row and its title, and carries no criterion: " + JSON.stringify(flip.ticks[0]));
 
 	assert.equal(core.handTickedRows({ toolName: "edit", input: { path: "/r/openspec/changes/c/tasks.md", edits: [{ oldText: "# Tasks", newText: "# Tasks now" }] } }, text), null, "prose is not a tick");
 	assert.equal(core.handTickedRows({ toolName: "edit", input: { path: "/r/openspec/changes/archive/2026-11-01-x/tasks.md", edits: [{ oldText: "- [ ] 1.1 Open one.", newText: "- [x] 1.1 Open one." }] } }, text), null, "an archived change is nobody's to guard");
@@ -575,24 +581,18 @@ const WRAPPED_TASKS = [
 	"",
 ].join("\n");
 
-test("a Verify that wraps over three lines parses as one sentence (1.1)", () => {
+// Row 1.3 of the-verify-line-leaves-the-checklist: what the reader of an older checklist now does with a
+// wrapped `Verify:` block - it keeps the lines where they are, in the row's body, and keeps the `Measured`
+// line apart as the evidence of a closed row. No sentence is built out of the block.
+test("a wrapped Verify block of the older shape stays the row's body, and the measured note stays its evidence (1.3)", () => {
 	const rows = core.parseTasks(WRAPPED_TASKS);
-	assert.equal(rows.length, 2);
-	const v = rows[0].verify;
-	assert.equal(v, "the answer names the field it looked for, says what it did not find, and states that no client floor is added; the word that lives only on the last line is zephyr-line.", "the three lines arrive as one sentence, joined with single spaces: " + v);
-	assert.match(v, /zephyr-line\.$/, "the tail the file holds is in the criterion the agent is given");
-});
-
-test("a measured note under a row is not part of its criterion (1.2)", () => {
-	const rows = core.parseTasks(WRAPPED_TASKS);
-	assert.doesNotMatch(rows[0].verify, /Measured 2026-11-12/, "a note a closed row carries is not a criterion");
-	assert.doesNotMatch(rows[0].verify, /its own tail/);
-	assert.equal(rows[1].verify, "a criterion that fits one line.", "the next row's own Verify stays its own, and its note stays a note");
-});
-
-test("a Verify written on one line is untouched (1.6)", () => {
-	const rows = core.parseTasks("- [ ] 9.9 A plain row.\n  - Verify: one line, no wrap.\n");
-	assert.equal(rows[0].verify, "one line, no wrap.");
+	assert.equal(rows.length, 2, "the fixture holds two rows");
+	assert.equal(rows[0].title, "1.1 First row of the fixture.", "the row is its labelled line, read whole: " + rows[0].title);
+	const body = rows[0].body.join("\n");
+	assert.match(body, /line is zephyr-line\./, "the line the file wraps stays a line of the file: " + JSON.stringify(rows[0].body));
+	assert.equal(rows[0].body.length, 4, "the row line and the three lines the file wraps under it are the row's body: " + JSON.stringify(rows[0].body));
+	assert.match(rows[1].body.join("\n"), /a criterion that fits one line\./, "the second row keeps its own lines: " + JSON.stringify(rows[1].body));
+	assert.ok(rows[1].noteLines.some((l) => /Measured 2026-11-12/.test(l)), "and its evidence note is read as evidence: " + JSON.stringify(rows[1].noteLines));
 });
 
 // ---------- openspec-tool-answers-narrowed-and-described ----------
@@ -1042,26 +1042,23 @@ const WRAPPED_ROW_TASKS = [
 	"",
 ].join("\n");
 
-test("a criterion that begins on the row's own line and wraps is read whole (2.2)", () => {
+// Row 1.3 of the-verify-line-leaves-the-checklist: the row line is read whole, label inside it or not, and the
+// lines indented under it are the row's own - the `Measured` line among them is the evidence of a closed row.
+test("a row line that carries the old Verify label inside it is read whole, and its indented lines stay its own (1.3)", () => {
 	const rows = core.parseTasks(WRAPPED_ROW_TASKS);
 	assert.equal(rows.length, 3, "three rows are read: " + rows.length);
 	assert.equal(rows[0].id, "1.1");
-	assert.equal(
-		rows[0].verify,
-		"a test asserts the thing and its sentence continues on this indented line below.",
-		"the wrapped criterion arrives as one sentence: " + JSON.stringify(rows[0].verify),
-	);
-	assert.doesNotMatch(rows[0].verify, /Measured 2026-11-10/, "an evidence note under the row is not part of its criterion: " + rows[0].verify);
-	assert.doesNotMatch(rows[0].title, /Verify:/, "the title stops where the criterion begins: " + rows[0].title);
-	assert.match(rows[0].title, /long enough that the sentence has to wrap/, "and keeps the row's own words: " + rows[0].title);
-	assert.equal(rows[1].verify, "one line, no wrap.", "the shape that already worked still works: " + JSON.stringify(rows[1].verify));
-	assert.equal(rows[2].verify, "", "a row with no criterion is answered with none, not with the row's prose: " + JSON.stringify(rows[2].verify));
+	assert.match(rows[0].title, /long enough that the sentence has to wrap/, "the row keeps its own words: " + rows[0].title);
+	assert.match(rows[0].title, /Verify: a test asserts the thing$/, "the label standing inside the row line is not cut out of the row: " + rows[0].title);
+	assert.ok(rows[0].noteLines.some((l) => /its sentence continues on this indented line below/.test(l)), "the indented line is read as the row's own writing: " + JSON.stringify(rows[0].noteLines));
+	assert.ok(rows[0].noteLines.some((l) => /Measured 2026-11-10/.test(l)), "and the evidence note is read apart from it: " + JSON.stringify(rows[0].noteLines));
+	assert.equal(rows[2].body.length, 1, "a row with nothing written under it is one line: " + JSON.stringify(rows[2].body));
 });
 
 // The same reading against the file this repository writes for the change it is working: every open row of a
 // real checklist carries a criterion, so a reader that drops them is caught here rather than by an agent told
 // that nothing can be closed.
-test("live: every open row of this repository's own checklist answers its criterion (2.2)", () => {
+test("live: every open row of this repository's own checklist is read as the labelled line it is (1.3)", () => {
 	const changesDir = path.join(REPO, "openspec", "changes");
 	let names = fs.readdirSync(changesDir).filter((n) => n !== "archive" && !n.startsWith(".") && fs.statSync(path.join(changesDir, n)).isDirectory());
 	// Archiving is how a change ends, not an accident, and a live check may not die with the change that wrote
@@ -1095,11 +1092,14 @@ test("live: every open row of this repository's own checklist answers its criter
 	});
 	const read = core.checklistReading(where, entries);
 	assert.equal(read.error, null, read.error || "");
+	// Row 2.1 of the-verify-line-leaves-the-checklist: a row of a live checklist is its labelled line - number,
+	// checkbox, title. What says it closed is the evidence line openspec_close writes under it, not a criterion
+	// written before the work.
 	for (const one of read.rows) {
-		assert.ok(one.row.verify.length > 0, where + " row " + one.row.id + " of " + one.change + " answers no criterion, and its title is: " + one.row.title.slice(0, 120));
-		assert.doesNotMatch(one.row.verify, /^Verify:/i, "the criterion arrives without its own label: " + one.row.verify.slice(0, 80));
+		assert.ok(one.row.id && one.row.title.trim().length > 0, where + " row read without its number or its title: " + JSON.stringify(one.row).slice(0, 160));
+		assert(!one.row.verify, where + " row " + one.row.id + " of " + one.change + " arrives with a criterion built out of its lines: " + String(one.row.verify).slice(0, 120));
 	}
-	console.log("OPEN ROWS READ " + read.rows.length + " across " + names.length + " " + where + " change(s), every one with a criterion");
+	console.log("OPEN ROWS READ " + read.rows.length + " across " + names.length + " " + where + " change(s), every one its own labelled line");
 });
 
 // Row 4.1 of the-machine-names-its-own-moves. The failure was taken again, not remembered: in a worktree of
@@ -1119,7 +1119,7 @@ test("a change with every row closed is read whole, not treated as a missing che
 	assert.ok(all.every((r) => r.done), "and both of them are closed");
 	const read = core.checkRows(all, "open");
 	assert.equal(read.length, 2, "a change with nothing left open is still read whole, not skipped: " + read.map((r) => r.id).join(","));
-	assert.ok(read.every((r) => r.verify.length > 0), "and every row brings its criterion");
+	assert.ok(read.every((r) => r.body.length > 1), "and every row brings the lines written under it: " + read.map((r) => r.id).join(","));
 	assert.equal(core.checkRows(all, "archived").length, 2, "an archived change is read whole too");
 	const openText = [
 		"# Tasks", "", "## 1. The work", "",
@@ -1143,7 +1143,7 @@ test("a checkout whose change directory holds no checklist fails by naming the d
 	]);
 	assert.equal(whole.error, null, "a second change with rows closes the reading: " + JSON.stringify(whole).slice(0, 200));
 	assert.equal(whole.rows.length, 1, "and the finished change contributes its closed row, read whole");
-	assert.equal(whole.rows[0].row.verify, "named.", "with its criterion attached");
+	assert.match(whole.rows[0].row.body.join("\n"), /Verify: named\./, "and the line written under it travels as the line it is: " + JSON.stringify(whole.rows[0].row.body));
 	fs.rmSync(dir, { recursive: true, force: true });
 });
 

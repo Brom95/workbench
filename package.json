@@ -3,13 +3,13 @@
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
-  "description": "The workbench extension for pi processes: the tools that read a project's own planning (OpenSpec), the guards over a run's written work, the machine's own measures, and the skills that carry the pipeline. It answers without any bridge of a particular project.",
+  "description": "The workbench extension for pi processes: the tools that read a project's own planning (OpenSpec), the guards over a run's written work, and the skills that carry the pipeline. It answers without any bridge of a particular project.",
   "pi": {
     "extensions": ["./units/workbench/index.ts"],
     "skills": ["./skills"]
   },
   "scripts": {
-    "test": "bun test --timeout 30000; status=$?; bun measure/temp-roots-sweep.mjs; exit $status",
+    "test": "bun test --timeout 30000",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {

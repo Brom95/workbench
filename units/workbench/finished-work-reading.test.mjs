@@ -134,7 +134,7 @@ test("a per-artifact question about an archived change names the directory and t
 		const answer = textOf(await tool(h, "openspec_read").execute("f5-" + action, { action: action, args: args }));
 		assert.match(answer, /openspec_read:/, action + " did not refuse: " + answer.slice(0, 300));
 		assert.ok(answer.includes(join(h.root, "openspec", "changes", "archive", FINISHED_NAME)), action + " does not name the archived directory: " + answer.slice(0, 300));
-		assert.match(answer, /action: "rows"/, action + " does not name the question the tool can answer there: " + answer.slice(0, 300));
+		assert.doesNotMatch(answer, /openspec_read \{ action/, action + " refusal names a call to make instead of stopping at what it found: " + answer.slice(0, 300));
 	}
 	assert.equal(h.calls.cli.length, 0, "a refused per-artifact question ran a command: " + JSON.stringify(h.calls.cli));
 });

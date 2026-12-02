@@ -1,0 +1,92 @@
+{
+  "goal": null,
+  "tasks": {
+    "4.1": {
+      "files": [
+        "units/workbench/finding-answer-names-one-tool.test.mjs"
+      ],
+      "notes": [
+        "The fixture is copied from the measured replay, not from memory: 24 asks pulled out of the find_tool queries written into scripts in ~/.pi/agent/sessions (138 records, 2026-10-16 to 2026-12-02), replayed with bun against this checkout's findingAnswerOf - 4 of 24 name the right tool today.",
+        "The three asks whose candidates are all from one catalog group are the ones this case must carry: \"search file contents for a word across the repository\" reaches agent_files, effective_config and the lens navigation tools.",
+        "The no-fit cases the file already holds (\"play a beep sound through the speakers\", \"list files in a directory\") stay in the same run and stay red for nothing - they must keep answering bash."
+      ]
+    },
+    "4.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The ranking in findingAnswerOf (index.ts:4034-4076) is not touched - the reader's word of 2026-12-03 chose the depth of the answer only.",
+        "The details the call carries today are { tool, passed_over, no_fit, refused }; the answer grows a list beside them rather than replacing tool, so the guards that read the top name keep working.",
+        "Correction to this row's evidence, measured after it was written: the figure quoted there (1587 characters) is the answer the code produced before this change, read from an older probe. The three-candidate answer this row wrote measures 4369 characters for \"list open OpenSpec changes and their checklist rows for a store\" - tools openspec_write, openspec_close, openspec_change, passed over openspec_project, openspec_installed, openspec_update - and 1839 characters for a one-candidate answer. Command: bun /dev/shm/pi-drafts/answer-len.mjs, 2026-12-02, over buildTools of this unit's own declarations.",
+        "Row 4.3's bound has to hold against 4369, not against 1587."
+      ]
+    },
+    "4.3": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/finding-answer-names-one-tool.test.mjs"
+      ],
+      "notes": [
+        "Measured lengths the bound has to hold against: the single answer today averages 1047 characters over the 24 recorded asks and reaches 2721; three whole declarations average 1354 and reach 5293.",
+        "Rejected in design.md decision 3: clipping every description to a fixed length - it would satisfy the bound while making the no-second-call guarantee false.",
+        "Correction to this row's evidence, read again after it was written: the answer that hit the bound measures 4187 characters over the two candidates it shows (tools openspec_read, openspec_write), not 3796. Same command, same day: bun /dev/shm/pi-drafts/answer-bound.mjs. The rest of what that row quotes stands as measured: 4500 is the bound, openspec_close is the candidate left out, openspec_change is the candidate passed over, and the answer states both."
+      ]
+    },
+    "4.4": {
+      "files": [
+        "rules/skill-and-tool-rules.md",
+        "rules/retired-rule-lines.md",
+        "install-extension.sh",
+        "units/workbench/standing-routes-composed.test.mjs"
+      ],
+      "notes": [
+        "install-extension.sh reads only lines starting with \"- \" and matches a retired line byte for byte, so the old wording has to stand in rules/retired-rule-lines.md with its \"> \" prefix.",
+        "The machine rules text has its own bounds (kernel.js:343 - 6000 characters, 30 lines, 14 rules); the live text was 3086 characters at 2026-12-02, so the re-cut line is measured, not assumed."
+      ]
+    },
+    "4.5": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The description is what every request pays for: the wiring guard over the registered text counts it, so the re-cut is measured against the unit's bound (5400 characters per tool, 24400 in total) rather than guessed."
+      ]
+    },
+    "4.6": {
+      "files": [
+        "units/workbench"
+      ],
+      "notes": [
+        "The suite stood at 598 pass, 0 fail across 91 files at 2026-12-02; the number this row quotes is the run after the change, not that one."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T18:59:49Z",
+      "set_by": "the reader",
+      "reason": "The reader tapped \"Только три результата\" on 2026-12-03: the finding answer is to return up to three candidates. The ranking over each tool's own declaration was offered with its measurement (10 of 24 against 6 of 24) and he did not take it."
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T19:06:30Z",
+      "set_by": "the reader",
+      "reason": "The reader tapped \"Открывать propose\" on 2026-12-03: the change is worked, starting at row 4.1, which writes its red check against the code as it stands."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: The reader tapped \"Открывать propose\" on 2026-12-03: the change is worked, starting at row 4.1, which writes its red check against the code as it stands.",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T19:06:30Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a237fa-ad16-744e-bae1-5b74a7f12b10"
+    }
+  ]
+}

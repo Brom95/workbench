@@ -93,3 +93,63 @@ with such a step. No stop time is invented in the text that the machine does not
 
 - **WHEN** the text names a step known to outlive the bound
 - **THEN** it names the background run as the shape for that step rather than a larger bound
+
+### Requirement: A shell step that found nothing hands the run the finding answer
+
+The workbench SHALL, when a shell step ran and answered with nothing of its own while not succeeding, add one line
+to that step's own answer naming the finding answer and the call a script writes for it. The line SHALL NOT restate
+a pointer the same answer already carries, SHALL NOT refuse or undo the shell step it travels with, and SHALL NOT
+follow a step that answered with a fact of its own.
+
+#### Scenario: A search with no match sends the run to the finding answer
+
+- **WHEN** a shell call over a file comes back with no output and an exit that is not zero
+- **THEN** the answer the run reads carries one line naming the finding answer with the arguments a script writes
+  for it, and the journal names the call it travelled with
+
+#### Scenario: A step that succeeded quietly is left alone
+
+- **WHEN** a shell call comes back with no output and an exit of zero
+- **THEN** its answer is passed as it arrived, with no line added
+
+#### Scenario: A pointer already named for the same call is not named twice
+
+- **WHEN** a shell call that found nothing already carries the pointer to a ready-made tool for the same pattern
+- **THEN** the answer carries one sentence, and that sentence names the finding answer when the pointer had no tool
+  to name
+
+### Requirement: A call refused for its argument shape is answered with the accepted shape
+
+The machine SHALL answer a script call whose answer carries a tool call the machine refused for its arguments with
+one line naming that tool's accepted argument names and its declared action words, read from the process's own
+declaration. The line SHALL speak only where no tool work ran, and SHALL NOT restate what the answer already says.
+
+#### Scenario: A call names an action the tool does not accept
+
+- **WHEN** a script's answer carries a refusal naming the action words the tool accepts for the call the script wrote
+- **THEN** the answer carries one added line naming that tool's accepted argument names and action words, and the
+  run needs no second call to learn them
+
+#### Scenario: A refusal quoted inside an answer that did work
+
+- **WHEN** the answer belongs to a script that ran and faulted, or quotes a refusal inside a living answer
+- **THEN** no line is added and the answer stands as it arrived
+
+### Requirement: A tool name the process does not report is answered with the finding result
+
+The machine SHALL answer a script call whose answer carries a tool name the process does not report with the finding
+answer's own result for the name the run wrote - up to three tools that fit it, each with its arguments and its
+description, or the plain statement that no tool fits and the work goes to `bash`, naming the tools that statement
+weighed the request against. The added text SHALL NOT name a tool the finding answer did not name.
+
+#### Scenario: A script reaches for a name that is not there
+
+- **WHEN** a script's answer carries the text of a tool name the process does not report
+- **THEN** the answer carries beside it the finding result for that name, naming up to three tools with their
+  arguments and their descriptions or naming `bash`
+
+#### Scenario: Nothing fits the name the run wrote
+
+- **WHEN** the name the run wrote matches no tool the process reports
+- **THEN** the added text says no tool fits and names `bash`, names the tools its finding answer weighed the name
+  against, and guesses no near name

@@ -43,7 +43,7 @@ function host() {
 		log: (line) => logs.push(String(line)),
 		dataHome: () => dataHome,
 		agentHome: () => agentHome,
-		watchHome: () => ({ close: () => undefined }),
+		watchFile: () => ({ close: () => undefined }),
 	});
 	const live = liveRulesPathOf(deps);
 	writeFileSync(live, rulesText("standing"));

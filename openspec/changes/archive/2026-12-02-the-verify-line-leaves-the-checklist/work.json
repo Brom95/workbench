@@ -1,0 +1,55 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.3": {
+      "files": [],
+      "notes": [
+        "Reader, 2026-12-02: tests are eating more of the run than the work; the testing criteria should be looser. The question of how loose was put to him at the end of row 1.3 - it is bigger than this change."
+      ]
+    },
+    "4.2": {
+      "files": [],
+      "notes": [],
+      "block": {
+        "reason": "Void by his word of 2026-12-02 (he tapped «Аннулировать 4.2» in the question dialog): the checklist this row named moved into openspec/changes/archive/2026-12-02-the-machine-stops-measuring-its-runs/tasks.md while the change was proposed, and design decision 3 of this change says live checklists are rewritten and archives are not. The row is not worked; the archive stands as it was moved.",
+        "whose": "the reader"
+      }
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T09:30:48Z",
+      "set_by": "the reader",
+      "reason": "Reader, 2026-12-02: asked where the Verify line is removed, he answered «Везде»; the rule he set the same day: «Удаляем Verify, он больше не нужен»."
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T09:52:19Z",
+      "set_by": "the reader",
+      "reason": "Reader, 2026-12-02: «Архивируй и продолжай» - his word on the artifacts of this change and the order: archive the finished one first, then work these rows."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: Reader, 2026-12-02: «Архивируй и продолжай» - his word on the artifacts of this change and the order: archive the finished one first, then work these rows.",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T09:52:19Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a2357a-1de7-7704-a387-71468c5db7bd"
+    },
+    {
+      "state": "active",
+      "reason": "Reader, 2026-12-02: «Поставь цель и работай до закрытия всех задач» - his word on the remaining rows of this change: work them to the end, closing each with its measurement.",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T10:19:30Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a2357a-1de7-7704-a387-71468c5db7bd"
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js",
+        "units/workbench/openspec-close-names-the-missing-reading.test.mjs",
+        "units/workbench/openspec-core.test.js",
+        "units/workbench/openspec-addrow.test.js"
+      ],
+      "notes": [
+        "explore 2026-12-01: openspec_write (index.ts:2445-2595) carries actions artifact|row|rule; row-add already lives in core.renderAddRow (openspec-core.js:619) and composeRowWrites (733); the row tick lives in the separate tool openspec_close (index.ts:2312) over core.renderClose (464); no requirement-level replacement exists for a specs delta (only whole-file renderArtifactWrite, 826, through specsDeltaFile, 759).",
+        "explore 2026-12-01: the only write-shape guard today is checklistRowLoss + rowLossRefusal (openspec-core.js:801-860), aimed at whole-file checklist rewrites; nothing reads a written artifact back.",
+        "explore 2026-12-01, outside the checkout (web_search, configured engine): openspec.dev/docs/cli — openspec validate «check changes and specs for structural issues»; markdownlint MD001/MD025/MD043 heading rules run through a commit hook; one result of the first query was engine noise and was not used.",
+        "trap: a hand tick of a row is already refused by rowTickGuard (index.ts:4636-4672); the new close path of the owning tool must keep openspec_close working, not replace it.",
+        "the fixture is a planted tasks.md and a planted specs/x/spec.md; assert row text and heading structure, never a byte count (the Verify line says so)."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "measure/change-artifact-write-path.mjs",
+        "measure/change-artifact-write-path.test.mjs",
+        "skills/openspec-artifact-writing/SKILL.md",
+        "units/workbench/artifact-writing-skill-names-the-owning-tool.test.mjs",
+        "units/workbench/openspec-core.js"
+      ],
+      "notes": [
+        "Cancellation named by reader's word 2026-12-01 through ask_user_question, answering the question about the second group: «Мы отменяем надзор и измерения и советы»; reader's words 2026-12-01 through ask_user_question: «И здесь тоже» (the cancellation reaches this change too) and «Широко» (it reaches the live requirements, so this change edits the live specs).",
+        "The named export of artifactCollapseOf in units/workbench/openspec-core.js was added for this reading; it returns to the default export alone when nothing else imports it by name.",
+        "Row 1.4 stays closed with its evidence as the record of what was built; this row is the record of the removal."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/openspec-core.js",
+        "units/workbench/index.ts",
+        "openspec/changes/change-artifacts-are-written-by-the-tools-that-own-them/specs/openspec-workflow-access/spec.md"
+      ],
+      "notes": [
+        "Live text read 2026-12-01 before the row was written: openspec/specs/openspec-workflow-access/spec.md carries \"A refusal that remains SHALL quote the accepted call in a form the next call copies\" - the requirement the cancellation restates.",
+        "Naming what did not run, what was refused and the shape that broke stays; only the advice half goes.",
+        "scope measured 2026-12-01 before the row was worked: 18 refusal texts in units/workbench/openspec-core.js and 17 in units/workbench/index.ts name another call inside the refusal (grep -c over the four openspec_* call shapes) - the advice half sits in all 35.",
+        "openspec-core.js:823 carries \"tasks.md stays yours to edit by hand for prose, a retitle, or a row you mean to retire\"; the checklist-rewrite refusal at 819-823 sends the caller to a carry-the-rows-whole fix or to openspec_write { action: \"row\" }; the unknown-kind refusal of renderArtifactWrite at 831-833 sends the caller to openspec_read { action: \"instructions\" }.",
+        "what pins the advice half: openspec/specs/openspec-workflow-access/spec.md, requirement \"A workflow call's arguments are read from whichever level carries them\" - its last sentence \"A refusal that remains SHALL quote the accepted call in a form the next call copies\" and its three scenarios must be copied whole into the MODIFIED delta.",
+        "units/workbench/goal-arms-on-approved-propose.test.mjs asserts a refusal names openspec_work (\"the refusal does not name the call that carries his word\") - that assertion moves with the requirement."
+      ]
+    },
+    "2.3": {
+      "files": [
+        "measure/rules-length-budget.mjs",
+        "measure/rules-length-budget.test.mjs",
+        "openspec/changes/change-artifacts-are-written-by-the-tools-that-own-them/specs/agent-instruction-voice/spec.md"
+      ],
+      "notes": [
+        "Live text read 2026-12-01: openspec/specs/agent-instruction-voice/spec.md requires each watched rules text to be measured in characters against a stated bound - the measurement the reader cancelled.",
+        "Which notices and tool-text bounds stand on this measure is listed while the row is worked."
+      ]
+    },
+    "2.4": {
+      "files": [
+        "openspec/changes/change-artifacts-are-written-by-the-tools-that-own-them/specs/agent-tool-review/spec.md",
+        "openspec/changes/change-artifacts-are-written-by-the-tools-that-own-them/design.md",
+        "units/workbench/openspec-core.js"
+      ],
+      "notes": [
+        "The gate on tool calls from decision 7 is cancelled, not implemented: no gate stands in any tool path.",
+        "The watch over the rules text is the oversight named by reader's word 2026-12-01 through ask_user_question, answering the question about the second group: «Мы отменяем надзор и измерения и советы»."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T16:39:17Z",
+      "set_by": "the reader",
+      "reason": "the reader's word of 2026-12-01: «Займись change-artifacts-are-written-by-the-tools-that-own-them», taken after the explore report was put to him; recorded 2026-12-01 through ask_user_question at his tap on «Записать по этому слову»"
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T14:28:18Z",
+      "set_by": "the reader",
+      "reason": "the reader named this change and told the run to work it, 2026-12-01: «Займись change-artifacts-are-written-by-the-tools-that-own-them»"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: the reader named this change and told the run to work it, 2026-12-01: «Займись change-artifacts-are-written-by-the-tools-that-own-them»",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T14:28:18Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a231f5-bff9-76b6-87a5-fd0f87a6c9e7"
+    }
+  ]
+}

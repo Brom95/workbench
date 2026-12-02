@@ -5,6 +5,8 @@
 // rules stood as constants inside units/workbench/index.ts, and 2653 more in a file no repository owns.
 //
 // Run: bun test units/workbench/rules-from-its-own-home.test.mjs
+// Row 1.2 of the-rule-the-readers-word-is-written-by-its-own-tool: the standing-rule write goes through agent_rules;
+// every case here reaches the same guards through that tool (openspec_write refuses the shape now).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -106,8 +108,8 @@ test("a rule written into the live text reaches the next reading, and no second 
 
 test("a rule write aimed at the extension's own source tree is refused, naming the one file", async () => {
 	const f = homeFixture();
-	const tool = buildTools(f.deps, makeWorkState()).filter((t) => t.name === "openspec_write")[0];
-	const answer = await tool.execute("call-1", { action: "rule", file: IN_SOURCE_TREE, rule: "A run rewrites its rules in the one file the machine reads." });
+	const tool = buildTools(f.deps, makeWorkState()).filter((t) => t.name === "agent_rules")[0];
+	const answer = await tool.execute("call-1", { action: "write", file: IN_SOURCE_TREE, rule: "A run rewrites its rules in the one file the machine reads." });
 	const body = String(answer.content[0].text);
 	assert(answer.details.wrote === false, "a rule was written inside the extension's source tree: " + body.slice(0, 200));
 	assert(body.includes(f.live), "the refusal does not name the one rules file the write belongs in: " + body.slice(0, 300));
@@ -128,7 +130,7 @@ test("no part of the extension reads the rule list the installer writes from (1.
 	const list = join(SOURCE_ROOT, "rules", "skill-and-tool-rules.md");
 	assert(existsSync(list), "the checkout names no rule list for the installer to write: " + list);
 	const sourceFiles = [];
-	for (const dir of ["units", "measure"]) {
+	for (const dir of ["units"]) {
 		for (const rel of readdirSync(join(SOURCE_ROOT, dir), { recursive: true })) {
 			const p = join(SOURCE_ROOT, dir, String(rel));
 			if (!statSync(p).isFile() || !/\.(mjs|js|ts)$/.test(p) || p.endsWith(".test.mjs")) continue;

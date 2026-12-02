@@ -29,19 +29,17 @@ from, so that a report and a re-check cannot disagree by silence.
 
 ### Requirement: Closing a row carries its evidence
 
-The system SHALL close one named row only together with the evidence line that row's own Verify line asked for, SHALL
-write that evidence as the note under the row, and SHALL return the row as it was, the row as it became, and the counts
-after the change. A row without a Verify line SHALL NOT be closed silently.
+The system SHALL close one named row only together with an evidence line naming what was measured - a test result, a file read back after the write, or a document with its address - SHALL write that evidence as the note under the row, and SHALL return the row as it was, the row as it became, and the counts after the change. A row SHALL NOT be closed silently, and nothing a row was closed by is kept out of the file.
 
 #### Scenario: Evidence given
 
-- **WHEN** the agent closes a row and gives the measured output that satisfies its Verify line
+- **WHEN** the agent closes a row and gives the measured output that carries the closing
 - **THEN** the row is ticked, the evidence stands under it, and the answer carries the new open count
 
 #### Scenario: No evidence given
 
 - **WHEN** a close request arrives without evidence
-- **THEN** nothing is written and the answer quotes the row's Verify line as the thing that is missing
+- **THEN** nothing is written and the answer names the row and the evidence it lacks, with the call to send
 
 #### Scenario: The row name is not there
 
@@ -78,15 +76,12 @@ keeps; it SHALL NOT fall back to a fragment of that JSON when the envelope named
 
 ### Requirement: One call returns what is linked to a change
 
-The system SHALL answer, for a named change, in one call: its identity (root, schema, change name), the state of its
-artifacts in the CLI's own words, its open rows with the Verify lines they demand, the spec capabilities its delta
-touches, the result of validating the change, and its row counts. Each part SHALL name the command or the file it came
-from, so that a report can quote one part and say where that number stands.
+The system SHALL answer, for a named change, in one call: its identity (root, schema, change name), the state of its artifacts in the CLI's own words, its open rows as the file holds them, the spec capabilities its delta touches, the result of validating the change, and its row counts. Each part SHALL name the command or the file it came from, so that a report can quote one part and say where that number stands.
 
 #### Scenario: Picking up a change after a restart
 
 - **WHEN** the agent resumes work on a change it has not read in this process
-- **THEN** one call gives the open rows, the Verify lines they demand, the artifact states and the delta's capabilities
+- **THEN** one call gives the open rows, the artifact states and the delta's capabilities
 
 #### Scenario: A part has no answer
 
@@ -414,33 +409,6 @@ a refusal over the cap SHALL state the number it counted and run no command.
 
 - **WHEN** a call carries an action and no list
 - **THEN** the answer is what it was before this requirement: that question's answer and nothing else
-
-### Requirement: A row's criterion reaches the agent in full
-
-The query tool SHALL read a row's Verify line as the whole criterion the file holds: the label line and every line indented deeper beneath it, joined into one sentence. It SHALL print that sentence whole wherever it quotes a criterion, and SHALL NOT fold a measured note or a neighbouring row into it.
-
-#### Scenario: a criterion that wraps over three lines
-
-- **WHEN** a row's Verify sentence is written on a label line and two lines indented deeper
-- **THEN** the answer carries all three as one sentence, joined with single spaces
-- **AND** the words that sit only on the last line are present in the answer
-
-#### Scenario: a closed row's evidence is not part of the criterion
-
-- **WHEN** a closed row carries a measured note under its Verify line
-- **THEN** the Verify the answer quotes ends where the criterion ends
-- **AND** the note is not joined into it
-
-#### Scenario: the closer refuses a tick without evidence
-
-- **WHEN** a call asks to close a row and carries no evidence
-- **THEN** the refusal quotes that row's Verify line whole
-- **AND** the sentence it quotes is the one the file holds, not its first clause
-
-#### Scenario: a criterion written on one line
-
-- **WHEN** a row's Verify fits the line its label sits on
-- **THEN** the Verify is that line, unchanged
 
 ### Requirement: A spec too big for the bound is answered narrowed, and the narrowing is named
 
@@ -1029,7 +997,7 @@ that check the registration and that forget it without deleting files.
 Each OpenSpec tool this repository registers SHALL read an action's own arguments from either level of the call -
 beside the action or under its arguments object - and SHALL honour an argument that arrived at the top instead of
 dropping it. One name standing at both levels with different values SHALL be refused, naming the field and both
-shapes. A refusal that remains SHALL quote the accepted call in a form the next call copies.
+shapes.
 
 #### Scenario: The same question answered from either level
 
@@ -1093,3 +1061,21 @@ that gap, the files it read for one, and the calls that would pay it.
 
 - **WHEN** a row is closed with empty evidence, or evidence that does not meet its Verify line
 - **THEN** the close is refused, the row stays open, and the refusal quotes that Verify line as it does today
+
+### Requirement: A refusal of an OpenSpec tool names what went wrong and stops there
+
+A refusal of a tool this repository registers for change work - `openspec_write`, `openspec_read`, `openspec_close`
+or `openspec_change` - SHALL name what was refused and what the call left out, and SHALL stop there. The reader's
+word of 2026-12-01 - «Мы отменяем надзор и измерения и советы» - withdraws the advice half: a refusal SHALL NOT
+carry a sentence about what the caller should do next, and SHALL NOT quote an accepted call for a later call to
+copy.
+
+#### Scenario: A refusal that lost rows stops at the rows it names
+
+- **WHEN** a checklist rewrite would drop rows the checklist already holds
+- **THEN** the refusal names each row it would drop and says a whole-file write loses rows and their evidence, and no line of it tells the caller which call to make
+
+#### Scenario: A refused store name lists the names and adds no instruction
+
+- **WHEN** a call names a store by a directory path
+- **THEN** the refusal lists the stores the machine knows, says a store is named by one of those names, and states that nothing was read or written

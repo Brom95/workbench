@@ -138,22 +138,27 @@ function tool(f, name) {
 // here without being named in it is a tool nobody reviewed.
 // Row 5.2 added the fourteenth: bg_stop, because the background queue could cancel a task and no tool of the
 // session reached that cancel. Row 2.2 added the fifteenth: run_measure, the measures this repository keeps handed
-// to the run as a tool instead of a shell command the run has to assemble.
+// to the run as a tool instead of a shell command the run has to assemble - unregistered by row 1.2 of
+// the-machine-stops-measuring-its-runs, which stopped the measuring.
 // Row 3.7 of the-system-prompt-holds-rules-not-tool-or-skill-lists added the sixteenth: prompt_surface, the carrier of
 // the prepareLoadout decision - a tool the model is never meant to call and its own hook hides, named here because an
 // inventory that leaves a registered tool out is an inventory nobody can check.
 // Row 3.2 of rules-carry-routes-and-machine-rules-stand-alone added the seventeenth: find_tool, the finding answer a
 // run asks once the run-start message composes no catalog of tools (row 3.1) - the name is asked for instead of read.
 // Row 3.3 added the eighteenth: foreign_tools, the reading of what other extensions register and the one rule sentence
-// a foreign tool earns - offered, never written into the reader's text.
-test("the workbench unit registers exactly the eighteen tools the project keeps here", () => {
+// a foreign tool earns - offered, never written into the reader's text. Row 1.3 of
+// one-finding-door-answers-a-wrong-or-missing-tool-call took that reading into find_tool's action words, so the
+// inventory the guard below counts is seventeen again.
+// Row 1.1 of the-rule-the-readers-word-is-written-by-its-own-tool added the nineteenth: agent_rules, the tool a standing
+// rule goes through, answering no OpenSpec question (the reader's word of 2026-11-30).
+test("the workbench unit registers exactly the seventeen tools the project keeps here", () => {
 	const registered = [];
 	activate({ registerTool: (t) => registered.push(t.name) }, {
 		runCli: async () => ({ code: 0, stdout: "{}", stderr: "", killed: false, failedToStart: null }),
 		cwd: () => process.cwd(),
 		stateFile: join(tmpdir(), "openspec-activate-" + process.pid + ".json"),
 	});
-	assert.deepEqual(registered.sort(), ["agent_files", "bg_start", "bg_status", "bg_stop", "bg_take", "find_tool", "foreign_tools", "openspec_change", "openspec_close", "openspec_installed", "openspec_project", "openspec_read", "openspec_update", "openspec_work", "openspec_write", "prompt_surface", "python", "run_measure"].sort());
+	assert.deepEqual(registered.sort(), ["agent_files", "agent_rules", "bg_start", "bg_status", "bg_stop", "bg_take", "find_tool", "openspec_change", "openspec_close", "openspec_installed", "openspec_project", "openspec_read", "openspec_update", "openspec_work", "openspec_write", "prompt_surface", "python"].sort());
 });
 
 // Row 2.1 of bridge-tools-and-session-handoff: the three tools whose act is the bridge's or the process's own are
@@ -183,7 +188,7 @@ test("and it subscribes to the events its guards and its settle probe need", () 
 	activate({ registerTool: () => undefined, on: (name) => events.push(name) }, {
 		runCli: async () => ({ code: 0, stdout: "{}", stderr: "", killed: false, failedToStart: null }),
 		stateFile: join(tmpdir(), "openspec-events-" + process.pid + ".json"),
-		watchHome: (dir) => { watches.push({ dir: String(dir) }); return { close: () => undefined }; },
+		watchFile: (path) => { watches.push({ path: String(path) }); return { close: () => undefined }; },
 	});
 	assert.deepEqual(
 		events.sort(),
@@ -224,14 +229,16 @@ test("and it subscribes to the events its guards and its settle probe need", () 
 			"tool_result",
 			"tool_result",
 			"tool_result",
+			"tool_result",
+			"tool_result",
 			"turn_end",
 		],
-		"and for task 2.1 of the-rules-file-watch-is-put-back-and-says-nothing a second session_start and a second session_shutdown - the watch over the home of the live rules texts is opened by a session start and closed by the session end, and it names no file it cares about; tool_call for the two pointers, and tool_result five times - the source-search pointer of row 1.2 of guards-declare-instead-of-refusing, which travels with the result of a search that ran rather than in front of a call it would have stopped, the shell bound of row 3.2 of no-foreground-shell-step-runs-unbounded, the wrapper-parse advice of row 1.1 of the-tool-surface-answers-its-own-failures, and the count of a rule-named skill opened once per session that row 1.7 of rules-are-complied-with-and-reconciled-at-every-boundary adds, which writes a journal line and injects nothing; before_agent_start six times - the mode notice of row 3.1 and the work briefing, because one run-start handler injects one message, the standing machine rules of row 1.1 of the-machine-rules-come-from-the-extension, which mutates systemPromptOptions.sections in place instead of injecting a message, the code-pattern declaration of row 3.1 of enforced-drafts-and-mechanical-tool-choice, which widens the declared set and hands no message, the skill selection of rows 1.2-1.3 of a-run-is-told-the-skills-it-chose, which restates the skills section in place for the same reason the standing rules do, and the standing prompt of row 3.2 of the-system-prompt-holds-rules-not-tool-or-skill-lists, which forces the composed text as the whole prompt and hands no message; session_compact once for the recall pointer of row 4.1 of that change, which appends one entry to the agent's own record and writes nothing into the prompt; agent_end, agent_before_settle and agent_settled for the settle events whose arrival the loop and the probe write down; and for rows 1.1-1.4 of unexecuted-calls-are-carried-back-in-the-run a second agent_before_settle, plus message_end, turn_end and agent_start - the written-call correction reads the closing assistant message at message_end, asks at both boundaries because pi dispatches turn_end only when the loop continues, and clears its own bound at agent_start; and for rows 1.2-1.3 of the-standing-rules-are-watched-not-re-read-every-run a third agent_before_settle, which names the numbered rules that moved while that run was going - the boundary that used to name the moved rules to the run is gone with row 1.1 of a-changed-rules-file-rebuilds-context-and-prompt - a rule a session writes with its own tool call reaches its requests, not its conversation; the session_start left in the list is the named moment of the paragraph below it, and the session_shutdown ends the queue of written calls that were never run; and before_provider_request for row 1.5, which rewrites the machine_rules block of a request the run is about to send when that section stands stale or stands nowhere - once per request that needs it, and a request that already carries the block is sent the payload it was given; and for rows 1.2-1.4 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives session_start, session_tree, context and session_compact_failed - the named moments each ask for a look at the block from the held reading rather than a new reading of the file - a second agent_end, which names what that look examined, and session_before_compact with a second session_compact, which carry the marked block through a summary and put it back when the summary came from pi, together with cache_warming_decision, which stops a prompt whose rules moved from being kept warm; and for rows 1.7-1.8 of the-standing-rules-block-is-placed-and-counted a second message_end, which writes the reminder onto the last line of every user message the run receives and onto no message of another role; and for rows 1.1-1.4 of no-foreground-shell-step-runs-unbounded a third agent_end, which forgets the shell calls this extension bounded so the next run starts with none, and a second tool_result, which says beside a call the bound stopped that the bound stopped it; and for row 1.5 of rules-are-complied-with-and-reconciled-at-every-boundary a fourth tool_result, which carries the reminder to check the step against the rules at the interval kernel.js names, so the reminder recurs during the work instead of riding only the reader's message"
+		"and for task 2.1 of the-rules-file-watch-is-put-back-and-says-nothing a second session_start and a second session_shutdown - the watch over the home of the live rules texts is opened by a session start and closed by the session end, and it names no file it cares about; tool_call for the two pointers, and tool_result five times - the source-search pointer of row 1.2 of guards-declare-instead-of-refusing, which travels with the result of a search that ran rather than in front of a call it would have stopped, the shell bound of row 3.2 of no-foreground-shell-step-runs-unbounded, the wrapper-parse advice of row 1.1 of the-tool-surface-answers-its-own-failures, and the count of a rule-named skill opened once per session that row 1.7 of rules-are-complied-with-and-reconciled-at-every-boundary adds, which writes a journal line and injects nothing; before_agent_start six times - the mode notice of row 3.1 and the work briefing, because one run-start handler injects one message, the standing machine rules of row 1.1 of the-machine-rules-come-from-the-extension, which mutates systemPromptOptions.sections in place instead of injecting a message, the code-pattern declaration of row 3.1 of enforced-drafts-and-mechanical-tool-choice, which widens the declared set and hands no message, the skill selection of rows 1.2-1.3 of a-run-is-told-the-skills-it-chose, which restates the skills section in place for the same reason the standing rules do, and the standing prompt of row 3.2 of the-system-prompt-holds-rules-not-tool-or-skill-lists, which forces the composed text as the whole prompt and hands no message; session_compact once for the recall pointer of row 4.1 of that change, which appends one entry to the agent's own record and writes nothing into the prompt; agent_end, agent_before_settle and agent_settled for the settle events whose arrival the loop and the probe write down; and for rows 1.1-1.4 of unexecuted-calls-are-carried-back-in-the-run a second agent_before_settle, plus message_end, turn_end and agent_start - the written-call correction reads the closing assistant message at message_end, asks at both boundaries because pi dispatches turn_end only when the loop continues, and clears its own bound at agent_start; and for rows 1.2-1.3 of the-standing-rules-are-watched-not-re-read-every-run a third agent_before_settle, which names the numbered rules that moved while that run was going - the boundary that used to name the moved rules to the run is gone with row 1.1 of a-changed-rules-file-rebuilds-context-and-prompt - a rule a session writes with its own tool call reaches its requests, not its conversation; the session_start left in the list is the named moment of the paragraph below it, and the session_shutdown ends the queue of written calls that were never run; and before_provider_request for row 1.5, which rewrites the machine_rules block of a request the run is about to send when that section stands stale or stands nowhere - once per request that needs it, and a request that already carries the block is sent the payload it was given; and for rows 1.2-1.4 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives session_start, session_tree, context and session_compact_failed - the named moments each ask for a look at the block from the held reading rather than a new reading of the file - a second agent_end, which names what that look examined, and session_before_compact with a second session_compact, which carry the marked block through a summary and put it back when the summary came from pi, together with cache_warming_decision, which stops a prompt whose rules moved from being kept warm; and for rows 1.7-1.8 of the-standing-rules-block-is-placed-and-counted a second message_end, which writes the reminder onto the last line of every user message the run receives and onto no message of another role; and for rows 1.1-1.4 of no-foreground-shell-step-runs-unbounded a third agent_end, which forgets the shell calls this extension bounded so the next run starts with none, and a second tool_result, which says beside a call the bound stopped that the bound stopped it; and for row 1.5 of rules-are-complied-with-and-reconciled-at-every-boundary a fourth tool_result, which carries the reminder to check the step against the rules at the interval kernel.js names, so the reminder recurs during the work instead of riding only the reader's message; and for row 2.2 of one-finding-door-answers-a-wrong-or-missing-tool-call a sixth tool_result, which answers a call the machine refused for its arguments with the argument names and the action words its own declaration carries, and speaks only where nothing in the script ran; and for row 2.3 of the same change a seventh tool_result, which carries the finding result for a tool name the script reached for that this process does not report - the one tool that fits or the plain statement that the work goes to bash"
 	);
 	// The watch of task 2.1 is opened by a session start: a factory that registers its handlers and starts no session
 	// has opened no watcher - the case the removed watch carried as "the factory that starts no session opens no
 	// watcher", stated again in the shape this change gives it.
-	assert.equal(watches.length, 0, "activate() opened a watcher before any session started: " + JSON.stringify(watches.map((w) => w.dir)));
+	assert.equal(watches.length, 0, "activate() opened a watcher before any session started: " + JSON.stringify(watches.map((w) => w.path)));
 });
 
 test("changes: every active change comes back with its open and closed row counts", async () => {
@@ -284,14 +291,15 @@ test("the active-change answer carries each change's own words about itself (7.2
 	rmSync(f.dir, { recursive: true, force: true });
 });
 
-test("rows: the open rows arrive with their Verify lines", async () => {
+// Row 1.3 of the-verify-line-leaves-the-checklist: an open row arrives as the labelled line the file holds.
+test("rows: the open rows arrive as the labelled lines the file holds", async () => {
 	const root = scratchProject(["one-change"]);
 	const f = fakeDeps();
 	const res = await tool(f, "openspec_read").execute("c2", { action: "rows", args: { change: "one-change" }, project: root });
 	const body = text(res);
 	assert.ok(body.indexOf("one-change: " + FIXTURE_OPEN + " open of " + (FIXTURE_OPEN + FIXTURE_DONE) + " tasks") >= 0, "the header counts the rows");
 	assert.ok(body.indexOf("Store each result") >= 0, "an open row is quoted with its title");
-	assert.ok(body.indexOf("Verify: ") >= 0, "and its Verify line travels with it");
+	assert.ok(body.indexOf("  [ ] ") >= 0, "a listed row is its own labelled line: " + body.slice(0, 240));
 	assert.equal(res.details.open, FIXTURE_OPEN, "the wrapper and grep agree about this file");
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
@@ -377,7 +385,9 @@ test("a close without evidence, a repeated close, an unknown row and an escaping
 	const noEvidence = await tool(f, "openspec_close").execute("c8", { change: "one-change", row: "7.1", evidence: "   ", project: root });
 	assert.equal(noEvidence.details.refused, true, "an empty evidence is refused");
 	assert.ok(text(noEvidence).indexOf("without evidence") >= 0, "and the refusal says why");
-	assert.ok(text(noEvidence).indexOf("Verify line: ") >= 0, "quoting the row's Verify line");
+	assert.ok(text(noEvidence).indexOf('refusing to tick') >= 0, "the refusal names the row it refused: " + text(noEvidence).slice(0, 200));
+	assert.ok(text(noEvidence).indexOf('openspec_close') >= 0, "the refusal names the closer to send: " + text(noEvidence).slice(0, 200));
+	assert(!/Verify/.test(text(noEvidence)), "the refusal quotes a criterion: " + text(noEvidence).slice(0, 200));
 	const first = await tool(f, "openspec_close").execute("c9", { change: "one-change", row: "1.1", evidence: "measured once", project: root });
 	assert.match(text(first), /already closed/, "a row the fixture had closed refuses a second close");
 	const again = await tool(f, "openspec_close").execute("c10", { change: "one-change", row: "1.1", evidence: "measured twice", project: root });
@@ -762,7 +772,7 @@ test("a batch of questions comes back under its own headings, in the order asked
 	assert.ok(body.indexOf("=== 2 of 3: rows change=one-change ===") > body.indexOf("=== 1 of 3"), "the second question keeps the caller's order and names its change");
 	assert.ok(body.indexOf("=== 3 of 3: context ===") > body.indexOf("=== 2 of 3"), "and the third keeps it too");
 	assert.ok(body.indexOf("one-change: " + FIXTURE_OPEN + " open of") >= 0, "the counts ride inside the answer they came from: " + body.split("\n")[1]);
-	assert.ok(body.indexOf("Verify: ") >= 0, "the rows answer carries the Verify lines it asked for");
+	assert.ok((body.match(/  \[ \] /g) || []).length >= 2, "the rows answer lists each open row as its labelled line: " + body.slice(0, 240));
 	assert.equal(res.details.cliRuns, 3, "one CLI run per question, no more");
 	assert.equal(res.details.questions, 3, "the call says how many questions it answered");
 	assert.equal(f.calls.cli.length, 3, "and the CLI was asked exactly that");
@@ -973,7 +983,7 @@ test("linked answers the whole change: five parts, each stamped with where it ca
 	assert.match(body, /identity \(from openspec status --change one-change --json\):\n  change: one-change; schema: spec-driven/, "identity in the CLI's own words");
 	assert.match(body, /artifacts \(from openspec status --change one-change --json\):\n  proposal: done/, "artifact states in the CLI's own words");
 	assert.ok(body.indexOf("open rows (from openspec/changes/one-change/tasks.md): " + FIXTURE_OPEN + " of") >= 0, "the open rows come from the file, stamped with its path: " + body.slice(0, 300));
-	assert.ok(body.indexOf("Verify: ") > 0, "with the Verify lines they demand");
+	assert.ok(/  \[ \] /.test(body), "with the rows listed as the file holds them: " + body.slice(0, 240));
 	assert.match(body, /delta capabilities \(under openspec\/changes\/one-change\/specs\/\):\n  probe-capability - specs\/probe-capability\/spec.md/, "the capabilities the delta touches, read from the change directory");
 	assert.ok(body.indexOf("validation (from openspec validate one-change --type change --strict --json): passed (1 of 1 items)") >= 0, "validation in the same call: " + body.split("\n").filter((l) => l.indexOf("validation") === 0).join(" | "));
 	assert.ok(body.indexOf("counts (from openspec/changes/one-change/tasks.md): " + FIXTURE_OPEN + " open, " + FIXTURE_DONE + " closed") >= 0, "and the counts the report quotes");
@@ -1075,7 +1085,7 @@ test("a row ticked by hand meets the closer first, and the repeat is met the sam
 	assert.equal(first && first.block, true, "the hand tick is blocked: " + JSON.stringify(first));
 	assert.ok(/openspec_close/.test(first.reason), "the reason names the closer: " + first.reason.slice(0, 200));
 	assert.ok(first.reason.indexOf('change: "one-change"') >= 0 && first.reason.indexOf('row: "1.1"') >= 0, "and the exact arguments: " + first.reason);
-	assert.ok(first.reason.indexOf("the refusal names the row and the call that closes it") >= 0, "and quotes that row's Verify line: " + first.reason);
+	assert.ok(/without carrying any/.test(first.reason), "and the reason says what the tick left out: " + first.reason.slice(0, 240));
 	assert.equal(cli.length, 0, "no command ran");
 
 	const prose = { toolName: "edit", toolCallId: "t2", input: { path: file, edits: [{ oldText: "# Tasks", newText: "# Tasks and notes" }] } };
@@ -1186,33 +1196,37 @@ function wrapDeps() {
 	return fakeDeps({ cliAnswer: (argv) => ({ code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null }) });
 }
 
-test("the rows answer carries a wrapped criterion whole (1.3)", async () => {
+// Row 1.3 of the-verify-line-leaves-the-checklist: the rows answer hands the row as the file holds it - one
+// labelled line - and does not rebuild the wrapped writing under it into a sentence.
+test("the rows answer hands the wrapped row as the file holds it (1.3)", async () => {
 	const root = wrapProject();
 	const f = wrapDeps();
 	const res = await tool(f, "openspec_read").execute("v1", { action: "rows", args: { change: "wrap-change" }, project: root });
 	const body = text(res);
 	assert.match(body, /1 open of 2 tasks \(1 closed\)/, "the counts stay the counts: " + body.split("\n")[0]);
-	assert.match(body, /zephyr-line\./, "the word that lives only on the wrapped line reaches the agent: " + body.slice(0, 500));
+	assert.match(body, /\[ \] 1\.1 First row of the fixture\./, "the open row arrives as its own labelled line: " + body.slice(0, 500));
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
 });
 
-test("the whole-change answer carries the criterion whole too (1.4)", async () => {
+test("the whole-change answer lists the open row the same way (1.4)", async () => {
 	const root = wrapProject();
 	const f = wrapDeps();
 	const res = await tool(f, "openspec_read").execute("v2", { action: "linked", args: { change: "wrap-change" }, project: root });
-	assert.match(text(res), /zephyr-line\./, "the open-rows part of the linked answer holds the whole sentence: " + text(res).slice(0, 500));
+	assert.match(text(res), /\[ \] 1\.1 First row of the fixture\./, "the open-rows part of the linked answer carries the row whole: " + text(res).slice(0, 500));
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
 });
 
-test("the closer quotes the whole criterion when it refuses a tick without evidence (1.5)", async () => {
+test("the closer of a wrapped project names the row, the gap and itself when it refuses a tick (1.2)", async () => {
 	const root = wrapProject();
 	const f = wrapDeps();
 	const res = await tool(f, "openspec_close").execute("v3", { change: "wrap-change", row: "1.1", evidence: "", project: root });
 	const body = text(res);
-	assert.match(body, /Verify line: the answer names the field it looked for/, "the refusal quotes the criterion from its own start: " + body.slice(0, 300));
-	assert.match(body, /zephyr-line\./, "and quotes it whole: " + body.slice(-300));
+	assert.ok(body.indexOf('refusing to tick') >= 0, "the refusal does not name the row it refused: " + body.slice(0, 300));
+	assert.ok(body.indexOf('no evidence') >= 0, "the refusal does not say what the call lacks: " + body.slice(0, 300));
+	assert.ok(body.indexOf('openspec_close') >= 0, "the refusal does not name the closer to send: " + body.slice(0, 300));
+	assert(!/Verify/.test(body), "the refusal quotes a criterion: " + body.slice(0, 300));
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
 });
@@ -1404,7 +1418,7 @@ test("a limited rows answer lists the rows it was asked for and keeps the whole 
 	const res = await tool(f, "openspec_read").execute("rl1", { action: "rows", args: { change: "many-change", limit: 5 }, project: root });
 	const body = text(res);
 	assert.equal((body.match(/^  \[ \] 1\./gm) || []).length, 5, "five rows are listed, no more: " + (body.match(/^  \[ \] 1\./gm) || []).length);
-	assert.equal((body.match(/Verify: the fixture prints/g) || []).length, 5, "and each listed row carries its Verify line: " + body);
+	assert.equal((body.match(/^  \[ \] 1\./gm) || []).length, 5, "and the five listed rows arrive as labelled lines, each one line: " + body.slice(0, 300));
 	assert.match(body, /23 open of 23 tasks/, "the counts stay the whole counts, never the number listed: " + body.split("\n")[0]);
 	assert.equal(res.details.open, 23, "the open count in the details is 23: " + JSON.stringify(res.details));
 	assert.equal(res.details.shown, 5, "and the answer says how many it showed: " + JSON.stringify(res.details));
@@ -1625,7 +1639,8 @@ test("each tool names the other and spells out the call that asks the question t
 	assert.deepEqual(shared, [], "no question is offered by both tools: " + JSON.stringify(shared));
 });
 
-test("next hands the first open row, its criterion whole, and the counts beside it (2.2)", async () => {
+// Row 1.3 of the-verify-line-leaves-the-checklist: the row is handed as the labelled line the file holds.
+test("next hands the first open row whole, and the counts beside it (2.2)", async () => {
 	const f = fakeDeps();
 	const root = workProject("alpha-change");
 	const w = tool(f, "openspec_work");
@@ -1633,7 +1648,7 @@ test("next hands the first open row, its criterion whole, and the counts beside 
 	const body = text(res);
 	assert.match(body, /alpha-change/, "the answer names the change it is about, and one open change names itself: " + body.split("\n")[0]);
 	assert.match(body, /1\.2/, "the first open row in the file's own order: " + body.split("\n").slice(0, 6).join(" / "));
-	assert.ok(body.indexOf(WORK_VERIFY) >= 0, "a Verify line written over three lines arrives as one sentence: " + body);
+	assert.match(body, /row 1\.2: 1\.2 An open row with a wrapped criterion/, "the row arrives with its number and its whole title: " + body.slice(0, 300));
 	assert.match(body, /1\/4 \(25%\)/, "the counts of the checklist travel with the row: " + body);
 	assert.match(body, /1\.3/, "and what follows is named by number: " + body);
 	assert.match(body, /no attached context|nothing is attached/, "a row with no record entry says so: " + body);
@@ -1835,7 +1850,7 @@ test("at the boundary an open change with an open row asks for one further turn,
 	assert.equal(got.entry.display, false, "the pushed entry is not shown as a chat message: " + JSON.stringify(got.entry.display));
 	assert.match(got.entry.content, /^The agent harness of this repository added this entry, not the reader and not the model:/, "the entry says the machine made it: " + got.entry.content.slice(0, 120));
 	assert.match(got.entry.content, /row 1\.2: 1\.2 An open row with a wrapped criterion/, "it carries the row's number and title: " + got.entry.content);
-	assert.ok(got.entry.content.includes(WORK_VERIFY), "and its Verify line whole: " + got.entry.content);
+	assert.match(got.entry.content, /To close a row: openspec_close/, "and it names the call that closes the row it pushes: " + got.entry.content.slice(0, 300));
 	assert.match(got.entry.content, /1\/4 \(25%\) closed, 3 open/, "and the counts of the checklist: " + got.entry.content);
 	assert.match(got.entry.content, /openspec_work \{ action: "goal".*state: "paused"/s, "it spells out the one call that ends the pushing: " + got.entry.content);
 	rmSync(root, { recursive: true, force: true });
@@ -2165,9 +2180,10 @@ test("ready answers each part of the preflight over a fixture change (3.1)", asy
 	const root = preflightProject(mkdtempSync(join(tmpdir(), "preflight-")), "alpha-change", PREFLIGHT_TASKS);
 	const res = await tool(f, "openspec_work").execute("p1", { action: "ready", change: "alpha-change", project: root });
 	const body = text(res);
-	assert.match(body, /1\.1/, "the row without a Verify line is named: " + body);
-	assert.match(body, /cannot be closed by anybody/, "and the answer says what a row without a criterion means: " + body);
-	assert.match(body, /no attached context|carries no context/, "the rows with nothing attached to them are listed: " + body);
+	// Row 1.3 of the-verify-line-leaves-the-checklist: the preflight names the rows created with nothing attached,
+	// and says the call that attaches them.
+	assert.match(body, /open rows with nothing attached: 3/, "every open row of the fixture is named: " + body.slice(0, 500));
+	assert.match(body, /openspec_work \{ action: "note"/, "and the answer says the call that attaches the context: " + body.slice(0, 500));
 	assert.match(body, /valid/i, "the change's own validation is part of the answer: " + body);
 	assert.ok(f.calls.cli.some((a) => a[0] === "validate" && a.indexOf("--strict") >= 0), "and it asks the CLI strictly: " + JSON.stringify(f.calls.cli));
 });
@@ -2176,8 +2192,12 @@ test("ready stops naming a row once its Verify line is there, and names the CLI'
 	const fixed = PREFLIGHT_TASKS.replace("- [ ] 1.1 A row with no criterion at all\n", "- [ ] 1.1 A row with its criterion\n  - Verify: a test that fails without the work.\n");
 	const f = fakeDeps(validCli(null));
 	const root = preflightProject(mkdtempSync(join(tmpdir(), "preflight-")), "beta-change", fixed);
-	const body = text(await tool(f, "openspec_work").execute("p2", { action: "ready", change: "beta-change", project: root }));
-	assert.ok(!/cannot be closed by anybody/.test(body), "the sentence is gone with the missing line: " + body);
+	// Row 1.3 of the-verify-line-leaves-the-checklist: what the preflight stops naming is a row whose record entry
+	// holds the files and the note - the context the row was created with.
+	const w = tool(f, "openspec_work");
+	for (const id of ["1.1", "1.2", "1.3"]) await w.execute("pc-" + id, { action: "note", change: "beta-change", row: id, files: ["units/workbench/openspec-core.js"], notes: ["context attached by the fixture"], project: root });
+	const body = text(await w.execute("p2", { action: "ready", change: "beta-change", project: root }));
+	assert.ok(body.indexOf("open rows with nothing attached: none") >= 0, "with an entry holding files and a note for every open row, the preflight names none: " + body.slice(0, 500));
 	const broken = fakeDeps(validCli({ items: [{ id: "beta-change", type: "change", valid: false, issues: [{ level: "error", path: "specs/x/spec.md", message: "Requirement text is very long" }] }], summary: { totals: { items: 1, passed: 0, failed: 1 } } }));
 	const brokenRoot = preflightProject(mkdtempSync(join(tmpdir(), "preflight-")), "beta-change", fixed);
 	const second = text(await tool(broken, "openspec_work").execute("p3", { action: "ready", change: "beta-change", project: brokenRoot }));
@@ -2907,7 +2927,7 @@ test("a run that ends without an interruption leaves its mark, and the next run 
 	const met = String((again && again.message && again.message.content) || "");
 	assert.match(met, /ended without saying it stopped/, "the next run is told why it is met again: " + met.slice(0, 700));
 	for (const id of ["1.2", "1.3", "1.4"]) assert.match(met, new RegExp("row " + id.replace(".", "\\.")), "and the open row " + id + " is named: " + met.slice(0, 700));
-	assert.ok((met.match(/Verify:/g) || []).length >= 3, "each of them with its Verify line whole: " + met.slice(0, 700));
+	assert.ok((met.match(/row 1\.[234]/g) || []).length >= 3, "and each open row is carried by its number: " + met.slice(0, 700));
 
 	// A stop the session did name is a different fact and owes no mark.
 	const g = fakeDeps();

@@ -3,7 +3,7 @@
 //
 //   bun test --timeout 30000 units/workbench/skill-selection.test.mjs
 //
-// The measure behind this (measure/skill-offer-and-use.mjs, 48 sessions since 2026-11-18) says every run is handed
+// The measure behind this (the skill-offer-and-use reading (since removed with the measure directory), 48 sessions since 2026-11-18) says every run is handed
 // 8.65 skills for 4594 characters of prompt and opens 62 files between them, four of the offered names never. The
 // answer this change ships is a stated choice, not a shorter list: the run keeps every skill and is told which ones
 // carry the work in front of it.

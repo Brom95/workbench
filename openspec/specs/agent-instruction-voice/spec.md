@@ -7,23 +7,17 @@ What the words this extension writes into a run are for. The standing rules, the
 
 ### Requirement: Instruction text a run is given uses the names the harness uses
 
-The standing rules an extension composes, the description of every tool it registers, and the message written
-at a run's start SHALL state their requirements in ordinary words: a tool is a tool, an action is an action, and
-a decision belongs to the person who made it. The text SHALL NOT tell the story of an earlier defect inside a
-rule; where a rule rests on a measurement, the measurement SHALL be reachable from the work record or the
-analysis that recorded it.
+The standing rules an extension composes, the description of every tool it registers, and the message written at a run's start SHALL state their requirements in ordinary words: a tool is a tool, an action is an action, and a decision belongs to the person who made it. The text SHALL NOT tell the story of an earlier defect inside a rule, and SHALL NOT rest a rule on a figure a standing reading printed.
 
 #### Scenario: The standing rules are read
 
 - **WHEN** the standing rules are composed for a run on this machine
-- **THEN** no sentence names a tool or an action by an invented name, and no rule carries a dated account of an
-  earlier defect
+- **THEN** no sentence names a tool or an action by an invented name, and no rule carries a dated account of an earlier defect
 - **AND** every policy the text named before the wording changed is still named
 
 #### Scenario: A tool description and the run-start message are read
 
-- **WHEN** a session is given the description of a tool this extension registers and the message written at its
-  start
+- **WHEN** a session is given the description of a tool this extension registers and the message written at its start
 - **THEN** both name the work the tool answers and the shell work it replaces in ordinary words
 
 ### Requirement: The wording is guarded by a test that reads the text a run is given
@@ -43,28 +37,20 @@ than restated, and SHALL fail when the composed text passes a stated character b
 - **WHEN** a rewrite drops a policy the rules used to state
 - **THEN** the test fails naming the policy that is missing
 
-### Requirement: The cost of the instruction text is measured against a stated bound
-
-Because the standing rules travel with every request of every project on this machine, the composed text SHALL be
-measured in characters against a bound the guard states, and a rewrite that moves the bound SHALL name the figure
-measured before it and after it.
-
-#### Scenario: The composed rules grow
-
-- **WHEN** the composed standing rules exceed the bound the guard states
-- **THEN** the guard fails and prints the character count it measured
-
 ### Requirement: Composed standing text names no tool hidden from the run
 
-The standing rules an extension composes SHALL NOT name a tool the session is not shown. Where a rule concerns such a
-tool, the composed text SHALL name the way a run finds it, and the tool's name SHALL stay in its registration and in
-the catalog line the run-start message carries.
+The standing rules an extension composes SHALL name, at the step of calling a tool, only the two calls that step
+needs: the call a script writes to read a file and the call a script writes for the finding answer. The composed text
+SHALL NOT name any other tool the session is not shown. Where a rule concerns such a tool, the composed text SHALL
+name the finding answer that reaches it, and the tool's name SHALL stay in its registration and in the answer that
+finding step returns.
 
 #### Scenario: A rule concerns a tool the session is not shown
 
 - **WHEN** a standing rule is written about a tool that is registered deferred
-- **THEN** the composed text names the work that tool answers without printing its name, and the guard that reads the
-  composed text names every tool name it finds standing there
+- **THEN** the composed text names the work that tool answers through the finding answer instead of naming it, and
+  the guard that reads the composed text names every tool name it finds standing there besides the file-reading call
+  and the finding answer
 
 #### Scenario: A tool joins or leaves the deferred set
 
@@ -73,20 +59,29 @@ the catalog line the run-start message carries.
 
 #### Scenario: A name is left in the standing text
 
-- **WHEN** a composed rule prints the name of a deferred tool
-- **THEN** the guard reading the composed text fails and names that tool, because a name the session is not shown goes
-  stale the day a tool is added or dropped and is paid on every request of every project the extension is loaded in
+- **WHEN** a composed rule prints the name of a tool that is neither the file-reading call nor the finding answer
+- **THEN** the guard reading the composed text fails and names that tool, because a name the session is not shown
+  goes stale the day a tool is added or dropped and is paid on every request of every project the extension is
+  loaded in
 
 ### Requirement: The standing rules carry the order a run walks before writing code
 
-The standing rules SHALL state the order a run walks before writing code - whether it is needed at all, whether this
-code already holds it, whether the standard library or the platform does it, whether an installed dependency does it,
-whether one readable line does it, and only then the minimum that works - and SHALL name what is never cut.
+The rules that govern code a run reads or writes SHALL stand in the machine rules text as one line naming the file of
+one entry skill, and that skill SHALL carry the order a run walks before writing code, the list of what is never cut
+for brevity, and the routes to the skills under it. Those rules SHALL NOT be held a second time as separate lines of
+the standing text.
 
 #### Scenario: A run writes what the codebase already has
 
 - **WHEN** a run is about to add a thing this repository or the platform already provides
 - **THEN** it uses what exists and says in one line what it did not build
+
+#### Scenario: The order the skill states walks from need to minimum
+
+- **WHEN** a run reaches the code entry skill with a thing to build
+- **THEN** the order named there is walked in its sequence - whether the thing is needed at all, whether this code
+  already holds it, whether the standard library or the platform does it, whether an installed dependency does it,
+  whether one readable line does it, and only then the minimum that works
 
 #### Scenario: A run cuts something it must not cut
 
@@ -99,34 +94,54 @@ whether one readable line does it, and only then the minimum that works - and SH
 - **WHEN** a run reports work to the reader
 - **THEN** the report names what was skipped or not checked, beside what is unfinished and whose decision it is
 
+#### Scenario: The machine rules text is read for what it says about code
+
+- **WHEN** the machine rules text is read
+- **THEN** one line names the code work with the full path of the entry skill's file, and no other line of that text
+  states how code is written
+
 ### Requirement: The standing rules block is placed where a run reads it and counted as rules
 
-The workbench SHALL compose the standing rules section at a stated position in the run prompt rather than wherever section order leaves it, and the standing measure SHALL report the number of rules the block carries beside its characters, bounded by both.
+The workbench SHALL compose the standing rules section at a stated position in the run prompt rather than wherever section order leaves it, and the tool that writes a rule SHALL refuse a write that takes the rule count over the bound the kernel names. No standing reading reports this block.
 
 #### Scenario: the position is a decision, not an accident
+
 - **WHEN** a run prompt is composed
 - **THEN** the standing rules section stands at the position the composition states, and a test fails when it lands elsewhere
 
 #### Scenario: the block is counted in rules, not only in characters
-- **WHEN** the rules measure runs
-- **THEN** it prints the rule count beside the character count, and both bounds are named
+
+- **WHEN** a rule write reaches the bound the kernel names
+- **THEN** the write is refused naming the rule count and its bound, and no character figure is printed
 
 #### Scenario: a new rule costs a removed one
+
 - **WHEN** a write would take the rule count over its bound
 - **THEN** the write is refused and names a rule that can become a mechanism or be withdrawn
 
-### Requirement: A reminder line can be measured against the standing block
+### Requirement: Both live rules texts stand as a catalogue of the situations a run meets
 
-The workbench SHALL be able to add a short reminder that the standing rules apply to what the run is doing, at a stated place in the request, and the standing measure SHALL answer whether runs carrying it came back with fewer refused or omitted steps than runs that did not. A reminder added without a reading that compares the two SHALL NOT be kept.
+The rules texts the machine keeps live - the reader's own text and the machine rules text - SHALL each stand as a catalogue: a line names one situation of the run's work and the one entry skill that carries it, by the full path of the file the run opens. Neither text SHALL carry a sentence stating the steps of a procedure the body of the named skill already carries.
 
-#### Scenario: a cheap line is priced before it is kept
-- **WHEN** a reminder line is introduced
-- **THEN** the measure names the refused-and-omitted call count before and after over named windows, and the line's own character cost beside them
+#### Scenario: A run meets a situation the catalogue names
 
-#### Scenario: a reminder that changes nothing is withdrawn
-- **WHEN** the two readings show the same count
-- **THEN** the line is taken back out, and the reading that showed it saying nothing stands in the record
+- **WHEN** a run stands in a situation a catalogue line names
+- **THEN** it opens the skill that line names by the path the line gives and follows what its body states, and the rules text it was greeted with carried no copy of those steps
 
-#### Scenario: full repetition is not the default
-- **WHEN** the rules text is re-sent in full
-- **THEN** it happens because the text moved or the run's history was compacted, and the measure names that event - not because every request pays the whole block again
+#### Scenario: A procedure stands in a rule line and in the skill that line names
+
+- **WHEN** the workbench compares a rule line of a live rules text with the body of the skill that line names
+- **THEN** it names the situation whose steps stand in both places, with the rule line and the skill file
+
+### Requirement: The machine rules text carries its catalogue and the call shape a run needs
+
+The machine rules text SHALL carry beside its catalogue one line bounding the script a run calls its tools from,
+naming the call a run uses to read a file and the call a run uses for the finding answer, and SHALL carry no other
+rule line about calling or finding a tool.
+
+#### Scenario: The machine text is read at its top level
+
+- **WHEN** a run reads the machine rules text at the start of its session
+- **THEN** it finds the catalogue lines, the bounds of the script it calls tools from, and one line naming the call
+  that reads a file and the call that answers the finding question, and no second line stating how to call or find a
+  tool and no line stating the steps of a procedure a skill carries

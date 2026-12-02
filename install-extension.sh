@@ -15,8 +15,11 @@
 #   * --check answers installed / differs / missing and declared / not declared, writes nothing, and exits
 #     non-zero when a copy differs, is missing, is undeclared, or still resolves to this checkout;
 #   * an install over an edited copy is refused without --force, and with it the shipped bytes win;
-#   * the rule lines this checkout names for the workbench's own skills and tools are ensured in <agent-dir>/RULES.md:
+#   * the rule lines this checkout names for the workbench's own skills and tools are ensured in the machine's
+#     own rules text at <agent-dir>/MACHINE_RULES.md; the reader's RULES.md is never written by this installer:
 #     only the missing ones are appended, no line of that file is rewritten or removed, and the counts are said;
+#     a line that sends a run to a skill names the path of that skill's file, and a list holding one that does not
+#     is refused before anything is written;
 #   * a file this installer wrote and this run no longer ships is retired by name; a file it never wrote is
 #     kept and named as not its own.
 set -euo pipefail
@@ -29,7 +32,7 @@ PACKAGE_NAME="pi-workbench"
 CHECK=0
 FORCE=0
 
-usage() { sed -n "2,23p" "${BASH_SOURCE[0]}" | sed "s/^# \{0,1\}//"; }
+usage() { sed -n "2,24p" "${BASH_SOURCE[0]}" | sed "s/^# \{0,1\}//"; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -49,7 +52,11 @@ done
 PKG="${AGENT_DIR}/packages/${PACKAGE_NAME}"
 RECORD="${PKG}/.installed-record"
 RULES_SOURCE="${REPO_DIR}/rules/skill-and-tool-rules.md"
-RULES_FILE="${AGENT_DIR}/RULES.md"
+# A line an earlier change wrote into the live machine rules text and this checkout no longer carries is
+# named in rules/retired-rule-lines.md (row 1.2 of the-codemode-description-stands-in-the-rules-alone). The
+# `> ` prefix keeps it out of named_rule_lines, which reads only lines starting with "- ".
+RULES_RETIRE_SOURCE="${REPO_DIR}/rules/retired-rule-lines.md"
+MACHINE_RULES_FILE="${AGENT_DIR}/MACHINE_RULES.md"
 MANIFEST_NAME="$(sed -n 's/.*"name": "\([^"]*\)".*/\1/p' "${REPO_DIR}/package.json" | head -1)"
 if [[ "${MANIFEST_NAME}" != "${PACKAGE_NAME}" ]]; then
   printf "ERROR: %s declares the package name %s, and this installer writes %s\n" "${REPO_DIR}/package.json" "${MANIFEST_NAME:-nothing}" "${PACKAGE_NAME}" >&2
@@ -59,30 +66,27 @@ fi
 # What this checkout ships into the package: the manifest, the source files the entry point loads, every file
 # under the skills directory the manifest declares, and every measure script the measure tool can run together with
 # the files under the measure directory those scripts start. No rules text is shipped - the machine's rules stand in
-# one file at the agent home - and a copy an older install left behind is retired by name.
+# the two watched texts at the agent home, the reader's RULES.md and the machine's MACHINE_RULES.md - and a copy an
+# older install left behind is retired by name.
 # A file not named here is not this installer's to install, and a recorded destination not named here is a
 # leftover of an older run.
 collect_shipped() {
   # No rules text is shipped: the machine's rules stand in one file at the agent home (row 2.1 of
   # the-rules-file-is-one-file-in-the-agent-home), and an installed package that carried a copy of them has that copy retired by name.
-  local out=(package.json units/workbench/index.ts units/workbench/kernel.js units/workbench/openspec-core.js units/workbench/unit-support-core.js units/workbench/background-work.js units/workbench/measure-tools.js)
+  local out=(package.json units/workbench/index.ts units/workbench/kernel.js units/workbench/openspec-core.js units/workbench/unit-support-core.js units/workbench/background-work.js units/workbench/standing-prompt.js units/workbench/declaration-carrier.js)
   if [[ -d "${REPO_DIR}/skills" ]]; then
     while IFS= read -r rel; do out+=("skills/${rel#./}"); done < <(cd "${REPO_DIR}/skills" && find . -type f | sort)
   fi
-  # The measure tool runs its measures from the package the harness loaded (units/workbench/index.ts builds
-  # measureDir from WORKBENCH_SOURCE_ROOT), so the measures travel with it. A measure's own test stays in the
-  # checkout: the installed package holds no test a run could read as the checkout's (row 1.1 of
-  # the-installed-copy-carries-the-measures-its-own-tool-runs).
-  if [[ -d "${REPO_DIR}/measure" ]]; then
-    while IFS= read -r rel; do out+=("measure/${rel#./}"); done < <(cd "${REPO_DIR}/measure" && find . -type f ! -name '*.test.mjs' | sort)
-  fi
+  # Row 1.2 of the-machine-stops-measuring-its-runs: the unit registers no measure tool, so the package carries no
+  # measure directory. What an installed copy holds under measure/ is retired by name further down this file.
   printf '%s\n' "${out[@]}"
 }
 mapfile -t SHIPPED < <(collect_shipped)
 
 # The rule lines this checkout names for the workbench's own skills and tools (rules/skill-and-tool-rules.md).
-# They are written INTO the machine's one rules file, which stays the only rules text a run is greeted with; this
-# list is not a second rules text and no part of the extension reads it.
+# They are written INTO the machine's own rules text (MACHINE_RULES.md at the agent home), the block the machine
+# composes for every request; the reader's own RULES.md is not this installer's to write. The list itself is not a
+# rules text a run is greeted with, and no part of the extension reads it.
 named_rule_lines() {
   [[ -f "${RULES_SOURCE}" ]] || return 0
   while IFS= read -r line; do [[ "${line}" == "- "* ]] && printf '%s\n' "${line}"; done < "${RULES_SOURCE}"
@@ -92,23 +96,70 @@ ensure_rule_lines() {
   local added=0 stood=0 line
   while IFS= read -r line; do
     [[ -z "${line}" ]] && continue
-    if [[ -f "${RULES_FILE}" ]] && grep -Fxq -- "${line}" "${RULES_FILE}"; then stood=$((stood + 1)); continue; fi
-    [[ -f "${RULES_FILE}" ]] || : > "${RULES_FILE}"
-    [[ -s "${RULES_FILE}" && "$(tail -c 1 "${RULES_FILE}")" != "" ]] && printf '\n' >> "${RULES_FILE}"
-    printf '%s\n' "${line}" >> "${RULES_FILE}"
+    if [[ -f "${MACHINE_RULES_FILE}" ]] && grep -Fxq -- "${line}" "${MACHINE_RULES_FILE}"; then stood=$((stood + 1)); continue; fi
+    [[ -f "${MACHINE_RULES_FILE}" ]] || : > "${MACHINE_RULES_FILE}"
+    [[ -s "${MACHINE_RULES_FILE}" && "$(tail -c 1 "${MACHINE_RULES_FILE}")" != "" ]] && printf '\n' >> "${MACHINE_RULES_FILE}"
+    printf '%s\n' "${line}" >> "${MACHINE_RULES_FILE}"
     added=$((added + 1))
   done < <(named_rule_lines)
-  printf 'rules: %d added, %d already standing  (%s)\n' "${added}" "${stood}" "${RULES_FILE}"
+  printf 'rules: %d added, %d already standing  (%s)\n' "${added}" "${stood}" "${MACHINE_RULES_FILE}"
 }
 
 missing_rule_lines() {
   local missing=0 line
   while IFS= read -r line; do
     [[ -z "${line}" ]] && continue
-    if [[ -f "${RULES_FILE}" ]] && grep -Fxq -- "${line}" "${RULES_FILE}"; then continue; fi
+    if [[ -f "${MACHINE_RULES_FILE}" ]] && grep -Fxq -- "${line}" "${MACHINE_RULES_FILE}"; then continue; fi
     missing=$((missing + 1))
   done < <(named_rule_lines)
   printf '%s' "${missing}"
+}
+
+# The lines this checkout retires (rules/retired-rule-lines.md), each stored with a `> ` prefix so the list of
+# lines to ensure never reads it.
+retired_rule_lines() {
+  [[ -f "${RULES_RETIRE_SOURCE}" ]] || return 0
+  while IFS= read -r line; do [[ "${line}" == "> "* ]] && printf '%s\n' "${line#> }"; done < "${RULES_RETIRE_SOURCE}"
+}
+
+# Row 1.2 of the-codemode-description-stands-in-the-rules-alone, on the reader's word of 2026-12-02 that the tool
+# catalog and the shell name leave the standing text ("bash уходит из правил"): a retired line is taken out of the
+# live machine rules text, every other line of that text keeping its bytes and its place. The reader's own rules
+# text is never opened here.
+retire_rule_lines() {
+  local removed=0 line tmp
+  while IFS= read -r line; do
+    [[ -z "${line}" ]] && continue
+    [[ -f "${MACHINE_RULES_FILE}" ]] || continue
+    grep -Fxq -- "${line}" "${MACHINE_RULES_FILE}" || continue
+    tmp="${MACHINE_RULES_FILE}.retire"
+    grep -Fxv -- "${line}" "${MACHINE_RULES_FILE}" > "${tmp}" && cat "${tmp}" > "${MACHINE_RULES_FILE}" && rm -f "${tmp}" || { rm -f "${tmp}"; continue; }
+    removed=$((removed + 1))
+    printf '          retired %s\n' "${line:0:110}"
+  done < <(retired_rule_lines)
+  printf 'rules: %d retired  (%s)\n' "${removed}" "${MACHINE_RULES_FILE}"
+}
+
+retired_rule_lines_standing() {
+  local count=0 line
+  while IFS= read -r line; do
+    [[ -z "${line}" ]] && continue
+    [[ -f "${MACHINE_RULES_FILE}" ]] || continue
+    if grep -Fxq -- "${line}" "${MACHINE_RULES_FILE}"; then count=$((count + 1)); fi
+  done < <(retired_rule_lines)
+  printf '%s' "${count}"
+}
+
+# Row 3.1 of 2026-12-02-code-rules-gathered-into-one-skill-the-machine-names, on the reader's word of 2026-12-02 that
+# the paths to the skills are stated fully: a line of the list that sends a run to a skill names the file a run
+# opens. A line naming a skill by its bare name is refused - a route a run follows reaches a file, not a guess.
+route_lines_without_a_skill_path() {
+  while IFS= read -r line; do
+    [[ -z "${line}" ]] && continue
+    [[ "${line}" != *[Ss]kill* ]] && continue
+    [[ "${line}" == *SKILL.md* ]] && continue
+    printf '%s\n' "${line}"
+  done < <(named_rule_lines)
 }
 
 sha_of() { sha256sum "$1" | cut -d' ' -f1; }
@@ -154,9 +205,28 @@ if [[ "${CHECK}" == 1 ]]; then
   done
   if [[ "${declares_pkg}" == 1 ]]; then printf '%-9s %s\n' "declared" "${PKG}"; else printf '%-9s %s\n' "not declared" "${PKG}"; bad=1; fi
   if declares_checkout_now; then printf '%-9s %s  (the machine still declares this checkout)\n' "checkout" "${REPO_DIR}"; bad=1; fi
-  printf 'rules: %s missing  (%s)\n' "$(missing_rule_lines)" "${RULES_FILE}"
+  printf 'rules: %s missing, %s retired lines still standing  (%s)\n' "$(missing_rule_lines)" "$(retired_rule_lines_standing)" "${MACHINE_RULES_FILE}"
+  if [[ "$(retired_rule_lines_standing)" != 0 ]]; then bad=1; fi
+  routes_out="$(route_lines_without_a_skill_path)"
+  if [[ -n "${routes_out}" ]]; then
+    printf '%-9s %s\n' "no path" "a named rule sends a run to a skill without naming the file a run opens"; bad=1
+    while IFS= read -r line; do [[ -n "${line}" ]] && printf '          %s\n' "${line:0:110}"; done <<< "${routes_out}"
+  fi
+  settings_check="$(node "${REPO_DIR}/install-settings.mjs" --agent-dir "${AGENT_DIR}" --check || true)"
+  printf '%s\n' "${settings_check}"
+  case "${settings_check}" in
+    *"settings wrong"*|*"not readable json"*) bad=1 ;;
+  esac
   exit "${bad}"
 fi
+
+# A list whose route line names a skill by a bare name writes a route no run can follow: the install refuses it
+# before it writes anything.
+while IFS= read -r line; do
+  [[ -z "${line}" ]] && continue
+  printf 'ERROR: a named rule sends a run to a skill without naming the file a run opens (%s):\n%s\n' "${RULES_SOURCE}" "${line}" >&2
+  exit 1
+done < <(route_lines_without_a_skill_path)
 
 for rel in "${SHIPPED[@]}"; do
   src="${REPO_DIR}/${rel}"; dest="${PKG}/${rel}"
@@ -189,7 +259,7 @@ if [[ -f "${RECORD}" ]]; then
   done < "${RECORD}"
 fi
 
-for dir_in_units in units skills measure; do
+for dir_in_units in units skills measure; do  # measure stays in the list: it names what an older install left behind, so it can be retired
   [[ -d "${PKG}/${dir_in_units}" ]] || continue
   while IFS= read -r file; do
     grep -qF "${file}" "${RECORD}" 2>/dev/null && continue
@@ -213,6 +283,21 @@ else
   printf '%-9s %s\n' "declaration:" "declared ${PKG}"
 fi
 
+# Row 1.2: the lines this checkout retires leave the live text before the lines it names are ensured, so one
+# install ends with the list the checkout holds and nothing else standing from an older shape of it.
+retire_rule_lines
 ensure_rule_lines
+
+# Row 3.5 of the-system-prompt-holds-rules-not-tool-or-skill-lists: the settings that leave the script door the only
+# declaration. The step writes only what is missing or stands wrong and says its counts; a setting the reader wrote
+# stands untouched.
+settings_out="$(node "${REPO_DIR}/install-settings.mjs" --agent-dir "${AGENT_DIR}" || true)"
+printf '%s\n' "${settings_out}"
+case "${settings_out}" in
+  *"not readable json"*)
+    printf 'ERROR: the settings step wrote nothing (%s)\n' "${AGENT_DIR}/settings.json" >&2
+    exit 1
+    ;;
+esac
 
 printf 'package: %s\nrecord: %s\n' "${PKG}" "${RECORD}"

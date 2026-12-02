@@ -1,6 +1,7 @@
 ---
 name: openspec-artifact-writing
-description: Write the artifacts of one OpenSpec change in the shape a repository validates - a proposal with Why/What Changes/Capabilities/Impact, a spec delta whose MODIFIED requirements are copied whole, a design of numbered decisions, and task rows whose Verify line says what fails when the requirement does not hold. Use when opening a change, writing or editing proposal.md, tasks.md, design.md or a specs/ delta, or when a change is about to be archived.
+disable-model-invocation: true
+description: Write the artifacts of one OpenSpec change in the shape a repository validates - a proposal with Why/What Changes/Capabilities/Impact, a spec delta whose MODIFIED requirements are copied whole, a design of numbered decisions, and task rows that carry the evidence of what was measured when they close. Use when opening a change, writing or editing proposal.md, tasks.md, design.md or a specs/ delta, or when a change is about to be archived.
 ---
 
 # Writing the artifacts of one OpenSpec change
@@ -10,14 +11,12 @@ row is what the next session, possibly a different agent, finishes from. Written
 an artifact cannot be validated, cannot be diffed against the spec it rewrites, and cannot be picked
 up cold - so it costs the next change, not this one.
 
-Before writing anything, copy the shape from the newest finished change and read what is already there:
+Before writing anything, read what is already there and copy the shape from the newest finished change - each
+question asked of `openspec_read`, the tool that reads a change's planning, not of a shell loop over the files:
 
-```bash
-ls -1 openspec/changes/archive | tail -3
-cat openspec/changes/archive/<newest>/proposal.md
-cat openspec/changes/archive/<newest>/specs/<capability>/spec.md
-grep -nE "^#{2,3} " openspec/specs/<capability>/spec.md | head -20   # what the delta must copy
-```
+- `openspec_read { action: "changes", args: { archived: true } }` names the finished work and its row counts.
+- `openspec_read { action: "show", args: { item: "<finished change>" } }` answers one finished change whole.
+- `openspec_read { action: "spec", args: { item: "<capability>" } }` answers the capability a delta must copy.
 
 ## The four files and their shape
 
@@ -42,7 +41,7 @@ holds that no capability line in its proposal names» - and the named capability
 ## The tool writes the artifact, and the row with it
 
 The artifacts of a change go to disk through `openspec_write`, not through the file tools of the session that
-thought of them:
+thought of them. Each act below is one call to the tool that owns the file it writes:
 
 - `openspec_write { action: "artifact", change: "<change>", kind: "proposal", content: ... }` - and the same for
   `kind: "design"`, `kind: "tasks"`, and `kind: "specs"` with `capability: "<a capability the project already has>"`.
@@ -51,17 +50,26 @@ thought of them:
 - `kind: "tasks"` writes the whole checklist, so a rewrite replaces the rows that are already there. Write every
   `##` group of the change before the first row. Measured 2026-11-25: adding a second group to a change whose
   three rows were already closed dropped those three rows, their entries in `work.json` went stale, and the rows
-  had to be written again with their Verify lines and their evidence inside the same change. If the file must be
+  had to be written again with their evidence inside the same change. If the file must be
   rewritten after rows exist, copy the existing rows - their criteria and their measured notes - into the new
   content, and read `openspec_work action=state` afterwards to confirm no entry names a row the checklist lacks.
-- `openspec_write { action: "row", change: "<change>", title: ..., verify: ..., files: [...], notes: [...] }` -
+- `openspec_write { action: "row", change: "<change>", title: ..., files: [...], notes: [...] }` -
   the checklist row and the context it was created with arrive as one act, under the number the checklist gave
-  the row. A call carrying neither `files` nor `notes` is refused, and the refusal quotes the row's own Verify
-  line.
+  the row. A row is one labelled line - its number and its own sentence - and nothing is attached under it while
+  it is open. A call carrying neither `files` nor `notes` is refused, and the refusal names the row and the call
+  to send.
+- `openspec_write { action: "requirement", change, capability, heading, content }` - one requirement of a delta,
+  replaced whole: its heading, its body and every `#### Scenario:` under it. A call naming a heading the delta does
+  not hold is refused, and the refusal names the headings it does hold.
+- `openspec_close { change, row, evidence }` - the row closed with the measurement written under it: the
+  tick and the evidence arrive as one act, and a close carrying no evidence is refused.
 
 Ask the shape first: `openspec_read { action: "instructions", args: { kind: "proposal | specs | design | tasks | apply" }, change: ... }`
 answers what the CLI's own guidance requires of that kind, and the written file is expected to keep those
-sections. A row closes with `openspec_close { change, row, evidence }`, never by writing the tick.
+sections. These calls are the way a change's checklist and its delta text reach the disk: no artifact under
+`openspec/changes/` is written, ticked or retyped another way.
+
+
 
 A checklist row and a record entry answer different questions, and putting one in the other's place is
 what makes both unreadable. The row carries the work, its number, its criterion, and the evidence under a
@@ -90,38 +98,39 @@ between them goes into the names - that difference survives the next refactor, a
 To hear the project's own words, list the requirements already written down and the names already in
 the code, and choose from them:
 
-```bash
-grep -rhoE "^### Requirement: .*" openspec/specs/ | sort -u | head -40
-grep -rEh "^func [A-Z][A-Za-z]+\(" internal/ | sort -u | head -40
-```
+`openspec_read { action: "list", args: { specs: true } }` names the capabilities and their requirements, and
+`openspec_read { action: "spec", args: { item: "<capability>", requirements: true } }` lists the requirements of one
+spec. For the names already standing in the code, `symbol_search` answers the same question.
 
-## The Verify line has to be able to fail
+## The test has to be able to fail
 
 The order is fixed: the test is written first, run, and read failing for the reason the line expects - a missing
 symbol, a figure that did not move, an answer that stayed silent - and only then is the implementation written
 that turns it green. The note under a closed row names that first failure beside the number that closed the row.
 A row whose test was written after its code has no red to name, and its note is the sound of a row closed on a
 test that only agrees with what the code already does. Where the row's measurement is not a test - a count read
-from a file, a line the machine already printed, a document - the Verify line says so and the note quotes the
-number instead.
+from a file, a line the machine already printed, a document - the row's evidence names that and the note quotes
+the number instead.
 
 A fixture that has to go red names the document or record it was copied from - a transcript with its call numbers,
-a report, a journal line, a diff - in the Verify line or in the row's notes, because a fixture written from memory
+a report, a journal line, a diff - in the row's notes, because a fixture written from memory
 agrees with whatever the un-fixed code already does. Measured 2026-11-18 in the session analysis of the change
 `counters-name-what-they-count`: 2 of the 3 first fixtures for the prose tell-detector passed vacuously against the
 un-fixed instrument, and only the phrase copied out of a report failed for the reason the row named; where the red
 was taken against an older commit rather than a document, the note names that commit and the command that re-takes
 the run against it.
 
-A Verify line names the thing that **fails** when the requirement does not hold:
+One test stands for one use case. It names the thing that **fails** when the requirement does not hold, and it
+is run before the code exists:
 
-> Verify: an offer the transport refuses is retried, and the journal records the kind it refused.
+> go test ./internal/bot/ -run TestRefusedDelivery -v
+> wants kind=details in the journal record, got none - FAIL
 
-That line is a red test first and green after. "The payload keeps its shape" says only where to
+That is a red test first and green after. "The payload keeps its shape" says only where to
 look, so the first implementation that looks right passes it and the requirement is left unguarded.
 A row with no red test behind it is not closed, whatever its note claims. A closed row keeps the
-number the Verify line asked for: the test named with its result, the commit, the command and the
-count it printed.
+number the check printed: the test named with its result, the commit, the command and the
+count it printed. When the use case changes, the one test standing for it changes with it.
 
 ## MODIFIED means copied
 
@@ -167,25 +176,23 @@ most of them.
 Close every row with the measurement it asked for, then validate before archiving, because archiving
 writes the delta into the main spec and syncs what will be read as truth:
 
-```bash
-openspec validate <change>          # or: the tool that answers for the CLI in this harness
-grep -nE "^- \[ \]" openspec/changes/<change>/tasks.md   # nothing should print
-```
+`openspec_read { action: "validate", args: { item: "<change>", strict: true } }` answers the CLI's own strict check,
+and `openspec_read { action: "rows", args: { change: "<change>" } }` answers which rows are still open.
 
 Archiving is the reader's word, not a judgement call - it moves files and rewrites the specs.
 
 ## If a rule here is unclear
 
 Do not guess from this file alone. Read a real artifact that already went through the cycle:
-`ls -1 openspec/changes/archive | tail -3` and read its `proposal.md` and `specs/` delta. This skill's own side
-files stand beside it and are read when needed: `examples.md` holds a task row and a Verify line written out,
+`openspec_read { action: "changes", args: { archived: true } }`, then `openspec_read { action: "show", args: { item: "<change>" } }` for its `proposal.md` and its `specs/` delta. This skill's own side
+files stand beside it and are read when needed: `examples.md` holds a task row and the evidence line that closes it,
 `glossary.md` the words of the workflow. If the repository has its own glossary or its own pipeline skill,
 that one wins over the wording here.
 
 
 ## Where this skill ends
 
-It ends when the change's artifacts pass the validator and its task rows carry Verify lines - that is the
-point where the pipeline's own rules and the reader's word take over. An artifact no change asked for is
-outside this skill: name it as work to open, do not draft it. If the validator passes but a row's Verify line
-says nothing a check can run, the skill has not ended - the row is what it was written for.
+It ends when the change's artifacts pass the validator and every closed row of its checklist carries its evidence
+line - that is the point where the pipeline's own rules and the reader's word take over. An artifact no change
+asked for is outside this skill: name it as work to open, do not draft it. If the validator passes but a closed
+row names nothing a check ran, the skill has not ended - the row is what it was written for.

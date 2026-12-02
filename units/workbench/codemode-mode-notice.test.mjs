@@ -77,23 +77,23 @@ function modeMessages(handed) {
 	return handed.filter((m) => String(m.customType || "").indexOf("mode") >= 0);
 }
 
-test("a codemode-only run is handed its mode, the ready-made tools it is not shown, and this process's counts", async () => {
+test("a codemode-only run is handed its mode and the ready-made tools it is not shown", async () => {
 	const f = hostFixture("only");
 	activate(f.pi, makeDeps({ log: () => {} }));
 	const handed = await startRuns(f, 1);
 	const notice = modeMessages(handed)[0];
 	assert(notice, `no mode message was handed at the start of a codemode-only run; the run was handed: ${JSON.stringify(handed.map((m) => m.customType))}`);
 	const body = String(notice.content);
-	assert(body.includes("codemode-only"), `the message does not name the mode it reports: ${body}`);
-	for (const tool of TOOLS) {
-		assert(body.includes(tool), `the message leaves out a ready-made tool the model is not shown (${tool}): ${body}`);
+	// Row 2.1 of the-codemode-description-stands-in-the-rules-alone, on the reader's word of 2026-12-02 that the tool
+	// catalog leaves the standing text: the run-start notice states the two facts only the process can state - which
+	// state of the model-side finding call it measured, and the stop time a step that names none is given. How a run
+	// calls a tool and how it finds one stand in the rules text and in the script door's own declaration.
+	assert(!/ - replaces /.test(body), `the run-start message composes a catalog line per tool again: ${body.slice(0, 400)}`);
+	for (const catalog of ["ALL_TOOLS", "searchTools", "describeTool", "last resort"]) {
+		assert(!body.includes(catalog), `the run-start message carries the catalog word ${catalog}: ${body.slice(0, 400)}`);
 	}
-	for (const reach of ["ALL_TOOLS", "searchTools", "bash"]) {
-		assert(body.includes(reach), `the message never names ${reach} as the way to the rest: ${body}`);
-	}
-	for (const count of ["registered 11", "declared to the model 0", "hidden 11"]) {
-		assert(body.includes(count), `the message does not state the surface as this process reports it (${count}): ${body}`);
-	}
+	assert(body.includes("withdrawn from this session's declared tools"), `the notice states no state of the model-side finding call: ${body.slice(0, 400)}`);
+	assert(body.includes("A step with no stop time is given"), `the notice names no stop time a step without one is given: ${body.slice(0, 400)}`);
 	assert(f.seen.setActiveTools >= 1, "the harness was never asked to change the declared set, so the model-side finding call stayed where it was");
 	assert(!f.seen.declared[0].includes("tool_search"), `the declared set handed to the harness still carries tool_search: ${JSON.stringify(f.seen.declared[0])}`);
 });
@@ -111,18 +111,19 @@ test("one process hands the mode message once, and withdraws the finding call on
 	assert.strictEqual(f.seen.setActiveTools, 2, `the second run did not withdraw the finding call again: ${JSON.stringify(f.seen.declared)}`);
 });
 
-// Row 4.2 of a-run-reaches-a-tool-by-its-own-words: the message is where the choice is stated, so the choice
-// has to carry the number that decided it (measure/tool-discovery-probe.mjs, 2026-11-26: the hidden tool was
-// reached in one call in both arms, and the finding call was used 0 times).
-test("the message names the probe that priced the withdrawn finding call and the count behind the choice (4.2)", async () => {
+// Row 3.1 of the-machine-stops-measuring-its-runs, under the added requirement "The model-side finding call
+// stays withdrawn in the script-only mode": the withdrawal stands on the mode rule, and the sentence a run is
+// handed names no reading and no priced count - the probe that compared the two routes was removed with the
+// measure directory.
+test("the withdrawn finding-call sentence names the mode rule and no reading or count (3.1)", async () => {
 	const f = hostFixture("only");
 	activate(f.pi, makeDeps({ log: () => {} }));
 	const handed = await startRuns(f, 1);
 	const body = String(modeMessages(handed)[0].content);
 	const sentence = body.split("\n").find((line) => /finding call/.test(line)) || "";
-	assert(/tool-discovery-probe/.test(sentence), `the finding-call sentence names no probe behind the choice: ${JSON.stringify(sentence)}`);
-	assert(/0 times|0 calls/.test(sentence), `the finding-call sentence names no count: ${JSON.stringify(sentence)}`);
-	assert(/1 call/.test(sentence), `the finding-call sentence does not say what one call costs on either route: ${JSON.stringify(sentence)}`);
+	assert(/withdrawn from this session's declared tools/.test(sentence), `the finding-call sentence does not state the withdrawal the mode rule makes: ${JSON.stringify(sentence)}`);
+	assert(!/measure\/|[a-z-]+\.mjs/.test(sentence), `the finding-call sentence names a reading that no longer stands: ${JSON.stringify(sentence)}`);
+	assert(!/\d+ ?(call|calls|times)/.test(sentence), `the finding-call sentence still carries a priced count: ${JSON.stringify(sentence)}`);
 });
 
 // Row 4.1 of a-run-reaches-a-tool-by-its-own-words: the probe that answers whether the model-side finding call
@@ -201,15 +202,9 @@ test("a harness that names no mode is told nothing about one", async () => {
 	assert.strictEqual(f.seen.setActiveTools, 0, `the declared set was changed on a host whose mode is unknown: ${JSON.stringify(f.seen.declared)}`);
 });
 
-// Row 2.4 of the-session-analysis-names-what-keeps-repeating: the finding helpers belong to the script, and reaching
-// for them as tool-object calls costs a call. Measured 2026-11-27 over five session records from 2026-11-26 and
-// 2026-11-27 (python3 measure/wrapper-call-scan.py <session.jsonl> --top 12 --show-failures): 8 calls died on
-// tools.describeTool, tools.searchTools or tools.session_tool_use being reached as a tool.
-test("the message says the finding helpers are the script's own functions, not tool-object calls", async () => {
-	const f = hostFixture("only");
-	activate(f.pi, makeDeps({ log: () => {} }));
-	const body = String(modeMessages(await startRuns(f, 1))[0].content);
-	const line = body.split("\n").find((l) => l.indexOf("searchTools") >= 0) || "";
-	assert(line.indexOf("tools.searchTools") >= 0, "the message never names the shape it warns against: " + JSON.stringify(line.slice(0, 240)));
-});
+// The guard that the run-start message warned against tools.searchTools-style calls stood here and is taken out
+// with the catalog paragraph it read, on the reader's word of 2026-12-02 and the policy standing in
+// skills/working-with-code/SKILL.md: a guard that holds a sentence a tool prints is not kept. The measurement that
+// wrote it - 8 calls dying on tools.describeTool and tools.searchTools in five session records of 2026-11-27 -
+// stands in the archive of the-session-analysis-names-what-keeps-repeating.
 

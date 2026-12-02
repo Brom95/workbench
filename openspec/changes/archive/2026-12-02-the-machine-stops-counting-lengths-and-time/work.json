@@ -1,0 +1,130 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "the counts line is composed at units/workbench/index.ts:4101 inside modeNoticeText; the reading that feeds it is startSurfaceReadingOf at index.ts:514-527 and DEFAULT_SURFACE_READING_TIMEOUT_MS at 454.",
+        "modeNoticeText is exported - a test can compose the notice without starting a process; units/workbench/codemode-mode-notice.test.mjs already asserts the strings \"registered 11\", \"declared to the model 0\", \"hidden 11\" (line 92) and must move with them.",
+        "the finding-call sentence keeps its priced clause (index.ts:4114 priced string) - only the tie to the session's own tool counts goes.",
+        "the notice's counts come from the in-process reading: surfaceReading at index.ts:3817, used at 4403-4410 where modeNoticeText is handed the reading; the counts sentence is composed at index.ts:4101.",
+        "the started reading at index.ts:514-527 answers agent_files action=installed (index.ts:3454-3464) and stays; do not cut it with the notice line.",
+        "modeNoticeText is exported, so the test composes the notice without a harness; codemode-mode-notice.test.mjs asserts the count strings today (line 92) and is moved by row 1.2."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/mode-notice-catalog.test.mjs",
+        "units/workbench/codemode-mode-notice.test.mjs",
+        "units/workbench/surface-machine-reading.test.mjs",
+        "units/workbench/surface-declared-units.test.mjs"
+      ],
+      "notes": [
+        "the reading is asked through deps.startSurfaceReading (index.ts:386-387) and its setting is listed among the WORKBENCH_ names at index.ts:224 - a removal that leaves the setting named in AGENTS.md is a text that lies.",
+        "the pipeline's rule: the guard travels with what it pinned, and no new guard is written that only demands the figure's absence.",
+        "mode-notice-catalog.test.mjs lines 78-119 are the guard on the counts line and on counting a second extension unit into it; codemode-mode-notice.test.mjs line 92 asserts the three strings.",
+        "surface-machine-reading.test.mjs guards agent_files action=installed (the started reading) and surface-declared-units.test.mjs guards which declared units are counted - both stay standing while agent_files answers with that reading."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "AGENTS.md"
+      ],
+      "notes": [
+        "the paragraph to replace is \"The run-start message has two figures, and only one is bounded\" - it quotes 3425/3500 fixture bounds and a 6543-character machine notice measured 2026-11-26.",
+        "units/workbench/standing-voice.test.mjs reads AGENTS.md files, so the rewrite is checked by that guard."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "RULES_LIMITS at kernel.js:310 (20000 characters, 60 lines, 24 rules) and MACHINE_RULES_LIMITS at 317 are the guard the refusal quotes at index.ts:2545 - keep the bound, drop the reported character figures.",
+        "the live requirement that asks for the figures is openspec/specs/agent-tool-review/spec.md:1092 \"The cost of the rules text is stated where it is paid\"; its measure measure/rules-length-budget.mjs was already deleted on 2026-12-01 (git status answers \" D\"), so the requirement promises a reading no script answers.",
+        "the moved-rules text is composed in index.ts (rulesMovedText / MovedRuleText) - read the composition before naming what stops appearing."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "skills/appeal-to-the-reader/SKILL.md"
+      ],
+      "notes": [
+        "reader-appeal-procedure never required a byte count: openspec/specs/reader-appeal-procedure/spec.md requires the second version to be shorter and the scenario measures shorter-or-equal, so no spec delta is written for it.",
+        "the installed copy at ~/.pi/agent/packages/pi-workbench/skills/... moves only when install-extension.sh runs."
+      ]
+    },
+    "4.1": {
+      "files": [
+        "measure/session-scan.mjs",
+        "measure/session-scan.test.mjs",
+        "measure/session-records.mjs",
+        "measure/rules-compliance-reading.mjs",
+        "installer.test.mjs"
+      ],
+      "notes": [
+        "the live requirement removed is openspec/specs/run-behaviour-measure/spec.md:9 \"The machine measures what its runs do with tools\" - its median and 90th percentile durations are the time half of the reader's word.",
+        "what stays in that capability and must not be touched: the failing-calls reading at line 74 and the rules reading at lines 91 and 120.",
+        "explore-stage finding recorded while working (2026-12-01): measure/rules-compliance-reading.mjs:36 imports walk from ./session-scan.mjs, so the walker moves to measure/session-records.mjs before the scanner is deleted; reader-message-language.mjs:16 and its test also name that file.",
+        "installer.test.mjs:150 lists measure/session-scan.test.mjs among the files the installer ships - the guard moves with the file it names.",
+        "row 4.1 was rewritten for this reason; rows 4.2 and 4.3 stand as written."
+      ]
+    },
+    "4.2": {
+      "files": [
+        "measure/rules-resend-payments.mjs",
+        "measure/rules-resend-payments.test.mjs",
+        "measure/tool-wall-time.mjs",
+        "measure/tool-wall-time.test.mjs"
+      ],
+      "notes": [
+        "the two agent-tool-review removals are lines 828 (\"The wall time a run waits inside a tool call is a standing measurement\") and 1092 (\"The cost of the rules text is stated where it is paid\").",
+        "measure/tool-discovery-probe.mjs and measure/rules-compliance-reading.mjs stay - the first prices a decision AGENTS.md asks to re-price, the second is a trace reading taken when asked.",
+        "the guards that named the removed scripts moved with them: units/workbench/measure-tools.js example names and units/workbench/run-measure.test.mjs fixtures now name measures that stand (rules-compliance-reading, tool-call-friction, tool-discovery-probe).",
+        "the run_measure fixtures lean on the real measure directory for the known-measure list, so a fixture naming a removed script answers a refusal, not a reading."
+      ]
+    },
+    "4.3": {
+      "files": [
+        "skills/session-harness-analysis/SKILL.md",
+        "openspec/specs/run-behaviour-measure/spec.md"
+      ],
+      "notes": [
+        "the skill names the three cut instruments at lines 59, 64, 77 and again at 109 - all four lines move in this row.",
+        "the capability Purpose at openspec/specs/run-behaviour-measure/spec.md:5 promises \"how those answers came back\" and \"what the standing rules cost on every request\"; a delta rewrites requirements only, so this row rewrites that line.",
+        "units/workbench/analysis-skill.test.mjs pinned the removed scanner in the rules-trace list; the guard now names measure/session-records.mjs, the walker's new file.",
+        "the skill edit is measured on both sides with measure/skill-structure-scan.mjs: chars 12434 -> 11935, longSentences 40 -> 38, three parts present on both."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T10:39:14Z",
+      "set_by": "the reader",
+      "reason": "Answer to the explore report through the question tool (2026-12-01): «Открывай и пиши артефакты» - the chosen option said the change gets its name, proposal, specs and design, and the checklist rows wait on his word at propose."
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T20:30:11Z",
+      "set_by": "the reader",
+      "reason": "His word of 2026-12-01: «the-machine-keeps-the-rules-text-it-was-carrying отменяем; сначала делаем the-machine-stops-counting-lengths-and-time, даю согласие на все этапы; потом the-rule-the-readers-word-is-written-by-its-own-tool». The consent names every stage of this change; the checklist was written after it, so the stages he consented to are the ones this record now lists."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: His word of 2026-12-01: «the-machine-keeps-the-rules-text-it-was-carrying отменяем; сначала делаем the-machine-stops-counting-lengths-and-time, даю согласие на все этапы; потом the-rule-the-readers-word-is-written-by-its-own-tool». The consent names every stage of this change; the checklist was written after it, so the stages he consented to are the ones this record now lists.",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T20:30:11Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a23301-edee-706f-a35f-03fbaa4e77b7"
+    }
+  ]
+}

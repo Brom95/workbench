@@ -20,11 +20,15 @@ const HERE = dirname(new URL(import.meta.url).pathname);
 const SOURCE_ROOT = join(HERE, "..", "..");
 
 const INSTALLER_LIST = "skill-and-tool-rules.md";
+// Row 1.2 of the-codemode-description-stands-in-the-rules-alone: the installer reads a second file by name, the
+// lines an older shape of the text left standing in the live file. Both are the installer's lists, not rules texts
+// a run is greeted with.
+const RETIRED_LIST = "retired-rule-lines.md";
 
 test("the checkout holds no rules text the machine reads, and names one list the installer writes from", () => {
 	const rulesDir = join(SOURCE_ROOT, "rules");
 	const standingHere = existsSync(rulesDir) ? readdirSync(rulesDir).filter((name) => name.endsWith(".md")) : [];
-	const readAsData = standingHere.filter((name) => name !== INSTALLER_LIST);
+	const readAsData = standingHere.filter((name) => name !== INSTALLER_LIST && name !== RETIRED_LIST);
 	console.log("rules text standing in the checkout: " + (standingHere.length ? standingHere.join(", ") : "none"));
 	assert(readAsData.length === 0, "the repository ships a rules text the machine could read as data: " + readAsData.map((name) => join(rulesDir, name)).join(", ") + " - the one file at the agent home is its source");
 	assert(standingHere.indexOf(INSTALLER_LIST) !== -1, "the checkout names no list of rule lines for the installer to write into the one live file: " + rulesDir);
@@ -33,6 +37,10 @@ test("the checkout holds no rules text the machine reads, and names one list the
 	assert(bullets.length >= 3, "the installer's list names " + bullets.length + " rule lines where at least three are expected: " + list.slice(0, 200));
 	const installer = readFileSync(join(SOURCE_ROOT, "install-extension.sh"), "utf8");
 	assert(installer.includes("rules/" + INSTALLER_LIST), "install-extension.sh does not read the named list by name, so the rules that bind the workbench's own skills are nobody's to install: " + join(SOURCE_ROOT, "install-extension.sh"));
+	assert(installer.includes("rules/" + RETIRED_LIST), "install-extension.sh does not name the file of retired rule lines it removes from the live text: " + join(SOURCE_ROOT, "install-extension.sh"));
+	const retired = readFileSync(join(rulesDir, RETIRED_LIST), "utf8").split("\n").filter((entry) => /^> /.test(entry)).map((entry) => entry.slice(2));
+	const stillNamed = retired.filter((entry) => bullets.indexOf(entry) !== -1);
+	assert.deepEqual(stillNamed, [], "a line the installer retires also stands in the list it ensures: " + stillNamed.map((entry) => entry.slice(0, 80)).join(" | "));
 	for (const sourceFile of ["kernel.js", "index.ts"]) {
 		const source = readFileSync(join(HERE, sourceFile), "utf8");
 		const numbered = [...source.matchAll(/^\s*(?:\/\/|\*)?\s*\d+\. \*\*[^*]+\*\*/gm)].slice(0, 3);
@@ -52,4 +60,28 @@ test("a machine with no rules file is named as missing rather than handed rules 
 	assert(standingMachineRules(deps) === "", "a run would still be handed rules the machine never wrote: " + standingMachineRules(deps).length + " characters");
 	assert(reading.problem.includes(live), "the answer does not name the rules file that is missing: " + reading.problem);
 	assert(!existsSync(live), "the reading wrote a rules text the machine never had: " + live);
+});
+// Row 3.1 of one-finding-door-answers-a-wrong-or-missing-tool-call: the rules about writing a call from a script and
+// the ask-first step stand in the machine rules text and in no skill - a skill is the one home that would hide the
+// call shape a run needs in order to open a skill at all (the reader's word of 2026-12-02, on this change's explore
+// reading: правила codemode нельзя убирать в навыки, потому что без них агент не сможет прочитать навыки).
+test("the script-door rules stand in the installer's machine text and in no skill body (3.1)", () => {
+	const list = String(readFileSync(SOURCE_ROOT + "/rules/" + INSTALLER_LIST, "utf8"));
+	const askFirst = (list.match(/Ask it before[^.]*\./) || [""])[0];
+	const callShape = (list.match(/Write every call[^.]*\./) || [""])[0];
+	assert(askFirst !== "" && callShape !== "", "the installer's list carries neither the ask-first sentence nor the rule about writing a call: " + list.slice(-500));
+	const skills = [];
+	(function walk(dir) {
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			const path = dir + "/" + entry.name;
+			if (entry.isDirectory()) walk(path);
+			else if (entry.name === "SKILL.md") skills.push(path);
+		}
+	})(SOURCE_ROOT + "/skills");
+	assert(skills.length >= 3, "no skill bodies to read the two sentences against: " + SOURCE_ROOT + "/skills");
+	const carried = skills.filter((path) => {
+		const body = String(readFileSync(path, "utf8"));
+		return body.indexOf(askFirst) !== -1 || body.indexOf(callShape) !== -1;
+	});
+	assert.deepEqual(carried, [], "a skill body carries a script-door rule the machine rules text is meant to hold alone: " + carried.join(", "));
 });

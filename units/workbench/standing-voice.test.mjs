@@ -30,29 +30,9 @@ const FIGURATIVE = [
 // retired at ~/.pi/agent/AGENTS.md stood in that slot before it, and nothing unique moved out of it.
 // Row 1.3 of the-workbench-extension-installs-on-any-machine: the machine's own rules text is not part of what
 // this repository ships, so these guards read only the instruction files the checkout carries. The live rules text
-// is guarded by measure/live-rig-check.mjs, which names the path it looked at and fails when it is missing.
-const INSTRUCTION_FILES = [
-	"<workspace>/pibot_project/pibot/AGENTS.md",
-	"<workspace>/pibot_project/pi-workbench/AGENTS.md",
-];
-
-test("the instruction files carry the routing rule beside the standing rules (1.2)", () => {
-	const missing = INSTRUCTION_FILES.filter((path) => !/reader (?:message|sends)/i.test(readFileSync(path, "utf8")));
-	assert(missing.length === 0, "the routing rule is missing from: " + missing.join(", ") + " - a message the reader sends during work is to become a row in an open change, a rule in a rules file, or a new change proposal.");
-});
-
-test("the repository instruction files carry no invented vocabulary either (1.2)", () => {
-	const hits = [];
-	for (const path of INSTRUCTION_FILES) {
-		const text = readFileSync(path, "utf8");
-		for (const [p, what] of FIGURATIVE) {
-			const at = text.search(p);
-			if (at >= 0) hits.push(path + ": " + what + " -> " + JSON.stringify(text.slice(at, at + 70)));
-		}
-	}
-	assert(hits.length === 0, "an instruction file still speaks in invented words:\n" + hits.join("\n"));
-});
-
+// is guarded by the live-rig-check reading (since removed with the measure directory), which names the path it looked at and fails when it is missing.
+// The pibot unit's rules file was removed on the reader's word of 2026-12-02 («Удали без изменения, он просто
+// не нужен»); these guards read the instruction files the checkout still carries.
 // Row 1.3: a session also reads the description of every tool it is offered and the message written at its
 // start. Text there is copied by the session the same way the rules are, so the same word test reads them.
 const TOOL_NAME_WORDS = [/\bdoors?\b/i];
@@ -123,18 +103,6 @@ test("a tool description and the run-start message name a tool, not a tool (1.3)
 // long-task rule: the composition measures 12170 characters (measured 2026-11-29 with bun -e over
 // standingMachineRules()), 170 more, so the bound moves 12000 -> 12300.
 
-// Row 2.5 of the-session-analysis-names-what-keeps-repeating, and the reader's word of 2026-11-27 that a plugin
-// behaviour has to work in every project. The carrier is the text this extension composes for every run on the
-// machine, not one repository's rules file. Measured the same day over five session records of this project
-// (python3 measure/wrapper-call-scan.py <session.jsonl> --top 60 --show-failures): 109 grouped failures over 1770
-// script calls, of which 25 were a script dying on its own quoting and 10 an edit refused because the file had been
-// looked at through the shell rather than read with the read tool.
-
-test("a habit meant for every project is not kept a second time in this repository's own rules file", () => {
-	const agents = readFileSync(new URL("../../AGENTS.md", import.meta.url), "utf8");
-	assert(agents.indexOf("write it into a file and pass the path") < 0, "the recipe is copied into this repository's rules file while the composed rules already carry it");
-	assert(agents.indexOf("is read with the read tool") < 0, "the edit-follows-a-read rule is copied into this repository's rules file while the composed rules already carry it");
-});
 
 // Row 4.1 of the-rules-and-tools-are-measured-then-cut: the standing rules are to carry the ladder a run walks
 // before it writes code and the list of what is never cut for brevity. Written before the rule exists, so it

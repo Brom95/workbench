@@ -5,21 +5,6 @@ The run-start text that tells a session which tools a script can call, naming ea
 
 ## Requirements
 
-### Requirement: The run-start catalog names a tool with the arguments its own declaration carries
-
-A session whose harness runs every tool call through a script MUST be handed, at the start of its first run, a catalog of the tools a script can call. Each line MUST name the tool, the argument names the running process reports for it, and the action words its declaration declares. The catalog is read from the process that registers the tool, not from a copy kept beside the code that registers it.
-
-#### Scenario: A tool that declares an action vocabulary is listed with those words
-
-- **WHEN** a session starts on a machine whose process reports a registered tool whose declaration accepts exactly a fixed set of action words
-- **THEN** the catalog line names the tool, its argument names, and each of those action words
-- **AND** a run that writes one of the named words is not refused for the word it chose
-
-#### Scenario: A tool that declares no action vocabulary is listed without one
-
-- **WHEN** the reported declaration of a registered tool accepts arguments and declares no action words
-- **THEN** the catalog line names those arguments and invents no action word for the tool
-
 ### Requirement: A check fails when the catalog and the reported declaration disagree
 
 A check over the composed catalog MUST fail when a line names an argument or an action word that the process's own declaration for that tool does not carry, and when a tool whose declaration declares action words is listed without them.
@@ -34,61 +19,164 @@ A check over the composed catalog MUST fail when a line names an argument or an 
 - **WHEN** a tool whose declaration declares action words is listed with none of them
 - **THEN** the check fails, naming the tool and the words its declaration carries
 
-### Requirement: The run is told what each way of finding a tool costs
+### Requirement: The standing text names the finding route, cheap first
 
-The run-start text MUST name the ways a script finds a tool it was not shown, in the order of their price, and each is quoted with a figure a later run can re-take: the reading that produced it, the window it was measured over, and the counts it printed.
+The standing rules text a run is greeted with SHALL name the way to a tool the session was not shown as the one call
+a script writes for it: `await tools.find_tool({ query })`. It SHALL NOT name a second finding call, a catalog of
+tools beside it, or a measured size, window or count of those calls, and it SHALL name no fallback of its own - the
+fallback stands in the finding answer's own text.
 
-#### Scenario: The cheap route is named first and capped
+#### Scenario: The route is named as calls, cheap one first
 
-- **WHEN** the run-start text names the ranked search for a tool
-- **THEN** it names that route before the whole-list route, states how many answers the search returns by default, and quotes the size a measured search came back at
+- **WHEN** the standing rules name the way to a tool the session was not shown
+- **THEN** they name the finding answer in the form a script writes and name no catalog beside them and no second
+  finding call
 
-#### Scenario: The whole-list route carries the cost measured for it
+#### Scenario: No price stands in the standing text
 
-- **WHEN** the run-start text names the route that brings every tool's description at once
-- **THEN** it quotes the size such a list came back at and the truncation it produced, so the run reads it as the dear route it is
+- **WHEN** the standing rules name the finding route
+- **THEN** no measured figure of a route travels in that text, and a run that wants one takes it from a measure
 
-### Requirement: The model-side finding call stays withdrawn until a measurement prices the alternative
+#### Scenario: The fallback is named with the answer
 
-A session in the script-only mode MUST have the model-side tool-finding call taken out of the tools it is declared,
-because every tool that call would load is already callable from a script. The withdrawal stands until a measurement,
-taken in fresh processes on this machine, shows the call reaching such a tool in fewer calls than the catalog does; the
-run-start text states the choice with the count that decided it.
+- **WHEN** a run asks the finding answer and no reported tool fits the work
+- **THEN** the answer names `bash` as the way the work is done, and the standing text carries no fallback line of its
+  own
 
-#### Scenario: The message states the choice with the count behind it
+#### Scenario: A named call is one this session's script completes
 
-- **WHEN** a session in the script-only mode is handed the text that names the tools it was not shown
-- **THEN** the sentence about the withdrawn finding call names the reading that priced it, the number of calls each
-  route took to reach a tool the session was not shown, and how many times the finding call was used
+- **WHEN** the standing rules name a call for the finding answer
+- **THEN** a script of that session made with the named form returns a tool, and a form the script answers
+  "is not defined" stands in no rule
 
-#### Scenario: A measurement keeps the call declared and says which switch kept it
+### Requirement: The withdrawn-call sentence states the state without the session's tool counts
 
-- **WHEN** a run asks for the finding call to stay declared in order to compare the two routes
-- **THEN** the call stays in the declared set, and the machine's own journal names the switch that asked for it and the
-  reading it serves
-- **AND** a run that asks for nothing keeps the loadout the mode rule states
+The run-start text MUST state which state it measured - the call declared and taken out, the call declared while the harness answers no call to change the set, the call not declared at all, or the call kept by the measurement switch - and MUST say, from the declared set of that session, whether it names the call. It SHALL NOT carry counts of the tools the process reports and SHALL NOT start a reading of the session's own surface to answer.
 
-#### Scenario: A declared set that never held the call is not reported as a refusal
-
-- **WHEN** the session's declared tools do not carry the finding call at the moment the text is composed
-- **THEN** the text says the call is not declared to that session and names no refusal by the harness
-- **AND** it says the session's declared tools do not name the call
-
-#### Scenario: A refused change is named as refused, with the call standing in the counts
-
-- **WHEN** the harness answers no call to change the declared set while the call stands in it
-- **THEN** the text says the harness answers no such call and that the declared tools still name the call
-- **AND** the text never claims a withdrawal it did not achieve
-
-### Requirement: The withdrawn-call sentence names the state it measured
-
-The run-start text MUST state which state it measured - the call declared and taken out, the call declared while the
-harness answers no call to change the set, the call not declared at all, or the call kept by the measurement switch -
-and MUST say, from the same reading that produces its tool counts, whether the session's declared tools name the call.
-Those counts MUST be read after any change to the declared set, so the sentence and the numbers cannot disagree.
-
-#### Scenario: The sentence and the counts are read from one measurement
+#### Scenario: The sentence is composed after a change to the declared set
 
 - **WHEN** the run-start text is composed after a change to the declared set
-- **THEN** the sentence names which state was measured and the counts come from the same reading, so the two cannot
-  disagree
+- **THEN** the sentence names which state was measured and whether the declared tools name the call, and carries no tool counts beside it
+
+### Requirement: The model-side finding call stays withdrawn in the script-only mode
+
+A session in the script-only mode MUST have the model-side tool-finding call taken out of the tools it is declared, because every tool that call would load is already callable from a script. The withdrawal stands on the mode rule alone; no reading is run to price the two routes, and the text a run is handed names the mode without a count.
+
+#### Scenario: A script-only session is handed the withdrawal
+
+- **WHEN** a session in the script-only mode is handed the text that names the tools it was not shown
+- **THEN** the text says the finding call is withdrawn by the mode rule and names no reading and no count
+
+#### Scenario: A run asks for the call to stay declared
+
+- **WHEN** a run asks for the finding call to stay declared
+- **THEN** the call stays in the declared set, and the machine's own journal names the switch that asked for it
+
+### Requirement: The script door carries the tools the standing text names
+
+The one tool declaration a script-only session is given SHALL describe the tool it is, the call form a script writes
+for it, and exactly the tools the standing rules text names - no catalog and no sentence the standing text already
+carries. The text that fills it SHALL be the machine rules text, and it SHALL carry the call that reads a file, the
+call that finds a tool, and the sentence that the finding call is asked before the run writes the work another way.
+
+#### Scenario: The two lists are read against each other
+
+- **WHEN** the guard reads the tool names standing in the composed rules and the tool names carried by the script
+  door's description
+- **THEN** a name carried in one and missing from the other fails the guard, naming both lists
+
+#### Scenario: The harness's own catalog is not carried beside the rules
+
+- **WHEN** the description of the script door is composed for a session in the script-only mode
+- **THEN** it names no finding globals and no tool the standing rules do not name, and the request the run sends
+  carries no second list of tools
+
+#### Scenario: The ask-first sentence reaches the declaration
+
+- **WHEN** the description of the script door is filled for a session in the script-only mode
+- **THEN** it carries the call that reads a file, the call that finds a tool and the sentence that the finding call
+  is asked first, and names no finding global and no catalog
+
+### Requirement: One door answers the finding work and the tool surface
+
+The workbench SHALL answer the work of finding a tool, of reading the tool surface the process reports, and of
+offering a rule sentence for the reader's text under one door with named action words. A call that names no action
+word SHALL get the finding answer, and the surface reading and the offer SHALL be reached only when the call names
+one. The machine SHALL NOT register a second tool for the same work.
+
+#### Scenario: A call names no action word
+
+- **WHEN** a run asks for the tool that answers a piece of work and names no action word
+- **THEN** the answer is the finding answer: up to three tools, each with its arguments, its action words and its
+  description, or the plain statement that no tool fits and the work goes to `bash`
+
+#### Scenario: A run asks what the process reports
+
+- **WHEN** the call names the surface reading
+- **THEN** the answer names the tools the process reports with their arguments and with whether the session is
+  shown each one
+
+#### Scenario: A second door for the same work is registered
+
+- **WHEN** the tool set the machine reports holds another tool whose work is finding a tool
+- **THEN** the check fails naming the extra name and the work it duplicates
+
+### Requirement: The finding answer names up to three tools or names bash
+
+The workbench SHALL answer a request for a tool the session was not shown with up to three of the tools its ranking
+reached for that work, each named with its argument names, its declared action words and the description its own
+declaration carries, or with the plain statement that no tool fits and the work goes to `bash`. The answer SHALL name
+the candidates it passed over, and SHALL NOT leave the run needing a second call to learn what a named tool does.
+
+#### Scenario: A query reaches several candidates
+
+- **WHEN** a run asks for the tool that answers a piece of work the session was not shown and its ranking reaches
+  more than one tool
+- **THEN** the answer names up to three of them in the order the ranking put them, each with its arguments, its
+  action words and the description its own declaration carries, and names the candidates it passed over
+
+#### Scenario: No tool fits the work
+
+- **WHEN** the work asked matches no tool the process reports
+- **THEN** the answer says no tool fits and names `bash` as the way the work is done, and names the candidates its
+  ranking reached and did not show
+
+#### Scenario: A query is too vague to answer
+
+- **WHEN** a request names no work the machine can rank against its tools
+- **THEN** the answer is refused naming what was missing, and no tool name is guessed
+
+### Requirement: The finding answer names what its own bound left out
+
+The finding answer SHALL keep its own text inside the bound the machine holds for what one call puts in a request,
+and when the candidates it would show cross that bound it SHALL show the ones that fit, name each one it left out
+and state the bound it stopped at - in the answer that names tools and in the answer that says no tool fits.
+
+#### Scenario: The candidates cross the bound the answer holds
+
+- **WHEN** naming every candidate the ranking reached would carry the answer past the bound its own text holds
+- **THEN** the answer shows the candidates that fit inside the bound, names each candidate it left out and says the
+  bound it stopped at
+
+#### Scenario: The answer that names no fitting tool still names its left-out candidates
+
+- **WHEN** no tool fits the work asked and the ranking reached candidates it cannot all name
+- **THEN** the answer names `bash`, names the candidates it left out inside its bound, and states the bound
+
+### Requirement: The finding answer reaches the tools the script tool reports
+
+The set the finding tool ranks SHALL be the tools the script tool reports to the run, and it SHALL hold the calls the
+standing rules name - `read`, `write`, `edit`, `bash`. The order SHALL put first the tool whose own declaration
+answers the shape the request names, and a runner whose declaration names no such shape ranks below it.
+
+#### Scenario: The calls the standing rules name are reachable through the finding answer
+
+- **WHEN** a run asks the finding answer how to read a file, write a file, edit a file or run a command
+- **THEN** the answer names `read`, `write`, `edit` or `bash` among the tools it shows, each with the arguments its
+  own declaration carries
+
+#### Scenario: A directory listing reaches the runners in the order their declarations answer it
+
+- **WHEN** a run asks the finding answer for the way to list a directory
+- **THEN** the answer shows `bash` above a runner whose own declaration names no listing shape, and names what it
+  passed over

@@ -6,6 +6,8 @@
 //
 //   bun test units/workbench/rules-text-is-bounded.test.mjs
 
+// Row 1.2 of the-rule-the-readers-word-is-written-by-its-own-tool: the standing-rule write goes through agent_rules;
+// every case here reaches the same guards through that tool (openspec_write refuses the shape now).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -17,7 +19,7 @@ import { RULES_LIMITS, rulesLimitsViolation } from "./kernel.js";
 function scratch() { return mkdtempSync(join(tmpdir(), "rules-bounded-")); }
 
 function writeTool(root) {
-	return buildTools(makeDeps({ cwd: () => root }), makeWorkState()).find((t) => t.name === "openspec_write");
+	return buildTools(makeDeps({ cwd: () => root }), makeWorkState()).find((t) => t.name === "agent_rules");
 }
 
 function body(res) { return (res.content || []).map((c) => String(c.text || "")).join("\n"); }
@@ -39,7 +41,7 @@ test("a rule that would push the rules text past the rule-count bound is refused
 	try {
 		const path = join(root, "AGENTS.md");
 		writeFileSync(path, rulesText(RULES_LIMITS.rules));
-		const res = await writeTool(root).execute("rb-1", { action: "rule", file: "AGENTS.md", rule: "A rule the reader cannot keep beside the ones he already holds has to be traded for one of them, and the run says which." });
+		const res = await writeTool(root).execute("rb-1", { action: "write", file: "AGENTS.md", rule: "A rule the reader cannot keep beside the ones he already holds has to be traded for one of them, and the run says which." });
 		const text = body(res);
 		assert.equal((res.details || {}).wrote, false, "the call wrote past the rule bound: " + text);
 		assert.equal((res.details || {}).refused, true, "the answer does not say it refused: " + text);
@@ -58,7 +60,7 @@ test("a rule that would push the rules text past the character bound is refused 
 		while (rulesText(count + 1).length + 200 < RULES_LIMITS.characters) count += 1;
 		const path = join(root, "AGENTS.md");
 		writeFileSync(path, rulesText(count));
-		const res = await writeTool(root).execute("rb-2", { action: "rule", file: "AGENTS.md", rule: "A".repeat(RULES_LIMITS.characters) });
+		const res = await writeTool(root).execute("rb-2", { action: "write", file: "AGENTS.md", rule: "A".repeat(RULES_LIMITS.characters) });
 		const text = body(res);
 		assert(text.indexOf("character") !== -1, "the refusal does not name the character bound it crossed: " + text);
 		assert((readFileSync(path, "utf8")).length === rulesText(count).length, "the refused rule was written anyway");

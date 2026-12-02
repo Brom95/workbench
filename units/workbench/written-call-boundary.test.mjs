@@ -110,20 +110,28 @@ test("a name no script of this session declares is corrected without a form bein
 	const message = (ask.entries || []).find((e) => e && e.type === "custom_message");
 	assert(message, "the continuation was asked with no message for the model to read: " + JSON.stringify((ask.entries || []).map((e) => e && e.type)));
 	const body = String(message.content);
+	// Row 3.3, on the reader's word of 2026-12-02 that pibot must know nothing about what is not part of pibot and the
+	// extension belonging to it: the two correction sentences are no longer held to one vocabulary. Each side is held
+	// to its own lane - it names no finding call or reading of a program it does not own, and it invents no form.
 	for (const reach of ["searchTools", "describeTool", "ALL_TOOLS"]) {
-		assert(body.includes(reach), "the correction does not point at what a script can ask of itself (" + reach + "): " + body);
+		assert(!body.includes(reach), "the correction names " + reach + ", a script reading this extension does not ship: " + body);
 	}
+	assert(body.includes("tools.find_tool({ query })"), "the correction names no finding answer of its own: " + body);
 	assert(!body.includes("tools.code_mode("), "the correction invented a form for a name no script of this session declares: " + body);
 	assert(!body.includes("tools._code_mode("), "the correction kept an underscore of the shape inside the name: " + body);
-	// The two sides read one rule. If the bridge's sentence stops naming these three calls, the sentence the model
-	// reads in the two paths no longer says the same thing about the same name.
-	// The two sides read one rule. The bridge's sentence lives in the bridge's own repository; this cross-check reaches it
-	// by the checkout the machine installs from, and says so when that checkout is not on this machine.
+	// The bridge's own sentence, read from the checkout the machine installs from, is held to the same boundary and to
+	// nothing more. It is not held to this extension's vocabulary - that vocabulary is not part of the bridge either.
 	const bridgeCheckout = process.env.WORKBENCH_CHECKOUT || join(HERE, "..", "..", "..", "pibot");
 	const go = readFileSync(join(bridgeCheckout, "internal", "agent", "pi", "protocol.go"), "utf8");
-	for (const reach of ["searchTools", "describeTool", "ALL_TOOLS"]) {
-		assert(go.includes(reach), "internal/agent/pi/protocol.go no longer names " + reach + " in the sentence it hands the agent for an unmapped nested name");
+	const marker = "func ClosingAskForUnexecutedCallNamed";
+	const at = go.indexOf(marker);
+	assert(at !== -1, "the cross-check could not find " + marker + " in " + bridgeCheckout + "/internal/agent/pi/protocol.go");
+	const rest = go.slice(at);
+	const askRegion = rest.slice(0, rest.indexOf("\nfunc ") === -1 ? rest.length : rest.indexOf("\nfunc "));
+	for (const foreign of ["searchTools", "describeTool", "ALL_TOOLS", "find_tool"]) {
+		assert(!askRegion.includes(foreign), "the bridge names " + foreign + " in the ask it composes, a reading of a program the bridge owns neither: " + askRegion.slice(0, 500));
 	}
+	assert(askRegion.includes("this bridge knows no script that declares one of that inner name"), "the bridge's ask no longer states the one fact it knows about an undeclared inner name: " + askRegion.slice(0, 500));
 });
 
 test("a name the session is declared does not get corrected into a script", async () => {

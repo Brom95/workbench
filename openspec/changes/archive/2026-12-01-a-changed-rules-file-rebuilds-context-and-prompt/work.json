@@ -1,0 +1,90 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/rules-change-carries-no-message.test.mjs"
+      ],
+      "notes": [
+        "The settle handler stands at units/workbench/index.ts:5216-5233 and writes customType workbench-rules-changed.",
+        "work.rulesMovedEntries and work.rulesMovedText are drained by that handler and still read by the request-path probe at index.ts:5196 - the probe keeps them, the notice does not.",
+        "The test stands in units/workbench/ and drives activate() through a fake pi host, the shape rules-stand-in-every-request.test.mjs uses."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/rules-move-notice.test.mjs"
+      ],
+      "notes": [
+        "changedRuleNumbers, movedRulesOf and movedRuleLines (kernel.js:1325-1370) stay: rulesWrittenDuringRun and the request-path probe read them.",
+        "rulesMovedNotice is exported from kernel.js:1387 and imported by index.ts:28 - both ends go together."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "measure/rules-resend-payments.mjs"
+      ],
+      "notes": [
+        "The event kind at measure/rules-resend-payments.mjs:56 is fed only by the custom message; with the notice gone it can never fire.",
+        "Its other event kinds and its window argument stay untouched."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts",
+        "units/workbench/rules-change-carries-no-message.test.mjs"
+      ],
+      "notes": [
+        "rulesReadingOf (kernel.js:223) re-reads when rulesStampOf changes; the stamp is size and mtime - a same-length write in the same millisecond does not move it, which is what the removed watch used to catch.",
+        "payloadWithRules (kernel.js:1214) replaces a marked block rather than appending; markedRulesBlock and markedMachineRulesBlock are both handed to the request guard."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/workbench.wiring.test.mjs"
+      ],
+      "notes": [
+        "The expected list is re-measured by calling activate() with a fake on() rather than editing by eye - the same route used for row 2.4 of change-artifacts-are-written-by-the-tools-that-own-them."
+      ]
+    },
+    "2.3": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/reader-rule-write.test.mjs"
+      ],
+      "notes": [
+        "The rule-write answer text and the log line 'rules write: ... the request this run sends next is rewritten with it' are two different texts; only the answer given to the run changes."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T18:04:04Z",
+      "set_by": "the reader",
+      "reason": "the reader's word of 2026-12-01 through ask_user_question, answering the question about the explore stage: «Слово на explore дано»"
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T18:14:10Z",
+      "set_by": "the reader",
+      "reason": "the reader's word of 2026-12-01 through ask_user_question, answering the question about the propose stage: «Слово на propose дано»"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: the reader's word of 2026-12-01 through ask_user_question, answering the question about the propose stage: «Слово на propose дано»",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T18:14:10Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a231f5-bff9-76b6-87a5-fd0f87a6c9e7"
+    }
+  ]
+}

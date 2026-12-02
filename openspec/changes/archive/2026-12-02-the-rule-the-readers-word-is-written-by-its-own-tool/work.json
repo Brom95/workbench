@@ -1,0 +1,164 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js",
+        "units/workbench/rules-tool-writes-a-rule.test.mjs",
+        "units/workbench/tool-text-budget.test.mjs"
+      ],
+      "notes": [
+        "appendRule and its RULES_LIMITS bound stand in units/workbench/openspec-core.js today, reached from the openspec_write door at units/workbench/index.ts:2452; the guards travel with the write rather than being copied.",
+        "the machine's one rules file is an absolute path - a ~ form is accepted for no other file (units/workbench/index.ts:2458-2467).",
+        "design.md settles the name as agent_rules; the registered tool list stands in units/workbench/index.ts.",
+        "appendRule, ruleAlreadyPresent and ruleLine stand in units/workbench/openspec-core.js today (lines 2556-2573), reached from the openspec_write rule branch at units/workbench/index.ts:2523-2595; the guards travel with the write rather than being copied.",
+        "the machine's own rules file is an absolute path - a ~ form is accepted for no other file (units/workbench/index.ts:2534-2545).",
+        "the rule count an answer carries comes from rulesShapeOf in units/workbench/kernel.js, the same shape the RULES_LIMITS guard measures.",
+        "reader's word of 2026-12-02: a tool is not called a door - every sentence this change writes names it a tool.",
+        "tool-text-budget.test.mjs stands at TOTAL_BOUND 26200 over twelve tools with 40 characters of headroom (measured 2026-12-01); registering agent_rules moves that bound on the figure this checkout measures."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-write-refuses-rule.test.mjs"
+      ],
+      "notes": [
+        "the refusal names the tool that answers the write, not only the action that is gone - review-agent-tools rule 8: an error names the wrong thing, the thing wanted, and the call that supplies it."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "rules/skill-and-tool-rules.md",
+        "AGENTS.md",
+        "units/workbench/index.ts",
+        "measure/pi-tool-table-probe.mjs"
+      ],
+      "notes": [
+        "the probe asks a fresh pi process and writes only the file PI_TOOL_DUMP names - it changes no tool.",
+        "rules/skill-and-tool-rules.md is what install-extension.sh writes into ~/.pi/agent/RULES.md; the sentence naming the rule route is one of its six lines.",
+        "the probe asks a fresh pi process and writes only the file PI_TOOL_DUMP names - it changes no tool.",
+        "rules/skill-and-tool-rules.md is what install-extension.sh writes into the machine rules text of the agent home; the sentence naming the rule route is one of its lines.",
+        "18 registered tools read 2026-12-02 with agent_files action counts; design.md and the earlier note said 15 - quote the probe's own dump, not the record.",
+        "AGENTS.md carries the same pointer in its 'Where a reader message goes' section; both sentences move in this row."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js",
+        "units/workbench/rules-tool-names-the-home.test.mjs"
+      ],
+      "notes": [
+        "the two-rules-text choice already has its reading in reader-instruction-routing; the new part is the skill home, read through the entry-skill route session-skill-selection defines.",
+        "candidate homes are four: machine rules text, the reader's own text, the named repository's rules file, and an entry skill - a fifth home (the extension's source tree) is already refused by today's code."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/rules-tool-names-the-home.test.mjs"
+      ],
+      "notes": [
+        "a skill edit is measured on both sides (review-agent-tools), so the answer names the file and the sentence and leaves the edit to a row."
+      ]
+    },
+    "3.3": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/skill-named-by-a-rule-is-held.test.mjs",
+        "measure/skill-offer-and-use.mjs"
+      ],
+      "notes": [
+        "the answer stands in the standing skill reading, not in the composed text: session-skill-selection forbids a skills section in the standing text.",
+        "a held skill means a SKILL.md the machine reaches - this package's skills/, a declared package's skills/, or a path the settings name; ask-the-master stands in packages/pibot-agent."
+      ]
+    },
+    "4.1": {
+      "files": [
+        "units/workbench/entry-skill-body-bound.test.mjs",
+        "skills/"
+      ],
+      "notes": [
+        "the bound measures an entry skill's own body; leaves are read once when opened and are not bounded by it (design.md decision 7).",
+        "8 000 characters was chosen against the pair taken 2026-12-02: entry skills 1 294 and 6 305, leaves 1 418 to 14 801.",
+        "measured 2026-12-02 with skillsListedFor over skills/: the body under the frontmatter - openspec 967 and working-with-code 5732 characters - is what the bound reads; 1 294 and 6 305 are those files' whole sizes."
+      ]
+    },
+    "4.2": {
+      "files": [
+        "skills/place-the-instruction/SKILL.md",
+        "rules/skill-and-tool-rules.md",
+        "install-extension.sh"
+      ],
+      "notes": [
+        "the reader's word of 2026-12-02: a skill, and a rule that calls it when a rule has to be added - the line names the skill by full path.",
+        "the skill file is written in the checkout and copied by the installer; the installed copy is never edited (agent-tool-review)."
+      ]
+    },
+    "4.3": {
+      "files": [
+        "measure/skill-structure-scan.mjs"
+      ],
+      "notes": [
+        "the scan already prints characters, the share of sentences over 140 characters and the three parts; the row adds the bound line, not a new instrument."
+      ]
+    },
+    "5.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/place-names-a-foreign-home.test.mjs"
+      ],
+      "notes": [
+        "foreign_tools already lists the surface and offers one rule sentence; the place answer names the home (rules text, entry-skill route) and never writes into another package.",
+        "skills shipped by declared packages today: packages/pibot-agent 1 (ask-the-master), npm pi-lens 4."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T07:05:17Z",
+      "set_by": "the reader",
+      "reason": "Reader's word of 2026-12-02 on the widened scope, answering one-change-or-two in his own words: «Все в одно изменение, и кроме того, надо чтобы могли появляться и образовываться мета навыки... Если этот навык становится слишком большим, мы создаём дочерние мета навыки и правила, по которым они должны считываться. По сути образуется дерево, которое позволяет собрать контекст в зависимости от текущей задачи.» Full answer kept in the run record. The explore reading of the widened territory was reported in the same run: reader-instruction-routing delta already carries two placement requirements; session-skill-selection already carries the entry-skill route and the scan that fails on a skill the machine does not hold; foreign-tool-rules already offers a foreign tool as a rule sentence; the rule write today stands at units/workbench/index.ts:2569 through core.appendRule; measure/rules-length-budget.mjs named in the Why is gone from the checkout and from the installed package."
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T07:16:44Z",
+      "set_by": "the reader",
+      "reason": "The reader tapped «Править строки» at 2026-12-02 when asked whether to open work on the change's rows: his word on propose, after the artifacts were rewritten to his widened scope (one change; the rule tool names the home; a skill plus the rule that calls it; child meta-skills when an entry skill grows)."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: The reader tapped «Править строки» at 2026-12-02 when asked whether to open work on the change's rows: his word on propose, after the artifacts were rewritten to his widened scope (one change; the rule tool names the home; a skill plus the rule that calls it; child meta-skills when an entry skill grows).",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T07:16:44Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a2357a-1de7-7704-a387-71468c5db7bd"
+    },
+    {
+      "state": "paused",
+      "reason": "Reader's word of 2026-12-02: at the question «Начинать ли задачи этого удаления?» he tapped «Да, начинай задачи» - the removal of the measuring machinery goes first. This change keeps 8 open rows; three of them (2.1, 4.1, 4.3) name scripts under measure/ that the removal deletes, so their Verify lines are rewritten after the removal lands.",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T08:09:04Z",
+      "set_by": "agent",
+      "left_row": "",
+      "holder": "01a2357a-1de7-7704-a387-71468c5db7bd"
+    },
+    {
+      "state": "active",
+      "reason": "Reader's tap of 2026-12-02 at the question about the rule write in openspec_write: «Снять action rule». The pause named the measuring removal, which is closed and archived now, so this change works its removal rows again.",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T11:20:59Z",
+      "set_by": "agent",
+      "left_row": "",
+      "holder": "01a2357a-1de7-7704-a387-71468c5db7bd"
+    }
+  ]
+}

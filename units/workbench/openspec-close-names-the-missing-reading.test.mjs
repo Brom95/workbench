@@ -58,12 +58,19 @@ test("a change whose record carries a named reading is closed without a word abo
 	assert(tasks.indexOf("- [x] 1.1") !== -1, "the row was not ticked: " + tasks.slice(0, 300));
 });
 
-test("a row closed without evidence is still refused and quotes its Verify line (1.1)", async () => {
+// Row 1.2 of the-verify-line-leaves-the-checklist: the refusal of a tick without evidence names the row,
+// what the call lacks and the closer that takes it, and quotes no criterion - not even the one the planted
+// checklist still carries under its row.
+test("a row closed without evidence is still refused, and the refusal names the row, the gap and the closer (1.2)", async () => {
 	const f = planted();
 	const answer = await f.close.execute("close-3", { change: CHANGE, row: "1.1", evidence: "" });
 	const body = bodyOf(answer);
 	assert(answer.details.refused === true, "a tick without evidence was allowed: " + body.slice(0, 300));
-	assert(/Verify line/.test(body), "the refusal does not quote the Verify line: " + body.slice(0, 400));
+	assert(body.includes('refusing to tick "1.1"'), "the refusal does not name the row it refused: " + body.slice(0, 400));
+	assert(/no evidence/.test(body), "the refusal does not say what the call lacks: " + body.slice(0, 400));
+	assert(/openspec_close/.test(body), "the refusal does not name the closer to send: " + body.slice(0, 400));
+	assert(answer.details.row === "1.1", "the refusal answer does not carry the row number: " + JSON.stringify(answer.details).slice(0, 200));
+	assert(!/Verify/.test(body), "the refusal quotes a criterion: " + body.slice(0, 400));
 	const tasks = readFileSync(join(f.change, "tasks.md"), "utf8");
 	assert(tasks.indexOf("- [ ] 1.1") !== -1, "the refused close ticked the row: " + tasks.slice(0, 300));
 });

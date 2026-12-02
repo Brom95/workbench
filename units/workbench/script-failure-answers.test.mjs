@@ -13,8 +13,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { makeDeps } from "./index.ts";
-import { scriptParseAdvice } from "./kernel.js";
+import { buildTools, makeDeps, makeWorkState } from "./index.ts";
+import { scriptParseAdvice, scriptToolRefusalAdvice } from "./kernel.js";
+import { scriptMissingToolNameAdvice } from "./index.ts";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const SOURCE_ROOT = join(HERE, "..", "..");
@@ -23,7 +24,7 @@ function scratch() { return mkdtempSync(join(tmpdir(), "script-advice-")); }
 
 function harness() {
 	const logs = [];
-	const deps = makeDeps({ cwd: () => SOURCE_ROOT, log: (line) => logs.push(String(line)), dataHome: () => scratch(), agentHome: () => scratch(), watchHome: () => ({ close: () => undefined }) });
+	const deps = makeDeps({ cwd: () => SOURCE_ROOT, log: (line) => logs.push(String(line)), dataHome: () => scratch(), agentHome: () => scratch(), watchFile: () => ({ close: () => undefined }) });
 	return { advice: scriptParseAdvice(deps), logs };
 }
 
@@ -49,4 +50,128 @@ test("a script that ran and faulted, and one that worked, are left alone", async
 	assert.equal(worked, undefined, "a call that answered was rewritten: " + JSON.stringify(worked));
 	const quoted = await f.advice(resultOf("bun test output:\nSyntaxError: something in the file under test\n2 pass 0 fail", false));
 	assert.equal(quoted, undefined, "a parser message quoted inside a living result was treated as a dead script: " + JSON.stringify(quoted));
+});
+// Row 2.1 of one-finding-door-answers-a-wrong-or-missing-tool-call: a script answer that carries a tool call the
+// machine refused for its arguments comes back with the call shape the process declares. Red first (2026-12-02,
+// before any answer text exists), over two refusals measured live in this session the same day:
+//   Validation failed for tool "openspec_change":  - change: missing   (Received arguments: { "action": "new" })
+//   Validation failed for tool "openspec_work":    - action: missing   (Received arguments: { "change": "some-change" })
+// Each reached the run naming the one argument it refused and nothing else: not the other arguments the tool
+// takes, not the action words its declaration carries. The tool set and every shape named below are read from the
+// checkout's own declarations, not copied by hand.
+function declaredInventory() {
+	const registered = buildTools(makeDeps({ log: () => {} }), makeWorkState()).map((tool) => {
+		const properties = (tool.parameters && tool.parameters.properties) || {};
+		return { name: String(tool.name), args: Object.keys(properties), actionValues: (properties.action && properties.action.enum) || null };
+	});
+	return { registered, declared: registered.map((row) => row.name) };
+}
+
+function refusingHarness() {
+	const logs = [];
+	const inventory = declaredInventory();
+	const deps = makeDeps({
+		cwd: () => SOURCE_ROOT,
+		log: (line) => logs.push(String(line)),
+		dataHome: () => scratch(),
+		agentHome: () => scratch(),
+		watchFile: () => ({ close: () => undefined }),
+		sessionToolInventory: () => inventory,
+	});
+	// The handler the tool_result subscription installs beside scriptParseAdvice (design decision 3): the refusal
+	// of a call the machine stopped for its arguments is answered on that channel, not by the parse reading.
+	return { advice: scriptToolRefusalAdvice(deps), logs, inventory };
+}
+
+function acceptedShape(inventory, name) {
+	return inventory.registered.find((row) => row.name === name);
+}
+
+test("a call refused for a missing argument comes back with the arguments the tool accepts (2.1)", async () => {
+	const f = refusingHarness();
+	const out = await f.advice(resultOf('Script error:\nError: Validation failed for tool "openspec_change":\n  - change: missing\n\nReceived arguments:\n{\n  "action": "new"\n}', true));
+	assert(out && Array.isArray(out.content), "the refusal came back exactly as broken as it arrived: " + JSON.stringify(out));
+	const added = String(out.content[out.content.length - 1].text || "");
+	assert(added.indexOf("workbench:") === 0, "the added line is not marked as the workbench speaking: " + added);
+	const row = acceptedShape(f.inventory, "openspec_change");
+	for (const arg of row.args) {
+		assert(added.indexOf(arg) !== -1, "the added line leaves out the accepted argument " + arg + ": " + added);
+	}
+	for (const word of row.actionValues || []) {
+		assert(added.indexOf(word) !== -1, "the added line leaves out the declared action word " + word + ": " + added);
+	}
+});
+
+test("a call refused for its action word comes back with the action words the tool declares (2.1)", async () => {
+	const f = refusingHarness();
+	const out = await f.advice(resultOf('Script error:\nError: Validation failed for tool "openspec_work":\n  - action: missing\n\nReceived arguments:\n{\n  "change": "some-change"\n}', true));
+	assert(out && Array.isArray(out.content), "the refusal came back exactly as broken as it arrived: " + JSON.stringify(out));
+	const added = String(out.content[out.content.length - 1].text || "");
+	const row = acceptedShape(f.inventory, "openspec_work");
+	for (const word of row.actionValues || []) {
+		assert(added.indexOf(word) !== -1, "the added line names none of the action words " + JSON.stringify(row.actionValues) + " the declaration carries: " + added);
+	}
+});
+// Row 2.3 of one-finding-door-answers-a-wrong-or-missing-tool-call: a script that reaches for a tool name this
+// process does not report is answered with the finding answer's own result for the name the run wrote. Red first
+// (2026-12-02, before the answer exists), over the text measured live in this machine's own process the same day
+// (await tools.list_files({ path: "." }) from a script):
+//   tools.list_files does not exist. ALL_TOOLS lists every tool; searchTools(query) finds tools by topic.
+//   Check for a member with "list_files" in tools.
+// and over the same shape read out of a driven session's record on the machine's own harness, written 17:43:40Z
+// in --tmp-live-misfire-1fdd--: TypeError: tools.find_tool does not exist. Available: read.
+function missingNameHarness() {
+	const logs = [];
+	const inventory = declaredInventory();
+	const deps = makeDeps({
+		cwd: () => SOURCE_ROOT,
+		log: (line) => logs.push(String(line)),
+		dataHome: () => scratch(),
+		agentHome: () => scratch(),
+		watchFile: () => ({ close: () => undefined }),
+		sessionToolInventory: () => inventory,
+	});
+	return { advice: scriptMissingToolNameAdvice(deps), logs, inventory };
+}
+
+test("a script that reaches for a name the process does not report is answered with the finding result (2.3)", async () => {
+	const f = missingNameHarness();
+	const out = await f.advice(resultOf('Script error:\nTypeError: tools.list_files does not exist. Available: read, bash, edit, write, codemode. ALL_TOOLS lists every tool; searchTools(query) finds tools by topic. Check for a member with "list_files" in tools.\n    at <anonymous> (codemode.js:2:17)\n\nNo tool calls were made.', true));
+	assert(out && Array.isArray(out.content), "the missing name came back with nothing beside it: " + JSON.stringify(out));
+	const added = String(out.content[out.content.length - 1].text || "");
+	assert(added.indexOf("workbench:") === 0, "the added line is not marked as the workbench speaking: " + added);
+	assert(added.indexOf("list_files") !== -1, "the added line does not name the name the run wrote: " + added);
+	assert(/bash/i.test(added), "the finding result named no tool and the added line did not name bash either: " + added);
+	// Row 3.2 of the-finding-tool-ranks-the-tools-the-script-reports, on the reader's word of 2026-12-02: the answer
+	// for work nothing fits now names the tools it weighed the request against, so the guard compares the line
+	// against the names that answer named instead of against an empty set. The claim it holds - no name the finding
+	// answer did not name - stands.
+	const weighed = /It weighed the request against ([^.]+)\./.exec(added);
+	const weighedNames = weighed ? weighed[1].split(",").map((name) => name.trim()).sort() : [];
+	const reported = f.inventory.registered.map((row) => row.name).filter((name) => added.indexOf(name) !== -1).sort();
+	assert.deepEqual(reported, weighedNames, "the added line named a tool the finding answer did not name: " + JSON.stringify({ reported, weighedNames }) + " in " + added);
+});
+// Row 2.4 of one-finding-door-answers-a-wrong-or-missing-tool-call: the two answers stay where no work ran. Both
+// fixtures are quoted from calls measured in this machine's own process on 2026-12-02: a script that ran bash and
+// then wrote a call the harness refused (its answer lists "bash (ok), find_tool (error)"), and a script that
+// caught a refusal or a missing name and printed it in an answer that completed.
+const REFUSAL_BESIDE_WORK = 'Script error:\nError: Validation failed for tool "find_tool":\n  - query: missing\n\nReceived arguments:\n{\n  "action": "surfase"\n}\n\nTool calls made before the failure (they are not undone): bash (ok), find_tool (error)';
+const MISSING_NAME_BESIDE_WORK = 'Script error:\nTypeError: tools.list_files does not exist. ALL_TOOLS lists every tool; searchTools(query) finds tools by topic. Check for a member with "list_files" in tools.\n    at <anonymous> (codemode.js:4:17)\n\nTool calls made before the failure (they are not undone): bash (ok)';
+const REFUSAL_QUOTED_IN_LIVING_ANSWER = 'Script completed\nWall time 1.1 seconds\nOutput:\n\nREFUSED => Validation failed for tool "openspec_change":\n  - change: missing\n\nReceived arguments:\n{}\n';
+const MISSING_NAME_QUOTED_IN_LIVING_ANSWER = 'Script completed\nWall time 0.6 seconds\nOutput:\n\nBOGUS NAME => tools.list_files does not exist. ALL_TOOLS lists every tool; searchTools(query) finds tools by topic. Check for a member with "list_files" in tools.\n';
+
+test("a refusal beside work that ran, and one quoted in a living answer, gain no line (2.4)", async () => {
+	const f = refusingHarness();
+	const ranAndFaulted = await f.advice(resultOf(REFUSAL_BESIDE_WORK, true));
+	assert.equal(ranAndFaulted, undefined, "the shape was written beside a script whose call got through: " + JSON.stringify(ranAndFaulted));
+	const quoted = await f.advice(resultOf(REFUSAL_QUOTED_IN_LIVING_ANSWER, false));
+	assert.equal(quoted, undefined, "a refusal quoted inside a living answer was answered as a dead call: " + JSON.stringify(quoted));
+});
+
+test("a missing name beside work that ran, and one quoted in a living answer, gain no line (2.4)", async () => {
+	const f = missingNameHarness();
+	const ranAndFaulted = await f.advice(resultOf(MISSING_NAME_BESIDE_WORK, true));
+	assert.equal(ranAndFaulted, undefined, "the finding result was written beside a script that had already run a call: " + JSON.stringify(ranAndFaulted));
+	const quoted = await f.advice(resultOf(MISSING_NAME_QUOTED_IN_LIVING_ANSWER, false));
+	assert.equal(quoted, undefined, "a missing name quoted inside a living answer was answered as a dead script: " + JSON.stringify(quoted));
 });

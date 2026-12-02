@@ -1,5 +1,6 @@
 ---
 name: long-steps-go-to-the-background
+disable-model-invocation: true
 description: A step that needs more time than one turn answers goes into a background run of the session's own, and the run keeps working while it goes. Use when a gate, a measure over many records, a build, or a test suite that takes minutes stands in front of the work.
 ---
 
@@ -16,6 +17,13 @@ The run starts the step as a background task of its own session, then goes on wi
 reads the task's result when it lands. It does not sit polling, and it does not split the step into turns it
 waits for. A step kept in the foreground carries the time it expects and a bound to stop at; a step that could
 outlive that bound is background work, not a wait in front of the reader.
+
+## The size of a run's own context is not a limit on the work
+
+A run of this machine is not stopped by the size of its own context. The row in hand is worked to its measurement,
+and the record of the run - what was read, what was measured, what the reader said - travels through a compaction
+into the next stretch of the same work. A step is put in the background because of the time it needs, not because
+the work is assumed to be short.
 
 ## Where this skill ends
 

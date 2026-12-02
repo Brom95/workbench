@@ -40,7 +40,7 @@ function host() {
 		dataHome: () => dataHome,
 		agentHome: () => agentHome,
 		stat: (p) => { try { const s = statSync(p); return { size: s.size, mtimeMs: s.mtimeMs }; } catch { return null; } },
-		watchHome: (dir, onChange) => { watches.push({ dir: String(dir), onChange }); return { close: () => undefined }; },
+		watchFile: (path, onChange) => { watches.push({ path: String(path), onChange }); return { close: () => undefined }; },
 	});
 	const live = liveRulesPathOf(deps);
 	mkdirSync(dirname(live), { recursive: true });
@@ -56,7 +56,9 @@ function host() {
 	};
 	const moveOneRule = () => {
 		writeFileSync(live, readFileSync(live, "utf8").replace(/\s+$/, "") + "\n\n3. **A rule written while the run was going.**\n");
-		for (const watch of watches) watch.onChange(basename(live));
+		const own = watches.filter((watch) => watch.path === live);
+		assert.equal(own.length, 1, "no watch stands on the rules file " + live + ": " + JSON.stringify(watches.map((watch) => watch.path)));
+		own[0].onChange(basename(live));
 	};
 	return { handlers, logs, watches, sent, deps, live, fire, moveOneRule };
 }

@@ -49,6 +49,6 @@ test("the compile keeps every numbered rule it was given, in order", () => {
 });
 
 // Whether THIS machine has run the compile and carries no second global rules text is a fact about the rig, not
-// about the compile. That guard stands in measure/live-rig-check.mjs (row 1.3 of
+// about the compile. That guard stands in the live-rig-check reading (since removed with the measure directory) (row 1.3 of
 // the-workbench-extension-installs-on-any-machine), which the operator runs and which names the paths it looked at;
 // the cases here build the rules text they compile.

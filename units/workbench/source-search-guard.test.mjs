@@ -51,6 +51,61 @@ async function ask(f, command, callId) {
 	return { blocked: undefined, result: content.map((part) => (part && part.text) || "").join(" ") };
 }
 
+// Rows 3.1 and 3.2 of the-codemode-description-stands-in-the-rules-alone, on the reader's word of 2026-12-02
+// «Bash должен возвращать инструмент поиска инструментов, если ничего не нашел». Measured 2026-12-02 in this
+// machine's own process through its own shell tool: grep -R 'zzz-never-matches-anything' over
+// units/workbench/kernel.js answered an empty output with exit 1, rg of the same pattern the same, and
+// ls /definitely/missing/path 2>&1 answered "ls: cannot access '/definitely/missing/path': No such file or
+// directory" with exit 2 - a step that carries a fact of its own, which gains nothing.
+function bareHost() {
+	const handlers = {};
+	const logs = [];
+	const pi = {
+		registerTool: () => undefined,
+		on: (name, handler) => { (handlers[name] = handlers[name] || []).push(handler); },
+		getSettings: () => ({ codemode: { mode: "only" } }),
+		getAllTools: () => [{ name: "codemode", exposure: "model-only" }],
+		getActiveTools: () => ["codemode"],
+	};
+	activate(pi, makeDeps({ log: (m) => logs.push(String(m)) }));
+	return { handlers, logs, outside: mkdtempSync(join(tmpdir(), "no-reported-tools-")) };
+}
+
+// The same call taken twice over, with the answer the shell gave put in by the test: the shape of a step that
+// found nothing is read from that answer, not from a run of the command.
+async function askShell(f, command, answerText, isError) {
+	const id = "call-" + command.length + "-" + answerText.length + "-" + String(isError) + "-" + f.logs.length;
+	for (const handler of f.handlers.tool_call || []) {
+		const answer = await handler({ toolName: "bash", toolCallId: id, toolInput: { command }, input: { command } }, { cwd: f.outside });
+		if (answer !== undefined) return { blocked: answer, result: undefined };
+	}
+	let content = [{ type: "text", text: answerText }];
+	for (const handler of f.handlers.tool_result || []) {
+		const patch = await handler({ toolName: "bash", toolCallId: id, input: { command }, content, isError: !!isError }, { cwd: f.outside });
+		if (patch && patch.content) content = patch.content;
+	}
+	return { blocked: undefined, result: content.map((part) => (part && part.text) || "").join(" ") };
+}
+
+test("a search this process reports no tool for names the finding answer and no catalog", async () => {
+	const f = bareHost();
+	const run = await askShell(f, "grep -R 'zzz-never-matches-anything' units/workbench/kernel.js", "the shell answered 0 line(s)", false);
+	assert(/await tools\.find_tool\x28\{ query \}\x29/.test(run.result), "the pointer beside a search with no tool to name names no finding answer: " + String(run.result).slice(0, 400));
+	assert(!/catalog of the mode notice|ALL_TOOLS|searchTools|describeTool/.test(run.result), "the pointer sends the run to a list the session is not given: " + run.result);
+	assert(f.logs.some((l) => /source-search/.test(l)), "the journal named nothing about the pointer: " + f.logs.join(" | "));
+});
+
+test("a shell step that answered with nothing and did not succeed is answered with the finding answer", async () => {
+	const f = host();
+	const missing = await askShell(f, "ls /definitely/missing/path 2>/dev/null", '{"output":"","truncated":false,"exit_code":2,"wall_time_seconds":0.1}', false);
+	assert(/await tools\.find_tool\x28\{ query \}\x29/.test(missing.result), "the answer that found nothing carries no finding answer: " + missing.result);
+	const quiet = await askShell(f, "touch a-file-name", '{"output":"","truncated":false,"exit_code":0,"wall_time_seconds":0.1}', false);
+	assert(!/find_tool/.test(quiet.result), "a step that succeeded quietly was given the finding line: " + quiet.result);
+	const loud = await askShell(f, "cat notes.txt", '{"output":"three lines of notes","truncated":false,"exit_code":1,"wall_time_seconds":0.1}', false);
+	assert(!/find_tool/.test(loud.result), "a step that answered with a fact of its own was given the finding line: " + loud.result);
+	assert(f.logs.some((l) => /shell-found-nothing/.test(l)), "the journal named no call the line travelled with: " + f.logs.join(" | "));
+});
+
 test("a text search aimed at source files runs, and the pointer to the ready-made tools travels with its result", async () => {
 	const f = host();
 	const run = await ask(f, 'grep -rn "DocumentSendMaxBytes" internal/telegram/*.go');

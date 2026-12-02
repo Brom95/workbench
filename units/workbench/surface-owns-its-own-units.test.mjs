@@ -69,9 +69,9 @@ async function composed(m) {
 test("the surface a run is told about names only the units of the extension that composes it (3.2)", async () => {
 	const m = scratchMachine();
 	const text = await composed(m);
-	assert(text.length > 500, "no composed surface text was handed to the run");
+	// Row 2.1 of the-codemode-description-stands-in-the-rules-alone took the catalog paragraph and the mode sentence
+	// out of the notice, and the length this guard used as its proxy for "a surface was handed" went down with them.
+	// The use case stands on the two sentences the notice still carries: the state it measured and the stop time.
+	assert(/finding call/.test(text) && /A step with no stop time is given/.test(text), "no composed surface text was handed to the run: " + text.slice(0, 300));
 	assert(!text.includes(m.otherPkg), "the text every run is greeted with names another extension's package: " + text.split("\n").filter((l) => l.includes(m.otherPkg)).join(" | ").slice(0, 300));
-	const line = text.split("\n").find((l) => l.includes("Counted over the units installed under")) || "";
-	assert(line.includes(m.ownDir), "this extension's own installed unit is not named in its own surface line: " + line.slice(0, 300));
-	assert(/registered 1,/.test(text), "the counts named another extension's tool as this repository's own: " + (text.split("\n").find((l) => l.includes("registered")) || "").slice(0, 200));
 });

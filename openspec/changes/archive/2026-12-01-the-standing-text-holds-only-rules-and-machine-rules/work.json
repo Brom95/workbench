@@ -1,0 +1,130 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/prompt-is-ours.test.mjs"
+      ],
+      "notes": [
+        "The fixture text is copied from the standing text this session was greeted with, not written from memory.",
+        "The red is read before any part of the composition is cut."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/standing-prompt.js",
+        "units/workbench/prompt-is-ours.test.mjs"
+      ],
+      "notes": [
+        "callingAToolText, findingAToolText, routesText and projectText lose their callers here; rows 2 and 3 decide what the module keeps.",
+        "A change to standing-prompt.js reaches a running daemon only after its process restarts (recorded in pi-workbench/AGENTS.md)."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/standing-prompt.js",
+        "units/workbench/prompt-is-ours.test.mjs"
+      ],
+      "notes": [
+        "The fixture sentence is quoted from prompt-is-ours.test.mjs, where it already stands as FIXTURE_PROJECT_RULE."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "rules/skill-and-tool-rules.md",
+        "units/workbench/standing-prompt.js",
+        "units/workbench/rules-carried-in-the-prompt-section.test.mjs"
+      ],
+      "notes": [
+        "The rule lines the installer keeps in the live machine rules text are read from rules/skill-and-tool-rules.md.",
+        "The two machine rule lines that repeat today's composed sections are extended here rather than replaced, so the rule is handed once."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "rules/skill-and-tool-rules.md",
+        "units/workbench/finding-answer-names-one-tool.test.mjs"
+      ],
+      "notes": [
+        "Measured in this session on 2026-12-01: await find_tool({ query }) answered \"find_tool is not defined\"; await tools.find_tool({ query }) answered one tool."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/standing-prompt.js",
+        "units/workbench/standing-routes-composed.test.mjs",
+        "rules/skill-and-tool-rules.md"
+      ],
+      "notes": [
+        "The last clause of the requirement at session-skill-selection/spec.md:10 is the sentence that moves; its delta is written in this change."
+      ]
+    },
+    "4.1": {
+      "files": [
+        "rules/skill-and-tool-rules.md",
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "The line is carried to the live text by the installer's own rule-writing step, not by a hand edit of ~/.pi/agent/MACHINE_RULES.md."
+      ]
+    },
+    "4.2": {
+      "files": [
+        "<workspace>/pibot_project/AGENTS.md",
+        "<workspace>/pibot_project/pi-workbench/AGENTS.md",
+        "<workspace>/pibot_project/pibot/AGENTS.md"
+      ],
+      "notes": [
+        "Any check that names the project root's AGENTS.md goes with the deletion, as the closing rule asks.",
+        "The three lines of the deleted file are quoted in this row's evidence before the file is removed.",
+        "Any check that names the project root's AGENTS.md goes with the deletion, as the closing rule asks.",
+        "The three lines of the deleted file are quoted in this row's evidence before the file is removed.",
+        "The file stands above both store roots; the row names it by its absolute path."
+      ]
+    },
+    "5.1": {
+      "files": [
+        "units/workbench/finding-answer-names-one-tool.test.mjs"
+      ],
+      "notes": [
+        "The request is copied from the live answer measured in this session on 2026-12-01: \"play a beep sound through the speakers\" answered python { code, timeout }, and \"list files in a directory\" answered agent_files { surface, action }."
+      ]
+    },
+    "5.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/finding-answer-names-one-tool.test.mjs"
+      ],
+      "notes": [
+        "The requirement this row answers already stands in tool-surface-discovery: \"The finding answer names one tool or names bash\" - no new requirement is written for it."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T13:32:30Z",
+      "set_by": "the reader",
+      "reason": "Переносим в machine rules. Системный промпт должен состоять только из rules и machine rules, всё, что сейчас описывается за их пределами, должно быть либо удалено, либо превращено в правила. Одно изменение. Да, открывать propose."
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T13:44:03Z",
+      "set_by": "the reader",
+      "reason": "Открывать ли apply на этом изменении - да, apply."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: Открывать ли apply на этом изменении - да, apply.",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T13:44:03Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a23132-a8e9-7402-a528-9faec3b7dfad"
+    }
+  ]
+}

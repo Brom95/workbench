@@ -56,7 +56,7 @@ test("an artifact write is refused while the change holds no approval of its exp
 	const answer = await ask(root, "openspec_write", { action: "artifact", kind: "tasks", change: CH, content: TASKS });
 	assert(!existsSync(join(dir, "tasks.md")), `the artifact door wrote tasks.md while no approval of explore stands: ${answer.text.slice(0, 200)}`);
 	assert.match(answer.text, /explore/, `the refusal does not name the stage whose word is missing: ${answer.text.slice(0, 200)}`);
-	assert.match(answer.text, /openspec_work/, `the refusal does not name the call that carries his word: ${answer.text.slice(0, 200)}`);
+	assert.doesNotMatch(answer.text, /openspec_work \{/, "the refusal names a call to make instead of stopping at the stage whose word is missing: " + answer.text.slice(0, 200));
 });
 
 test("the next row is refused while the change holds no approval of its propose (1.1)", async () => {

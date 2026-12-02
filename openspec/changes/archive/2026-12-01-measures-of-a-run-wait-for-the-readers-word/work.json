@@ -1,0 +1,101 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "The guard today pins the entry; the rewritten case asserts that nothing is handed, so it must be written and run red before kernel.js changes.",
+        "The composed text to name in the red message is \"RULES RECONCILIATION AT THIS BOUNDARY\" (units/workbench/kernel.js:947 today).",
+        "kernel.js:928 boundaryReconciliationOf, :912 the ask line, :925 the standing-reading line, :899 standingReadingAnswerPath - the composition and its journal lines go together.",
+        "measure/rules-compliance-reading.mjs and its test stay untouched; the stored answer stays readable through run_measure.",
+        "Closed by the deletion measured (grep prints nothing, suite 0 fail): no test is written that demands the entry's absence - the reader's word of 2026-12-01.",
+        "Withdrawn by the reader's word of 2026-12-01 («красный тест не нужен для всего»): the first two notes on this row - write the guard red first, name the composed text in the failure - do not stand. The row closes on the deletion measured."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/rule-reconciliation-at-boundary.test.mjs"
+      ],
+      "notes": [
+        "kernel.js:928 boundaryReconciliationOf, :912 the ask line, :925 the standing-reading line, :899 standingReadingAnswerPath - the composition and its journal lines go together.",
+        "measure/rules-compliance-reading.mjs and its test stay untouched; the stored answer stays readable through run_measure.",
+        "The guard pins the entry today; it leaves with the entry rather than being rewritten into an absence check.",
+        "The first two notes on this row belong to 1.1 (the kernel composition); they stand against 1.1 only."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/skill-selection.test.mjs"
+      ],
+      "notes": [
+        "Two boundaries: settle, and the archive of a change this session moved. The offer names the skill; the body is carried only into an analysis the reader opened."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "skills/session-harness-analysis/SKILL.md"
+      ],
+      "notes": [
+        "The skill keeps its measures list; what changes is who opens the analysis and that one permission covers the measures named inside it."
+      ]
+    },
+    "2.3": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/two-watched-rules-texts.test.mjs",
+        "units/workbench/compile-agent-rules.mjs"
+      ],
+      "notes": [
+        "Only the machine rules text the installer writes moves; the reader's own rules text is his to write.",
+        "The lines to change are the measures line and the analysis line - their current wording invites run_measure at a boundary."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "openspec/changes/measures-of-a-run-wait-for-the-readers-word/README.md"
+      ],
+      "notes": [
+        "README.md holds the note openspec_read lists as 'what it is about'; today it claims the measure scripts and their tests are cut, which contradicts the proposal.",
+        "README.md is not one of the four artifacts openspec_write owns; it is rewritten whole with the file tool and read back."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "openspec/changes/measures-of-a-run-wait-for-the-readers-word"
+      ],
+      "notes": [
+        "Archive order: this change rewrites run-behaviour-measure and self-review; no other active change of this store holds a delta on either one today (checked 2026-12-01 by listing each active change's specs/)."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-11-30",
+      "set_at": "2026-11-30T17:22:37Z",
+      "set_by": "the reader",
+      "reason": "Приступай к proposal"
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T11:34:42Z",
+      "set_by": "the reader",
+      "reason": "His word of 2026-12-01, tapped: «Начать с 1.1»; and before it, in his own words: «Требовать отсутствия сообщения это глупость. Красный тест не нужен для всего!»"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: His word of 2026-12-01, tapped: «Начать с 1.1»; and before it, in his own words: «Требовать отсутствия сообщения это глупость. Красный тест не нужен для всего!»",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T11:34:42Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a23132-a8e9-7402-a528-9faec3b7dfad"
+    }
+  ]
+}

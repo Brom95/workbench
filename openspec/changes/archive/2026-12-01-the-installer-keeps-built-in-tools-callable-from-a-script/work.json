@@ -1,0 +1,73 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "pi-workbench/install-settings.mjs",
+        "pi-workbench/installer.test.mjs"
+      ],
+      "notes": [
+        "pi 1.7.0: DEFAULT_TOOL_NAMES is read, bash, edit, write and plain names replace it (dist/core/settings-manager.js:35 and :90-93); a list of only +name entries modifies the inherited selection.",
+        "The holds predicate must accept a list of only additions and refuse a plain name, so a machine standing with [\"codemode\"] reads as wrong rather than as already satisfying.",
+        "install-extension.sh already runs the check as $(node install-settings.mjs --check || true) under set -e and judges the printed lines; that call shape is not moved here."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "pi-workbench/install-settings.mjs",
+        "pi-workbench/installer.test.mjs"
+      ],
+      "notes": [
+        "The check stays read-only: it writes no byte and names each of the three settings it judges.",
+        "The header comment of install-settings.mjs (lines 6-9) is rewritten in this row, so that not declared to the model and not enabled in the session are two separate statements quoting docs/settings.md:45-46."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "pi-workbench/rules/skill-and-tool-rules.md",
+        "pi-workbench/installer.test.mjs"
+      ],
+      "notes": [
+        "The four names belong to the run-start catalog composed from the process's own inventory (units/workbench/mode-notice-catalog.test.mjs); this row edits no part of that composition.",
+        "The installer adds only its named lines: every other line of the machine's rules file, including the reader's own, stands with its bytes.",
+        "The new line keeps the words the guard units/workbench/standing-voice.test.mjs reads - no door, no hand, no dated incident story."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "pi-workbench/units/workbench/index.ts"
+      ],
+      "notes": [
+        "tool_search is not enabled by [\"+codemode\"]: withdrawModelSideFindingCall answers not-declared (units/workbench/index.ts:3993-4007), and tool-surface-discovery requires the run-start text to name that state honestly.",
+        "Comment only - no behaviour of the withdrawal reading moves."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T05:00:17Z",
+      "set_by": "the reader",
+      "reason": "Reader tapped \"Открывай\" in this conversation (2026-12-01): open the change in the pi-workbench root and write proposal, specs and design."
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T05:08:09Z",
+      "set_by": "the reader",
+      "reason": "Reader tapped \"Да, пиши строки\" in this conversation (2026-12-01): write the checklist rows and take the first one."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: Reader tapped \"Да, пиши строки\" in this conversation (2026-12-01): write the checklist rows and take the first one.",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T05:08:09Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a22fe9-dcb8-74cf-9a45-e09c0d5b36c9"
+    }
+  ]
+}

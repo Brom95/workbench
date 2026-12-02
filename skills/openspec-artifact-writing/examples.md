@@ -9,15 +9,15 @@
 | A working marker keeps its place until the next block | in the reader's words: what stays visible |
 | ~~render pipeline hardening~~ | borrowed word, no effect, nothing to ask for later |
 
-## A Verify line that goes red
+## A row, the one test that stands for it, and the evidence that closes it
 
 ```markdown
 - [ ] 2.1 The refused kind is recorded and named to the reader.
-      Verify: an offer the transport refuses with RICH_MESSAGE_BLOCK_UNSUPPORTED is retried, and the
-      journal records the kind it refused.
 ```
 
-Write the test first and watch it fail, then make it pass, then close the row with the number:
+The row is its own sentence - its number and what it will make true, nothing attached under it while it is open.
+One test stands for that use case. Write it first and watch it fail, then make it pass, then close the row with
+the number:
 
 ```bash
 go test ./internal/bot/ -run TestRefusedDelivery -v
@@ -26,7 +26,14 @@ go test ./internal/bot/ -run TestRefusedDelivery -v
 # ok  github.com/.../internal/bot  0.031s  TestRefusedDelivery 3 passed
 ```
 
-The failure proves the guard is wired; a green first run means the test measured nothing.
+The failure proves the guard is wired; a green first run means the test measured nothing. The close writes the
+measurement under the row:
+
+```markdown
+- [x] 2.1 The refused kind is recorded and named to the reader.
+  Measured 2026-11-20: go test ./internal/bot/ -run TestRefusedDelivery answered 3 passed, after the first run
+  failed with "wants kind=details in the journal record, got none".
+```
 
 ## MODIFIED is a copy
 

@@ -294,19 +294,14 @@ function parseTasks(text) {
 			id: (/^(\d+(?:\.\d+)?)[.)\s]/.exec(m[3].trim()) || [])[1] || m[3].trim(),
 			body: [lines[i]],
 			noteLines: [],
-			verify: "",
 		};
+		// Row 1.3 of the-verify-line-leaves-the-checklist: the labelled line is the row. Every line indented under
+		// it is read as the row's own body, and among those lines a `Measured` line is kept apart as the evidence
+		// of a closed row. Nothing is put together out of an indented block to serve as a criterion: a `Verify:`
+		// line written by the older shape (openspec/changes/archive holds many) is read as the line it is and
+		// travels in the body, where the reading tools can show it without dressing it up as a promise.
 		let j = i + 1;
 		let verifyIndent = -1;
-		const inlineVerify = INLINE_VERIFY.exec(row.title);
-		if (inlineVerify) {
-			// The criterion begins on the row's own line: the title stops at the label, and the lines indented
-			// below the row continue the sentence, deeper than the row's own indent, exactly as they do when the
-			// label stands on a note line of its own.
-			row.verify = row.title.slice(inlineVerify.index + inlineVerify[0].length).trim();
-			row.title = row.title.slice(0, inlineVerify.index).trim();
-			verifyIndent = indentOf(lines[i]);
-		}
 		while (j < lines.length) {
 			const next = lines[j];
 			if (ROW.test(next)) break;
@@ -315,34 +310,25 @@ function parseTasks(text) {
 				let k = j + 1;
 				while (k < lines.length && lines[k].trim() === "") k++;
 				if (k >= lines.length || !/^\s/.test(lines[k])) break;
-				row.noteLines.push(next);
 				row.body.push(next);
 				j++;
 				continue;
 			}
 			if (!/^\s/.test(next)) break;
-			row.noteLines.push(next);
 			row.body.push(next);
-			if (verifyIndent < 0 && !VERIFY_LABEL.test(next) && INLINE_VERIFY.test(next)) {
-				// The row's own sentence runs past the row line, and the label lands part-way down it - the
-				// shape this repository writes when a row title wraps: "... with the context of the rows still
-				// open\n  attached to them. Verify: the criterion,\n  still wrapping". The words before the label
-				// belong to the title, the words after it are the criterion, and lines at the same indent
-				// continue that sentence, because this repository does not indent a wrapped tail deeper.
-				const at = INLINE_VERIFY.exec(next);
-				row.title = (row.title + " " + next.slice(0, at.index)).trim();
-				row.verify = next.slice(at.index + at[0].length).trim();
-				verifyIndent = indentOf(next) - 1;
-			} else if (VERIFY_LABEL.test(next)) {
-				// The old strip pattern ate the spaces after the colon; the shared label pattern stops at the colon,
-				// so the text is trimmed after the strip rather than by the pattern - the criterion must not gain a
-				// leading space on its way to the answer, where it is quoted after a label.
-				row.verify = next.trim().replace(VERIFY_LABEL, "").trim();
+			// A `Verify:` line of the older shape opens a block that is no longer read as a criterion: it and the
+			// lines wrapped under it stay in the body. A `Measured` line closes that block and stands as the row's
+			// own note; any other indented line is a note too - the checklist is where a row's context lives when
+			// no work record was written.
+			if (VERIFY_LABEL.test(next)) {
 				verifyIndent = indentOf(next);
-			} else if (verifyIndent >= 0 && verifyTail(next, verifyIndent)) {
-				row.verify += " " + next.trim();
+			} else if (verifyIndent >= 0 && indentOf(next) > verifyIndent && !MEASURED_LABEL.test(next)) {
+				// A line indented deeper than that label line is the wrapped tail of the old criterion.
+				// A `Measured` line never continues a criterion, however deep it stands.
+				verifyIndent = indentOf(next);
 			} else {
 				verifyIndent = -1;
+				row.noteLines.push(next);
 			}
 			j++;
 		}
@@ -386,24 +372,13 @@ const NOTE_LABEL = "Measured";
 // tasks.md that began exactly where such a quote had stopped.
 const VERIFY_LABEL = /^\s*(?:[-*+]\s+)?(?:\*\*)?\s*verify\s*(?:\*\*)?\s*:/i;
 
-// The same label where it sits inside a row's own line, which is the shape this repository writes: "the row's
-// words. Verify: the criterion", the sentence then wrapping onto indented lines below. Measured 2026-11-16 on
-// this repository's own tasks.md: a reader that recognised only the label standing on its own indented line
-// answered "this row carries no Verify line" for all eight open rows of the change being worked, and the tool
-// went on to tell the agent that no measurement could close them.
-const INLINE_VERIFY = /\s(?:\*\*)?verify\s*(?:\*\*)?\s*:/i;
+// The line that carries the evidence of a closed row. It is read as a note of the row, and it never continues
+// a `Verify:` block of the older shape, however deep it stands.
 const MEASURED_LABEL = /^\s*(?:[-*+]\s+)?\s*measured\b/i;
 
+// How far a line is indented - the measure that tells a wrapped tail apart from a note of its own.
 function indentOf(line) {
 	return line.length - line.replace(/^\s+/, "").length;
-}
-
-// The lines that continue a Verify: indented deeper than the label line, and not a note of its own - a bullet
-// or a "Measured" line at any indent is a new note, not the end of a sentence. A "Measured" note at the same
-// indent as the label is the evidence of a closed row, and joining it would put last run's proof into the
-// criterion the next run has to satisfy.
-function verifyTail(line, verifyIndent) {
-	return indentOf(line) > verifyIndent && !MEASURED_LABEL.test(line) && !/^\s*[-*+]\s/.test(line) && !VERIFY_LABEL.test(line);
 }
 
 // The note a row should carry: the same marker the row already uses; failing that, the marker
@@ -473,14 +448,16 @@ function renderClose(text, ref, evidence, opts) {
 	const ev = String(evidence == null ? "" : evidence).trim();
 	const markedEvidence = substitutionMarker(ev);
 	if (markedEvidence) {
-		return { error: markerRefusal("evidence for", markedEvidence) + (row.verify ? "\nThe row's Verify line, which this call did bring: " + row.verify : "") };
+		// Row 1.2 of the-verify-line-leaves-the-checklist: the refusal names the row and what the call lacks.
+		// It quotes no criterion, not even one the call itself carried.
+		return { error: markerRefusal("evidence for", markedEvidence) };
 	}
 	if (!ev) {
 		return {
 			error:
-				"refusing to tick \"" + row.id + "\" without evidence: a row closes when its Verify line is satisfied, and the tick alone is not evidence." +
-				(row.verify ? "\nThe row's Verify line: " + row.verify : ""),
-			verify: row.verify,
+				// Row 1.2 of the-verify-line-leaves-the-checklist: the row, what it lacks, and the closer that takes it.
+				"refusing to tick \"" + row.id + "\" without evidence: the row is open and this call brings no evidence to write under it." +
+				" The call to send: openspec_close with this row number and `evidence` beside it.",
 		};
 	}
 	const note = noteFor(text, row);
@@ -620,8 +597,7 @@ function renderAddRow(text, spec, _opts) {
 	const rows = parseTasks(text);
 	const title = String((spec && spec.title) || "").trim().replace(/\s+/g, " ");
 	const verify = String((spec && spec.verify) || "").trim().replace(/\s+/g, " ");
-	if (!title) return { error: "a row needs its title: the number comes from the group and the criterion from the Verify line, and this call brings neither to write from" };
-	if (!verify) return { error: "refusing to add \"" + title + "\": a row enters a checklist with the criterion that says when it is closed - its Verify line - and this call brings none" };
+	if (!title) return { error: "a row needs its title: the number comes from the group, and this call brings no title to write from" };
 	const files = ((spec && spec.files) || []).map((f) => String(f).trim()).filter(Boolean);
 	const notes = ((spec && spec.notes) || []).map((n) => String(n).trim()).filter(Boolean);
 	// A row enters the checklist and the record beside it in one act, so every piece of text the call carries is
@@ -632,9 +608,7 @@ function renderAddRow(text, spec, _opts) {
 		return {
 			error:
 			"refusing to add \"" + title +
-			"\": a task row is created with the context found while exploring it - carry the files the row touches in `files`, or what the next session needs to know in `notes`, or both." +
-			"\nThe row's criterion, which this call did bring: " + verify,
-			verify: verify,
+			"\": a task row is created with the context found while exploring it - carry the files the row touches in `files`, or what the next session needs to know in `notes`, or both. The call to send: openspec_write with action \"row\", this title, and `files` or `notes` beside it.",
 			missing: ["files", "notes"],
 		};
 	}
@@ -656,13 +630,10 @@ function renderAddRow(text, spec, _opts) {
 	// constant indent here is what would put every written row out of place in a repository that wraps differently.
 	const sample = inGroup[inGroup.length - 1] || rows[0] || null;
 	const indent = sample ? sample.indent : "";
-	let verifyIndent = indent + "  ";
-	if (sample) {
-		const deeper = (sample.noteLines || []).map((l) => indentOf(l)).filter((i) => i > indent.length)[0];
-		if (deeper) verifyIndent = " ".repeat(deeper);
-	}
 	const lines = String(text).split("\n");
-	const body = [indent + "- [ ] " + id + " " + rowTitle, verifyIndent + "Verify: " + verify];
+	// Row 1.1 of the-verify-line-leaves-the-checklist: the row is its labelled line. The criterion a row promised
+	// before the work is gone; what says when a row closed is the evidence line openspec_close writes under it.
+	const body = [indent + "- [ ] " + id + " " + rowTitle];
 	let at = group.line + 1;
 	if (inGroup.length) at = inGroup[inGroup.length - 1].line + inGroup[inGroup.length - 1].body.length + 1;
 	else while (at < lines.length && lines[at].trim() === "") at++;
@@ -805,22 +776,20 @@ function checklistRowLoss(existingText, newText) {
 	return { held: held, lost: held.filter(function (r) { return !written.has(r.id); }) };
 }
 
-// The refusal quotes each lost row whole - its number, whether it was closed, its title, its criterion and its
-// evidence - so carrying the row into the new content is a copy rather than a reconstruction from memory.
+// The refusal quotes each lost row whole - its number, whether it was closed, its title, and the lines the file
+// indents under it - so carrying the row into the new content is a copy rather than a reconstruction from memory.
 function rowLossRefusal(loss) {
 	const quote = function (r) {
 		const lines = ["  - " + r.id + " (" + (r.done ? "closed" : "open") + "): " + r.title];
-		if (r.verify) lines.push("      Verify: " + r.verify);
-		else lines.push("      (this row carries no Verify line, and the checklist owes it one)");
-		const evidence = r.noteLines.map(function (l) { return l.trim(); }).filter(function (l) { return l !== "" && !VERIFY_LABEL.test(l) && !INLINE_VERIFY.test(l); });
-		if (evidence.length) lines.push("      " + evidence.join(" "));
+		// Row 1.3 of the-verify-line-leaves-the-checklist: a lost row is quoted as its file holds it - the labelled
+		// line, then every line indented under it, the `Measured` evidence among them.
+		for (const l of r.body.slice(1)) { const t = l.trim(); if (t !== "") lines.push("      " + t); }
 		return lines.join("\n");
 	};
 	return "this checklist rewrite would drop " + loss.lost.length + " row(s) the checklist already holds, and nothing was written:\n"
 		+ loss.lost.map(quote).join("\n")
-		+ "\nCarry those rows whole into the content - each one is quoted above, so copying it is the fix - or add a row with"
-		+ " openspec_write { action: \"row\", change, title, verify, files | notes }, which writes the row and its record entry in one act."
-		+ " tasks.md stays yours to edit by hand for prose, a retitle, or a row you mean to retire: what this tool refuses is a whole-file write that loses rows and their evidence."
+
+		+ "What this tool refuses is a whole-file write that loses rows and their evidence."
 }
 
 function renderArtifactWrite(args, facts) {
@@ -829,8 +798,7 @@ function renderArtifactWrite(args, facts) {
 		return {
 			error: "openspec_write knows no artifact kind " + (kind ? JSON.stringify(kind) : "(none was given)") +
 				". It writes these kinds, each to the file the project's layout names: " + ARTIFACT_KINDS.join(", ") +
-				" (`specs` is the delta under specs/<capability>/spec.md). The sections a kind keeps are answered by"
-				+ " openspec_read { action: \"instructions\", args: { kind: \"proposal | specs | design | tasks | apply\" } }.",
+				" (`specs` is the delta under specs/<capability>/spec.md).",
 		};
 	}
 	const content = args && args.content;
@@ -839,8 +807,7 @@ function renderArtifactWrite(args, facts) {
 	if (typeof content !== "string" || content.trim() === "") {
 		return {
 			error: "an artifact of kind " + kind + " is written whole from the content the call carries, and the `content`"
-				+ " argument came empty. Ask openspec_read for the shape first: openspec_read { action: \"instructions\","
-				+ " args: { kind: \"" + (kind === "specs" ? "specs" : kind) + "\" } }, then write the artifact with its sections.",
+				+ " argument came empty.",
 		};
 	}
 	let file = ARTIFACT_FILES[kind];
@@ -857,6 +824,138 @@ function renderArtifactWrite(args, facts) {
 		newCapability = delta.newCapability === true;
 	}
 	return { kind: kind, file: file, text: content, newCapability: newCapability, counts: countRows(String((facts && facts.tasksText) || "")) };
+}
+
+// ---------- replacing one requirement whole inside a change's delta (row 1.1 of change-artifacts-are-written-by-the-tools-that-own-them) ----------
+
+/** The requirement blocks a delta holds: the name it gives the requirement, the lines it carries, where the block ends.
+ *  A block runs from its `### Requirement:` heading to the next heading of level three or shallower - a
+ *  `#### Scenario:` belongs to the requirement above it (measured 2026-12-01 against OpenSpec 2.2.0: a delta whose
+ *  requirement carries no scenario is refused by the strict check with "must include at least one scenario"). */
+function deltaRequirementBlocks(text) {
+	const lines = String(text == null ? "" : text).split("\n");
+	const blocks = [];
+	for (let i = 0; i < lines.length; i += 1) {
+		const named = /^###\s+Requirement:\s+(.*?)\s*$/.exec(lines[i]);
+		if (!named) continue;
+		let end = i + 1;
+		while (end < lines.length && !/^#{1,3}\s/.test(lines[end])) end += 1;
+		while (end > i + 1 && String(lines[end - 1]).trim() === "") end -= 1;
+		blocks.push({ name: named[1], line: i, end: end, headingLine: lines[i] });
+	}
+	return blocks;
+}
+
+/** The `## ` section headings a delta carries, in the order they stand. */
+function deltaSectionHeadings(text) {
+	return String(text == null ? "" : text).split("\n").filter((line) => /^##\s+\S/.test(line));
+}
+
+/** Replace one requirement whole - its heading, its body and every scenario under it - inside a change's spec delta.
+ *  The whole-file kind stays the door for a delta that must be rewritten; this is the door for one requirement of a
+ *  delta the change already carries, which is the write that used to mean a hand edit of the file (measured 2026-11-30:
+ *  a hand edit built from a partial read dropped `## ADDED Requirements` and the leading requirement text of
+ *  specs/run-behaviour-measure/spec.md, and the file was raised from HEAD~1). A refusal returns an error and no text,
+ *  so the caller writes nothing. */
+function renderRequirementReplacement(text, spec) {
+	const heading = String((spec && spec.heading) || "").trim();
+	const content = spec && spec.content;
+	const blocks = deltaRequirementBlocks(text);
+	const held = blocks.map((b) => b.name);
+	if (heading === "") {
+		return { error: "a whole-requirement replacement names the requirement it replaces in `heading`, and this call brought none. The requirements this delta holds: " + (held.length ? held.map((h) => JSON.stringify(h)).join(" | ") : "(none - a whole delta is written with { action: \"artifact\", kind: \"specs\" })") + ". Nothing was written." };
+	}
+	if (typeof content !== "string" || content.trim() === "") {
+		return { error: "the replacement of " + JSON.stringify(heading) + " is the whole block the delta takes: its `### Requirement:` heading, its body and every `#### Scenario:` under it. The `content` argument came empty. Nothing was written." };
+	}
+	const marked = substitutionMarker(content);
+	if (marked) return { error: markerRefusal("replacement content", marked) };
+	const matches = blocks.filter((b) => b.name === heading);
+	if (!matches.length) {
+		return { error: "this delta holds no requirement named " + JSON.stringify(heading) + ". The requirements it holds: " + (held.length ? held.map((h) => JSON.stringify(h)).join(" | ") : "(none)") + ". Nothing was written." };
+	}
+	if (matches.length > 1) {
+		return { error: "the requirement " + JSON.stringify(heading) + " stands " + matches.length + " times in this delta, so the call names no one block to replace: a delta carries each requirement once. Nothing was written." };
+	}
+	const contentHeading = /^###\s+Requirement:\s+(.*?)\s*$/m.exec(content);
+	if (!contentHeading) {
+		return { error: "the replacement text does not open with the heading it replaces. It must start with " + JSON.stringify("### Requirement: " + heading) + " and carry the block whole. Nothing was written." };
+	}
+	if (contentHeading[1].trim() !== heading) {
+		return { error: "the call names " + JSON.stringify(heading) + " while the replacement carries " + JSON.stringify(contentHeading[1].trim()) + ". A whole-requirement replacement writes the block the delta already names; renaming a requirement is a REMOVED heading beside an ADDED one. Nothing was written." };
+	}
+	if ((content.match(/^###\s+Requirement:/gm) || []).length !== 1) {
+		return { error: "the replacement carries more than one `### Requirement:` heading. One call replaces one requirement; a whole delta is written with { action: \"artifact\", kind: \"specs\" }. Nothing was written." };
+	}
+	if (/^##\s+\S/m.test(content)) {
+		return { error: "the replacement carries a `## ` section heading (ADDED, MODIFIED or REMOVED). This call writes one requirement inside the delta; the section headings belong to the whole-file write. Nothing was written." };
+	}
+	if (!/^####\s+Scenario:/m.test(content)) {
+		return { error: "the replacement of " + JSON.stringify(heading) + " carries no `#### Scenario:`. The strict check refuses a requirement without one - \"must include at least one scenario\" - and the delta would stop validating. Nothing was written." };
+	}
+	const block = matches[0];
+	const lines = String(text).split("\n");
+	const replacement = String(content).replace(/\s+$/, "").split("\n");
+	const tail = lines.slice(block.end);
+	const spacer = tail.length && String(tail[0]).trim() !== "" ? [""] : [];
+	const written = lines.slice(0, block.line).concat(replacement, spacer, tail).join("\n");
+	const beforeSections = deltaSectionHeadings(text);
+	const afterSections = deltaSectionHeadings(written);
+	if (beforeSections.length !== afterSections.length || beforeSections.some((line, i) => line !== afterSections[i])) {
+		return { error: "this replacement would move or drop a section heading the delta carries: " + JSON.stringify(beforeSections.join(" | ")) + " over " + JSON.stringify(afterSections.join(" | ")) + ". Nothing was written." };
+	}
+	return {
+		text: written,
+		heading: heading,
+		before: lines.slice(block.line, block.end).join("\n"),
+		after: replacement.join("\n"),
+		requirements: deltaRequirementBlocks(written).length,
+		scenarios: (written.match(/^####\s+Scenario:/gm) || []).length,
+		sections: afterSections,
+	};
+}
+
+// ---------- reading a written artifact back (row 1.2 of change-artifacts-are-written-by-the-tools-that-own-them) ----------
+
+/** What one artifact carried, said in the shapes the collapse can take: rows, requirements, section headings. */
+function carriedShape(text) {
+	const rows = parseTasks(text).length;
+	const requirements = requirementTitles(text).length;
+	const sections = deltaSectionHeadings(text).length;
+	const parts = [];
+	if (rows) parts.push(rows + " checklist row(s)");
+	if (requirements) parts.push(requirements + " requirement(s)");
+	if (sections) parts.push(sections + " section heading(s)");
+	if (!parts.length) parts.push(String(text).trim().split("\n").length + " line(s)");
+	return parts.join(", ");
+}
+
+/** What a write to a change artifact lost, read off the file as it now stands beside the text it held before:
+ *  an empty file, a `## ` section heading the file carried, a checklist row or a requirement it carried. The damage
+ *  this answers for was measured 2026-11-30: a checklist left at 0 bytes and a delta that lost
+ *  `## ADDED Requirements`, neither of which anything said a word about at the time. */
+function artifactCollapseOf(kind, beforeText, afterText) {
+	const before = String(beforeText == null ? "" : beforeText);
+	const after = String(afterText == null ? "" : afterText);
+	if (before.trim() === "") return { lost: [] };
+	if (after.trim() === "") return { lost: ["the file stands empty after the write; it carried " + carriedShape(before)] };
+	const lost = [];
+	const carried = deltaSectionHeadings(before);
+	const kept = deltaSectionHeadings(after);
+	for (const line of carried) if (kept.indexOf(line) === -1) lost.push("the section heading it carried: " + JSON.stringify(line));
+	if (kind === "tasks") {
+		const ids = parseTasks(before).map((r) => r.id);
+		const now = parseTasks(after).map((r) => r.id);
+		const missing = ids.filter((id) => now.indexOf(id) === -1);
+		if (missing.length) lost.push(missing.length + " checklist row(s): " + missing.join(", "));
+	}
+	if (kind === "specs") {
+		const titles = requirementTitles(before);
+		const now = requirementTitles(after);
+		const missing = titles.filter((t) => now.indexOf(t) === -1);
+		if (missing.length) lost.push(missing.length + " requirement(s): " + missing.map((t) => JSON.stringify(t)).join(", "));
+	}
+	return { lost: lost };
 }
 
 // ---------- the three tools name each other (row 1.2 of artifacts-are-written-through-the-tool) ----------
@@ -878,7 +977,7 @@ const TOOL_QUESTIONS = [
 	{ q: "the guidance an artifact kind keeps - what to write and in which sections", tool: "openspec_read" },
 	{ q: "where the work stands - the next row to work with its context and its blockers, and the goal with the session that holds it", tool: "openspec_work" },
 	{ q: "writing an artifact whole, and a checklist row with the context it was created with", tool: "openspec_write" },
-	{ q: "closing a row with the evidence its Verify line asks for", tool: "openspec_close" },
+	{ q: "closing a row with the evidence of what was measured", tool: "openspec_close" },
 	{ q: "opening a change, and archiving one the reader has named", tool: "openspec_change" },
 ];
 
@@ -886,7 +985,7 @@ const TOOL_QUESTIONS = [
 const TOOL_CALLS = {
 	openspec_read: "openspec_read { action: \"changes\" }",
 	openspec_work: "openspec_work { action: \"next\", change: \"<change>\" }",
-	openspec_write: "openspec_write { action: \"artifact\" | \"row\", change }",
+	openspec_write: "openspec_write { action: \"artifact\" | \"row\" | \"requirement\", change }",
 	openspec_close: "openspec_close { change, row, evidence }",
 	openspec_change: "openspec_change { action: \"new\" | \"archive\", change }",
 };
@@ -1098,7 +1197,7 @@ function stageApproved(stages, stage) {
 
 /** The line an answer speaks about the approvals: what he has approved, and what stands without his word. */
 function approvalLine(stages) {
-	if (!stages) return "approvals: none recorded for this change - his word is taken with openspec_work { action: \"approve\", change: \"<change>\", stage: \"explore\", whose: \"the reader\", reason: \"<his words>\" }";
+	if (!stages) return "approvals: none recorded for this change";
 	const parts = CHANGE_STAGES.map((stage) => {
 		const held = stageApproval(stages, stage);
 		if (!held) return stage + ": no approval recorded";
@@ -1523,11 +1622,9 @@ function preflightRows(tasksText, workText) {
 	const rows = parseTasks(tasksText || "");
 	const work = parseWork(workText);
 	const open = rows.filter((r) => !r.done);
-	const noVerify = [];
 	const waiting = [];
 	const noContext = [];
 	for (const r of open) {
-		if (!r.verify) noVerify.push({ id: r.id, title: r.title });
 		const e = work.tasks[r.id];
 		if (!e || (!e.files.length && !e.notes.length)) noContext.push({ id: r.id, title: r.title });
 		const blocked = e && e.block;
@@ -1537,7 +1634,7 @@ function preflightRows(tasksText, workText) {
 			if (target && !target.done) waiting.push({ id: r.id, title: r.title, waitsOn: ref });
 		}
 	}
-	return { open: open.length, total: rows.length, noVerify: noVerify, noContext: noContext, waiting: waiting, problems: work.problems, stale: staleWorkEntries(work, rows) };
+	return { open: open.length, total: rows.length, noContext: noContext, waiting: waiting, problems: work.problems, stale: staleWorkEntries(work, rows) };
 }
 
 // Which change the work stands on: the change this session named for itself first, then the project's one
@@ -1682,7 +1779,7 @@ function clearedGoalLine(lifted) {
 
 // The lines a run is met with when the run before it settled without naming a stop (row 7.3 of
 // work-resumes-on-the-readers-word): the stamp of that end, the row it left open, and every row the change still
-// holds open with the criterion each is measured by. Answers an empty list when there is nothing to say.
+// holds open. Answers an empty list when there is nothing to say.
 function unfinishedRowsLines(left, openRows) {
 	if (!left || String(left.at || "") === "") return [];
 	const lines = ["the run before this one ended without saying it stopped (at " + String(left.at) + ")"
@@ -1690,7 +1787,6 @@ function unfinishedRowsLines(left, openRows) {
 		+ ". The rows this change holds open, each with what it is measured by:"];
 	for (const r of (Array.isArray(openRows) ? openRows : [])) {
 		lines.push("row " + String(r.id) + ": " + flat(r.title));
-		if (flat(r.verify) !== "") lines.push("Verify: " + flat(r.verify));
 	}
 	return lines;
 }
@@ -2286,7 +2382,7 @@ function shellLeak(command) {
 // while the tool that closes a row with its evidence was called 9 times. A hand tick is not a smaller version of
 // the tool's work - it is the same act with the evidence left out, which is the one defect `openspec_close`
 // was built to refuse. So the shape is recognised here, purely: the file says whether the row was open, the
-// call says whether it is being closed, and the refusal quotes the row's own Verify line.
+// call says whether it is being closed, and the refusal names the row and the evidence the call left out.
 const TICKED_LINE = /^\s*[-*+]\s+\[[xX]\]\s+(\S.*?)\s*$/;
 const OPEN_LINE = /^\s*[-*+]\s+\[\s\]\s+(\S.*?)\s*$/;
 const ACTIVE_TASKS = /(?:^|\/)openspec\/changes\/([^/]+)\/tasks\.md$/;
@@ -2359,7 +2455,7 @@ function handTickedRows(event, diskText) {
 	for (const key of closing.keys()) {
 		const row = rows.find((r) => rowKey(r.title) === key || r.id === key);
 		if (!row || row.done) continue;
-		ticks.push({ id: row.id, title: row.title, verify: row.verify });
+		ticks.push({ id: row.id, title: row.title });
 	}
 	if (ticks.length === 0) return null;
 	return { change: change, path: path, ticks: ticks };
@@ -2552,9 +2648,11 @@ function researchReadingOf(files) {
 
 export { researchReadingOf, RESEARCH_SHAPES };
 
-export { capabilityPromises, PLANNING_RECORD_TOOLS };
+export { capabilityPromises, PLANNING_RECORD_TOOLS, artifactCollapseOf };
 
 export default {
+	foreignPlaceReadingOf: foreignPlaceReadingOf,
+	ruleHomeReadingOf: ruleHomeReadingOf,
 	capabilityPromises: capabilityPromises,
 	PLANNING_RECORD_TOOLS: PLANNING_RECORD_TOOLS,
 	checkCapabilityDeltas: checkCapabilityDeltas,
@@ -2569,6 +2667,12 @@ export default {
 	isArtifactPath,
 	WRITE_ARTIFACT_ALLOW,
 	renderArtifactWrite,
+	renderRequirementReplacement,
+	deltaRequirementBlocks,
+	deltaSectionHeadings,
+	specsDeltaFile,
+	artifactCollapseOf,
+	carriedShape,
 	checkRows,
 	checklistReading,
 	substitutionMarker,
@@ -2650,3 +2754,52 @@ export default {
 	appendRule: appendRule,
 	declarationShape: declarationShape,
 };
+// Row 3.1 of the-rule-the-readers-word-is-written-by-its-own-tool: the four homes an instruction can live in,
+// weighed by what the handed sentence and the handed file actually name. The reading writes nothing; the tool
+// that reaches it says which home it chose and the fact the choice was read from.
+export const RULE_HOME_NAMES = Object.freeze(["machine rules text", "reader rules text", "repository rules file", "skill"]);
+const WORKBENCH_OWNED_RE = /\bworkbench\b|openspec_|agent_rules|codemode|\btool\b|\brules tool\b/i;
+
+export function ruleHomeReadingOf(rule, namedFile, skills) {
+	const said = String(rule || "");
+	const named = (skills || []).filter((skill) => new RegExp("(^|[^a-z0-9_-])" + skill.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^a-z0-9_-])", "i").test(said));
+	const ownsWorkbench = WORKBENCH_OWNED_RE.test(said);
+	const file = String(namedFile || "").trim();
+	if (named.length > 0 && !ownsWorkbench) {
+		return { home: "skill", path: named[0].file, sentence: said, fact: "the rule names " + named[0].name + ", which the machine holds at " + named[0].file, passedOver: [] };
+	}
+	const passedOver = ownsWorkbench ? named : [];
+	const home = ownsWorkbench ? "machine rules text" : (file !== "" ? "repository rules file" : "reader rules text");
+	const read = ownsWorkbench
+		? "the sentence names a mechanism the workbench owns"
+		: (file !== "" ? "the call named " + file : "the sentence speaks of how the reader is worked with");
+	return {
+		home: home,
+		path: home === "repository rules file" ? file : "",
+		sentence: said,
+		fact: passedOver.length > 0 ? read + "; the skill it passed over: " + passedOver.map((skill) => skill.name).join(", ") : read + " - no skill of the machine carries the situation",
+		passedOver: passedOver,
+	};
+}
+// Row 5.1 of the-rule-the-readers-word-is-written-by-its-own-tool: the place answer for a tool or a skill
+// another extension ships. It weighs the routes the live rules texts carry and the skills the declared packages
+// ship, names the home it chose with what it read, and writes nothing - into another package or anywhere else.
+// A situation no route reaches is answered as that, with the skill file this machine would have to grow named
+// but not grown.
+export function foreignPlaceReadingOf(foreign, routes, packages, skillsHome) {
+	const name = String((foreign && foreign.name) || "").trim();
+	const work = String((foreign && foreign.work) || name).toLowerCase();
+	const words = work.split(/[^a-z0-9-]+/).filter((word) => word.length > 3);
+	const hit = (routes || []).find((route) => words.some((word) => String(route.situation || "").indexOf(word) >= 0));
+	const shipper = (packages || []).find((pkg) => ((pkg && pkg.names) || []).indexOf(name) >= 0);
+	const home = String((foreign && foreign.package) || (shipper ? shipper.id : ""));
+	return {
+		name: name,
+		home: hit ? "the entry skill " + hit.file + ", named in " + hit.rulesText : "no route of the machine carries it",
+		entrySkill: hit ? hit.file : "",
+		rulesText: hit ? hit.rulesText : "",
+		package: shipper ? shipper.id : home,
+		grows: hit || !skillsHome ? "" : String(skillsHome).replace(/\/$/, "") + "/" + name + "/SKILL.md",
+		wrote: false,
+	};
+}

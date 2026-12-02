@@ -25,7 +25,9 @@ test("a row added without context is refused and says what it lacked", () => {
 	const res = core.renderAddRow(CHECK, { group: 2, title: "A row written with nothing attached.", verify: "`node --test` fails first, because nothing refuses yet." });
 	assert.ok(res.error, "a row with no files and no notes must be refused, got: " + JSON.stringify(res).slice(0, 200));
 	assert.match(res.error, /refus/, "the answer must say it refuses: " + res.error);
-	assert.ok(res.error.includes("`node --test` fails first, because nothing refuses yet."), "the refusal must quote the Verify line of the row asked for, got: " + res.error);
+	// Row 2.1 of the-verify-line-leaves-the-checklist: the refusal names the row and the call to send, not a criterion.
+	assert.ok(res.error.includes("A row written with nothing attached."), "the refusal did not name the row it refused, got: " + res.error);
+	assert.ok(res.error.indexOf("row") !== -1, "the refusal did not name the row action of openspec_write: " + res.error);
 	assert.match(res.error, /files/, "the refusal must name the argument that carries files: " + res.error);
 	assert.match(res.error, /notes/, "the refusal must name the argument that carries notes: " + res.error);
 	assert.ok(res.text === undefined, "a refused call writes no checklist: " + String(res.text).slice(0, 120));
@@ -41,14 +43,14 @@ test("a note alone counts as the context a row is created with", () => {
 });
 
 // 2.3: the shape comes from the file.
-test("a written row takes the numbering, the checkbox and the Verify indent of its checklist", () => {
+test("a written row takes the numbering and the checkbox of its checklist and carries no criterion line", () => {
 	const res = core.renderAddRow(CHECK, { group: 2, title: "A row written into a two-space file.", verify: "the new line carries the same indent,\nand the rows above it are byte-identical.", files: ["tools/agent-extensions/openspec-core.js"] });
 	assert.ok(!res.error, "a row with files must be written: " + res.error);
 	const lines = res.text.split("\n");
 	const rowAt = lines.findIndex((l) => l.includes("A row written into a two-space file."));
 	assert.ok(rowAt >= 0, "the row was not written");
 	assert.equal(lines[rowAt], "- [ ] 2.2 A row written into a two-space file.", "the row line must carry the group's next number and the file's own indent, got: " + lines[rowAt]);
-	assert.equal(lines[rowAt + 1], "  Verify: the new line carries the same indent, and the rows above it are byte-identical.", "the Verify line must keep the file's two-space indent, got: " + lines[rowAt + 1]);
+	assert(!/Verify:/.test(lines[rowAt + 1]), "a criterion line was written under the row: " + lines[rowAt + 1]);
 	// Take the written lines out and what is left is the file byte for byte: no renumbering, no re-wrapping.
 	const before = CHECK.split("\n");
 	const removed = lines.slice(0, res.addedLines[0]).concat(lines.slice(res.addedLines[1] + 1));
@@ -158,7 +160,7 @@ test("one call hands the new row and the record entry that carries its context",
 	assert.ok(!closed.error, "the closed-checklist write must go through: " + closed.error);
 	const next = core.nextTask(closed.tasksText, closed.workText);
 	assert.equal(next.row.id, closed.rowId, "the next task offered is " + next.row.id + ", not the row just written");
-	assert.match(next.row.verify, /the record holds the same files/);
+	assert.match(next.row.title, /A row written as one act/); // row 2.1: the next-task answer carries the row and its context, not a criterion
 	assert.ok(JSON.stringify(next).includes("renderWork is the record's only writer."), "the context the write attached did not reach the next-task answer: " + JSON.stringify(next).slice(0, 300));
 });
 

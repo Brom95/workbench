@@ -31,7 +31,7 @@ function host() {
 		log: (line) => logs.push(String(line)),
 		dataHome: () => dataHome,
 		agentHome: () => agentHome,
-		watchHome: () => ({ close: () => undefined }),
+		watchFile: () => ({ close: () => undefined }),
 	}));
 	const fire = async (name, event) => {
 		const out = [];

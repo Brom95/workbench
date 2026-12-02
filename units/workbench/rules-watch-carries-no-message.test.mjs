@@ -1,10 +1,14 @@
-// Task 1.1, 1.2 and 1.3 of the-rules-file-watch-is-put-back-and-says-nothing. The reader's word of 2026-12-01
-// (through the question tool, «Вернуть молчаливым»): the watch over the home of the live rules texts comes back,
-// it retires what the session holds so the next composition re-reads, and it writes nothing into the conversation.
+// The watch over the live rules texts stands on the two rules files and on nothing else, it retires what the
+// session holds of the file that moved, and it writes nothing into the conversation.
+//
+// The reader's word of 2026-12-01 (through the question tool, «Вернуть молчаливым») put the silent watch back; his
+// word of 2026-12-02 is that it stands on exactly the two rules files - the home those files stand in is the agent
+// home, and a watch over the home reacts to the machine's own state (settings.json and its .lock siblings, the
+// model store, the run and poll records), which is what made every request of every run look like a rewrite.
 //
 // Red first (2026-12-01, against the extension as it stood after a-changed-rules-file-rebuilds-context-and-prompt):
-// the fixture recorded no watch - the case named it «the session opened no watch on the home of the live rules
-// texts», and the two retirement cases failed with the request still carrying the text sent before the change.
+// the fixture recorded no watch - the case named it «the session opened no watch on the live rules texts», and the
+// two retirement cases failed with the request still carrying the text sent before the change.
 //
 //   bun test --timeout 30000 units/workbench/rules-watch-carries-no-message.test.mjs
 
@@ -12,7 +16,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { makeDeps, liveRulesPathOf, machineRulesPathOf, default as activate } from "./index.ts";
 
 const STAMP_SECONDS = 1577923200;
@@ -42,7 +46,7 @@ function watchedMachine() {
 		stateFile: join(dataHome, "state.json"),
 		log: (line) => { logs.push(String(line)); },
 		stat: (p) => { try { const s = statSync(p); return { size: s.size, mtimeMs: s.mtimeMs }; } catch { return null; } },
-		watchHome: (dir, onChange) => { watches.push({ dir: String(dir), onChange }); return { close: () => undefined }; },
+		watchFile: (path, onChange) => { watches.push({ path: String(path), onChange }); return { close: () => undefined }; },
 	});
 	const readerPath = liveRulesPathOf(deps);
 	const machinePath = machineRulesPathOf(deps);
@@ -68,9 +72,15 @@ function watchedMachine() {
 		return answer;
 	};
 	const request = async (marker) => last("before_provider_request", { payload: { system: "front\n<machine_rules>\n" + OLD_MACHINE + "\n</machine_rules>\nback", messages: [{ role: "user", content: marker }] } }, { cwd: root });
+	// The watch this session opened on one named rules text.
+	const watchOf = (path) => {
+		const own = watches.filter((watch) => watch.path === String(path));
+		assert(own.length === 1, "the session opened " + own.length + " watches on " + path + ": " + JSON.stringify(watches.map((watch) => watch.path)));
+		return own[0];
+	};
 	return {
 		deps: deps, logs: logs, root: root, readerPath: readerPath, machinePath: machinePath, watches: watches,
-		call: call, last: last, request: request,
+		call: call, last: last, request: request, watchOf: watchOf,
 		stampBack: (p) => { utimesSync(p, STAMP_SECONDS, STAMP_SECONDS); },
 	};
 }
@@ -79,11 +89,12 @@ function systemOf(answer) {
 	return answer && typeof answer.system === "string" ? answer.system : "";
 }
 
-test("a session opens one watch on the home that holds both rules texts", async () => {
+test("a session opens one watch per rules text, and no watch on anything else", async () => {
 	const m = watchedMachine();
 	await m.call("session_start", { reason: "startup" }, { cwd: m.root });
-	assert.equal(m.watches.length, 1, "the session opened no watch on the home of the live rules texts: " + m.watches.length + " watches, log: " + m.logs.slice(0, 6).join(" | "));
-	assert.equal(m.watches[0].dir, dirname(m.readerPath), "the watch stands on " + m.watches[0].dir + " and the live rules texts stand in " + dirname(m.readerPath));
+	const paths = m.watches.map((watch) => watch.path).sort();
+	assert.deepEqual(paths, [m.readerPath, m.machinePath].sort(), "the watches this session opened are not the two rules files: " + JSON.stringify(paths));
+	assert(dirname(m.readerPath) === dirname(m.machinePath), "the fixture split the two rules texts over two directories");
 });
 
 test("a change the file stamp cannot tell apart is retired by the watch - the machine rules text", async () => {
@@ -96,13 +107,12 @@ test("a change the file stamp cannot tell apart is retired by the watch - the ma
 	m.stampBack(m.machinePath);
 	const after = statSync(m.machinePath);
 	assert(after.size === before.size && after.mtimeMs === before.mtimeMs, "the fixture did not make the change invisible to the stamp: " + JSON.stringify({ beforeSize: before.size, afterSize: after.size, beforeStamp: before.mtimeMs, afterStamp: after.mtimeMs }));
-	assert(m.watches.length === 1, "the session opened no watch to notice a change the stamp cannot tell: " + m.watches.length);
-	m.watches[0].onChange("MACHINE_RULES.md");
+	m.watchOf(m.machinePath).onChange(basename(m.machinePath));
 	const sent = systemOf(await m.request("after the change"));
 	assert(sent.includes("moved by hand"), "the watch retired nothing: the next request still carries the machine rules as they were before the change: " + sent.slice(0, 300));
 });
 
-test("an event that names no file retires both readings - the reader's own text appears", async () => {
+test("the watch standing on the reader's own text carries that text to the next request", async () => {
 	const m = watchedMachine();
 	await m.call("session_start", { reason: "startup" }, { cwd: m.root });
 	await m.request("before the change");
@@ -111,18 +121,16 @@ test("an event that names no file retires both readings - the reader's own text 
 	m.stampBack(m.readerPath);
 	const after = statSync(m.readerPath);
 	assert(after.size === before.size && after.mtimeMs === before.mtimeMs, "the fixture did not make the change invisible to the stamp: " + JSON.stringify({ beforeSize: before.size, afterSize: after.size }));
-	assert(m.watches.length === 1, "the session opened no watch: " + m.watches.length);
-	m.watches[0].onChange("");
+	m.watchOf(m.readerPath).onChange(basename(m.readerPath));
 	const sent = systemOf(await m.request("after the change"));
-	assert(sent.includes("A reader rule that was moved by hand"), "an event naming no file retired nothing: the next request carries no new reader text: " + sent.slice(0, 300));
+	assert(sent.includes("A reader rule that was moved by hand"), "the watch on the reader's text retired nothing: the next request carries no new reader text: " + sent.slice(0, 300));
 });
 
-test("retiring the readings writes nothing into the conversation", async () => {
+test("retiring a reading writes nothing into the conversation", async () => {
 	const m = watchedMachine();
 	await m.call("session_start", { reason: "startup" }, { cwd: m.root });
 	await m.request("before the change");
-	assert(m.watches.length === 1, "the session opened no watch: " + m.watches.length);
-	m.watches[0].onChange("RULES.md");
+	m.watchOf(m.readerPath).onChange(basename(m.readerPath));
 	const entries = await m.call("agent_before_settle", {}, { cwd: m.root });
 	const rulesMessages = entries.filter((entry) => entry !== undefined && entry !== null && String(entry.customType || "").indexOf("rules") !== -1);
 	assert.equal(rulesMessages.length, 0, "the watch wrote something about the change into the session: " + JSON.stringify(entries.map((e) => e && e.customType)).slice(0, 240));

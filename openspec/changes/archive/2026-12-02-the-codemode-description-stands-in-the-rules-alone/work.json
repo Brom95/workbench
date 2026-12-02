@@ -1,0 +1,151 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "rules/skill-and-tool-rules.md"
+      ],
+      "notes": [
+        "The retired lines are the 570-character codemode script line and the 668-character door line quoted in proposal.md - copy them byte for byte, grep -Fxq is what matches them.",
+        "The new line keeps the answer helpers (text, image, console.log, store, load, exit) and the @options bounds line: they are not tools and the reader's word names only the two tool names."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "install-extension.sh",
+        "installer.test.mjs"
+      ],
+      "notes": [
+        "ensure_rule_lines only appends today (install-extension.sh:101) and missing_rule_lines only counts (:114) - the retire half is new work, not a flag.",
+        "It never touches the reader's own RULES.md and leaves every line it does not name byte-identical (the scenario 'What the reader wrote is not the installer's to touch')."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "~/.pi/agent/MACHINE_RULES.md"
+      ],
+      "notes": [
+        "Run the install after the list and the installer rows are both done, and re-install the package so the installed units match the checkout."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "modeNoticeText composes the four sentences at index.ts:4095-4100 and stepBoundSentence (:4379) adds the bound - keep both required sentences and drop the other two.",
+        "tool-surface-discovery's 'The withdrawn-call sentence states the state without the session's tool counts' stands unchanged: the notice keeps naming which state was measured."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/declaration-carrier.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Measured 13:51Z: a prepareLoadout hook returning descriptions for codemode replaces the description in the request, and prompt_surface's hook runs after codemode's in the active order (/tmp/probe-payload3.json).",
+        "The carrier must answer no descriptions key when the standing text names nothing - the rollback shape the harness's own prompt then fills.",
+        "inlineBudget cannot do this: selectCatalog pays the cheapest callable tool first and the loadout reports 39 callable tools (/tmp/probe-loadout.json)."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "catalogShape is where the declaration is already read for the argument names and action words - the description comes from the same reading, not from a second call.",
+        "pi's own script global describeTool stays callable; this row only stops the machine from naming it as a route."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Measured shapes: grep/rg with no match answer with empty output and exit 1; ls of a missing path answers with a stderr line and exit 2 - the second is a fact and gains nothing.",
+        "One sentence per call: index.ts:5579 today says 'the catalog of the mode notice names what this process does carry' - that half is replaced by the finding answer, and the pointer is not duplicated beside it."
+      ]
+    },
+    "4.1": {
+      "files": [],
+      "notes": [
+        "Five capabilities are modified or added: agent-instruction-voice, tool-surface-discovery, rules-reach-a-running-session, machine-script-execution, agent-tool-review - the proposal names all five."
+      ]
+    },
+    "1.4": {
+      "files": [
+        "units/workbench/finding-answer-names-one-tool.test.mjs",
+        "units/workbench/standing-routes-composed.test.mjs",
+        "units/workbench/rules-have-one-source.test.mjs"
+      ],
+      "notes": [
+        "finding-answer-names-one-tool.test.mjs asked for bash in the same line as the finding answer (row 2.2 of the-standing-text-holds-only-rules-and-machine-rules); the fallback now stands in the finding answer itself, which the no-fit test beside it reads from findingAnswerOf.",
+        "rules-have-one-source.test.mjs allowed exactly one file under rules/; the retire list is a second file the installer reads by name, so the guard now names both and checks that no retired line also stands in the list it ensures.",
+        "Both guards located the door line by the word ALL_TOOLS, which no longer stands anywhere; they now locate the calling line by find_tool."
+      ]
+    },
+    "4.2": {
+      "files": [
+        "installer.test.mjs"
+      ],
+      "notes": [
+        "The reader's word of 2026-12-02: «Удаляй, мы теперь пишем тесты только под use case, а не обкладываем все гардами». The policy already stands in skills/working-with-code/SKILL.md under 'What a test is held to' - a guard that holds a sentence a tool prints rather than the use case it states is not kept - so no new rule line is written anywhere.",
+        "The fact the removed guard read (where the reader's rules live and which tool writes them) stands in that tool's own declaration, which every request carries."
+      ]
+    },
+    "3.3": {
+      "files": [
+        "units/workbench/written-call-boundary.test.mjs",
+        "<workspace>/pibot_project/pibot/internal/agent/pi/protocol.go"
+      ],
+      "notes": [
+        "written-call-boundary.test.mjs reads two texts for one rule: the sentence index.ts hands for an unmapped nested name, and the sentence pibot/internal/agent/pi/protocol.go:741 hands the agent, with pibot/internal/agent/pi/nested_call_name_test.go asserting searchTools stands in it. The workbench half now names the finding answer; the Go half still names searchTools, describeTool and ALL_TOOLS, and that half is another repository's change to make.",
+        "surface-owns-its-own-units.test.mjs is already re-cut: its length proxy for 'a surface was handed' went down with the notice paragraph, and the guard now reads the two sentences the notice still carries (1 pass 0 fail)."
+      ]
+    },
+    "4.3": {
+      "files": [
+        "units/workbench/standing-prompt.js"
+      ],
+      "notes": [
+        "The two functions carried the sentence naming read, bash, edit, write, find_tool, searchTools, describeTool, describeNamespace and ALL_TOOLS; nothing composed them since row 1.2 and row 3.1 of the-standing-text-holds-only-rules-and-machine-rules. They were taken out by a block cut read from the file itself, not by a red-first test - a removal with no behaviour behind it is closed by the reading, as the code skill states."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T14:07:35Z",
+      "set_by": "the reader",
+      "reason": "His word of 2026-12-02 on the explore reading: he tapped \"Открывать propose\" (open the propose stage on this reading), and on the second question he tapped \"bash уходит из правил\" - the standing text names only read and find_tool."
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T15:24:23Z",
+      "set_by": "the reader",
+      "reason": "His words of 2026-12-02, recorded on the proposal of this change: he tapped \"Открывать propose, идти к группе 1\" (open propose, start at group 1), and on the boundary question over the two correction sentences he answered \"pibot ничего не должен знать о том, что не является частью pibot и принадлежащего ему расширению\"."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "the work is carried on: the closing of row 1.1",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T14:26:16Z",
+      "set_by": "agent",
+      "left_row": "",
+      "holder": "01a236ef-3129-70bd-8fe7-4ac4a5253318"
+    },
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: His words of 2026-12-02, recorded on the proposal of this change: he tapped \"Открывать propose, идти к группе 1\" (open propose, start at group 1), and on the boundary question over the two correction sentences he answered \"pibot ничего не должен знать о том, что не является частью pibot и принадлежащего ему расширению\".",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T15:24:23Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a236ef-3129-70bd-8fe7-4ac4a5253318"
+    }
+  ]
+}

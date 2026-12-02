@@ -1,0 +1,123 @@
+{
+  "goal": null,
+  "tasks": {
+    "3.1": {
+      "files": [
+        "pi-workbench/rules/skill-and-tool-rules.md",
+        "pi-workbench/installer.test.mjs"
+      ],
+      "notes": [
+        "The two lines are written whole - the run must not have to infer them from a tool declaration.",
+        "Measured figures are quoted from AGENTS.md (6543 characters over 8 named tools, 2026-11-26) and re-taken by the row that runs the probe."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "pi-workbench/units/workbench/standing-prompt.js",
+        "pi-workbench/install-extension.sh",
+        "pi-workbench/units/workbench/workbench.wiring.test.mjs"
+      ],
+      "notes": [
+        "Today the same handlers mutate systemPromptOptions.sections: index.ts:4262-4284 and index.ts:4838-4857.",
+        "The composed text is the live rules text plus the routes; a rule moved mid-session re-composes it (docs/extensions.md: forced text is a cache miss when it changes).",
+        "The composed text keeps the rules block inside the marks kernel.js writes, so the mid-session payload patch of before_provider_request still finds it by its mark.",
+        "Composition costs no second reading of the rules file: it takes the held reading through markedRulesBlock(deps).",
+        "The shipped-file list in install-extension.sh names the new module; a copy that does not hold it fails to load."
+      ]
+    },
+    "3.3": {
+      "files": [
+        "pi-workbench/units/workbench/skill-hides-itself-from-the-models-choice.test.mjs",
+        "pi-workbench/measure/skill-structure-scan.mjs",
+        "pi-workbench/skills/answer-the-reader-before-going-on/SKILL.md"
+      ],
+      "notes": [
+        "The flag keeps the skill openable by his /skill:name command and hides it from any list pi composes (dist/core/skills.js filters disableModelInvocation).",
+        "The mid-work report skill is not edited here: row 3.1 retires it into the appeals skill.",
+        "Correction to the earlier note on this row: the mid-work report skill is retired into the appeals skill by row 3.4, not by 3.1.",
+        "The flag is held on all six skills of the checkout, including answer-the-reader-before-going-on: it stays model-visible only until row 3.4 retires it, and an unflagged skill in the meantime is a skill the model can still pick.",
+        "The measure gained one column and one summary line, and its exit rule over the three parts is unchanged.",
+        "The live installed machine still carries the old copies: the flag reaches it on the next run of install-extension.sh, which stands on the reader's word."
+      ]
+    },
+    "3.4": {
+      "files": [
+        "pi-workbench/skills/appeal-to-the-reader/SKILL.md",
+        "pi-workbench/rules/skill-and-tool-rules.md",
+        "pi-workbench/install-extension.sh"
+      ],
+      "notes": [
+        "answer-the-reader-before-going-on is retired into it; the reader's own rule line about an appeal routes to the new skill by name and path.",
+        "The pibot skill ask-the-master stays the door for putting a question; the appeals skill names it and does not restate it."
+      ]
+    },
+    "3.5": {
+      "files": [
+        "pi-workbench/install-extension.sh",
+        "pi-workbench/installer.test.mjs"
+      ],
+      "notes": [
+        "His word of 2026-11-30: settings too the run may edit.",
+        "docs/settings.md: an empty defaultTools disables all built-in tools but not extension or SDK tools; codemode.mode only hides built-in and extension tools from the model."
+      ]
+    },
+    "3.6": {
+      "files": [
+        "pi-workbench/measure/pi-tool-table-probe.mjs",
+        "pi-workbench/measure/tool-call-friction.mjs"
+      ],
+      "notes": [
+        "He named this road on 2026-11-30: the work is checked by launching separate versions of pi.",
+        "Scratch homes only - the live agent home is not touched by the probe."
+      ]
+    },
+    "3.7": {
+      "files": [
+        "pi-workbench/units/workbench/index.ts",
+        "pi-workbench/units/workbench/prompt-is-ours.test.mjs",
+        "pi-workbench/measure/pi-tool-table-probe.mjs"
+      ],
+      "notes": [
+        "His word of 2026-11-30: \"Вместо объявления должен быть наш текст правил\" - the standing content of the request is our text, not a tool declaration.",
+        "Read from the harness source: agent-session.js keeps _hiddenDeclarations filled only from prepareLoadout hooks and writes options.hiddenTools from it (agent-session.js:1379, 1397, 1273-1290), so a handler cannot hide a declaration by editing options; the hook must stand on a tool that is in the active set (agent-session.js:1253-1256).",
+        "In a script-only session this extension registers its tools with exposure deferred, and deferred tools are not activated on registration (docs/extensions.md, Tool Exposure) - their hooks would not run, which is what the carrier question is about."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-11-30",
+      "set_at": "2026-11-30T18:47:56Z",
+      "set_by": "the reader",
+      "reason": "Собери все правила про обращение к пользователю в один навык и сошлись на него; на вопрос о написании артефактов — «Да, пиши артефакты»"
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-11-30",
+      "set_at": "2026-11-30T19:08:03Z",
+      "set_by": "the reader",
+      "reason": "Approve"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: Approve",
+      "at": "2026-11-30",
+      "set_at": "2026-11-30T19:08:03Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a22c9a-cb05-7219-9a61-e90c94bc7597"
+    },
+    {
+      "state": "paused",
+      "reason": "All 7 rows are closed with their measured evidence; the change waits for the reader's review before archive, so nothing on this side is pushing at it.",
+      "at": "2026-12-01",
+      "set_at": "2026-12-01T05:08:08Z",
+      "set_by": "agent",
+      "left_row": "",
+      "holder": "01a22fe9-dcb8-74cf-9a45-e09c0d5b36c9"
+    }
+  ]
+}

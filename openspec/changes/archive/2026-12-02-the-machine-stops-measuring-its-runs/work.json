@@ -1,0 +1,50 @@
+{
+  "goal": null,
+  "tasks": {
+    "2.1": {
+      "files": [],
+      "notes": [
+        "Row 1.1 already removed the two installer cases that pinned a shipped measure directory (the installed copy carries the measures its measure tool runs, and the check names a shipped measure). This row closes on install-extension.sh --check answering no measure line and on a new red-first case that the shipped list names no measure directory."
+      ]
+    },
+    "1.3": {
+      "files": [],
+      "notes": [
+        "Row 1.1 removed two cases from units/workbench/run-measure.test.mjs (the reading the measure printed, and a measure that crashed). The remaining cases still pin the run_measure answer; this row removes the whole file together with units/workbench/measure-tool-ground.test.mjs."
+      ]
+    },
+    "4.2": {
+      "files": [],
+      "notes": [
+        "Row 1.1 removed two guards from units/workbench/analysis-skill.test.mjs that required session-harness-analysis to name the removed readings, and rewrote dangling measure/ paths in seven test files. This row writes the new guard: the skill names no script under measure/, keeps its three parts, and names the finished run's own record."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T07:49:42Z",
+      "set_by": "the reader",
+      "reason": "Reader, 2026-12-02: «Мы перестаем все измерять и удаляем это из проекта»; on the scope question «Что уходит вместе с чтениями, которые машина держит под measure/?» he answered in his own words «Все убираем»; then he tapped «Да, пиши артефакты»."
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T08:09:13Z",
+      "set_by": "the reader",
+      "reason": "Reader, 2026-12-02: asked «Начинать ли задачи этого удаления?» he tapped «Да, начинай задачи» - his word on the artifacts as written, with decision 4 (a refusal at the step stays, bounds that price text go) left open for him to overrule."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: Reader, 2026-12-02: asked «Начинать ли задачи этого удаления?» he tapped «Да, начинай задачи» - his word on the artifacts as written, with decision 4 (a refusal at the step stays, bounds that price text go) left open for him to overrule.",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T08:09:13Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a2357a-1de7-7704-a387-71468c5db7bd"
+    }
+  ]
+}

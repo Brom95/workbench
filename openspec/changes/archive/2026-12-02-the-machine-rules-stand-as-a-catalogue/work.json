@@ -1,0 +1,197 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "rules/skill-and-tool-rules.md"
+      ],
+      "notes": [
+        "installer.test.mjs holds each named rule line literally and moves with the list.",
+        "The standing-prompt tests assert a length bound on the composed machine rules text - re-measure the figure, never move the bound to pass.",
+        "Keep the codemode line and the read line word for word; installer.test.mjs quotes their sentences.",
+        "code-rules-stand-in-one-route.test.mjs filters the list lines: exactly one line matching \\bcode\\b with a SKILL.md path, and every line containing the singular word skill names exactly one SKILL.md under ~/.pi/agent/packages/pi-workbench/skills/.",
+        "The codemode line and the door line must keep their words: the guards require a line matching /codemode script/ holding 'await tools.<name>({ ...args })', 'await tools.read({ path: \"src/app.ts\" })' and '// @options:', and a line holding 'await tools.find_tool(' without the bare call form.",
+        "The route line for ask-the-master does not go in this list - the guard allows only paths of the workbench package; it belongs to the reader's own text (row 1.3)."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "~/.pi/agent/MACHINE_RULES.md",
+        "install-extension.sh"
+      ],
+      "notes": [
+        "The reader's own text is written through the rules tool, not by the file tools; the rules tool refuses a skill file.",
+        "Today it holds 6 lines; 5 of them are procedures already carried by appeal-to-the-reader.",
+        "install-extension.sh only appends: the lines the new list drops are removed from the live text in the shell and read back as gone - no retirement mechanism is built (design decision 7).",
+        "The composed machine rules text is measured by standingMachineRules(deps); rules-text-is-bounded.test.mjs holds the bound in kernel.js RULES_LIMITS.",
+        "Worked after rows 2.1-2.5: the row removes the ten sentences from the live machine text only once their bodies hold them.",
+        "Measured delta computed from the list and the live text: live 18 bullets, new list 9 bullets, 10 lines retired, 1 line added (the door line, now carrying the shell sentence), live becomes 9.",
+        "install-extension.sh only appends - the retired lines are removed in the shell and read back as gone; no retirement mechanism is built (design decision 7)."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "~/.pi/agent/RULES.md"
+      ],
+      "notes": [
+        "routeDuplicatesOf is reached from the composed standing text today, so the second text has to reach the same reading.",
+        "Write the test red first against the machine that reads one text and quote its failure.",
+        "Written through agent_rules, not by the file tools; the tool refuses a skill file and refuses a rule the file already carries.",
+        "The kernel reading names a rule whose skill the machine does not hold; the pibot-agent package holds ask-the-master, so the finding carries its path."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "skills/place-the-instruction/SKILL.md"
+      ],
+      "notes": [
+        "The entry-body bound is 8 000 characters, measured 2026-12-02; a body passing it splits into a child skill.",
+        "A skill body is edited through a change and copied by ./install-extension.sh - never through the rules tool.",
+        "The entry-body bound is 8000 characters, measured 2026-12-02; the printed figure is the own body of the skill.",
+        "A skill body is edited through this change and copied by ./install-extension.sh - never through the rules tool."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "skills/appeal-to-the-reader/SKILL.md"
+      ],
+      "notes": [
+        "Its body already carries the three-act drafting; only the Russian vocabulary and the declension reading move in.",
+        "Its body already carries the three-act drafting; only the Russian vocabulary and the declension reading move in."
+      ]
+    },
+    "2.3": {
+      "files": [
+        "skills/openspec-pipeline/SKILL.md"
+      ],
+      "notes": [
+        "It carries the stage gates today; the closing of a removal row is a gate, so it belongs here rather than in a new skill.",
+        "It carries the stage gates today; the closing of a row that removes a thing is a gate, so it stands here rather than in a new skill.",
+        "Worked after row 2.7: the sentence about the measured deletion goes into the child skill the split names for the closing of a row.",
+        "The entry body must not keep a copy of the sentence - one place per procedure."
+      ]
+    },
+    "2.4": {
+      "files": [
+        "skills/long-steps-go-to-the-background/SKILL.md"
+      ],
+      "notes": [
+        "Its body carries the handoff of a long step; the sentence about a run not being stopped by its own context belongs beside it.",
+        "Its body carries the handoff of a long step; the sentence about the size of a run's context stands beside it."
+      ]
+    },
+    "2.5": {
+      "files": [
+        "skills/working-with-code/SKILL.md"
+      ],
+      "notes": [
+        "The guidance sentence to change: «...into that repository's rules file when it holds for one». tool-text.test.mjs asserts the composition bound over the shipped text.",
+        "code-rules-stand-in-one-route.test.mjs refuses 'await tools.read(', '@options' and 'find_tool' inside this body - the script shape stays in the machine rules text.",
+        "Step 8 of the body already states red-first for defects; the moved rules add one test per use case, presence not absence, and no test for a printed sentence."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "openspec/specs/agent-tool-review/spec.md",
+        "openspec/changes/the-machine-rules-stand-as-a-catalogue/specs/agent-tool-review/spec.md"
+      ],
+      "notes": [
+        "agent-tool-review holds 59 requirements today; the archive applies the REMOVED delta and the live count drops to 58.",
+        "The requirement is copied whole in the delta - the archive matches it by name.",
+        "agent-tool-review holds 59 requirements today; the archive applies the REMOVED delta and the live count drops to 58.",
+        "The delta copies the requirement whole - the archive matches it by name."
+      ]
+    },
+    "1.4": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/standing-prompt.js",
+        "units/workbench/route-duplicate-reading-covers-both-texts.test.mjs"
+      ],
+      "notes": [
+        "routeDuplicatesOf is reached from the composed standing text over the machine rules text only; the reader's text has to reach the same reading.",
+        "Write the test red first against the machine that reads one text and quote its failure."
+      ]
+    },
+    "2.6": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/tool-text.test.mjs"
+      ],
+      "notes": [
+        "The sentence to change: it sends a rule that holds for one repository to that repository's rules file. No repository rules file stands on this machine since 2026-12-02."
+      ]
+    },
+    "2.7": {
+      "files": [
+        "skills/openspec-pipeline/SKILL.md",
+        "skills/openspec-pipeline/",
+        "units/workbench/entry-skill-body-bound.test.mjs"
+      ],
+      "notes": [
+        "On the reader's word of 2026-12-02 «Разделяй openspec pipeline»: the split is worked in this change; openspec-artifact-writing 13 121, review-agent-tools 14 412 and session-harness-analysis 8 617 stay over the bound and belong to a separate change.",
+        "entry-skill-body-bound.test.mjs holds ENTRY_SKILLS = ['openspec', 'working-with-code']; this row adds openspec-pipeline to that list - adding the three deferred skills at the same time would fail the guard for work this change does not do.",
+        "The child carrying the closing of a row is where row 2.3 lands the sentence about the measured deletion."
+      ]
+    },
+    "2.8": {
+      "files": [
+        "skills/session-harness-analysis/SKILL.md",
+        "units/workbench/entry-skill-body-bound.test.mjs"
+      ],
+      "notes": [
+        "Own body measured 8 617 characters 2026-12-02, over the 8 000 bound; the skill is named by a route line of the machine rules text, so it is an entry and the bound calls for the split.",
+        "The reader's word of 2026-12-02: «Ты можешь делать дерево навыков таким глубоким, каким только потребуется» - the tree may go as deep as the bound requires."
+      ]
+    },
+    "2.9": {
+      "files": [
+        "skills/review-agent-tools/SKILL.md",
+        "units/workbench/entry-skill-body-bound.test.mjs"
+      ],
+      "notes": [
+        "Own body measured 14 412 characters 2026-12-02, over the 8 000 bound; named by a route line of the machine rules text, so it is an entry.",
+        "openspec-artifact-writing 13 121 stays a leaf named inside entry skills - the bound is stated for an entry body, and a leaf is read once (design.md decision 7)."
+      ]
+    },
+    "2.10": {
+      "files": [
+        "units/workbench/analysis-skill.test.mjs",
+        "units/workbench/claim-names-what-reruns-it.test.mjs",
+        "units/workbench/archive-offers-analysis.test.mjs",
+        "units/workbench/entry-skill-body-bound.test.mjs"
+      ],
+      "notes": [
+        "The split moved the instrument list, the outcome ladder, the aim-of-the-answer shape and the re-runnable-claim standard into child skills; the guards read those files now, one case per use case - no case was added or dropped.",
+        "entry-skill-body-bound.test.mjs fixture leaf changed from review-agent-tools (now an entry) to openspec-artifact-writing (a leaf named only inside an entry skill)."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T12:33:24Z",
+      "set_by": "the reader",
+      "reason": "2026-12-02, his tap at the question that put the explore reading before him: «Открывать и писать артефакты». The reading it answered: 18 rule lines in the machine rules text and 6 in his own; 12 of the 18 already carried by the bodies of the skills those lines name, three carried by no body (the codemode script line, the line about the kinds of rules, the line closing a row that removes a thing); one line of his own text carried by no body (the reading of a Russian line for declension and agreement); one stale requirement in the live specs (the rules of a project live in its AGENTS.md, the file removed on his word of 2026-12-02); the reading that names a situation carried twice limited to the machine text. His next words set the reach: «Это касается не только машинных правил, но и пользовательских»."
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T12:37:42Z",
+      "set_by": "the reader",
+      "reason": "2026-12-02, his tap at the question naming the written artifacts and the 9 rows of the checklist: «Дать слово, начать с 1.1»."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: 2026-12-02, his tap at the question naming the written artifacts and the 9 rows of the checklist: «Дать слово, начать с 1.1».",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T12:37:42Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a2357a-1de7-7704-a387-71468c5db7bd"
+    }
+  ]
+}

@@ -52,7 +52,7 @@ test("the text this extension composes says nothing about how to write to the re
 
 // What the standing text of THIS machine carries - the artefacts rule, the list shape, the homes of knowledge,
 // where a test sits, what a queued item is - is a fact about the rig the suite happens to run on. Those guards
-// moved to measure/live-rig-check.mjs (row 1.3 of the-workbench-extension-installs-on-any-machine), which the
+// moved to the live-rig-check reading (since removed with the measure directory) (row 1.3 of the-workbench-extension-installs-on-any-machine), which the
 // operator runs and which names each policy it cannot find. What stays here is what this extension composes.
 
 // Row 2.2 of the-backlog-travels-into-openspec-changes (the reader's word of 2026-11-26): the standing text is also
