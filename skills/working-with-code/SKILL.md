@@ -57,15 +57,10 @@ is not this work and opens nothing here.
 
 ## What a test is held to
 
-- One use case is guarded by the one test that states it. When the use case changes, exactly that test
-  changes with it and the rest of the suite is left alone.
-- Where the work searches for or fixes a defect, the check that fails for the defect is written first and run
-  against the machine that lacks the behaviour; the failure it printed is quoted in the evidence of the row. A
-  red-first test is not asked for at every row.
-- A test states a presence - a behaviour the machine must keep. A test written to assert that a file, a line or a
-  pointer is no longer there is not written at all: what a row removes is closed by the deletion measured in the
-  shell, the removed path read back as gone and the suite answering 0 fail.
-- A guard that holds a sentence a tool prints, rather than the use case that sentence states, is not kept.
+- One use case is guarded by the one test that states it; when the use case changes, exactly that test changes with it.
+- A defect search writes the failing check first and runs it against the machine lacking the behaviour; the printed failure is quoted in the row's evidence. A red-first test is not asked for at every row.
+- A test states a presence - a behaviour the machine must keep; removal is closed by the shell-measured deletion, the path read back as gone, the suite answering 0 fail.
+- A guard holding a sentence a tool prints, not the use case that sentence states, is not kept.
 
 ## Which skill to open for which situation
 

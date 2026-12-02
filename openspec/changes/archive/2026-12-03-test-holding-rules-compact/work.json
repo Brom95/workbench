@@ -1,0 +1,48 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.2": {
+      "files": [
+        "pi-workbench/skills/working-with-code/SKILL.md"
+      ],
+      "notes": [
+        "Section: What a test is held to"
+      ]
+    },
+    "1.1": {
+      "files": [
+        "pi-workbench/skills/working-with-code/SKILL.md"
+      ],
+      "notes": [
+        "Section: What a test is held to"
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T22:51:11Z",
+      "set_by": "the reader",
+      "reason": "Approve and work it"
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T22:54:41Z",
+      "set_by": "the reader",
+      "reason": "have the test-holding rules written in the SKILL.md"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: have the test-holding rules written in the SKILL.md",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T22:54:41Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a238d2-ccfc-732a-8bb9-9de501471d52"
+    }
+  ]
+}
