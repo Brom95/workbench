@@ -57,7 +57,7 @@ the change holding the rest, the reason that makes it his, and the calls that en
 
 ### Requirement: A stage is worked only after the stage before it carries the reader's approval
 
-A change's work record SHALL carry the reader's approval of its explore and propose stages. A stage SHALL NOT be worked while the stage before it holds no approval, and the refusal SHALL name the stage whose word is missing and the call that carries his word.
+A change's work record SHALL carry the reader's approval of its explore stage, and that one approval SHALL be what lets the change's artifacts be written, its rows be offered and its archive be taken. No stage after the explore SHALL ask him for a second word, and a refusal SHALL name explore as the stage whose word is missing and the call that carries his word.
 
 #### Scenario: Artifacts asked for with no approved explore
 
@@ -66,32 +66,18 @@ A change's work record SHALL carry the reader's approval of its explore and prop
 
 #### Scenario: A row asked for with no approved propose
 
-- **WHEN** a run asks for the next row of a change whose propose holds no approval
-- **THEN** no row is offered, and the answer names the approval it is waiting on
+- **WHEN** a run asks for the next row of a change whose explore carries his approval while its propose holds none
+- **THEN** the row is offered with its files and its notes, and the answer names no approval it is waiting on
 
 #### Scenario: His word lands and the stage moves
 
 - **WHEN** his approval of a stage is recorded through the call that carries it
 - **THEN** the record holds that approval with his hand and the moment, and the next stage becomes workable
 
-### Requirement: The reader's approval of the propose stage arms the change's goal
+#### Scenario: A stage his word no longer clears is refused
 
-When his approval of a change's propose stage is recorded, the work tool SHALL arm that change's goal as active, SHALL name his hand as the hand that armed it and the moment to the second, and SHALL NOT arm a goal on another change of the project in the same act.
-
-#### Scenario: Approval recorded, goal armed
-
-- **WHEN** his approval of the propose stage is recorded for a change whose checklist holds its rows
-- **THEN** the record holds the goal active with his hand named and the stamp to the second, and the answer quotes both
-
-#### Scenario: No approval, no armed goal
-
-- **WHEN** a change's artifacts are written while no approval of its propose stands
-- **THEN** no goal is armed, and the answer names the approval it waits on
-
-#### Scenario: One project, one armed goal
-
-- **WHEN** an approval would arm a goal while another change of the same project holds an armed goal
-- **THEN** the write is refused, naming both changes and the state each holds
+- **WHEN** a run records an approval naming stage "propose"
+- **THEN** the write is refused, nothing is written, and the refusal names explore as the stage his word clears
 
 ### Requirement: The archive clears the goal of the change it moves
 
@@ -111,3 +97,22 @@ The act that archives a change SHALL clear the goal the change's work record hol
 
 - **WHEN** a change that holds no work record is archived
 - **THEN** no work record is written for it, and the answer says the change held no goal to clear
+
+### Requirement: The reader's approval of the explore stage arms the change's goal
+
+When his approval of a change's explore stage is recorded, the work tool SHALL arm that change's goal as active, SHALL name his hand as the hand that armed it and the moment to the second, and SHALL NOT arm a goal on another change of the project in the same act.
+
+#### Scenario: Approval recorded, goal armed
+
+- **WHEN** his approval of the explore stage is recorded for a change
+- **THEN** the record holds the goal active with his hand named and the stamp to the second, and the answer quotes both
+
+#### Scenario: No approval, no armed goal
+
+- **WHEN** a change's artifacts are written while no approval of its explore stands
+- **THEN** no goal is armed, and the answer names the approval it waits on
+
+#### Scenario: One project, one armed goal
+
+- **WHEN** an approval would arm a goal while another change of the same project holds an armed goal
+- **THEN** the write is refused, naming both changes and the state each holds

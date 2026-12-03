@@ -29,12 +29,12 @@ const HELD = [
 	"",
 ].join("\n");
 
-// Row 1.1 of the-goal-follows-his-approval-and-the-archive: the rewrite cases stand on a change his word has
-// cleared - the gate over a change he has not approved is proved in goal-arms-on-approved-propose.test.mjs.
+// Row 1.1 of the-goal-follows-his-approval-and-the-archive, re-cut for row 2.2 of
+// the-explore-approval-carries-the-change-to-its-archive: the rewrite cases stand on a change his word has cleared -
+// the gate over a change he has not approved is proved in explore-approval-carries-the-change.test.mjs.
 const APPROVED_STAGES = JSON.stringify({
 	stages: {
 		explore: { state: "approved", at: "2026-11-17", set_at: "2026-11-17T09:00:00Z", set_by: "the reader", reason: "the reader's word, recorded by the tool" },
-		propose: { state: "approved", at: "2026-11-17", set_at: "2026-11-17T09:05:00Z", set_by: "the reader", reason: "the reader's word, recorded by the tool" },
 	},
 });
 

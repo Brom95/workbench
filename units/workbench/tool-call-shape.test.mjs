@@ -13,12 +13,12 @@ import { buildTools } from "./index.ts";
 const TASKS = "# Tasks\n\n## 1. A group\n\n- [ ] 1.1 A row that is open\n  Verify: a test names what fails when it does not hold\n";
 const DELTA = "## ADDED Requirements\n\n### Requirement: A shape is taken\n\nThe tool SHALL take an unambiguous call.\n\n#### Scenario: a call is taken\n- **WHEN** the call can mean one thing\n- **THEN** it runs\n";
 
-// Row 1.1 of the-goal-follows-his-approval-and-the-archive: these cases are about the shape of a call, not about
-// the approval a change stands on, so the scratch change carries his word for both stages. The gate's own cases
-// are in goal-arms-on-approved-propose.test.mjs.
+// Row 1.1 of the-goal-follows-his-approval-and-the-archive, re-cut for row 2.2 of
+// the-explore-approval-carries-the-change-to-its-archive: these cases are about the shape of a call, not about the
+// approval a change stands on, so the scratch change carries his word on the one stage he approves. The gate's own
+// cases are in explore-approval-carries-the-change.test.mjs.
 const APPROVED_STAGES = {
 	explore: { state: "approved", at: "2026-11-17", set_at: "2026-11-17T09:00:00Z", set_by: "the reader", reason: "the reader's word, recorded by the tool" },
-	propose: { state: "approved", at: "2026-11-17", set_at: "2026-11-17T09:05:00Z", set_by: "the reader", reason: "the reader's word, recorded by the tool" },
 };
 
 function scratchRepo(root, changeName, options) {

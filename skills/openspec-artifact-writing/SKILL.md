@@ -179,7 +179,9 @@ writes the delta into the main spec and syncs what will be read as truth:
 `openspec_read { action: "validate", args: { item: "<change>", strict: true } }` answers the CLI's own strict check,
 and `openspec_read { action: "rows", args: { change: "<change>" } }` answers which rows are still open.
 
-Archiving is the reader's word, not a judgement call - it moves files and rewrites the specs.
+Archiving is the run's own step once every row above is closed with its evidence - `openspec_change`
+action=archive with the change name repeated, and no second word of the reader asked for - not a judgement call: it
+moves files and rewrites the specs, and a change that holds a row still open is not archived at all.
 
 ## If a rule here is unclear
 

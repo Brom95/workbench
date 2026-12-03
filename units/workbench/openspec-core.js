@@ -1083,12 +1083,14 @@ function stateAnswer(facts) {
 const WORK_FILE = "work.json";
 const GOAL_STATES = ["active", "blocked", "paused", "interrupted"];
 
-// Row 1.1 of the-goal-follows-his-approval-and-the-archive: the reader's word of 2026-11-30 - a stage of a change
-// is not worked before the stage before it carries his approval, and his approval of the propose stage is what arms
-// the goal. Only the two stages he approves are named here: explore (what the run read, put to him) and propose
-// (the artifacts and the checklist he then approves). apply is not approved as a stage of its own - it is worked
-// row by row once propose carries his word.
-const CHANGE_STAGES = ["explore", "propose"];
+// Row 1.2 of the-explore-approval-carries-the-change-to-its-archive: the reader's word of 2026-12-03
+// («После одобрения explore работа должна продолжаться до архивации без подтверждений и завершаться
+// самостоятельной архивацией») - one word, at the explore, and the change is worked to its archive without another
+// confirmation. The record therefore carries his approval of ONE stage: explore, the reading he judges, which is also
+// the word that arms the goal. The propose approval is retired; a call naming it is refused naming the stage his word
+// clears. apply is not approved as a stage of its own either - it is worked row by row once his word stands on the
+// explore.
+const CHANGE_STAGES = ["explore"];
 const APPROVAL_HAND = "the reader";
 
 // An absent file is a state, not a failure: a change written before this record existed has no record, and
@@ -1419,12 +1421,12 @@ function renderWork(current, op, rows) {
 		// subprocess - so every process that resumed a session after a restart was told its own work was not
 		// active. The state is a fact about the work; the name is a detail the answer says is missing.
 	} else if (kind === "approve") {
-		// Row 1.1: the stages he approves, and the hand that must be named for one to stand. His approval of
-		// explore is what lets the artifacts be written; his approval of propose is what lets the rows be worked
-		// and what arms the goal (row 1.2).
+		// Row 1.2 of the-explore-approval-carries-the-change-to-its-archive: the one stage he approves, and the hand
+		// that must be named for that approval to stand. His word on the explore lets the artifacts be written, lets
+		// the rows be worked, and arms the goal.
 		const stage = String(o.stage || "");
 		if (CHANGE_STAGES.indexOf(stage) === -1) {
-			return { error: 'an approval names one of the stages he approves: ' + CHANGE_STAGES.join(" or ") + " - got " + JSON.stringify(stage) + '. Try { action: "approve", change: "' + (o.change || "<change>") + '", stage: "propose", whose: "the reader", reason: "<his words>" }.' };
+			return { error: 'an approval names one of the stages he approves: ' + CHANGE_STAGES.join(" or ") + " - got " + JSON.stringify(stage) + '. Try { action: "approve", change: "' + (o.change || "<change>") + '", stage: "explore", whose: "the reader", reason: "<his words>" }.' };
 		}
 		const hand = String(o.whose || "").trim();
 		if (hand !== APPROVAL_HAND) {
@@ -1435,12 +1437,12 @@ function renderWork(current, op, rows) {
 		doc.stages = doc.stages || {};
 		doc.stages[stage] = { state: "approved", at: (o.at || new Date().toISOString().slice(0, 10)), set_at: goalStamp(o), set_by: APPROVAL_HAND, reason: words };
 		approvedStage = stage;
-		// Row 1.2: his word on propose is the arming - the goal is written in the same act that records the
-		// approval, under his hand, with the moment to the second. His approval of explore arms nothing: it is the
-		// reading he then judges, not the work he started.
-		if (stage === "propose") {
+		// Row 1.2 of the-explore-approval-carries-the-change-to-its-archive: his word on the explore is the arming -
+		// the goal is written in the same act that records the approval, under his hand, with the moment to the
+		// second. The stage his word no longer clears never reaches here: the call that names it is refused above.
+		if (stage === CHANGE_STAGES[0]) {
 			const held = doc.goal && doc.goal.holder ? doc.goal.holder : String(o.holder || "");
-			doc.goal = goalReturned(doc.goal, { setBy: APPROVAL_HAND, holder: held }, "armed by his approval of propose: " + words, held);
+			doc.goal = goalReturned(doc.goal, { setBy: APPROVAL_HAND, holder: held }, "armed by his approval of explore: " + words, held);
 			goalArmed = stage;
 		}
 	} else if (kind === "goal_clear") {

@@ -7,7 +7,7 @@
 // Run: bun test --timeout 30000 units/workbench/archive-clears-the-goal.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, existsSync, renameSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, existsSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildTools, makeDeps, makeWorkState } from "./index.ts";
@@ -95,6 +95,110 @@ test("a rest the reader's own hand set is cleared by the archive with that hand 
 	assert.ok(last && last.state === "paused", "the cleared trail does not carry the rest the record held: " + JSON.stringify(trail));
 	assert.equal(last.set_by, "the reader", "the cleared entry lost the hand that set it: " + JSON.stringify(last));
 	assert.ok(logs.some((l) => /the archive of .* cleared the goal it held - paused, set by the reader/.test(l)), "the log does not name the hand the rest was set by: " + logs.join(" | "));
+});
+
+// Rows 2.1-2.2 of the-explore-approval-carries-the-change-to-its-archive: the sentences that hand the archive to
+// the reader's named word, named in the source the tools answer from and in the answers themselves. Read 2026-12-03
+// in units/workbench/index.ts: 2653 "only the reader's named word entitles it" (the archive refusal), 2947
+// "Archiving it is the reader's named word" (the row ask that finds the checklist closed), 3059 "a change's archive
+// is openspec_change's on the reader's named word" (the work tool's action refusal). The live spec already says the
+// other thing - openspec/specs/openspec-workflow-access/spec.md:167, "A run that has closed every row of its change
+// is a caller that may ask for the archive itself" - so every case below is red until the source agrees with it.
+const ARCHIVE_SENTENCES = [
+	"only the reader's named word entitles it",
+	"Archiving it is the reader's named word",
+	"a change's archive is openspec_change's on the reader's named word",
+];
+// The wording the re-cut sentences carry instead: the archive belongs to the run that closed the rows.
+const HANDS_THE_ARCHIVE = "closed every row";
+
+// A change whose checklist is shut and whose explore carries his word: the shape the archive is asked for.
+function closedFixture() {
+	const root = mkdtempSync(join(tmpdir(), "archive-hands-itself-"));
+	const dir = join(root, "openspec", "changes", CHANGE);
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(join(dir, "proposal.md"), PROPOSAL);
+	writeFileSync(join(dir, "tasks.md"), TASKS);
+	writeFileSync(join(dir, ".openspec.yaml"), "schema: spec-driven\n");
+	writeFileSync(join(dir, "work.json"), JSON.stringify({
+		goal: { state: "active", reason: "the rows are closed", at: "2026-12-03", set_at: "2026-12-03T10:00:00Z", set_by: "the reader", holder: "a-session-that-finished", history: [] },
+		tasks: {},
+		stages: { explore: { state: "approved", at: "2026-12-03", set_at: "2026-12-03T09:45:17Z", set_by: "the reader", reason: "one word on the explore" } },
+	}, null, 2) + "\n");
+	return root;
+}
+
+function toolNamed(root, name, runs) {
+	const deps = makeDeps({
+		cwd: () => root,
+		log: () => undefined,
+		runCli: (argv) => {
+			runs.push(argv);
+			return Promise.resolve({ code: 1, stdout: "", stderr: "the fixture runs no CLI", killed: false, failedToStart: null });
+		},
+	});
+	const tool = buildTools(deps, makeWorkState()).filter((t) => t.name === name)[0];
+	if (!tool) throw new Error("no tool named " + name);
+	return async (args) => {
+		const res = await tool.execute("call-" + name, args);
+		return (res.content || []).map((c) => String(c.text || "")).join("\n");
+	};
+}
+
+test("the source carries no sentence that hands the archive to a word the reader must say (2.1)", () => {
+	const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+	const archiveLines = src.split(/\r?\n/).filter((line) => /archiv/i.test(line));
+	for (const sentence of ARCHIVE_SENTENCES) {
+		const hits = archiveLines.filter((line) => line.includes(sentence)).map((line) => line.trim().slice(0, 160));
+		assert.equal(hits.length, 0, "units/workbench/index.ts still hands the archive to the reader's word with " + JSON.stringify(sentence) + ": " + hits.join(" | "));
+	}
+	const hands = archiveLines.filter((line) => line.includes(HANDS_THE_ARCHIVE));
+	assert.ok(hands.length >= 4, "the source names the run that closed the rows in " + hands.length + " of the lines that speak of archiving, and the three answers that must say it are not among them: " + hands.map((l) => l.trim().slice(0, 120)).join(" | "));
+});
+
+test("the archive refusal says who archives a finished change, without asking for his word (2.1)", async () => {
+	const root = closedFixture();
+	const runs = [];
+	try {
+		const ask = toolNamed(root, "openspec_change", runs);
+		const text = await ask({ action: "archive", change: CHANGE });
+		assert.match(text, /archive needs confirm equal to the change name/, "the refusal lost the repeated name: " + text.slice(0, 400));
+		assert.match(text, /0 of 1/, "the refusal stopped quoting the open-row count: " + text.slice(0, 400));
+		for (const sentence of ARCHIVE_SENTENCES) assert.ok(!text.includes(sentence), "the refusal still says " + JSON.stringify(sentence) + ": " + text.slice(0, 400));
+		assert.match(text, new RegExp(HANDS_THE_ARCHIVE), "the refusal never names the hand that archives a change whose rows are closed: " + text.slice(0, 400));
+		assert.equal(runs.length, 0, "the refused archive ran the CLI anyway: " + JSON.stringify(runs));
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("the row ask that finds the checklist closed hands the archive to the run that closed it (2.1)", async () => {
+	const root = closedFixture();
+	const runs = [];
+	try {
+		const ask = toolNamed(root, "openspec_work", runs);
+		const text = await ask({ action: "next", change: CHANGE });
+		assert.match(text, /every row of this change is closed - 1 of 1/, "the row ask stopped reporting the shut checklist: " + text.slice(0, 500));
+		for (const sentence of ARCHIVE_SENTENCES) assert.ok(!text.includes(sentence), "the row ask still says " + JSON.stringify(sentence) + ": " + text.slice(0, 500));
+		assert.match(text, new RegExp(HANDS_THE_ARCHIVE), "the row ask hands the archive to someone else: " + text.slice(0, 500));
+		assert.match(text, /openspec_change/, "the row ask names no tool for the archive: " + text.slice(0, 500));
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("the work tool's own refusal sends an archived change to openspec_change, not to the reader (2.1)", async () => {
+	const root = closedFixture();
+	const runs = [];
+	try {
+		const ask = toolNamed(root, "openspec_work", runs);
+		const text = await ask({ action: "finish", change: CHANGE });
+		assert.match(text, /action is next, state, ready/, "the refusal is not the one the tool speaks: " + text.slice(0, 400));
+		for (const sentence of ARCHIVE_SENTENCES) assert.ok(!text.includes(sentence), "the refusal still says " + JSON.stringify(sentence) + ": " + text.slice(0, 400));
+		assert.match(text, new RegExp(HANDS_THE_ARCHIVE), "the refusal does not say which run takes the archive: " + text.slice(0, 400));
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
 });
 
 test("a change that holds no work record is moved as it stands, and no record is written for it", async () => {

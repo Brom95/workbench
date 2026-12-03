@@ -69,9 +69,9 @@ function planted() {
 	writeFileSync(join(dir, "proposal.md"), PROPOSAL);
 	writeFileSync(join(dir, "tasks.md"), TASKS);
 	writeFileSync(join(dir, "specs", CAPABILITY, "spec.md"), DELTA);
-	// The gate over a change his word has not cleared is proved in goal-arms-on-approved-propose.test.mjs; here the
-	// change stands on his word so the writing door is reached at all.
-	const stages = { stages: { explore: { state: "approved", at: "2026-12-01", set_at: "2026-12-01T14:30:00Z", set_by: "the reader", reason: "planted for row 1.1" }, propose: { state: "approved", at: "2026-12-01", set_at: "2026-12-01T14:30:00Z", set_by: "the reader", reason: "planted for row 1.1" } } };
+	// The gate over a change his word has not cleared is proved in explore-approval-carries-the-change.test.mjs;
+	// here the change stands on his word so the writing door is reached at all.
+	const stages = { stages: { explore: { state: "approved", at: "2026-12-01", set_at: "2026-12-01T14:30:00Z", set_by: "the reader", reason: "planted for row 1.1" } } };
 	writeFileSync(join(dir, "work.json"), JSON.stringify(stages, null, 2) + NL);
 	const tools = buildTools(makeDeps({ cwd: () => root, log: () => {} }), makeWorkState());
 	const named = (name) => {

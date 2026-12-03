@@ -2650,7 +2650,7 @@ const STEP_PAYS: Record<string, string> = {
 				const s = rowSummary(deps, tasksPath(deps, where.root, name));
 				if (String(params.confirm || "") !== name || name === "") {
 					return textResult(
-						"openspec_change: archive needs confirm equal to the change name " + JSON.stringify(name) + ", and only the reader's named word entitles it. Nothing ran. " +
+						"openspec_change: archive needs confirm equal to the change name " + JSON.stringify(name) + " - the name repeated is what the caller that closed every row of the change pays to move it. Nothing ran. " +
 							(s.present ? "Its open rows: " + s.open + " of " + s.total + " - the change's own completion criterion." : "No tasks.md was found for it at " + tasksPath(deps, where.root, name) + "."),
 						{ refused: true, moved: false, open: s.open, total: s.total, ran: false },
 					);
@@ -2843,7 +2843,7 @@ const STEP_PAYS: Record<string, string> = {
 		name: "openspec_work",
 		label: "OpenSpec work state",
 		description:
-			"Where one change's work stands, in one call: which row to work now (its number, its title, the files and notes attached to it) and how far the checklist has come (closed, open, total, and their share, counted from the file); everything the work record holds (the goal state with its reason and holder, each row's attached context, the blocked rows and whose hands they are in); whether the change can be carried to its close at all (the preflight: artifacts, strict validation, rows with no Verify line, rows waiting on a still-open row of the same change); and how to move that record (note, block, unblock, goal, approve - a stage waits on his word for the stage before it). In the shell this is a hand read of tasks.md and a grep for the next unchecked box: the reading this replaces. The record is one file beside the checklist, openspec/changes/<change>/" + core.WORK_FILE + ", and a write here never touches the checklist: the row, its Verify line, its tick and its Measured evidence stay in tasks.md, and a row closes only through openspec_close. " + " " + core.toolNote("openspec_work"),
+			"Where one change's work stands, in one call: which row to work now (its number, its title, the files and notes attached to it) and how far the checklist has come (closed, open, total, and their share, counted from the file); everything the work record holds (the goal state with its reason and holder, each row's attached context, the blocked rows and whose hands they are in); whether the change can be carried to its close at all (the preflight: artifacts, strict validation, rows with no Verify line, rows waiting on a still-open row of the same change); and how to move that record (note, block, unblock, goal, approve - his approval of one stage, the explore, is what the artifacts, the rows and the archive of that change stand on). In the shell this is a hand read of tasks.md and a grep for the next unchecked box: the reading this replaces. The record is one file beside the checklist, openspec/changes/<change>/" + core.WORK_FILE + ", and a write here never touches the checklist: the row, its Verify line, its tick and its Measured evidence stay in tasks.md, and a row closes only through openspec_close. " + " " + core.toolNote("openspec_work"),
 		promptSnippet: "One change's work: the next task with its attached context, its preflight, its blockers and its goal state.",
 		promptGuidelines: [
 			"When you learn something about a row that the next session would otherwise rediscover - which files it touches, a trap in it - record it with openspec_work action=note; say why a row is blocked with openspec_work action=block instead of leaving it open silently.",
@@ -2857,7 +2857,7 @@ const STEP_PAYS: Record<string, string> = {
 					type: "string",
 					enum: ["next", "state", "ready", "note", "block", "unblock", "goal", "approve"],
 					description:
-						"What to ask or write about one change's work: next (the row to work now, whole, with what is attached to it), state (the work record as it stands), ready (the preflight: can this change be carried to its close), note (attach files and notes to a row), block (declare a row blocked, with its reason and whose hands it is in), unblock (lift that block and offer the row again), goal (set the change's goal state: active, blocked, paused or interrupted - the guideline says what an interruption may be said for), approve (record his word for a stage, named by `stage`; his word on propose arms the goal). A reason written in the reader's voice names the hand it claims (whose: the reader or agent), and while another change of the project holds a rest whose reason names his word, no new active goal is taken here - lifting it is his act. The project's own OpenSpec questions - every change's counts, one change's whole open row list, status, instructions, doctor, and above all strict validation - are openspec_read's questions, asked there with { action: \"validate\", args: { item: \"<change>\" } }; a write to the change itself (new, archive) belongs to openspec_change.",
+						"What to ask or write about one change's work: next (the row to work now, whole, with what is attached to it), state (the work record as it stands), ready (the preflight: can this change be carried to its close), note (attach files and notes to a row), block (declare a row blocked, with its reason and whose hands it is in), unblock (lift that block and offer the row again), goal (set the change's goal state: active, blocked, paused or interrupted - the guideline says what an interruption may be said for), approve (record his word for the one stage he approves, named by `stage`; that word arms the goal and carries the change to its archive). A reason written in the reader's voice names the hand it claims (whose: the reader or agent), and while another change of the project holds a rest whose reason names his word, no new active goal is taken here - lifting it is his act. The project's own OpenSpec questions - every change's counts, one change's whole open row list, status, instructions, doctor, and above all strict validation - are openspec_read's questions, asked there with { action: \"validate\", args: { item: \"<change>\" } }; a write to the change itself (new, archive) belongs to openspec_change.",
 				},
 				change: { type: "string", description: "Which change the question is about. Leave it out when this session already took one, or when the project holds exactly one open change: two open changes with no goal recorded are answered by naming both, not by a guess." },
 				store: { type: "string", description: "Which OpenSpec root this call works in: a registered store id, or the name of a sub-project of the working directory that holds an openspec/ directory of its own. Leave it out for the working directory's own root." },
@@ -2868,7 +2868,7 @@ const STEP_PAYS: Record<string, string> = {
 				notes: { type: "array", items: { type: "string" }, description: "For note: what the row needs that its title does not say - a trap in it, an invariant to hold, the seam to use - one short sentence each. These travel with the row to whoever works it next." },
 				reason: { type: "string", description: "For block, goal and approve: why. A blocked row's reason and a blocked or paused goal's reason are what /status quotes and what the next session reads first; a state set without one is refused." },
 				whose: { type: "string", description: "For block: whose hands the row is in - the reader, another change, another row. It is what makes a block an end rather than a pause. For goal: the hand that set the state - \"the reader\" when his word chose it, a pause he asked for or a rest he agreed to; left out (or \"agent\") when your own judgement did. An approval names only \"the reader\". The clearing at the start of his next run answers to this name, and an unrecognised one is refused rather than guessed." },
-				stage: { type: "string", enum: ["explore", "propose"], description: "For approve: the stage his word cleared." },
+				stage: { type: "string", enum: [...core.CHANGE_STAGES], description: "For approve: the one stage his word clears - the explore, the reading he judges - and that same word arms the goal and carries the change to its archive; a call naming any other stage is refused." },
 				state: { type: "string", enum: ["active", "blocked", "paused", "interrupted"], description: "For goal: the state to set. active means the work is being carried on, and one project holds one active goal; blocked means it cannot be carried on from this side and names a reason; paused means someone with a hand on it chose to stop it; interrupted is for the two cases that stop the work rather than pausing it - an unresolvable question whose hand is outside this session, or an explore-stage miss being compensated while working - and it names the reason and the row it leaves open. It is never the shape a report of where the work stands takes: after a report the goal stays active and the next run is met with the open rows." },
 			},
 			required: ["action"],
@@ -2915,15 +2915,15 @@ const STEP_PAYS: Record<string, string> = {
 			const rows = core.parseTasks(tasksText);
 
 			if (action === "next") {
-				// Row 1.1 of the-goal-follows-his-approval-and-the-archive: the reader's word of 2026-11-30 -
-				// no work on a change before he approves it. No row is offered while the change holds no approval of
-				// its propose stage, and the refusal names the call that carries his word instead of leaving the run
-				// to guess which hand is missing.
+				// Row 1.3 of the-explore-approval-carries-the-change-to-its-archive: the reader's word of 2026-12-03 -
+				// one approval, at the explore, and the change is worked to its archive without another confirmation. No
+				// row is offered while the change holds no approval of its explore stage, and the refusal names the call
+				// that carries his word instead of leaving the run to guess which hand is missing.
 				const staged = core.parseWork(recordText);
-				if (!core.stageApproved(staged.stages, "propose")) {
+				if (!core.stageApproved(staged.stages, core.CHANGE_STAGES[0])) {
 					return textResult(
-						"openspec_work: " + change + " holds no approval of its propose stage, so no row of it is offered: " + core.approvalLine(staged.stages) + ". Nothing was offered and nothing was written.",
-						{ refused: true, ran: false, waitsOn: "propose", change: change, cliRuns: 0 },
+						"openspec_work: " + change + " holds no approval of its " + core.CHANGE_STAGES[0] + " stage, so no row of it is offered: " + core.approvalLine(staged.stages) + ". Nothing was offered and nothing was written.",
+						{ refused: true, ran: false, waitsOn: core.CHANGE_STAGES[0], change: change, cliRuns: 0 },
 					);
 				}
 				const n = core.nextTask(tasksText, recordText);
@@ -2944,7 +2944,7 @@ const STEP_PAYS: Record<string, string> = {
 				} else if (n.noneActionable) {
 				lines.push("no row of the change is actionable: every open row is declared blocked. The reader's /status carries the change with the reason; ending the work is openspec_work action=goal.");
 				} else {
-					lines.push("every row of this change is closed - " + n.counts.done + " of " + n.counts.total + ". Archiving it is the reader's named word: openspec_change { action: \"archive\", change: " + JSON.stringify(change) + ", confirm: " + JSON.stringify(change) + " }.");
+					lines.push("every row of this change is closed - " + n.counts.done + " of " + n.counts.total + ". Take the archive yourself - openspec_change { action: \"archive\", change: " + JSON.stringify(change) + ", confirm: " + JSON.stringify(change) + " }: the run that closed every row of a change is the one that moves it.");
 				}
 				if (n.blocked.length) {
 					lines.push("blocked rows passed over: " + n.blocked.length);
@@ -3056,7 +3056,7 @@ const STEP_PAYS: Record<string, string> = {
 
 			if (["note", "block", "unblock", "goal", "approve"].indexOf(action) === -1) {
 				return textResult(
-					"openspec_work: action is next, state, ready, note, block, unblock, goal or approve - not " + JSON.stringify(action) + ". A stage of a change is his to approve: { action: \"approve\", change: \"<change>\", stage: \"explore | propose\", whose: \"the reader\", reason: \"<his words>\" }. The project's own questions (every change's counts, the whole row list, status, instructions, doctor, validation) are openspec_read's, and a change's archive is openspec_change's on the reader's named word.",
+					"openspec_work: action is next, state, ready, note, block, unblock, goal or approve - not " + JSON.stringify(action) + ". A stage of a change is his to approve: { action: \"approve\", change: \"<change>\", stage: \"explore\", whose: \"the reader\", reason: \"<his words>\" }. The project's own questions (every change's counts, the whole row list, status, instructions, doctor, validation) are openspec_read's, and a change's archive belongs to openspec_change, taken by the run that closed every row of it with the change name repeated.",
 					{ refused: true, ran: false },
 				);
 			}
@@ -3064,14 +3064,14 @@ const STEP_PAYS: Record<string, string> = {
 			// the start of a run answers to - his word lifts a rest the agent declared and leaves a rest he chose
 			// standing. Two names are recognised; a third is refused rather than guessed, because guessing one decides
 			// silently whether his next message lifts the rest.
-			// Row 1.2 of the-goal-follows-his-approval-and-the-archive: his approval of propose arms the goal, and the
-			// arming meets the rule the project already holds - one active goal per project. The pure module refuses an
-			// approval that names no reader hand; what is guarded here is the second arming.
-			if (action === "approve" && String(params.stage || "").trim() === "propose") {
+			// Row 1.3 of the-explore-approval-carries-the-change-to-its-archive: the one approval his word writes is
+			// the arming, so the guard against a second armed goal stands on that approval. The stage list is the
+			// core's: a call naming a stage he no longer approves is refused by the core before it reaches the record.
+			if (action === "approve" && core.CHANGE_STAGES.indexOf(String(params.stage || "").trim()) !== -1) {
 				const armed = goals.filter((g) => g.state === "active" && g.change !== change);
 				if (armed.length) {
 					return textResult(
-						"openspec_work: " + change + " cannot be armed by an approval of propose while " + armed.map((o) => o.change + (o.holder ? " (held by session " + o.holder + ")" : "")).join(" and ") + " already holds this project's active goal. One project carries one active goal. Put that one to rest first - openspec_work { action: \"goal\", change: " + JSON.stringify(armed[0].change) + ", state: \"paused\", reason: \"<why>\" } - and nothing was written for " + change + ".",
+						"openspec_work: " + change + " cannot be armed by his approval of the " + core.CHANGE_STAGES[0] + " stage while " + armed.map((o) => o.change + (o.holder ? " (held by session " + o.holder + ")" : "")).join(" and ") + " already holds this project's active goal. One project carries one active goal. Put that one to rest first - openspec_work { action: \"goal\", change: " + JSON.stringify(armed[0].change) + ", state: \"paused\", reason: \"<why>\" } - and nothing was written for " + change + ".",
 						{ refused: true, ran: false, activeGoal: armed[0].change, wouldArm: change },
 					);
 				}
@@ -3148,7 +3148,8 @@ const STEP_PAYS: Record<string, string> = {
 			if (action === "approve") {
 				lines.push(core.approvalLine(after.stages));
 				if (written.approved && written.approved.goalArmed) lines.push("the goal was armed by this approval: his word on " + written.approved.stage + " started the work on this change, under his hand at " + String((after.goal && after.goal.set_at) || ""));
-				if (written.approved && !written.approved.goalArmed) lines.push("nothing was armed: his approval of " + written.approved.stage + " lets the next stage be worked, and only his word on propose starts the rows");
+				// Row 1.3 of the-explore-approval-carries-the-change-to-its-archive: the sentence that used to say an
+				// approval armed nothing is gone with the stage it spoke of - every approval this tool takes arms.
 			}
 			if (action !== "goal" && action !== "approve") {
 				const found = core.findRow(rows, String(params.row || ""));

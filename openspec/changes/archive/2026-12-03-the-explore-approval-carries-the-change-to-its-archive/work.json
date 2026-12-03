@@ -1,0 +1,115 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/approval-arms-on-approved-explore.test.mjs",
+        "units/workbench/goal-arms-on-approved-propose.test.mjs"
+      ],
+      "notes": [
+        "The file stands in for goal-arms-on-approved-propose.test.mjs: its six cases are re-cut, not dropped - the explore-write refusal, the no-hand refusal, and four cases that must fail against today's code.",
+        "Today's gate: index.ts:2918-2927 refuses openspec_work action=next while the record holds no approval of propose; openspec-core.js:1439-1445 arms the goal only when stage === \"propose\".",
+        "Fixture shape copied from the archived change 2026-11-30-the-goal-follows-his-approval-and-the-archive design.md decision 2: stages as { state, at, set_at, set_by, reason } in work.json beside the goal."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/openspec-core.js"
+      ],
+      "notes": [
+        "CHANGE_STAGES at openspec-core.js:1091 is [\"explore\", \"propose\"]; the approve branch is 1421-1445; approvalDigestLine is 1796-1805 and reports every stage of CHANGE_STAGES the record lacks.",
+        "The comment at openspec-core.js:1086-1090 says apply is worked once propose carries his word - it moves with the list."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The gate to move: index.ts:2918-2927 (next), the stage enum at 2871 (\"explore\", \"propose\"), the second-goal guard at 3070 that reads stage === \"propose\", and the answer lines at 3148-3151.",
+        "The descriptions that speak of stages: index.ts:2846 (\"a stage waits on his word for the stage before it\") and 2860 (\"his word on propose arms the goal\"), plus the refusal at 3059 that lists stage explore | propose."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/approval-arms-on-approved-explore.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The three sentences read 2026-12-03: index.ts:2653 \"only the reader's named word entitles it\", 2947 \"Archiving it is the reader's named word\", 3059 \"a change's archive is openspec_change's on the reader's named word\".",
+        "The live spec already says the other thing: openspec/specs/openspec-workflow-access/spec.md:167 \"A run that has closed every row of its change is a caller that may ask for the archive itself\", with its scenario at 189-192."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/workbench.wiring.test.mjs",
+        "units/workbench/tool-call-shape.test.mjs"
+      ],
+      "notes": [
+        "The wiring fixture at workbench.wiring.test.mjs:1581 and the tool-call-shape fixture at 21 both carry a propose approval; 1587 and 18 name the test file this change re-cuts.",
+        "Run: bun test --timeout 30000 over the checkout (93 test files before this change) and bun run typecheck."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "skills/openspec-pipeline/SKILL.md"
+      ],
+      "notes": [
+        "Lines read 2026-12-03: 37 (his approval opens the next step), 45 (his approval of propose starts the work and arms the goal), 51-56 (the review step kept his), 57-62 (archive taken by the run), and the bullet in \"What stays the reader's word\".",
+        "Upstream read 2026-12-03 at openspec.dev/docs/quickstart: five steps explore, propose, review, apply, archive - the reader corrects the plan at step 3. This project drops that step by the reader's word of 2026-12-03, and the skill says whose word it is."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "skills/openspec-artifact-writing/SKILL.md"
+      ],
+      "notes": [
+        "The line read 2026-12-03, in \"When the change is finished\": \"Archiving is the reader's word, not a judgement call - it moves files and rewrites the specs.\""
+      ]
+    },
+    "3.3": {
+      "files": [
+        "install-extension.sh",
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js",
+        "skills/openspec-pipeline/SKILL.md",
+        "skills/openspec-artifact-writing/SKILL.md"
+      ],
+      "notes": [
+        "install-extension.sh installs the units the manifest declares plus every file under skills/ (its own file list at lines 77-79); --check answers installed / differs / missing and writes nothing.",
+        "The live copy a run opens is ~/.pi/agent/packages/pi-workbench/skills/<skill>/SKILL.md, so an installed copy left behind is the text the next session reads."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T09:45:17Z",
+      "set_by": "the reader",
+      "reason": "reader's word of 2026-12-03: «После одобрения explore работа должна продолжаться до архивации без подтверждений и завершаться самостоятельной архивацией»; tapped «Одно слово на explore» - his word on explore arms the goal, and after it the artifacts, the rows and the archive go without pauses"
+    },
+    "propose": null
+  },
+  "cleared_goal": [
+    {
+      "state": "blocked",
+      "reason": "the explore is read and put to the reader; his word on the explore stage is what opens the artifacts, the rows and the archive (question asked 2026-12-03)",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T09:42:20Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a23b40-cf98-7227-8fc2-873330bca606"
+    },
+    {
+      "state": "active",
+      "reason": "returned to active by the closing of row 1.1",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T10:00:23Z",
+      "set_by": "agent",
+      "left_row": "",
+      "holder": "01a23b40-cf98-7227-8fc2-873330bca606"
+    }
+  ]
+}

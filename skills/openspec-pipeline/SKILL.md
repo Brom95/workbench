@@ -34,18 +34,21 @@ skills named at the end of this file, by the full path of their files.
    needed. The stage ends with the findings written down in the change's `proposal.md` (its Why names the
    measured fact) and in `design.md` (each option the explore left, with what was rejected). No code, no test,
    no fix is written here, and a change whose proposal claims a fact the explore did not read is not explored.
-   His approval opens the next step. `openspec_work` action=approval with `stage: "explore"` records his word.
-   Until the record carries it, artifact writes and the checklist write are refused.
+   **His word on the explore is the one confirmation a change asks him for.** `openspec_work` action=approve with
+   `stage: "explore"` records it, arms the change's goal `active` under his hand with the moment to the second, and
+   clears every rest the record held. Until the record carries it, artifact writes, the checklist write and the row ask
+   are refused; after it the artifacts, the rows and the archive go without a second word - the reader's word of
+   2026-12-03, in the shape the `work-goal-lifecycle` spec holds.
 2. **propose** - `openspec_change` action=new when no change was opened at the explore, then write proposal,
    spec delta, design, tasks. This step writes artifacts and nothing else: no code, no test, no fix. Before
    writing, ask the artifact's own guidance of the CLI: `openspec_read` action=instructions with kind proposal
    | specs | design | tasks and the change name. The CLI wrote that text; it is the standard, not this file.
    The shape *inside* that standard - what a section has to carry, how a requirement and a row are named, how a
    test is written so that it can fail, what a MODIFIED requirement repeats - is `openspec-artifact-writing`'s;
-   read it, and do not re-derive the shape from the last change you happened to see. His approval of propose
-   starts the work, and it arms the goal. The same call with `stage: "propose"` clears every rest in the record
-   and names his hand as the setter. No separate goal write starts a change, and a second armed goal in one
-   project is refused.
+   read it, and do not re-derive the shape from the last change you happened to see. Nothing here waits for a second
+   word: the artifacts and the checklist arrive on the strength of the explore approval, and the goal his word armed is
+   already active - no separate goal write starts a change, and a second armed goal in one project is refused. A call
+   naming `stage: "propose"` is refused naming the stage his word clears.
 3. **apply** - work the rows of one change in order, writing the code the rows ask for. The step opens at the
    work tool, not at the checklist: `openspec_work` action=next asks which row is next with its files and the
    notes attached to it, and action=ready asks the preflight before the first edit; neither reads `tasks.md`
@@ -53,13 +56,15 @@ skills named at the end of this file, by the full path of their files.
    the change's completion criterion, so take it from `openspec_work` action=next or from `openspec_read`
    action=rows and quote it, never from memory. Write every `##` group of the checklist before the first row:
    `kind: "tasks"` writes the whole file, and a rewrite after rows exist replaces them - measured 2026-11-25,
-   when adding a group dropped three closed rows and their entries in `work.json` went stale. Between apply and
-   archive the upstream quickstart puts a **review** step, and it belongs to the reader: he reads the change
-   before it is worked and again before it is archived. This project keeps it his. No tool here answers his
-   reading, no run waits for one, and the standing consent to archive names the change whose rows are all
-   closed - it is not a substitute for his review, and a change with a row still open is never archived.
+   when adding a group dropped three closed rows and their entries in `work.json` went stale. Upstream's quickstart
+   (read 2026-12-03 at openspec.dev/docs/quickstart) draws five steps - explore, propose, **review**, apply, archive -
+   and puts the reader's correction of the plan at the third. This project drops that step by the reader's own word of
+   2026-12-03, not by upstream's shape: the reading he judges is the explore, and no reading of the plan by him stands
+   between the plan and the rows. What he keeps is the run's report and the measured evidence every row closes with,
+   and the guard that a change with a row still open is never archived.
 4. **archive** - `openspec_change` action=archive with confirm equal to the change name, taken by the run
-   itself once every row of the change is closed with its evidence. It moves the directory and syncs the specs;
+   itself once every row of the change is closed with its evidence: no word of his is asked for at this step, and the
+   name repeated is the whole of what the call needs. It moves the directory and syncs the specs;
    a refusal that lists open rows is the criterion speaking, not an obstacle to pass. The archive clears the
    goal of the change it moves. The moved record holds no goal of its own, the state it held closing its
    cleared trail. The journal names the change whose goal went with the move.

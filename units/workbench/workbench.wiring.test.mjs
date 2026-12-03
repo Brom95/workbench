@@ -1578,13 +1578,13 @@ const WORK_TASKS = [
 const WORK_VERIFY = "the fixture names the row and the count it must print, and prints nothing else.";
 const APPROVED_STAGES = {
 	explore: { state: "approved", at: "2026-11-17", set_at: "2026-11-17T09:00:00Z", set_by: "the reader", reason: "the reader's word, recorded by the tool" },
-	propose: { state: "approved", at: "2026-11-17", set_at: "2026-11-17T09:05:00Z", set_by: "the reader", reason: "the reader's word, recorded by the tool" },
 };
 
-// Row 1.1 of the-goal-follows-his-approval-and-the-archive: a change whose rows are offered and whose artifacts
-// are written stands on his approval of both stages. These fixtures are about the row answers, the goal rule and
-// the writing doors - not about the gate - so they carry his word; the gate's own cases are in
-// goal-arms-on-approved-propose.test.mjs. Pass `approved: false` for a change that holds no approval of its own.
+// Row 1.1 of the-goal-follows-his-approval-and-the-archive, re-cut for row 2.2 of
+// the-explore-approval-carries-the-change-to-its-archive: a change whose rows are offered and whose artifacts are
+// written stands on his approval of the one stage he approves. These fixtures are about the row answers, the goal
+// rule and the writing doors - not about the gate - so they carry his word; the gate's own cases are in
+// explore-approval-carries-the-change.test.mjs. Pass `approved: false` for a change that holds no approval of its own.
 function approvedStages(o) {
 	if (o && o.approved === false) return undefined;
 	return APPROVED_STAGES;

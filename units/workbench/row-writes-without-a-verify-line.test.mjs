@@ -12,7 +12,7 @@ import { buildTools, makeDeps, makeWorkState } from "./index.ts";
 const NL = String.fromCharCode(10);
 const CHANGE = "row-no-verify-planted-change";
 const TITLE = "A planted row written without a promise";
-const STAGES = { stages: { explore: { state: "approved", at: "2026-12-02", set_at: "2026-12-02T09:00:00Z", set_by: "the reader", reason: "planted for row 1.1" }, propose: { state: "approved", at: "2026-12-02", set_at: "2026-12-02T09:00:00Z", set_by: "the reader", reason: "planted for row 1.1" } } };
+const STAGES = { stages: { explore: { state: "approved", at: "2026-12-02", set_at: "2026-12-02T09:00:00Z", set_by: "the reader", reason: "planted for row 1.1" } } };
 
 function planted() {
 	const root = mkdtempSync(join(tmpdir(), "row-no-verify-"));

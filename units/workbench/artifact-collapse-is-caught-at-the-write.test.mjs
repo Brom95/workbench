@@ -53,7 +53,6 @@ const DELTA = [
 
 const STAGES = { stages: {
 	explore: { state: "approved", at: "2026-12-01", set_at: "2026-12-01T15:00:00Z", set_by: "the reader", reason: "planted for row 1.2" },
-	propose: { state: "approved", at: "2026-12-01", set_at: "2026-12-01T15:00:00Z", set_by: "the reader", reason: "planted for row 1.2" },
 } };
 
 async function git(root, argv) {
