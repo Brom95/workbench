@@ -138,8 +138,11 @@ test("the composed text carries no section of its own beside the rules blocks (1
 	for (const mark of ["# The machine this run works in", "This is the standing text this run is given", "## Calling a tool", "## Finding a tool you were not shown", "## Skills: the routes the machine names", "## The project own instructions"]) {
 		assert(!text.includes(mark), "the composed text still carries text no rule asked for: " + mark);
 	}
+	// Row 1.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands grew one part beside the
+	// two rules blocks - the shape of a call written from a script, composed for the mode this fixture's host reports
+	// (getSettings answers codemode.mode "only"). No part beside those two headings is carried.
 	const headings = text.split("\n").filter((line) => line.startsWith("#"));
-	assert.deepEqual(headings, ["## Rules"], "the composed text carries headings beside the rules blocks: " + headings.join(" | "));
+	assert.deepEqual(headings, ["## Rules", "## Writing a call from a script"], "the composed text carries headings beside the rules blocks and the one part row 1.1 names: " + headings.join(" | "));
 	assert(text.includes(SOURCE_ROOT), "the composed text names no directory the run works in: " + text.slice(-200));
 });
 

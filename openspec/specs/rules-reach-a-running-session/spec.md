@@ -197,12 +197,12 @@ The workbench SHALL read its standing rules from two watched texts at the agent 
 
 ### Requirement: The standing text composes no section beside the rules blocks
 
-The standing text the workbench composes as the whole prompt a run is greeted with SHALL carry the marked block of each watched rules text and the line naming the directory the run works in, and SHALL NOT compose a preamble sentence, a section about calling or finding a tool, a skills section, or the text of a project's own instructions. The rules about writing a call from a script SHALL stand in the machine rules text and in no skill, which a run reaches only once it can write the call.
+The standing text the workbench composes as the whole prompt a run is greeted with SHALL carry the marked block of each watched rules text and the line naming the directory the run works in, and SHALL NOT compose a preamble sentence, a skills section, or the text of a project's own instructions. The rules about writing a call from a script SHALL stand in the part the standing text composes and in no skill.
 
 #### Scenario: A run is greeted with the rules blocks and the directory line
 
 - **WHEN** the composition runs for a project whose rules files the machine reads
-- **THEN** the text carries the marked block of each watched rules text and the line naming the working directory, and names no section heading of its own beside them
+- **THEN** the text carries the marked block of each watched rules text and the line naming the working directory, and names no section heading of its own beside them and beside the part naming the shape of a call from a script
 
 #### Scenario: The host hands project instructions to the run
 
@@ -211,13 +211,13 @@ The standing text the workbench composes as the whole prompt a run is greeted wi
 
 #### Scenario: The way to call a tool is carried by the rules text
 
-- **WHEN** the machine rules text carries the rule about calling a tool from a script
-- **THEN** the composed prompt carries that rule inside the machine block and composes no section that says it again
+- **WHEN** the composition runs on a machine rules text that carries no line about writing a call from a script
+- **THEN** the composed prompt carries that rule once, in the part it composes beside the rules blocks, and composes no second text saying it again
 
 #### Scenario: The script-door rules are weighed for a home
 
-- **WHEN** the rules about writing a call from a script are weighed between the machine rules text and a skill
-- **THEN** they stand in the machine rules text, no skill carries them, and the text of the script door is filled from the machine rules text
+- **WHEN** the rules about writing a call from a script are weighed between the machine rules text, a skill, and the part the standing text composes
+- **THEN** they stand in the composed part, no skill carries them, and the text of the script door is filled from the composed part
 
 ### Requirement: A changed rules text reaches the session through the standing text
 

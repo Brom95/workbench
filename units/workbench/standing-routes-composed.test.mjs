@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeDeps } from "./index.ts";
-import { standingPromptReplacement } from "./standing-prompt.js";
+import { callShapePartOf, standingPromptReplacement } from "./standing-prompt.js";
 
 const READER_RULES = "- **A rule of the reader.** The reader's own rule, as it stands in his text.\n";
 const FIXTURE_HOME = join(tmpdir(), "standing-routes-home");
@@ -112,9 +112,14 @@ test("no measured size of a finding call stands in the standing text", async () 
 	assert.deepEqual(figures, [], "the standing text carries a price of the finding route: " + figures.join(", ") + " in " + text.slice(0, 500));
 });
 
-test("the checkout's own calling line names the finding answer and no figure", () => {
+// Row 2.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands retired the checkout's
+// calling line: the finding answer is named by the part the standing prompt composes for a script-call session, and
+// the rule list names no call at all.
+test("the checkout names no calling line, and the standing part names the finding answer with no figure", () => {
 	const file = new URL("../../rules/skill-and-tool-rules.md", import.meta.url);
-	const line = readFileSync(file, "utf8").split("\n").find((l) => l.indexOf("find_tool") !== -1) || "";
-	assert(line.indexOf("await tools.find_tool(") !== -1, "the checkout's calling line does not name the registered finding answer in the form a script writes: " + line.slice(0, 300));
-	assert(!/characters|measured 20[0-9][0-9]|named tools/.test(line), "the calling line carries a measured size: " + line.slice(0, 400));
+	const carried = readFileSync(file, "utf8").split("\n").filter((l) => /^- /.test(l) && (/find_tool|await tools\.<name>|@options/.test(l)));
+	assert.deepEqual(carried, [], "the checkout's rule list carries a calling line the standing prompt composes: " + carried.map((l) => l.slice(0, 80)).join(" | "));
+	const part = callShapePartOf();
+	assert(part.indexOf("await tools.find_tool(") !== -1, "the standing part does not name the registered finding answer in the form a script writes: " + part.slice(0, 300));
+	assert(!/characters|measured 20[0-9][0-9]|named tools/.test(part), "the standing part carries a measured size of the finding route: " + part.slice(0, 400));
 });

@@ -63,10 +63,11 @@ function host() {
 	return { handlers, logs, deps, live, fire, promptEvent, readCount: () => fileReads, held: () => rulesReading(deps).text };
 }
 
-// Row 2.1 of the-standing-text-holds-only-rules-and-machine-rules: the way a script calls a tool stands in the
-// machine rules text the run is greeted with, in one place. Red first is the rule line the checkout ships today
-// (rules/skill-and-tool-rules.md), which names the call shape but not the script's own bound nor its bounds line.
-test("the machine rules text carries the script's bound, the call shape and the bounds line (2.1)", async () => {
+// Row 2.1 of the-standing-text-holds-only-rules-and-machine-rules put the way a script calls a tool into the
+// machine rules text as one rule line; row 2.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands
+// took that line out and gave the words to the part the standing prompt composes for a session the host reports as
+// writing its calls from a script. The words still reach the greeting, and they reach it from one place.
+test("the greeted text carries the script's bound, the call shape and the bounds line, and no rule line of the machine text does (2.1)", async () => {
 	const f = host();
 	const machineLines = readFileSync(join(SOURCE_ROOT, "rules", "skill-and-tool-rules.md"), "utf8").split("\n").filter((line) => line.startsWith("- ")).join("\n") + "\n";
 	writeFileSync(join(dirname(f.live), "MACHINE_RULES.md"), machineLines);
@@ -75,9 +76,12 @@ test("the machine rules text carries the script's bound, the call shape and the 
 	await f.fire("before_agent_start", { type: "before_agent_start", prompt: "carry on", systemPromptOptions: options }, { cwd: SOURCE_ROOT });
 	const text = String(options.forceSystemPrompt || "");
 	assert(text.length > 0, "no standing text was composed for this fixture");
-	const parts = ["no file system, no network, no Node API and no timer", "await tools.read({ path: ", "max_output_tokens"];
+	const parts = ["no file system, no network, no timer and no Node API", "await tools.read({ path: ", "max_output_tokens", "await tools.find_tool({ query })"];
 	const missing = parts.filter((part) => text.indexOf(part) === -1);
-	assert.deepEqual(missing, [], "the machine rules text the run is greeted with leaves out the script's own words: " + missing.join(" | ") + " in " + text.slice(0, 400));
+	assert.deepEqual(missing, [], "the text the run is greeted with leaves out the script's own words: " + missing.join(" | ") + " in " + text.slice(0, 400));
+	// The rule line they stood in is gone from the machine rules text: the greeting carries them once.
+	const carried = parts.filter((part) => machineLines.indexOf(part) !== -1);
+	assert.deepEqual(carried, [], "the machine rules text handed to this fixture still carries a script-door rule the standing prompt composes: " + carried.join(" | "));
 });
 
 test("a run is met with the section holding the held text", async () => {

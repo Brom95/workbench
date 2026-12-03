@@ -22,7 +22,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { fileURLToPath } from "node:url";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
-import { standingPromptReplacement } from "./standing-prompt.js";
+import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
 import { declarationCarrierTool } from "./declaration-carrier.js";
 import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, rulesUserMessageReminder, rulesStepReminder, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, skillBodyFiguresOf, SKILL_BODY_FIGURES_MARK, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
@@ -5190,19 +5190,24 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 	// Row 2.2 of the-codemode-description-stands-in-the-rules-alone: the description of the one declaration left
 	// standing is composed from the calls the live machine rules text names, read the same way the standing prompt
 	// reads that text. A reading that names no call hands no description, and the harness's own one stands.
-	// Row 3.2 of one-finding-door-answers-a-wrong-or-missing-tool-call: the two readings the standing text hands
-	// the script door - the calls it names in the form a script writes, and the rule sentences that line carries
-	// beside them. The machine rules text is their only source; a text carrying neither leaves the harness's own
-	// description standing.
+	// Row 3.2 of one-finding-door-answers-a-wrong-or-missing-tool-call, re-homed by row 3.1 of
+	// the-standing-prompt-carries-the-call-shape-when-codemode-stands: the two readings the script door is filled
+	// from - the calls named in the form a script writes them, and the two rule sentences beside them - come from the
+	// part the standing text composes for a measured script-call mode. No mode reading hands no text, and the
+	// harness's own description stands.
 	pi.registerTool(declarationCarrierTool(deps, () => {
+		const part = standingCallShapeTextOf(deps);
+		if (part === "") return [];
 		try {
-			return standingCallSpansOf(rulesReadingsOf(deps).machine.text);
+			return standingCallSpansOf(part);
 		} catch {
 			return [];
 		}
 	}, () => {
+		const part = standingCallShapeTextOf(deps);
+		if (part === "") return [];
 		try {
-			return scriptDoorRulesOf(rulesReadingsOf(deps).machine.text);
+			return scriptDoorRulesOf(part);
 		} catch {
 			return [];
 		}

@@ -14,6 +14,7 @@
 
 import { join } from "node:path";
 import { markedRulesBlock, markedMachineRulesBlock, routeDuplicatesOf, rulesReadingsOf, skillRoutesOf, skillsListedFor } from "./kernel.js";
+import { SCRIPT_ONLY_MODE, modeFromHarness } from "./unit-support-core.js";
 
 // callingAToolText and findingAToolText stood here: composed sentences about how a script is called and how a tool
 // is found, naming read, bash, edit, write, find_tool, searchTools, describeTool, describeNamespace and ALL_TOOLS.
@@ -26,6 +27,55 @@ import { markedRulesBlock, markedMachineRulesBlock, routeDuplicatesOf, rulesRead
 // instructions part out of the composed text: a route line stands inside the machine rules text it was read from,
 // and the instructions of a project reach a run through the AGENTS.md file the run reads (row 4.1).
 
+// Row 1.1 of the-standing-prompt-carries-the-call-shape-when-codemode-stands, on the reader's word of 2026-12-02:
+// the shape of a call written from a script stands in a part of the standing text, beside the two marked rules blocks
+// and in no rule line. It names two calls only - the one a script writes to read a file and the one it writes for the
+// finding answer - because no composed standing text may name a tool the session is not shown (agent-instruction-voice).
+export const CALL_SHAPE_HEADING = "## Writing a call from a script";
+
+const CALL_SHAPE_LINES = [
+	"The body of the script is raw JavaScript - the body of one async call, not JSON and not a fenced block. It carries",
+	"no file system, no network, no timer and no Node API: every piece of work this machine can do arrives through a",
+	// The call that reads a file is kept whole on its own line: the kernel reads a call a script writes out of
+	// a backtick span (units/workbench/kernel.js, StandingCallSpansOf), and a call split over two lines is no span.
+	"call the script writes, and a file of this directory or of another one is read as",
+	"`await tools.read({ path: \"src/app.ts\" })`.",
+	"",
+	"Write every call the way the tool's own declaration asks for it - the name this process reports, the arguments",
+	"that declaration names, an action word it accepts. One call is written `await tools.<name>({ ...args })`, where",
+	"`<name>` names a tool this process reports and `{ ...args }` is the shape that declaration asks for. A tool the",
+	"session was not shown is asked for with `await tools.find_tool({ query })`, which answers up to three tools that",
+	"fit the work or says that none fits.",
+	"",
+	"Ask it before the work is written another way: any piece of work goes through that finding answer first, and",
+	"only after it says no tool fits does the run take the shell or a name it remembers.",
+	"",
+	"A call that is malformed, refused for its arguments, or read as the wrong kind raises an error, and the text of",
+	"that error is what the script continues from - it names the shape that broke or the arguments the tool accepts.",
+	"A call the script never awaited is lost, and one still running when the script ends is aborted.",
+	"",
+	"A long answer goes to a file the script writes, and the call carries the path it wrote. The script states its",
+	"own bounds on its first line: `// @options: {\"max_output_tokens\": 10000, \"timeout_ms\": 60000}`."
+];
+
+export function callShapePartOf() {
+	return CALL_SHAPE_HEADING + "\n\n" + CALL_SHAPE_LINES.join("\n");
+}
+
+// Row 3.1 of the-standing-prompt-carries-the-call-shape-when-codemode-stands: the text the script door's own
+// description is filled from is the same text the standing prompt composes - one reading, no second copy of the rule.
+export function standingCallShapeTextOf(deps) {
+	return callShapeReadingOf(deps).scriptCall ? callShapePartOf() : "";
+}
+
+// Row 1.2: the mode reading the composition is allowed to write a call-shape part from. An empty answer from the
+// host is no reading, and nothing here guesses a mode the host did not report.
+function callShapeReadingOf(deps) {
+	const raw = String((typeof deps.sessionMode === "function" ? deps.sessionMode() : "") || "").trim();
+	if (raw === "") return { held: false, scriptCall: false, raw: "" };
+	return { held: true, scriptCall: modeFromHarness(raw) === SCRIPT_ONLY_MODE, raw };
+}
+
 // The whole greeting. An empty rules text composes nothing: the machine leaves the prompt to the harness, which is
 // the rollback path design.md row 2 keeps.
 export function composeStandingPrompt(input) {
@@ -35,6 +85,10 @@ export function composeStandingPrompt(input) {
 	// standing text is the reader's rules and the machine rules text, plus the directory the run works in. What the
 	// removed sections said stands in the machine rules text as rule lines (rows 2.1, 2.2 and 3.1 of that change).
 	const parts = ["## Rules", rulesText];
+	// Row 1.1: the call-shape part is handed in by the reading that measured the mode (row 1.2), and stands beside the
+	// two rules blocks - inside neither of them, so a rules text that moved mid-session still patches its own block.
+	const callShape = String((input && input.callShapeText) || "").trim();
+	if (callShape !== "") parts.push(callShape);
 	const cwd = String((input && input.cwd) || "");
 	if (cwd !== "") parts.push("Working directory: " + cwd);
 	return parts.join("\n\n");
@@ -85,10 +139,20 @@ export function standingPromptReplacement(deps) {
 		if (duplicates.length > 0) {
 			deps.log("standing prompt: " + duplicates.length + " situation(s) named by two route lines - " + duplicates.map((dupe) => dupe.situation + ": " + dupe.lines.map((line, index) => line + " (from " + (dupe.rulesTexts && dupe.rulesTexts[index] ? dupe.rulesTexts[index] : "the machine rules text") + ")").join(" | ")).join("; ") + " - one situation carries one entry skill, and the machine names the pair instead of choosing between them");
 		}
+		// Row 1.2 of the-standing-prompt-carries-the-call-shape-when-codemode-stands: the part stands only on a read
+		// mode. The host's own answer is deps.sessionMode() (pi's codemode.mode); the empty answer is no reading at all,
+		// and the decision this extension makes from a read value is the one buildTools makes (modeFromHarness ->
+		// SCRIPT_ONLY_MODE, units/workbench/index.ts:3378).
+		const mode = callShapeReadingOf(deps);
+		const scriptCallMode = mode.scriptCall;
 		const text = composeStandingPrompt({
 			rulesText: [rulesBlock, machineBlock].filter((block) => block !== "").join("\n\n"),
+			callShapeText: scriptCallMode ? callShapePartOf() : "",
 			cwd: options.cwd,
 		});
+		if (!scriptCallMode) {
+			deps.log("standing prompt: no call-shape part composed - " + (mode.held ? "the host reports " + JSON.stringify(mode.raw) + ", not the mode a run writes its calls from a script in" : "the host answered nothing about its own tool mode, and the machine does not guess one"));
+		}
 		if (text === "") {
 			deps.log("standing prompt: nothing composed, the harness prompt stands");
 			return "skipped: nothing to compose";

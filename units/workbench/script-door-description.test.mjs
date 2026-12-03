@@ -1,66 +1,85 @@
-// The one tool declaration a script-only session is given names exactly the calls the machine's standing rules
-// name - no catalog beside them and no second finding call. Row 2.2 of the-codemode-description-stands-in-the-
-// rules-alone, on the reader's words of 2026-12-02: «убираем каталог инструментов полностью из правил», «bash уходит из правил» and
-// «Инструмент поиска инструментов должен также возвращать описание инструмента». Measured 2026-12-02 in this machine's own
-// process before the row: a prepareLoadout hook returning a description for codemode replaces the description the
-// request carries (the carrier hook stands after codemode's in the active order), and the loadout reports 39
-// callable tools - the route that names the cheapest tool of each group first could not reach find_tool without
-// naming bash, edit and write beside it.
+// Row 3.1 of the-standing-prompt-carries-the-call-shape-when-codemode-stands, read beside row 3.2 of
+// one-finding-door-answers-a-wrong-or-missing-tool-call: the text the script door is filled from is the part the
+// standing prompt composes for a measured script-call mode - the one place the ask-first sentence and the generic
+// call shape stand - and the door is filled from the readings of that part and from nothing else.
+//
+// The reading is read through the code that does the work: standingCallShapeTextOf over the composed part, the
+// carrier the machine registers (units/workbench/index.ts) and the loadout decision that answer returns. No
+// sentence is copied into this file to be compared with itself.
+//
+// Red was first taken against the machine rules line those readings were drawn from ("the standing rules name
+// neither the ask-first sentence nor the rule about writing a call"); row 2.1 of this change retired that line
+// before the green was taken, so the assertions name the composed part the Spec names.
 //   bun test --timeout 30000 units/workbench/script-door-description.test.mjs
-
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { declarationCarrierTool } from "./declaration-carrier.js";
+import { makeDeps, default as activate } from "./index.ts";
 import { standingCallSpansOf, scriptDoorRulesOf } from "./kernel.js";
+import { callShapePartOf, standingCallShapeTextOf } from "./standing-prompt.js";
 
-const HERE = new URL(".", import.meta.url).pathname;
-const LIST = join(HERE, "..", "..", "rules", "skill-and-tool-rules.md");
+// What the host reports for the mode every script of this machine is written in.
+const SCRIPT_CALL_SETTINGS = { codemode: { mode: "only" } };
 
-function namesIn(text) {
-	return [...String(text).matchAll(/tools\.([a-z_]+)\x28/g)].map((match) => match[1]).sort();
+const standingText = callShapePartOf();
+const askFirst = String(standingText.match(/Ask it before[^.]*\./));
+assert.match(askFirst, /any piece of work goes through that finding answer first/);
+const callShapeRule = String(standingText.match(/Write every call[^.]*\./));
+assert.match(callShapeRule, /the name this process reports/);
+const flat = (text) => String(text).replace(/\s+/g, " ").trim();
+
+// The door as the machine hands it: the carrier index.ts registers, and the description its loadout decision
+// writes for the one declaration left standing. The mode is what the host reports - index.ts reads deps.sessionMode
+// from pi.getSettings().codemode.mode, so the fixture reports it there and nowhere else.
+function scriptDoorOf(settings) {
+	const registered = [];
+	const pi = {
+		registerTool: (tool) => { registered.push(tool); },
+		on: () => undefined,
+		getSettings: () => settings,
+		getAllTools: () => [],
+		getActiveTools: () => ["codemode"],
+		setActiveTools: () => undefined,
+	};
+	activate(pi, makeDeps({ log: () => {} }));
+	const carrier = registered.find((tool) => tool.name === "prompt_surface");
+	assert.ok(carrier, "the machine registered no carrier of the loadout decision");
+	const decision = carrier.prepareLoadout({ declared: [{ name: "codemode" }, { name: "bash" }] });
+	const written = decision && decision.descriptions ? decision.descriptions.codemode : undefined;
+	return written === undefined ? "" : String(written);
 }
 
-function carrierFor(spans, sentences) {
-	const logs = [];
-	const tool = declarationCarrierTool({ log: (line) => { logs.push(String(line)); } }, () => spans, () => (Array.isArray(sentences) ? sentences : []));
-	return { tool: tool, logs: logs };
-}
-
-test("the script door's declaration names the calls the standing rules name and nothing else", () => {
-	const spans = standingCallSpansOf(readFileSync(LIST, "utf8"));
-	assert(spans.length >= 2, "the standing rules name " + spans.length + " calls in the form a script writes, where the door needs the file call and the finding answer: " + spans.join(" | "));
-	const carrier = carrierFor(spans);
-	const loadout = carrier.tool.prepareLoadout({ declared: [{ name: "codemode" }, { name: "bash" }, { name: "read" }, { name: "edit" }, { name: "write" }, { name: "find_tool" }] });
-	const description = String((loadout.descriptions && loadout.descriptions.codemode) || "");
-	assert(description.length > 0, "the carrier hands no description for the one declaration a script-only session is given: " + JSON.stringify(Object.keys(loadout)));
-	assert.deepEqual(namesIn(description), namesIn(spans.join(" ")), "the script door's description and the standing rules name different tools: " + JSON.stringify({ door: namesIn(description), rules: namesIn(spans.join(" ")) }));
-	for (const span of spans) assert(description.indexOf(span) !== -1, "the standing rules name a call the door's declaration leaves out: " + span + " in " + description.slice(0, 400));
-	assert(!/searchTools|describeTool|ALL_TOOLS|\bbash\b/.test(description), "the door's description names a second finding call or the shell: " + description.slice(0, 400));
+test("the composed part hands the script door the calls it names and both rule sentences (3.1)", () => {
+	// A real call a script can write, never a `<name>` placeholder - the same reading the harness declaration is
+	// filled from (units/workbench/kernel.js, StandingCallSpansOf).
+	assert.deepEqual(standingCallSpansOf(standingText), ["await tools.read({ path: \"src/app.ts\" })", "await tools.find_tool({ query })"]);
+	const rules = scriptDoorRulesOf(standingText);
+	assert.equal(rules.length, 2);
+	assert.ok(flat(rules).includes(flat(askFirst)), "the ask-first sentence is not read out of the composed part");
+	assert.ok(flat(rules).includes(flat(callShapeRule)), "the rule about writing a call is not read out of the composed part");
 });
 
-test("a carrier reading no standing call hands no description, leaving the harness's own one standing", () => {
-	const carrier = carrierFor([]);
-	const loadout = carrier.tool.prepareLoadout({ declared: [{ name: "codemode" }, { name: "read" }] });
-	assert(!loadout.descriptions || Object.keys(loadout.descriptions).length === 0, "the carrier composed a description over a standing text that names no call: " + JSON.stringify(loadout.descriptions));
-	assert.deepEqual(loadout.hiddenDeclarations, ["read"], "the carrier stopped hiding the declarations it hides today: " + JSON.stringify(loadout.hiddenDeclarations));
+test("the door is filled from the standing text only on a measured script-call mode (3.1)", () => {
+	// No mode the host reports: no composed part, no readings, and the harness's own description stands.
+	const unmeasured = scriptDoorOf(undefined);
+	assert.equal(unmeasured, "", "a host that reports no mode still filled the script door");
+	// A mode the host reports that is not the script call: the standing text composes no part, the door stands as it is.
+	assert.equal(scriptDoorOf({ codemode: { mode: "on" } }), "", "a plain-tools session had its script door filled");
+	// The one source of both readings (row 3.1): the part the standing text composes, or nothing.
+	assert.equal(standingCallShapeTextOf({ sessionMode: () => "on" }), "");
+	assert.equal(standingCallShapeTextOf({ sessionMode: () => "only" }), standingText);
+	// A measured script-call mode: the door carries the finding answer span and the ask-first sentence.
+	const door = scriptDoorOf(SCRIPT_CALL_SETTINGS);
+	assert.ok(door.includes("await tools.find_tool({ query })"), "the script door names no call the script can write");
+	assert.ok(flat(door).includes(flat(askFirst)), "the script door lacks the ask-first sentence the standing text composes");
+	assert.ok(flat(door).includes(flat(callShapeRule)), "the script door lacks the rule about writing a call");
 });
-// Row 3.1 of one-finding-door-answers-a-wrong-or-missing-tool-call: the machine rules text now carries the ask-first
-// step and the rule about how a call is written, while the script door's description is filled from the call spans
-// alone. Red first (2026-12-02, before the description is filled from that text): the guard names what the standing
-// text carries and the one declaration a script-only session is given does not.
-test("the script door's description carries the ask-first rule the machine rules text now stands (3.1)", () => {
-	const rulesText = String(readFileSync(LIST, "utf8"));
-	const askFirst = (rulesText.match(/Ask it before[^.]*\./) || [""])[0];
-	const callShape = (rulesText.match(/Write every call[^.]*\./) || [""])[0];
-	assert(askFirst !== "" && callShape !== "", "the standing rules name neither the ask-first sentence nor the rule about writing a call: " + rulesText.slice(-500));
-	const spans = standingCallSpansOf(rulesText);
-	const carrier = carrierFor(spans, scriptDoorRulesOf(rulesText));
-	const loadout = carrier.tool.prepareLoadout({ declared: [{ name: "codemode" }, { name: "bash" }, { name: "read" }, { name: "find_tool" }] });
-	const description = String((loadout.descriptions && loadout.descriptions.codemode) || "");
-	assert(description.indexOf("await tools.read(") !== -1, "the description left out the call that reads a file: " + description.slice(0, 400));
-	assert(description.indexOf("await tools.find_tool(") !== -1, "the description left out the call that finds a tool: " + description.slice(0, 400));
-	assert(description.indexOf(askFirst) !== -1, "the standing rules carry the ask-first sentence and the declaration does not: " + askFirst + " || " + description.slice(0, 400));
-	assert(description.indexOf(callShape) !== -1, "the standing rules carry the rule about writing a call and the declaration does not: " + callShape + " || " + description.slice(0, 400));
+
+test("the script door names the standing text's own span and states the call shape once (3.1)", () => {
+	const door = scriptDoorOf(SCRIPT_CALL_SETTINGS);
+	const named = flat(door).split("The calls the machine's standing rules name:")[1] || "";
+	assert.ok(named.includes("`await tools.find_tool({ query })`"), "the named calls list lacks the finding answer span");
+	assert.ok(!named.includes("<name>"), "the named calls list carries a placeholder span");
+	// The generic call shape is stated by the standing text once, and no second copy reaches the door.
+	const shape = flat(door).match(/await tools\.<name>\(\{ \.\.\.args \}\)/g) || [];
+	assert.equal(shape.length, 1, "the script door duplicates the generic call shape (" + shape.length + ")");
 });

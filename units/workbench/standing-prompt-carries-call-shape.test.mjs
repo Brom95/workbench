@@ -1,0 +1,84 @@
+// units/workbench/standing-prompt-carries-call-shape.test.mjs - the composed standing text carries one part naming
+// the shape of a tool call written from a script.
+// Row 4.1 of the-standing-prompt-carries-the-call-shape-when-codemode-stands. Red first is this machine's own composed
+// greeting: composeStandingPrompt returns the ## Rules heading, the two marked rules blocks and the working-directory
+// line (units/workbench/standing-prompt.js:31-42) and nothing beside them, so the part this row names is absent.
+//
+// Run: bun test --timeout 30000 units/workbench/standing-prompt-carries-call-shape.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { makeDeps } from "./index.ts";
+import { standingPromptReplacement } from "./standing-prompt.js";
+import { RULES_MARK_OPEN, RULES_MARK_CLOSE } from "./kernel.js";
+
+const READER_RULES = "- **A rule of the reader.** The reader's own rule, as it stands in his text.\n";
+// The machine rules text of the fixture carries its catalogue line and no line about writing a call from a script -
+// which is what row 2.1 of this change leaves behind (rules/skill-and-tool-rules.md line 42 retired).
+const MACHINE_RULES = "- **Writing code.** The order a run walks before it writes stands in the working-with-code skill at ~/.pi/agent/skills/working-with-code/SKILL.md.\n";
+
+function fixtureHome() {
+	const home = join(tmpdir(), "standing-call-shape-home");
+	mkdirSync(home, { recursive: true });
+	writeFileSync(join(home, "RULES.md"), READER_RULES);
+	writeFileSync(join(home, "MACHINE_RULES.md"), MACHINE_RULES);
+	return home;
+}
+
+async function composedOn(mode) {
+	const home = fixtureHome();
+	const logs = [];
+	const deps = makeDeps({ cwd: () => home, dataHome: () => home, agentHome: () => home, log: (line) => { logs.push(String(line)); }, sessionMode: () => mode });
+	const event = { systemPromptOptions: { skills: [], contextFiles: [], cwd: home } };
+	const outcome = await standingPromptReplacement(deps)(event);
+	return { text: String(event.systemPromptOptions.forceSystemPrompt || ""), logs, outcome, home };
+}
+
+const CALL_SHAPE_MARK = "## Writing a call from a script";
+
+function blocksOf(text) {
+	const open = text.indexOf(RULES_MARK_OPEN);
+	const close = text.lastIndexOf(RULES_MARK_CLOSE);
+	return open === -1 || close === -1 ? "" : text.slice(open, close + RULES_MARK_CLOSE.length);
+}
+
+test("a host that answers nothing about its own tool mode is met with no call-shape part, and the log names the reading it went on", async () => {
+	const { text, logs } = await composedOn("");
+	assert.notEqual(text, "", "no standing text was composed at all, so the mode reading was not the thing that stopped the part");
+	assert.equal(text.indexOf(CALL_SHAPE_MARK), -1, "the composed text carries the call-shape part for a host that reported no mode: " + text.slice(0, 300));
+	const named = logs.filter((line) => line.indexOf("no call-shape part composed") !== -1);
+	assert.equal(named.length, 1, "the composition logged nothing about the missing part: " + JSON.stringify(logs.slice(-3)));
+	assert.ok(/answered nothing about its own tool mode/.test(named[0]), "the log does not name the reading it went on: " + named[0]);
+});
+
+test("a host reporting plain-tools is met with no call-shape part, and the log names the mode it reported", async () => {
+	const { text, logs } = await composedOn("on");
+	assert.notEqual(text, "", "no standing text was composed for a plain-tools host");
+	assert.equal(text.indexOf(CALL_SHAPE_MARK), -1, "the call-shape part stands in a plain-tools greeting: " + text.slice(0, 300));
+	const named = logs.filter((line) => line.indexOf("no call-shape part composed") !== -1);
+	assert.equal(named.length, 1, "the composition logged nothing about the mode it read: " + JSON.stringify(logs.slice(-3)));
+	assert.ok(named[0].indexOf("plain-tools") !== -1 || named[0].indexOf("\"on\"") !== -1, "the log does not name the mode the host reported: " + named[0]);
+});
+
+test("the call-shape part stands once, outside both marked rules blocks", async () => {
+	const { text } = await composedOn("only");
+	const blocks = blocksOf(text);
+	const outside = text.replace(blocks, "");
+	assert.equal(outside.split(CALL_SHAPE_MARK).length - 1, 1, "the composed text carries the call-shape part a second time, or not at all: " + outside.slice(0, 300));
+	assert.equal(text.slice(0, text.indexOf(CALL_SHAPE_MARK)).indexOf(CALL_SHAPE_MARK), -1, "the part stands inside a rules block instead of beside it");
+	assert.ok(blocks.length > 0 && text.indexOf(CALL_SHAPE_MARK) > blocks.length - 1, "the part does not stand after the marked rules blocks: " + text.slice(0, 200));
+});
+
+test("the composed standing text carries one part naming the shape of a call written from a script", async () => {
+	const { text, home } = await composedOn("only");
+	assert.notEqual(text, "", "nothing was composed - the composition left the prompt to the harness");
+	const outside = text.replace(blocksOf(text), "");
+	const heading = outside.indexOf("\n## ", outside.indexOf("## Rules") + 1);
+	assert.notEqual(heading, -1, "the composed text carries no part beside the rules blocks naming the shape of a call from a script: " + JSON.stringify({ outside: outside.slice(0, 300), home }));
+	const part = outside.slice(heading);
+	for (const mark of ["async", "tools.<name>", "@options"]) {
+		assert.notEqual(part.indexOf(mark), -1, "the composed part names no " + mark + ": " + part.slice(0, 300));
+	}
+});

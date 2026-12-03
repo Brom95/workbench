@@ -10,6 +10,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, appendFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { callShapePartOf } from "./units/workbench/standing-prompt.js";
 
 const HERE = import.meta.dirname;
 const EXT_INSTALL = join(HERE, "install-extension.sh");
@@ -174,29 +175,30 @@ test("the installer writes the named skill and tool rules into the machine rules
 // Row 3.1 of the-system-prompt-holds-rules-not-tool-or-skill-lists, under the reader's word of 2026-11-30:
 // "Самое главное, у нас должно быть описание использование codemode и описание поиска нужных инструментов.
 // Минимально необходимые для работы правила должны быть записаны в RULES.MD целиком как есть (без них инструмент
-// не найдет read)". The two lines are written whole into the one rules file, so a run greeted by the machine's
-// own text still knows how to call a tool and how to reach a tool it was not shown.
+// не найдет read)". Row 2.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands moved the
+// words about calling a tool out of the rule lines the installer copies and into the part the standing prompt
+// composes, so what stands here is the other half of the same claim: the named lines carry no such line, no second
+// finding call, no tool list and no shell name, and the words do reach the run - through the composed part.
 // Row 3.5 tests are appended below the rules tests.
-test("the named rules carry the codemode sentence and the door to a tool the run was not shown (3.1)", () => {
+test("the named rules carry no call-shape line, and the standing prompt composes the shape a run needs (3.1)", () => {
 	const named = namedRuleLines();
-	assert(named.some((l) => /Calling a tool/.test(l) && /await tools\.<name>/.test(l)), "the named rules hold no line stating the step of calling a tool with the call shape a script writes: " + named.join(" | "));
-	assert(named.some((l) => /find_tool/.test(l)), "the named rules hold no line naming the finding answer for a tool the run was not shown: " + named.join(" | "));
+	const carried = named.filter((l) => /Calling a tool|await tools\.|find_tool|@options/.test(l));
+	assert.deepEqual(carried, [], "the named rules carry a line about calling or finding a tool that the standing prompt composes as its own part: " + carried.map((l) => l.slice(0, 80)).join(" | "));
 	const extra = named.filter((l) => /searchTools|describeTool|ALL_TOOLS|`bash`/.test(l));
 	assert.deepEqual(extra, [], "the named rules name a second finding call, a tool list or the shell beside the one finding answer: " + extra.map((l) => l.slice(0, 80)).join(" | "));
-	// Row 2.1 of the-standing-text-holds-only-rules-and-machine-rules, on the reader's words of 2026-12-01: the machine
-	// rules text carries the script's own bound, the call shape a run copies and the bounds line, and it names the
-	// harness tools the script reaches with the arguments a script writes for them.
-	assert(named.some((l) => /no file system, no network, no Node API and no timer/.test(l)), "the named rules leave out the script's own bound: " + named.join(" | "));
-	assert(named.some((l) => /max_output_tokens/.test(l)), "the named rules leave out the bounds line a script states on its first line: " + named.join(" | "));
 	const bare = named.filter((l) => /`(read|bash|edit|write)`/.test(l));
 	assert.deepEqual(bare, [], "a named rule prints a tool of the script as a bare name, where the reader's word of 2026-12-02 keeps the tool list out of the standing text (bash уходит из правил): " + bare.map((l) => l.slice(0, 80)).join(" | "));
-	const shaped = named.filter((l) => /await tools\.[a-z_]+\x28/.test(l));
-	assert(shaped.length > 0, "no named rule writes a tool of the script in the shape a script calls it in: " + named.join(" | "));
+	// The words the retired rule line held stand in the part the standing prompt composes for a script-call session.
+	const part = callShapePartOf();
+	for (const piece of ["await tools.<name>({ ...args })", 'await tools.read({ path: "src/app.ts" })', "// @options:", "await tools.find_tool({ query })", "no file system, no network, no timer and no Node API"]) {
+		assert(part.indexOf(piece) !== -1, "the composed call-shape part leaves out " + JSON.stringify(piece) + ": " + part.slice(0, 200));
+	}
 	const s = agentScratch();
 	const ran = runExt([], s);
 	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
 	const after = readFileSync(join(s.dir, "MACHINE_RULES.md"), "utf8");
 	for (const line of named) assert(after.indexOf(line) !== -1, "the machine rules text does not hold " + line + ": " + after);
+	assert(after.indexOf("await tools.") === -1, "the installed machine rules text carries a call shape the standing prompt composes: " + after.slice(0, 300));
 	assert(/rules: [0-9]+ added/.test(ran.stdout), "the install answer names no count over the named lines: " + ran.stdout);
 	rmSync(s.dir, { recursive: true, force: true });
 });
@@ -305,7 +307,8 @@ test("a named rule that sends a run to a skill names that skill's file, and a li
 // Row 5.1 of the-finding-tool-ranks-the-tools-the-script-reports, on the reader's word of 2026-12-02 ("Чини здесь"),
 // re-cuts the count this guard tripwires: 2026-12-03-find-tool-three-results-ranked-by-declaration retired a third
 // line - the line about calling a tool as it stood after the ask-first step grew into it - and left this guard
-// asking for two. Measured the same day over the live text of this machine (~/.pi/agent/MACHINE_RULES.md):
+// asking for two. Row 2.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands retires that
+// line as it last stood, and the guard asks for four. Measured the same day over the live text of this machine (~/.pi/agent/MACHINE_RULES.md):
 // none of the three retired lines stands there byte for byte, and no line the checkout names is also retired. The
 // claim the guard holds - every retired line out, every other line untouched - is the one the row 1.2 named.
 test("the installer takes the retired lines out of the machine rules text and leaves every other line as it is", () => {
@@ -313,7 +316,7 @@ test("the installer takes the retired lines out of the machine rules text and le
 	const rulesFile = join(s.dir, "MACHINE_RULES.md");
 	const named = readFileSync(join(CHECKOUT, "rules", "skill-and-tool-rules.md"), "utf8").split("\n").filter((line) => /^- /.test(line));
 	const retired = readFileSync(join(CHECKOUT, "rules", "retired-rule-lines.md"), "utf8").split("\n").filter((line) => /^> /.test(line)).map((line) => line.slice(2));
-	assert.equal(retired.length, 3, "the checkout names " + retired.length + " retired lines where the three the file names its own text are asked for");
+	assert.equal(retired.length, 4, "the checkout names " + retired.length + " retired lines where the four the file names its own text are asked for");
 	const header = "# The machine rules text";
 	const readerLine = "- **A line the reader wrote.** His own text, which no installer of this repository names.";
 	writeFileSync(rulesFile, [header, readerLine].concat(retired).concat([named[0]]).join("\n") + "\n");

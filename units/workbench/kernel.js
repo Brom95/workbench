@@ -311,6 +311,49 @@ export function scriptDoorRulesOf(text) {
 	return carried;
 }
 
+// Row 2.2 of the-standing-prompt-carries-the-call-shape-when-codemode-stands: the shape of a call written from a
+// script is stated once in the text a run is greeted with. The reading takes the composed standing text, cuts it at
+// the mark each watched rules text stands in, and answers the call shapes that stand inside a marked block and
+// beside it - each one with the two counts that name both places. The state it is written for is an installed
+// machine rules text an installer left behind, still carrying the rule line this checkout retired (row 2.1) while
+// the standing prompt composes its own part beside it.
+export const CALL_SHAPE_MARKS = Object.freeze([
+	"await tools.<name>({ ...args })",
+	"await tools.read(",
+	"await tools.find_tool(",
+	"// @options:",
+]);
+
+export function standingShapeDuplicationOf(composedText) {
+	const text = String(composedText || "");
+	const blocks = [];
+	for (let at = 0; blocks.length < 8; ) {
+		const start = text.indexOf(RULES_MARK_OPEN, at);
+		if (start === -1) break;
+		const closeAt = text.indexOf(RULES_MARK_CLOSE, start);
+		const end = closeAt === -1 ? text.length : closeAt + RULES_MARK_CLOSE.length;
+		blocks.push({ start: start, end: end });
+		at = end;
+	}
+	let insideText = "";
+	let outsideText = "";
+	let cursor = 0;
+	for (const block of blocks) {
+		insideText += text.slice(block.start, block.end);
+		outsideText += text.slice(cursor, block.start);
+		cursor = block.end;
+	}
+	insideText += "";
+	outsideText += text.slice(cursor);
+	const times = (where, shape) => String(where).split(shape).length - 1;
+	const duplicates = [];
+	for (const shape of CALL_SHAPE_MARKS) {
+		const inside = times(insideText, shape);
+		const beside = times(outsideText, shape);
+		if (inside > 0 && beside > 0) duplicates.push({ shape: shape, inside: inside, outside: beside });
+	}
+	return duplicates;
+}
 // The mark the standing rules stand in. It is written by this extension and by nothing else, it names the file the
 // text was read from and the moment of that reading, and it is what a later look searches a context for: a block
 // that survived a compaction or a rewrite can be told from the current reading by the moment it names

@@ -1,7 +1,9 @@
 // The rules that govern writing code stand in one route line of the machine's own rules text, and that line names
 // one entry skill with the full path of its file. Codemode - the shape of the script a run writes, the call form a
-// tool is reached with from inside it, and the doors to a tool the session was not shown - stands directly in the
-// same text, where a run reads it without opening anything.
+// tool is reached with from inside it, and the doors to a tool the session was not shown - stands in the part the
+// standing prompt composes for a session the host reports as writing its calls from a script, where a run reads it
+// without opening anything (row 2.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands
+// took it out of the machine rules list, and rules/retired-rule-lines.md names the line it took out).
 //
 // The reader's words of 2026-12-02: the code rules are gathered into one rule naming a skill, and that skill is
 // described in the machine rules text; what belongs to codemode and the `read` call stays in the text itself; and
@@ -17,7 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeDeps } from "./index.ts";
 import { routeDuplicatesOf, skillRoutesOf } from "./kernel.js";
-import { standingPromptReplacement } from "./standing-prompt.js";
+import { callShapePartOf, standingPromptReplacement } from "./standing-prompt.js";
 
 const HERE = dirnameOf(import.meta.url);
 const SOURCE_ROOT = join(HERE, "..", "..");
@@ -71,19 +73,20 @@ test("every line that sends a run to a skill names the full path of that skill's
 	assert.deepEqual(problems, [], "a route line of the machine rules list is not a full route:\n" + problems.join("\n"));
 });
 
-test("the shape of the script a run writes, the read call it makes from it, and the finding answer stand in one line of the text itself", () => {
-	const lines = ruleLines();
-	const script = lines.find((line) => /await tools\.<name>/.test(line));
-	assert(script, "no line of the machine rules text states the shape of the script a run writes: " + lines.map((line) => line.slice(0, 40)).join(" | "));
-	for (const part of ["await tools.<name>({ ...args })", 'await tools.read({ path: "src/app.ts" })', "// @options:"]) {
-		assert(script.indexOf(part) !== -1, "the codemode rule leaves out " + JSON.stringify(part) + ": " + script.slice(0, 200));
+// Row 2.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands took the one line about
+// calling a tool out of the machine rules list. The words it held stand in the part the standing prompt composes for
+// a session the host reports as writing its calls from a script (units/workbench/standing-prompt.js), and that part
+// is the one place they stand.
+test("the shape of the script a run writes, the read call it makes from it, and the finding answer stand in one text", () => {
+	const part = callShapePartOf();
+	for (const piece of ["await tools.<name>({ ...args })", 'await tools.read({ path: "src/app.ts" })', "// @options:", "await tools.find_tool({ query })"]) {
+		assert(part.indexOf(piece) !== -1, "the composed call-shape part leaves out " + JSON.stringify(piece) + ": " + part.slice(0, 200));
 	}
-	const doors = lines.find((line) => /find_tool/.test(line));
-	assert(doors, "no line of the machine rules text names the finding answer for a tool the session was not shown");
-	assert.equal(doors, script, "the shape of the script and the finding answer stand in two lines where one carries both: " + doors.slice(0, 80));
+	const carried = ruleLines().filter((line) => /await tools\.<name>|find_tool|@options/.test(line));
+	assert.deepEqual(carried, [], "the machine rules list carries " + carried.length + " line(s) about calling a tool beside the part the standing prompt composes: " + carried.map((line) => line.slice(0, 80)).join(" | "));
 	const codeSkill = readFileSync(skillFileOf("working-with-code"), "utf8");
-	for (const part of ["await tools.read(", "@options", "find_tool"]) {
-		assert(codeSkill.indexOf(part) === -1, "the script shape is carried twice - " + JSON.stringify(part) + " stands in the code skill beside the machine rules text");
+	for (const piece of ["await tools.read(", "@options", "find_tool"]) {
+		assert(codeSkill.indexOf(piece) === -1, "the script shape is carried twice - " + JSON.stringify(piece) + " stands in the code skill beside the standing prompt's own part");
 	}
 });
 
@@ -124,7 +127,9 @@ test("the standing text a run is greeted with carries the code route with its pa
 		writeFileSync(join(home, "skills", name, "SKILL.md"), readFileSync(skillFileOf(name), "utf8"));
 	}
 	const logs = [];
-	const deps = makeDeps({ cwd: () => home, agentHome: () => home, dataHome: () => data, log: (line) => { logs.push(String(line)); } });
+	// The call shape reaches the greeting only from the mode the host reports (row 1.2 of this change), so the fixture
+	// reports the mode this machine's host reports.
+	const deps = makeDeps({ cwd: () => home, agentHome: () => home, dataHome: () => data, log: (line) => { logs.push(String(line)); }, sessionMode: () => "only" });
 	const event = { systemPromptOptions: { skills: [], contextFiles: [], cwd: home } };
 	const outcome = await standingPromptReplacement(deps)(event);
 	const text = String((event.systemPromptOptions && event.systemPromptOptions.forceSystemPrompt) || "");
@@ -141,23 +146,25 @@ test("the standing text a run is greeted with carries the code route with its pa
 // из правил», «bash уходит из правил», «без ограничений по инструментам»). The step of calling a tool stands in
 // one line: the bounds of the script, the call that reads a file, and the finding answer. The lines the list no
 // longer carries are named in rules/retired-rule-lines.md so the installer can take them out of the live text.
-test("one line of the list carries the step of calling a tool, and it names the file call and the finding answer alone", () => {
+test("no line of the list calls a tool, and the line the list dropped is named in the retired record", () => {
 	const lines = ruleLines();
 	const calling = lines.filter((line) => /await tools\.<name>/.test(line) || /find_tool/.test(line) || /searchTools|describeTool|ALL_TOOLS/.test(line));
-	assert.equal(calling.length, 1, "the machine rules list carries " + calling.length + " lines about calling or finding a tool where one is asked for: " + calling.map((line) => line.slice(0, 80)).join(" | "));
-	const line = calling[0];
+	assert.deepEqual(calling, [], "the machine rules list carries " + calling.length + " line(s) about calling or finding a tool where one is asked for: " + calling.map((line) => line.slice(0, 80)).join(" | "));
+	// The line row 2.1 retired is the one that stated the shape of a call - the retired record holds four lines and
+	// two of them name the finding answer, so the search names the shape, not the door.
+	const dropped = String(readFileSync(RETIRED, "utf8").split("\n").filter((entry) => /^> /.test(entry)).map((entry) => entry.slice(2)).find((entry) => /await tools\.<name>/.test(entry)));
 	for (const part of ["await tools.<name>({ ...args })", 'await tools.read({ path: "src/app.ts" })', "await tools.find_tool({ query })", "// @options:"]) {
-		assert(line.indexOf(part) !== -1, "the one line about calling a tool leaves out " + JSON.stringify(part) + ": " + line.slice(0, 220));
+		assert(dropped.indexOf(part) !== -1, "the retired line about calling a tool leaves out " + JSON.stringify(part) + ": " + dropped.slice(0, 220));
 	}
 	for (const name of ["bash", "searchTools", "describeTool", "ALL_TOOLS"]) {
-		assert(line.indexOf(name) === -1, "the standing text names " + name + ", a tool or a finding call no run is greeted with a list of");
+		assert(lines.join("\n").indexOf(name) === -1, "the machine rules list names " + name + ", a tool or a finding call no run is greeted with a list of");
 	}
 	const retired = readFileSync(RETIRED, "utf8").split("\n").filter((entry) => /^> /.test(entry)).map((entry) => entry.slice(2));
 	// Row 3.2 of one-finding-door-answers-a-wrong-or-missing-tool-call grew the ask-first step and the rule about the
 	// shape of a call into the line about calling a tool. The installer matches a rule line byte for byte, so the
 	// grown line arrives as a new one and the line as it stood is retired by rules/retired-rule-lines.md - which is
 	// how the live text is left with one such line and not two.
-	assert.equal(retired.length, 3, "the checkout names " + retired.length + " retired rule lines where three are asked for");
+	assert.equal(retired.length, 4, "the checkout names " + retired.length + " retired rule lines where four are asked for");
 	for (const entry of retired) assert(lines.indexOf(entry) === -1, "a line the checkout retires still stands in its own list: " + entry.slice(0, 80));
-	assert.equal(lines.length, 8, "the machine rules list carries " + lines.length + " rule lines where eight are asked for once the calling lines are merged: " + lines.map((entry) => entry.slice(0, 40)).join(" | "));
+	assert.equal(lines.length, 7, "the machine rules list carries " + lines.length + " rule lines where seven are asked for once the calling line is retired: " + lines.map((entry) => entry.slice(0, 40)).join(" | "));
 });

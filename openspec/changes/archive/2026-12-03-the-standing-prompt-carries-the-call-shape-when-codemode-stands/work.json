@@ -1,0 +1,113 @@
+{
+  "goal": null,
+  "tasks": {
+    "4.1": {
+      "files": [
+        "units/workbench/standing-prompt.js",
+        "units/workbench/standing-prompt-carries-call-shape.test.mjs"
+      ],
+      "notes": [
+        "composeStandingPrompt composes today: ## Rules, the reader's marked block, the machine marked block, the working-directory line (units/workbench/standing-prompt.js:31-42).",
+        "The red is taken against the text the composition actually returns, printed in the row's evidence - not against a fixture written from memory."
+      ]
+    },
+    "1.1": {
+      "files": [
+        "units/workbench/standing-prompt.js"
+      ],
+      "notes": [
+        "Row 4.1 writes the failing case first; this row is the composition that turns it green.",
+        "composeStandingPrompt composes today (units/workbench/standing-prompt.js:31-42): ## Rules, the reader's marked block, the machine marked block, the working-directory line - and nothing else."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/standing-prompt.js",
+        "units/workbench/index.ts",
+        "units/workbench/standing-prompt-carries-call-shape.test.mjs"
+      ],
+      "notes": [
+        "The mode reading this row uses already exists: deps.sessionMode() (units/workbench/index.ts:176-181) through modeFromHarness (units/workbench/unit-support-core.js:83-85), and the session decision at units/workbench/index.ts:3378 (mode !== \"codemode-only\").",
+        "A test host that answers nothing about its mode is what makes the absent case fail first - today nothing reads a mode at composition at all."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "rules/skill-and-tool-rules.md",
+        "rules/retired-rule-lines.md",
+        "install-extension.sh"
+      ],
+      "notes": [
+        "Measured 2026-12-03 before the edit: rules/skill-and-tool-rules.md is 42 lines and 5689 characters, and the call-shape line is line 42 at 1236 characters.",
+        "retire_rule_lines (install-extension.sh:129-141) removes a listed line from the installed machine rules text only, and never opens the reader's own rules text; the installer itself is not edited."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/rules-carried-in-the-prompt-section.test.mjs",
+        "units/workbench/prompt-is-ours.test.mjs"
+      ],
+      "notes": [
+        "The risk this row guards: the rules text is retired on install while the composed part is already in the running code, so a session can be greeted with the same rule twice."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js",
+        "units/workbench/script-door-description.test.mjs"
+      ],
+      "notes": [
+        "units/workbench/index.ts:5205 hands scriptDoorRulesOf (units/workbench/kernel.js:302-315) the machine rules text and looks for the two sentences named by SCRIPT_DOOR_SENTENCE_MARKS (\"Ask it before\", \"Write every call\"); once that line leaves the rules text, the door is handed nothing and keeps the harness's description.",
+        "The red is the existing test failing after the rules line is retired - the fixture is the text the composition returns, not a written-from-memory copy."
+      ]
+    },
+    "4.2": {
+      "files": [
+        "units/workbench/spec-shape.test.mjs",
+        "units/workbench/standing-voice.test.mjs",
+        "units/workbench/standing-speech.test.mjs"
+      ],
+      "notes": [
+        "The shape guard is node --test units/workbench/spec-shape.test.mjs (it fails a requirement body over the 500-character bound, a scenario named after its requirement, and a WHEN line naming no case).",
+        "Strict validation names the store: openspec validate the-standing-prompt-carries-the-call-shape-when-codemode-stands --type change --strict --json --store pi-workbench."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T23:43:57Z",
+      "set_by": "the reader",
+      "reason": "Твоё слово после explore-чтения: «Записать слово и писать артефакты» (openspec_work approval, stage explore)."
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T00:00:21Z",
+      "set_by": "the reader",
+      "reason": "Твоё слово после просмотра записанных артефактов: «Approved: идти по строкам»."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "The shape of a tool call written from a script stands in the composed standing prompt where the machine measured the script-call mode, and the live machine rules text carries no such line. Ground measured 2026-12-03: 4676 codemode answers, 282 ending in Script error, 122 of them broken in the shape of the script or of the call.",
+      "at": "2026-12-02",
+      "set_at": "2026-12-02T23:54:00Z",
+      "set_by": "agent",
+      "left_row": "",
+      "holder": "01a23908-d6a4-73bb-a02b-7861be581e19"
+    },
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: Твоё слово после просмотра записанных артефактов: «Approved: идти по строкам».",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T00:00:21Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a23908-d6a4-73bb-a02b-7861be581e19"
+    }
+  ]
+}
