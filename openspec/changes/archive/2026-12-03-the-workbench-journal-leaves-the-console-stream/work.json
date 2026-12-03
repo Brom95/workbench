@@ -1,0 +1,90 @@
+{
+  "goal": null,
+  "tasks": {
+    "5.1": {
+      "files": [
+        "units/workbench/journal-stands-in-a-file.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Explore 2026-12-03: log is console.error in defaultDeps (units/workbench/index.ts:284); 85 deps.log call sites over units/ (grep 'deps\\.log(' excluding tests).",
+        "pi offers no log channel: docs/extensions.md carries ctx.ui.notify and ctx.ui.setStatus only, and hasUI (line 1177) is true in TUI and RPC modes alike.",
+        "The console client draws on stderr: dist/core/output-guard.js takeOverStdout rebinds process.stdout.write to the raw stderr writer.",
+        "The bridge depends on the stream today: pibot internal/agent/pi/client.go:184-193 - every line to the daemon log as it arrives, last 4 KiB kept for the exit report."
+      ]
+    },
+    "1.1": {
+      "files": [
+        "units/workbench/journal.js",
+        "units/workbench/journal-stands-in-a-file.test.mjs"
+      ],
+      "notes": [
+        "agentHomeOf in units/workbench/kernel.js resolves the home; the journal file is named after the day its lines were written."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/journal-stands-in-a-file.test.mjs"
+      ],
+      "notes": [
+        "Explore 2026-12-03: log is console.error in defaultDeps (units/workbench/index.ts:284); 85 deps.log call sites over units/; pi docs/extensions.md carries ctx.ui.notify and ctx.ui.setStatus only and hasUI is true in TUI and RPC alike; dist/core/output-guard.js takeOverStdout rebinds process.stdout.write to raw stderr."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/journal.js",
+        "units/workbench/journal-stands-in-a-file.test.mjs"
+      ],
+      "notes": [
+        "agentHomeOf in units/workbench/kernel.js resolves the same home the two rules texts live in."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js",
+        "units/workbench/journal-stands-in-a-file.test.mjs"
+      ],
+      "notes": [
+        "pibot internal/agent/pi/client.go:184-193 keeps the stderr tail for its exit report; the workbench lines leaving that stream is the named consequence the pibot change answers."
+      ]
+    },
+    "4.1": {
+      "files": [
+        "units/workbench/journal.js",
+        "units/workbench/journal-stands-in-a-file.test.mjs"
+      ],
+      "notes": [
+        "Bound chosen from what this machine printed: the busiest measured session wrote 135 journaled notices over 591 tool calls (session 2026-12-03T06-10-57...)."
+      ]
+    },
+    "5.2": {
+      "files": [
+        "install-extension.sh"
+      ],
+      "notes": [
+        "The reader's live RULES.md and MACHINE_RULES.md are untouched by this change."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T16:13:57Z",
+      "set_by": "the reader",
+      "reason": "открывай изменение про журнал и применяй правки по уменьшению накладных"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: открывай изменение про журнал и применяй правки по уменьшению накладных",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T16:13:57Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a23c6a-3206-76fa-bf3e-5ceab5615748"
+    }
+  ]
+}

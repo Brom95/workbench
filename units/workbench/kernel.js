@@ -8,6 +8,8 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { journalAppend } from "./journal.js";
+
 // What the kernel needs from the machine: less than the extension's whole dependency shape, so the kernel can be
 // read, tested and rewritten without the verb code in view.
 // RulesSource - what the kernel needs from the machine: dataHome, sourceRoot, readFile, writeFile, mkdir, log.
@@ -17,7 +19,7 @@ import { fileURLToPath } from "node:url";
 export function defaultRulesSource() {
 	const sourceRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 	const dataHome = process.env.XDG_DATA_HOME || join(homedir(), ".local", "share");
-	return {
+	const kernelSource = {
 		dataHome: () => dataHome,
 		agentHome: () => process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"),
 		sourceRoot: () => sourceRoot,
@@ -25,8 +27,10 @@ export function defaultRulesSource() {
 		writeFile: (p, content) => writeFileSync(p, content),
 		stat: (p) => { try { const s = statSync(p); return { size: s.size, mtimeMs: s.mtimeMs }; } catch { return null; } },
 		mkdir: (p) => mkdirSync(p, { recursive: true }),
-		log: (line) => console.error(line),
+		// The kernel journals to the same file the extension journals to, and to no stream.
+		log: (line) => { journalAppend(kernelSource, line); },
 	};
+	return kernelSource;
 }
 // Row 1.1 of the-machine-rules-come-from-the-extension: the standing machine rules are composed here instead of read
 // from a file some installer copied into the machine beforehand. The section name becomes the tag pi renders

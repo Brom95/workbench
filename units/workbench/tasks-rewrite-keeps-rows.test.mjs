@@ -59,6 +59,7 @@ function writeTool() {
 	const dir = mkdtempSync(join(tmpdir(), "rewrite-guard-deps-"));
 	const deps = makeDeps({
 		cwd: () => dir,
+		agentHome: () => dir,
 		stateFile: join(dir, "state.json"),
 		runCli: async () => ({ code: 0, stdout: "{\"ok\":true}", stderr: "", killed: false, failedToStart: null }),
 	});

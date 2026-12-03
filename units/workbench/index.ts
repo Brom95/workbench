@@ -24,6 +24,7 @@ import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
 import { declarationCarrierTool } from "./declaration-carrier.js";
+import { journalAppend } from "./journal.js";
 import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, rulesUserMessageReminder, rulesStepReminder, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, skillBodyFiguresOf, SKILL_BODY_FIGURES_MARK, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
@@ -281,7 +282,10 @@ function defaultPythonInterpreter(): { program: string; version: string } | null
 
 export function defaultDeps(): Deps {
 	return {
-		log: (line: string) => { console.error(line); },
+		// The journal stands in a file the operator reads. The process streams belong to the client that
+		// draws with them: pi in fullscreen rebinds stdout to raw stderr, so a journaled line written
+		// here would land among the bytes the console client is drawing.
+		log: (line: string) => { journalAppend(depsRef(), line); },
 		pythonInterpreter: () => defaultPythonInterpreter(),
 		binary: process.env.WORKBENCH_OPENSPEC_BIN || "openspec",
 		runCli: runCli,
@@ -575,7 +579,11 @@ function depsRef(): Deps {
 // A caller that wants the machine's own answers (a live pi process, a driver script) passes what
 // it wants to override and nothing else.
 export function makeDeps(overrides?: Partial<Deps>): Deps {
-	return { ...defaultDeps(), ...(overrides || {}) };
+	const merged: Deps = { ...defaultDeps(), ...(overrides || {}) };
+	// The journal writes into the home the caller names, so a caller that moves the agent home moves the
+	// journal with it. A caller that names its own log keeps the log it named.
+	if (!overrides || overrides.log === undefined) merged.log = (line: string) => { journalAppend(merged, line); };
+	return merged;
 }
 
 function runCli(argv: string[], timeoutMs: number, signal?: AbortSignal, cwd?: string): Promise<RunResult> {

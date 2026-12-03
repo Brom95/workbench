@@ -30,7 +30,9 @@ function host(overrides) {
 		getActiveTools: () => ["codemode"],
 		setActiveTools: () => undefined,
 	};
-	activate(pi, makeDeps({ cwd: () => outside, ...(overrides || {}) }));
+	// A test run is not a run of the machine, and the journal it would write is the operator's own file:
+	// this host journals into the scratch directory it already made.
+	activate(pi, makeDeps({ cwd: () => outside, agentHome: () => outside, ...(overrides || {}) }));
 	return { handlers, logs, outside, call: callThroughHandlers.bind(null, handlers) };
 }
 
