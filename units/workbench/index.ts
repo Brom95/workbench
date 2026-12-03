@@ -712,25 +712,28 @@ function subProjectRoots(deps: Deps, dir: string) {
 // /tmp was greeted with 39156 root names and its first model request was refused - "request exceeds the context
 // window: prompt (934945 tokens) leaves no room". The naming carries a bound: the reading sorts roots by directory
 // name, so the first twenty of that order are named and the rest is stated as a count.
-export const ROOT_NAMING_BOUND = 20;
+// Row 1.4 of the-greeting-names-each-root-by-its-path: the bound, the cap and the naming itself stand in the
+// pure module (openspec-core.js), because the greeting a session is handed and the refusal a call above several
+// roots gets must be built from ONE naming. Until today index.ts composed its own list while the pure module
+// sliced its own at a hardcoded 20 - two bounds for one fact.
+export const ROOT_NAMING_BOUND = core.ROOT_NAMING_BOUND as number;
+export const ROOT_NAMING_CAP = core.ROOT_NAMING_CAP as number;
 
-export function namedRootsOf(roots: { id: string; changes: number; open: number; total: number }[]) {
+// The facts one OpenSpec root contributes to a naming: the directory name, the path of the directory it stands
+// in (row 1.1), and the counts of its own checklist.
+type RootFacts = { id: string; root?: string; changes: number; open: number; total: number };
+
+export function namedRootsOf(roots: RootFacts[]) {
 	return { named: roots.slice(0, ROOT_NAMING_BOUND), rest: Math.max(0, roots.length - ROOT_NAMING_BOUND) };
 }
 
-function rootPhrase(root: { id: string; changes: number; open: number; total: number }): string {
-	return root.id + " (" + root.changes + " active change" + (root.changes === 1 ? "" : "s") + ", " + root.open + " open of " + root.total + " rows)";
-}
-
-export function briefingRootsLine(roots: { id: string; changes: number; open: number; total: number }[]): string {
-	const bounded = namedRootsOf(roots);
-	const more = bounded.rest > 0 ? " and " + bounded.rest + " more, listed by openspec_project with action stores" : "";
-	return bounded.named.map(rootPhrase).join("; ") + more;
+export function briefingRootsLine(roots: RootFacts[], options?: { maxChars?: number }): string {
+	return core.rootsNamingLine(roots, options) as string;
 }
 // What a call above several roots is answered with: the roots it could work in, and no pick. Choosing one for a
 // run that did not name one is the defect this machine measured on 2026-11-26, when a store argument passed the
 // argument check, was dropped, and the answer came from another repository.
-export function rootsAboveAnswer(roots: { id: string; changes: number; open: number; total: number }[]): string {
+export function rootsAboveAnswer(roots: RootFacts[]): string {
 	return "this directory holds no openspec/ of its own, and " + roots.length + " of its sub-directories are OpenSpec roots: " +
 		briefingRootsLine(roots) +
 		". Name the one to work in with store; nothing was read or written.";
@@ -1472,7 +1475,9 @@ export function workBriefing(deps: Deps, work: WorkState) {
 				customType: "openspec-work-briefing",
 				content: core.rootsAboveBriefingText({ dir: above, roots: roots }),
 				display: false,
-				details: { aboveRoots: roots.map((r) => r.id), open: roots.reduce((n, r) => n + r.open, 0), quiet: false },
+				// Row 1.3 of the-greeting-names-each-root-by-its-path: the paths the greeting names are the paths
+				// its details carry, so a run that reads the structured answer needs no second read of the tree.
+				details: { aboveRoots: roots.map((r) => r.id), aboveRootPaths: roots.map((r) => r.root), open: roots.reduce((n, r) => n + r.open, 0), quiet: false },
 			};
 		}
 		const root = where.root;
@@ -1542,6 +1547,7 @@ export function workBriefing(deps: Deps, work: WorkState) {
 		const rowEntry = rowForHand ? taskEntries[rowForHand.id] : undefined;
 		const hand = {
 			change: change,
+			root: root,
 			counts: { done: counts.done, open: counts.open, total: counts.total, share: share.percent },
 			goal: n.record.goal,
 			cleared: lifted,
@@ -1574,7 +1580,7 @@ export function workBriefing(deps: Deps, work: WorkState) {
 			customType: firstRun ? "openspec-work-briefing" : "openspec-work-reminder",
 			content: core.briefingText(hand),
 			display: false,
-			details: { change: change, open: counts.open, done: counts.done, total: counts.total },
+			details: { change: change, root: root, open: counts.open, done: counts.done, total: counts.total },
 		};
 	};
 }
@@ -1604,7 +1610,7 @@ function quietBriefing(deps: Deps, work: WorkState, root: string, active: { chan
 	deps.log("openspec-work-briefing: quiet - the project holds no open row (active: " + (active ? active.change : "none") + ", most recent archive: " + (recent ? recent.change : "none") + "), handed to this session's first run unasked");
 	return {
 		customType: "openspec-work-briefing",
-		content: core.quietBriefingText({ active: active, recent: recent }),
+		content: core.quietBriefingText({ root: root, active: active, recent: recent }),
 		display: false,
 		details: { change: active ? active.change : "", quiet: true, archived: recent ? recent.change : "", open: active ? active.counts.open : 0 },
 	};

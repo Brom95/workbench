@@ -40,6 +40,61 @@ test("TestTheGreetingLineAboveRootsCarriesTheSameBound", () => {
   assert(line.length < 4000, `the line stays under its bound: ${line.length} characters`);
 });
 
+// The tests of rows 1.1-1.4 of the-greeting-names-each-root-by-its-path. Measured 2026-12-03: a session
+// started at <workspace>/pibot_project was greeted with 13 OpenSpec roots named by
+// directory name only, and the longest of those names stood 132 characters deep under /tmp. A name on its own
+// does not say which directory a repository is: the greeting carries the path of each root it names.
+// A directory path as deep as the deepest one this machine's own tree carries (measured 2026-12-03: 69
+// characters to the directory of a root).
+const DEEP = "/srv/work/roots/" + "nested-directory-".repeat(4);
+const SHORT = "/srv/work/roots/";
+
+function rooted(count) {
+  const out = [];
+  for (let index = 0; index < count; index += 1) {
+    const name = "root-" + String(index).padStart(4, "0");
+    out.push({ id: name, root: DEEP + name, changes: 1, open: index % 5, total: 10 });
+  }
+  return out;
+}
+
+test("TestEachRootNamedInTheGreetingCarriesThePathOfItsDirectory", () => {
+  const roots = [
+    { id: "alpha-root", root: SHORT + "alpha-root", changes: 1, open: 1, total: 10 },
+    { id: "beta-root", root: SHORT + "teams/beta-root", changes: 2, open: 0, total: 6 },
+  ];
+  const text = core.rootsAboveBriefingText({ dir: SHORT, roots });
+  assert(text.indexOf(SHORT + "alpha-root") >= 0, "the greeting names the directory the root stands in: " + text.slice(0, 500));
+  assert(text.indexOf(SHORT + "teams/beta-root") >= 0, "the second root carries its own path: " + text.slice(0, 500));
+});
+
+test("TestTheGreetingSaysTheSessionStandsAboveThoseRootsAndNotInsideOne", () => {
+  const text = core.rootsAboveBriefingText({ dir: SHORT, roots: rooted(2) });
+  assert(text.indexOf(SHORT) >= 0, "the greeting names the directory the session stands in: " + text.slice(0, 500));
+  assert(/above all of them, inside none/.test(text), "it says the session stands above them rather than inside one: " + text.slice(0, 500));
+});
+
+test("TestTheAboveRootsAnswerCarriesThePathOfEachRootItNames", () => {
+  const answer = rootsAboveAnswer(rooted(3));
+  assert(answer.indexOf(DEEP + "root-0000") >= 0, "the refusal a call gets names the directory of each root: " + answer.slice(0, 500));
+  assert(answer.indexOf(DEEP + "root-0002") >= 0, "every root named by the refusal carries its own path: " + answer.slice(0, 700));
+});
+
+test("TestTheNamedRootsStayInsideOneCapAndWhatFallsOutsideIsACountWithNoPath", () => {
+  const capped = briefingRootsLine(rooted(3000), { maxChars: 1200 });
+  assert(capped.length <= 1200, "the line a greeting is built from stays inside its cap: " + capped.length + " characters");
+  assert(/2980/.test(capped), "the count of what fell outside the cap is still stated: " + capped.slice(-300));
+  assert(capped.indexOf("/srv/work") < 0, "a line shortened to its cap carries no path at all: " + capped.slice(0, 300));
+  assert(capped.indexOf("openspec_project") >= 0, "what fell outside is sent to the call that lists roots: " + capped.slice(-300));
+});
+
+test("TestEveryRootOfThePresentBoundIsNamedWithItsPathInsideTheCap", () => {
+  const line = briefingRootsLine(rooted(ROOT_NAMING_BOUND));
+  assert(line.indexOf("root-0019") >= 0, "the last root of the present bound is named with its path, not dropped: " + line.slice(-300));
+  assert(line.indexOf(" more") < 0, "nothing of a tree this size is stated as a count: " + line.slice(-300));
+  assert(line.length <= 4000, "naming every one of them in full stays inside the cap the greeting keeps: " + line.length + " characters");
+});
+
 test("TestTheGreetingTextAboveManyRootsCarriesTheBound", () => {
   const text = core.rootsAboveBriefingText({ dir: "/tmp", roots: roots(3000) });
   assert(text.indexOf("root-0019") >= 0, `the first of the sorted order is named: ${text.slice(0, 160)}`);

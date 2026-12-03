@@ -1,0 +1,76 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/roots-above-bound.test.mjs"
+      ],
+      "notes": [
+        "Written before the greeting changes; the failure it prints is the reason the row works.",
+        "The greeting and the above-roots answer are already tested here; the new cases are added to this file."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/openspec-core.js"
+      ],
+      "notes": [
+        "The greeting line at 1864 as read 2026-12-03 holds the session directory only; the per-root lines hold the id and the counts."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The answer a call gets when it named no root; ROOT_NAMING_BOUND and the four-thousand-character bound stay."
+      ]
+    },
+    "1.4": {
+      "files": [
+        "install-extension.sh",
+        "~/.pi/agent/packages/pi-workbench/units/workbench/openspec-core.js",
+        "~/.pi/agent/packages/pi-workbench/units/workbench/index.ts"
+      ],
+      "notes": [
+        "The surface a live session loads."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T03:41:16Z",
+      "set_by": "the reader",
+      "reason": "Chosen through the question dialog 2026-12-03T03:33Z: the reader tapped \"Харнесс pi-workbench\", whose option text is \"Приветствие сессии назовёт каждый корень полным путём. Открою proposal в pi-workbench.\" Explore reading behind it: one pass over this machine's session record 2026-12-03T03-15-10-165Z_01a239e6-16d5-73ce-a5fd-9274b2a26b66.jsonl (55 codemode scripts, 80 inner tool calls, 26 bash answers, 63.5 s shell wall, of which 57.6 s on hunting paths the machine already names) plus bun units/self-review/review.mjs --since=2026-12-03 --store=pi-workbench --store=pibot (4 records, 637 script calls; \"a path that is not there\" 12 times)."
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T04:37:13Z",
+      "set_by": "the reader",
+      "reason": "Question dialog 2026-12-03T04:26Z: the reader tapped \"Оба сразу\" - дельты и чек-листы у обоих чейнжей, работа по очереди: сначала уход навыка, потом приветствие корней."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: Question dialog 2026-12-03T04:26Z: the reader tapped \"Оба сразу\" - дельты и чек-листы у обоих чейнжей, работа по очереди: сначала уход навыка, потом приветствие корней.",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T04:37:13Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a239e6-16d5-73ce-a5fd-9274b2a26b66"
+    },
+    {
+      "state": "paused",
+      "reason": "4 of 4 rows closed and validated strict; the step left is the archive, which is the reader's word",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T04:54:57Z",
+      "set_by": "agent",
+      "left_row": "",
+      "holder": "01a239e6-16d5-73ce-a5fd-9274b2a26b66"
+    }
+  ]
+}

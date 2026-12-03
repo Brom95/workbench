@@ -1810,6 +1810,9 @@ function briefingText(facts) {
 	const goal = f.goal;
 	const next = f.next || {};
 	const lines = [VOICE];
+	// Row 1.1 of the-greeting-names-each-root-by-its-path: the greeting names the OpenSpec root it is spoken
+	// from by the path of the directory that root stands in, not only by the change open inside it.
+	if (String(f.root || "") !== "") lines.push("The OpenSpec root this session stands in: " + String(f.root) + ".");
 	lines.push(f.metBefore
 		? "The work this session is carrying on, restated because the last run read none of the OpenSpec tools: " + String(f.change || "") + "."
 		: "This session has not been told about the open change in this project, so here it is: " + String(f.change || "") + ".");
@@ -1856,23 +1859,58 @@ function briefingText(facts) {
 // counts of its own checklist, and the argument that names one. Silence is what this used to answer (row 4.1 of
 // an-extension-writes-its-own-openspec-change): locateRoot found no root, workBriefing returned null, and the
 // session learned about its own sub-projects by running ls.
+// Rows 1.1-1.4 of the-greeting-names-each-root-by-its-path. Measured 2026-12-03: the 13 OpenSpec roots of the
+// tree this machine works in have directory paths up to 69 characters, and the longest of their directory names
+// stood 132 characters deep under /tmp; a naming of 20 roots carrying path and counts comes to about 2.4
+// thousand characters. The bound, the cap and the naming both the greeting and a call's refusal are built from
+// stand here, in one place: a greeting and a refusal that each compose their own naming are what row 1.2 of
+// the-roots-above-a-session-are-named-within-a-bound measured on 2026-11-28 - 39156 names, and a first request
+// refused at 934945 prompt tokens.
+const ROOT_NAMING_BOUND = 20;
+const ROOT_NAMING_CAP = 3200;
+
+function rootEntryPhrase(root, withPath) {
+	const r = root || {};
+	const num = (v) => String(Number(v) || 0);
+	const counts = num(r.changes) + " active change" + (Number(r.changes) === 1 ? "" : "s") + ", " + num(r.open) + " open of " + num(r.total) + " rows";
+	const where = withPath && String(r.root || "") !== "" ? " " + String(r.root) + " -" : "";
+	return String(r.id || "") + where + " (" + counts + ")";
+}
+
+// The naming every greeting line and every refusal of an unnamed root is built from: at most ROOT_NAMING_BOUND
+// roots are named, each carrying the path of the directory it stands in, and what falls outside the bound is
+// stated as a number sent to openspec_project { action: "stores" }. A naming that will not fit its cap drops the
+// paths first and then the names - never one root shown half-named.
+function rootsNamingLine(roots, options) {
+	const list = Array.isArray(roots) ? roots : [];
+	const o = options || {};
+	const cap = Number(o.maxChars) > 0 ? Number(o.maxChars) : ROOT_NAMING_CAP;
+	const tail = (n) => n > 0 ? " and " + n + " more, listed by openspec_project with action stores" : "";
+	const bounded = list.slice(0, ROOT_NAMING_BOUND);
+	const leftover = list.length - bounded.length;
+	const withPaths = bounded.map((r) => rootEntryPhrase(r, true)).join("; ") + tail(leftover);
+	if (withPaths.length <= cap) return withPaths;
+	const namesOnly = bounded.map((r) => rootEntryPhrase(r, false)).join("; ") + tail(leftover);
+	if (namesOnly.length <= cap) return namesOnly;
+	let acc = "";
+	let shown = 0;
+	for (const r of bounded) {
+		const piece = (shown > 0 ? "; " : "") + rootEntryPhrase(r, false);
+		const remaining = list.length - shown - 1;
+		if (acc.length + piece.length + tail(remaining).length > cap) break;
+		acc += piece;
+		shown += 1;
+	}
+	return acc === "" ? tail(list.length) : acc + tail(list.length - shown);
+}
+
 function rootsAboveBriefingText(facts) {
 	const f = facts || {};
 	const roots = f.roots || [];
 	const num = (v) => String(Number(v) || 0);
 	const lines = [VOICE];
-	lines.push("This session stands above " + num(roots.length) + " OpenSpec roots and in none of them: " + String(f.dir || "") + " holds no openspec/ of its own.");
-	// Row 1.2 of the-roots-above-a-session-are-named-within-a-bound: the greeting names at most 20 roots
-	// (20 is the bound ROOT_NAMING_BOUND in index.ts, which composes the same list for a call that named no
-	// root) and states the count of the rest. Measured 2026-11-28: a session in /tmp was handed 39156 lines
-	// like these and its first request was refused - prompt 934945 tokens.
-	const named = roots.slice(0, 20);
-	for (const r of named) {
-		lines.push("  " + String(r.id || "") + " - " + num(r.changes) + " active change" + (Number(r.changes) === 1 ? "" : "s") + ", " + num(r.open) + " open of " + num(r.total) + " rows.");
-	}
-	if (roots.length > named.length) {
-		lines.push("  and " + (roots.length - named.length) + " more OpenSpec roots under this directory - openspec_project { action: \"stores\" } names every one of them.");
-	}
+	lines.push("This session stands in " + String(f.dir || "") + ", which holds no openspec/ of its own: it stands above " + num(roots.length) + " OpenSpec roots - above all of them, inside none of them.");
+	lines.push("  " + rootsNamingLine(roots));
 	lines.push('Name the root to work in with the store argument of any openspec tool: openspec_read { action: "changes", args: { store: "<name>" } }, openspec_write { action: "artifact", ..., store: "<name>" }. A tool will not pick one for a run that did not name one.');
 	return lines.join("\n");
 }
@@ -1881,6 +1919,7 @@ function quietBriefingText(facts) {
 	const f = facts || {};
 	const num = (v) => String(Number(v) || 0);
 	const lines = [VOICE];
+	if (String(f.root || "") !== "") lines.push("The OpenSpec root this session stands in: " + String(f.root) + ".");
 	lines.push("This session has not been told about the work in this project, so here it is: nothing is open.");
 	const active = f.active || null;
 	const recent = f.recent || null;
@@ -2746,6 +2785,9 @@ export default {
 	goalHandQuestion: goalHandQuestion,
 	quietBriefingText: quietBriefingText,
 	rootsAboveBriefingText: rootsAboveBriefingText,
+	rootsNamingLine: rootsNamingLine,
+	ROOT_NAMING_BOUND: ROOT_NAMING_BOUND,
+	ROOT_NAMING_CAP: ROOT_NAMING_CAP,
 	cutHereDocs: cutHereDocs,
 	CREATES_ROOT: ["init"],
 	normalizeRule: normalizeRule,

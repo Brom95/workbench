@@ -3178,6 +3178,39 @@ test("a session standing above two OpenSpec sub-projects is told which roots it 
 	assert.equal(again, null, "the briefing above several roots is handed once per session: " + JSON.stringify(again));
 });
 
+// ---------- rows 1.1, 1.2 and 1.3 of the-greeting-names-each-root-by-its-path ----------
+// Measured 2026-12-03: a session opened at <workspace>/pibot_project was greeted with
+// 13 OpenSpec roots named by directory name only, and the longest of those names stood 132 characters deep under
+// /tmp. A name on its own does not say which directory a repository is, and the greeting spoken from inside a root
+// named no directory at all.
+test("a greeting above several roots names each one by the path of its directory (1.1, 1.2, 1.3)", async () => {
+	const f = aboveTwoRepos();
+	const work = makeWorkState();
+	const brief = await workBriefing(depsOf(f), work)({ firstRunOfSession: true });
+	assert.ok(brief !== null, "a session above two roots is handed the roots it can write in: " + JSON.stringify(brief));
+	const text = String(brief.content);
+	for (const repo of ["repo-a", "repo-b"]) {
+		assert.ok(text.includes(join(f.dir, repo)), "the greeting names " + repo + " by the path of its directory: " + text.slice(0, 600));
+	}
+	assert.ok(text.includes(f.dir), "and it names the directory the session itself stands in: " + text.slice(0, 600));
+	const paths = (brief.details && brief.details.aboveRootPaths) || [];
+	for (const repo of ["repo-a", "repo-b"]) {
+		assert.ok(paths.indexOf(join(f.dir, repo)) >= 0, "the details carry the same paths the text carries: " + JSON.stringify(brief.details));
+	}
+	rmSync(f.dir, { recursive: true, force: true });
+});
+
+test("a greeting spoken from inside a root names that root by its path (1.1, 1.2, 1.3)", async () => {
+	const f = fakeDeps();
+	const root = workProject("iota-change");
+	const work = makeWorkState();
+	const first = await workBriefing(depsOf(f), work)({ project: root, firstRunOfSession: true });
+	assert.ok(first, "the first run of a session is handed the state of the work");
+	assert.ok(String(first.content).indexOf(root) >= 0, "the briefing names the directory the root it speaks of stands in: " + first.content);
+	assert.equal(first.details.root, root, "and its details carry the same path: " + JSON.stringify(first.details));
+	rmSync(root, { recursive: true, force: true });
+});
+
 // ---------- row 1.2 of a-goal-that-moves-on-says-who-moved-it ----------
 // Measured 2026-11-26: a run put its finished change's goal to blocked - reason «6 of 6 rows closed; the archive
 // is the reader's word» - and at 05:23:42Z wrote an active goal on a change it had created minutes earlier. The
