@@ -135,27 +135,6 @@ test("the reminder closes the composed prompt as well as closing the rules block
 	assert(/rulebook/.test(String(sections.rules_check || "")), "the closing section carries no reminder to check the rulebook: " + String(sections.rules_check || "(absent)").slice(0, 240));
 });
 
-// Row 1.7 of the-standing-rules-block-is-placed-and-counted: the reader's word of 2026-11-29 is that the
-// reminder is stamped onto EVERY user message the run receives, once each, and onto no message of another
-// role - the reader took the cost of the stored copies on his word of 2026-11-29.
-test("every user message carries the reminder once and no other message carries it", async () => {
-	const f = host();
-	await f.fire("session_start", { reason: "startup" });
-	await f.fire("agent_start", {});
-	const stampCount = (outputs) => {
-		const stamped = outputs.filter((out) => out && out.message && JSON.stringify(out.message.content).indexOf("rulebook") !== -1)[0];
-		return stamped === undefined ? -1 : JSON.stringify(stamped.message.content).split("rulebook").length - 1;
-	};
-	const first = await f.fire("message_end", { message: { role: "user", content: "make the change" } });
-	assert(stampCount(first) === 1, "the message that opened the run did not carry the reminder exactly once: " + JSON.stringify(first).slice(0, 240));
-	const second = await f.fire("message_end", { message: { role: "user", content: "keep going" } });
-	assert(stampCount(second) === 1, "a later user message in the same run did not carry the reminder exactly once: " + JSON.stringify(second).slice(0, 240));
-	const third = await f.fire("message_end", { message: { role: "user", content: [{ type: "text", text: "and one more" }] } });
-	assert(stampCount(third) === 1, "a third user message in the same run did not carry the reminder exactly once: " + JSON.stringify(third).slice(0, 240));
-	const carried = await f.fire("message_end", { message: { role: "user", content: [{ type: "text", text: "already read" }, { type: "text", text: "Check this rulebook against the step you are about to take, before you take it." }] } });
-	const restamped = carried.filter((out) => out && out.message && JSON.stringify(out.message.content).split("rulebook").length - 1 >= 2)[0];
-	assert(restamped === undefined, "a message that already carries the reminder was stamped with a second copy: " + JSON.stringify(carried).slice(0, 240));
-	const assistant = await f.fire("message_end", { message: { role: "assistant", content: "here is the step" } });
-	const stampedAssistant = assistant.filter((out) => out && out.message && JSON.stringify(out.message.content).indexOf("rulebook") !== -1)[0];
-	assert(stampedAssistant === undefined, "the reminder was written into an assistant message: " + JSON.stringify(assistant).slice(0, 240));
-});
+// The reminder stamped onto EVERY user message (row 1.7 of the-standing-rules-block-is-placed-and-counted) went
+// with row 1.2 of the-rules-reminder-stops-interrupting-tool-results. The duty to check the step stands in the
+// standing text alone, which is what the two tests above hold.

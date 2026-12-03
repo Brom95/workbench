@@ -25,7 +25,7 @@ import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, creat
 import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
 import { declarationCarrierTool } from "./declaration-carrier.js";
 import { journalAppend } from "./journal.js";
-import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, rulesUserMessageReminder, rulesStepReminder, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, skillBodyFiguresOf, SKILL_BODY_FIGURES_MARK, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, skillBodyFiguresOf, SKILL_BODY_FIGURES_MARK, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
 /**
@@ -5311,12 +5311,6 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			if (cut !== undefined) work.steppedOverBound = true;
 			return cut;
 		});
-		// Row 1.5 of rules-are-complied-with-and-reconciled-at-every-boundary: the reminder to check the step against
-		// the rules reaches the run on this same channel at a named interval, so it recurs during the work instead of
-		// riding only the reader's message. What it adds is the line alone (kernel.js names the interval and the text),
-		// and the tool's own answer and structured content stand beside it.
-		const rulesReminder = rulesStepReminder(deps);
-		pi.on("tool_result", async (event: any) => rulesReminder.onToolResult(event));
 		// Row 1.7 of rules-are-complied-with-and-reconciled-at-every-boundary: the opening of a skill the reader's rules
 		// text names is counted once per session, in the log alone - the body characters the run paid for it.
 		const skillOpens = ruleSkillOpenCountingOf(deps, [join(deps.agentHome(), "skills"), join(deps.sourceRoot(), "skills")]);
@@ -5356,16 +5350,13 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 				.map((entry: any) => (typeof entry === "string" ? entry : entry && typeof entry.name === "string" ? entry.name : ""))
 				.filter((name: string) => name !== "");
 		};
-		// Rows 1.7-1.8 of the-standing-rules-block-is-placed-and-counted: every user message the run receives
-		// carries the reminder as its own last line, once. Registered before the written-call correction, whose
-		// handler is later in the chain and receives the message this one returned (docs/extensions.md:
-		// message_end handlers can return { message }).
-		const userReminder = rulesUserMessageReminder(deps);
-		// Rows 1.1-1.3 of a-skill-is-carried-when-its-trigger-holds: reader-message is a trigger the extension
-		// computes from the same event it stamps the reminder on.
+		// Rows 1.1-1.3 of a-skill-is-carried-when-its-trigger-holds: reader-message is a trigger the extension counts
+		// on this event. It stood here beside the reminder that stamped the duty line onto every reader message; the
+		// duty stands in the standing text alone now, so only the counting is left (the-rules-reminder-stops-
+		// interrupting-tool-results, row 1.2).
 		pi.on("message_end", async (event: any) => {
 			if (event && event.message && event.message.role === "user") work.readerMessages += 1;
-			return userReminder.onMessageEnd(event);
+			return undefined;
 		});
 		const correctWrittenCall = writtenCallCorrection(deps, declaredNames);
 		pi.on("agent_start", async () => correctWrittenCall.reset());

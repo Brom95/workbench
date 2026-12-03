@@ -1,0 +1,80 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "No test is written for the absence: the reader's word of 2026-12-03 and the standing body in skills/working-with-code hold removal as closed by the measured deletion.",
+        "The wiring removed is the handler registered at index.ts:5318-5319; the shell-bound `tool_result` handler beside it stays."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "index.ts:5363-5369 registers one handler for both the reminder and the count (`work.readerMessages`); only the reminder call leaves.",
+        "The reader-message trigger of a-skill-is-carried-when-its-trigger-holds rows 1.1-1.3 must stand measured, not assumed."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/rules-reminder-recurs.test.mjs"
+      ],
+      "notes": [
+        "The file holds 50 lines and 2 tests, both written against the injected carriage (rows 1.5 of rules-are-complied-with-and-reconciled-at-every-boundary).",
+        "Baseline for the count: 657 pass, 0 fail across 98 files, measured 2026-12-03 in the journal change."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "No code is written by this row: it is the measurement that says the carriage this change leans on already stands, so no new carriage is added.",
+        "Measured today: kernel.js:375, :372, :376, :1647-1654."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "install-extension.sh"
+      ],
+      "notes": [
+        "No new file is shipped by this change, so `collect_shipped` is expected to stand as it is; the row measures that it does."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Both commands were run for the journal change on 2026-12-03 at 657 pass, 0 fail and tsc exit 0; the removal is measured against that same pair."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T16:47:49Z",
+      "set_by": "the reader",
+      "reason": "«Открывай» - the reader's word of 2026-12-03 opening this change's plan, after the journal change was archived"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: «Открывай» - the reader's word of 2026-12-03 opening this change's plan, after the journal change was archived",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T16:47:49Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a23c6a-3206-76fa-bf3e-5ceab5615748"
+    }
+  ]
+}
