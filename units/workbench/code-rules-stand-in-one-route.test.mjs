@@ -111,7 +111,7 @@ test("the code route names an entry skill that names the skills under it, with w
 });
 
 test("no situation of the machine's list is named by two route lines", () => {
-	const routes = skillRoutesOf(ruleLines().join("\n"), ["working-with-code", "appeal-to-the-reader", "long-steps-go-to-the-background", "openspec", "review-agent-tools", "session-harness-analysis"].map((name) => ({ name: name, file: skillFileOf(name), characters: 1 })));
+	const routes = skillRoutesOf(ruleLines().join("\n"), ["working-with-code", "long-steps-go-to-the-background", "openspec", "review-agent-tools", "session-harness-analysis"].map((name) => ({ name: name, file: skillFileOf(name), characters: 1 })));
 	const duplicates = routeDuplicatesOf(routes);
 	assert.deepEqual(duplicates, [], "the machine rules list names one situation for two entry skills: " + JSON.stringify(duplicates).slice(0, 400));
 });
@@ -122,7 +122,7 @@ test("the standing text a run is greeted with carries the code route with its pa
 	const lines = ruleLines();
 	writeFileSync(join(home, "RULES.md"), "- **A rule of the reader.** The reader's own rule, as it stands in his text.\n");
 	writeFileSync(join(home, "MACHINE_RULES.md"), lines.join("\n") + "\n");
-	for (const name of ["working-with-code", "appeal-to-the-reader", "long-steps-go-to-the-background", "openspec", "review-agent-tools", "session-harness-analysis"]) {
+	for (const name of ["working-with-code", "long-steps-go-to-the-background", "openspec", "review-agent-tools", "session-harness-analysis"]) {
 		mkdirSync(join(home, "skills", name), { recursive: true });
 		writeFileSync(join(home, "skills", name, "SKILL.md"), readFileSync(skillFileOf(name), "utf8"));
 	}
@@ -150,7 +150,7 @@ test("no line of the list calls a tool, and the line the list dropped is named i
 	const lines = ruleLines();
 	const calling = lines.filter((line) => /await tools\.<name>/.test(line) || /find_tool/.test(line) || /searchTools|describeTool|ALL_TOOLS/.test(line));
 	assert.deepEqual(calling, [], "the machine rules list carries " + calling.length + " line(s) about calling or finding a tool where one is asked for: " + calling.map((line) => line.slice(0, 80)).join(" | "));
-	// The line row 2.1 retired is the one that stated the shape of a call - the retired record holds four lines and
+	// The line row 2.1 retired is the one that stated the shape of a call - the retired record holds five lines and
 	// two of them name the finding answer, so the search names the shape, not the door.
 	const dropped = String(readFileSync(RETIRED, "utf8").split("\n").filter((entry) => /^> /.test(entry)).map((entry) => entry.slice(2)).find((entry) => /await tools\.<name>/.test(entry)));
 	for (const part of ["await tools.<name>({ ...args })", 'await tools.read({ path: "src/app.ts" })', "await tools.find_tool({ query })", "// @options:"]) {
@@ -164,7 +164,7 @@ test("no line of the list calls a tool, and the line the list dropped is named i
 	// shape of a call into the line about calling a tool. The installer matches a rule line byte for byte, so the
 	// grown line arrives as a new one and the line as it stood is retired by rules/retired-rule-lines.md - which is
 	// how the live text is left with one such line and not two.
-	assert.equal(retired.length, 4, "the checkout names " + retired.length + " retired rule lines where four are asked for");
+	assert.equal(retired.length, 5, "the checkout names " + retired.length + " retired rule lines where five are asked for");
 	for (const entry of retired) assert(lines.indexOf(entry) === -1, "a line the checkout retires still stands in its own list: " + entry.slice(0, 80));
-	assert.equal(lines.length, 7, "the machine rules list carries " + lines.length + " rule lines where seven are asked for once the calling line is retired: " + lines.map((entry) => entry.slice(0, 40)).join(" | "));
+	assert.equal(lines.length, 6, "the machine rules list carries " + lines.length + " rule lines where six are asked for once the calling line and the appeal line are retired: " + lines.map((entry) => entry.slice(0, 40)).join(" | "));
 });

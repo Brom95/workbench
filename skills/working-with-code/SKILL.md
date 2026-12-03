@@ -43,7 +43,7 @@ is not this work and opens nothing here.
    `~/.pi/agent/npm/node_modules/pi-lens/skills/pi-lens-ast-grep/SKILL.md` and use its rule form. A grep over a
    source tree answers a different question.
 5. Code, its comments, the names it carries, and the documentation a run writes are written in English. A message
-   to the reader is written in his language, and the skill named for that work states how it is drafted.
+   to the reader is written in his language, and the reader's own rules text states how it is drafted.
 6. Choose the smallest change that keeps the behaviour, and keep the change in the files the work belongs to:
    no second copy of a rule the standing text already carries, no helper written where the platform has one, no
    abstraction invented for one caller.
@@ -52,8 +52,8 @@ is not this work and opens nothing here.
    the skill named below for long steps.
 8. Where the work is finding or fixing a defect, write the check that fails for the defect first, then the change
    that makes it pass. Where a script was written to answer one question, the row that used it removes it.
-9. Report what was done in the shape the appeal skill names, and name what was skipped or not checked in the same
-   sentences that name what is unfinished.
+9. Report what was done in the shape the reader's own rules text names, and name what was skipped or not checked
+   in the same sentences that name what is unfinished.
 
 ## What a test is held to
 
@@ -71,7 +71,7 @@ This file routes and opens nothing itself. Each line names the file the run open
 | The work is a change the project plans: exploring it, writing its proposal, design and checklist, working its rows, archiving it | `~/.pi/agent/packages/pi-workbench/skills/openspec/SKILL.md`, which names the stage-order skill and the artifact-shape skill and says which to read for which stage |
 | A stage of a planned change is being worked now | the skill the openspec entry skill names for that stage, by the path that file gives |
 | A step in front of the run needs more time than one turn answers | `~/.pi/agent/packages/pi-workbench/skills/long-steps-go-to-the-background/SKILL.md` |
-| A report or a question goes to the reader while the work is in progress | `~/.pi/agent/packages/pi-workbench/skills/appeal-to-the-reader/SKILL.md` |
+| A report or a question goes to the reader while the work is in progress | `~/.pi/agent/RULES.md`, the reader's own rules text |
 | The code being written is a tool this repository adds to the agent's own session | `~/.pi/agent/packages/pi-workbench/skills/review-agent-tools/SKILL.md` |
 | The reader asked what a finished run of this machine cost, or what would make it faster and less defect-prone | `~/.pi/agent/packages/pi-workbench/skills/session-harness-analysis/SKILL.md` |
 | A code pattern has to be found or replaced by its structure | `~/.pi/agent/npm/node_modules/pi-lens/skills/pi-lens-ast-grep/SKILL.md` |

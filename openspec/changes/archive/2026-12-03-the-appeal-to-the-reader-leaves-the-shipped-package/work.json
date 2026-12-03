@@ -1,0 +1,88 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "skills/appeal-to-the-reader/SKILL.md",
+        "~/.pi/agent/RULES.md"
+      ],
+      "notes": [
+        "The skill file is deleted, not rewritten. The substance - the draft, the act that reads it back and rewrites it, drafts kept out of the project's files, the question put through the door with the bound that step names - was written into the reader's text by his hand before this row."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "rules/skill-and-tool-rules.md",
+        "~/.pi/agent/MACHINE_RULES.md"
+      ],
+      "notes": [
+        "One situation named once, and here named by neither text: the reader's own text carries it."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "skills/working-with-code/SKILL.md",
+        "skills/openspec-work-record/SKILL.md"
+      ],
+      "notes": [
+        "Step 9 of the code route and the row of its situation table; the work-record sentence about the shape of the message."
+      ]
+    },
+    "1.4": {
+      "files": [
+        "units/workbench/code-rules-stand-in-one-route.test.mjs",
+        "units/workbench/skill-rules-not-triggers.test.mjs",
+        "units/workbench/rules-tool-names-the-home.test.mjs",
+        "units/workbench/place-names-a-foreign-home.test.mjs"
+      ],
+      "notes": [
+        "These guard the rules catalogue and the route lines, not the wording of a skill; the example they carry is swapped for `long-steps-go-to-the-background`. No test of a skill's wording is written here."
+      ]
+    },
+    "1.5": {
+      "files": [
+        "install-extension.sh",
+        "~/.pi/agent/packages/pi-workbench/skills/appeal-to-the-reader/SKILL.md"
+      ],
+      "notes": [
+        "The installed surface the reader's session actually loads."
+      ]
+    },
+    "1.6": {
+      "files": [
+        "rules/retired-rule-lines.md",
+        "units/workbench/code-rules-stand-in-one-route.test.mjs"
+      ],
+      "notes": [
+        "The installer removes a dropped rule line from the live machine rules text only when the retired record carries it byte for byte."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T04:23:41Z",
+      "set_by": "the reader",
+      "reason": "Question dialog 2026-12-03T04:05Z: the reader tapped \"Убрать весь навык\" in answer to \"Что делать с навыком appeal-to-the-reader в pi-workbench и его строкой в машинных правилах?\", after his rule «Общение с пользователем это вообще пользовательское правило, которое не должно быть ни в инсталлере, ни в машинных». Explore reading behind it: skills/appeal-to-the-reader/SKILL.md and its installed copy byte-identical (4851 bytes each, read 2026-12-03T03:52Z); the route line at rules/skill-and-tool-rules.md:36 with its copy at ~/.pi/agent/MACHINE_RULES.md:2; openspec/specs/reader-appeal-procedure/spec.md holds four requirements; four test files under units/workbench/ name the skill; skills/working-with-code/SKILL.md names it twice and skills/openspec-work-record/SKILL.md once."
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T04:26:03Z",
+      "set_by": "the reader",
+      "reason": "Question dialog 2026-12-03T04:2xZ: the reader tapped \"Оба сразу\" in answer to \"У каких чейнжей я открываю следующую стадию - дельту спецификации и чек-лист?\" (options named: дельты и чек-листы у обоих, работа по очереди - сначала уход навыка, потом приветствие корней)."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: Question dialog 2026-12-03T04:2xZ: the reader tapped \"Оба сразу\" in answer to \"У каких чейнжей я открываю следующую стадию - дельту спецификации и чек-лист?\" (options named: дельты и чек-листы у обоих, работа по очереди - сначала уход навыка, потом приветствие корней).",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T04:26:03Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a239e6-16d5-73ce-a5fd-9274b2a26b66"
+    }
+  ]
+}

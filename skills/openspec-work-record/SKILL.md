@@ -45,7 +45,7 @@ silently is the one thing this file does not allow, whatever the reason it sound
 **The report.** Numbers and quotes come from tool answers taken in this run: the open-row count of every active
 change from `openspec_read` action=changes, the evidence from what was measured. State what is done, what is
 left, what is blocked and by whose hands. A row is never ticked to make a report look finished. The wording of
-the message itself is the appeal skill's.
+the message itself is the reader's own rule, in his own rules text.
 
 ## Where this skill ends
 

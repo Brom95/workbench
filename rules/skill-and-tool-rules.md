@@ -33,7 +33,6 @@ agent cannot answer on its own - are his to write and are named nowhere here.
 ## The catalogue
 
 - **Writing code.** The rules that govern code a run reads, changes, or writes stand in the skill at `~/.pi/agent/packages/pi-workbench/skills/working-with-code/SKILL.md`: the order a run walks before it writes, what it never cuts for brevity, the language code and its comments are written in, how a code pattern is reached by structure, what gate says the step is done, and which skill to open for the situation it is in. This line names that one skill; the skills under it are named there.
-- an appeal to the reader - a report while work is in progress or a question through the question tool - goes through the skill at `~/.pi/agent/packages/pi-workbench/skills/appeal-to-the-reader/SKILL.md`
 - a step that needs more time than one turn answers goes through the skill at `~/.pi/agent/packages/pi-workbench/skills/long-steps-go-to-the-background/SKILL.md`
 - the order of an OpenSpec change's steps and the shape of what each one writes are read from the entry skill at `~/.pi/agent/packages/pi-workbench/skills/openspec/SKILL.md`, which names the stage-order skill and the artifact-shape skill and says which of them to read for which stage
 - a review of a tool this repository adds to an agent's own session is worked through the skill at `~/.pi/agent/packages/pi-workbench/skills/review-agent-tools/SKILL.md`
