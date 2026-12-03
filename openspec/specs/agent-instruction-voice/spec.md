@@ -121,7 +121,7 @@ The workbench SHALL compose the standing rules section at a stated position in t
 
 ### Requirement: Both live rules texts stand as a catalogue of the situations a run meets
 
-The rules texts the machine keeps live - the reader's own text and the machine rules text - SHALL each stand as a catalogue: a line names one situation of the run's work and the one entry skill that carries it, by the full path of the file the run opens. Neither text SHALL carry a sentence stating the steps of a procedure the body of the named skill already carries.
+The rules texts the machine keeps live - the reader's own text and the machine rules text - SHALL each stand as a catalogue: a line names one situation of the run's work and the one entry skill that carries it, by the full path of the file the run opens and by the act the run owes at that moment - opening that skill and following what its body states. Neither text SHALL carry a sentence stating the steps of a procedure the body of the named skill already carries.
 
 #### Scenario: A run meets a situation the catalogue names
 
@@ -141,3 +141,12 @@ The machine rules text SHALL carry its catalogue and SHALL carry no rule line ab
 
 - **WHEN** a run reads the machine rules text at the start of its session
 - **THEN** it finds the catalogue lines and no line stating how to write a call from a script or how to find a tool, and the shape such a call is written in stands in the standing text the run is greeted with
+
+### Requirement: A line that reaches a skill names the act it reaches it for
+
+A catalogue line naming a skill file SHALL say what the run has to do, and the check that reads the list the installer writes from SHALL fail naming every such line that names the file and stops there.
+
+#### Scenario: A rule line names a path and stops there
+
+- **WHEN** the check reads `rules/skill-and-tool-rules.md` and finds a line reaching a `SKILL.md` path that says only where the skill stands
+- **THEN** it fails naming that line and the situation it is for, and quotes the line it read

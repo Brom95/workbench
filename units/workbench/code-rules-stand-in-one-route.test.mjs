@@ -164,7 +164,7 @@ test("no line of the list calls a tool, and the line the list dropped is named i
 	// shape of a call into the line about calling a tool. The installer matches a rule line byte for byte, so the
 	// grown line arrives as a new one and the line as it stood is retired by rules/retired-rule-lines.md - which is
 	// how the live text is left with one such line and not two.
-	assert.equal(retired.length, 5, "the checkout names " + retired.length + " retired rule lines where five are asked for");
+	assert.equal(retired.length, 11, "the checkout names " + retired.length + " retired rule lines where eleven are asked for: the five the file always carried and the six the list reworded itself");
 	for (const entry of retired) assert(lines.indexOf(entry) === -1, "a line the checkout retires still stands in its own list: " + entry.slice(0, 80));
 	assert.equal(lines.length, 6, "the machine rules list carries " + lines.length + " rule lines where six are asked for once the calling line and the appeal line are retired: " + lines.map((entry) => entry.slice(0, 40)).join(" | "));
 });

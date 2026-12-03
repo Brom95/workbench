@@ -40,6 +40,12 @@ The machine rules text carries beside its catalogue the lines stating how a run 
 script the call is made from and the door to a tool the session was not shown. His own text carries the situations
 that are his, and what no skill of the machine carries.
 
+## The shape a rule line takes
+
+A rule line is a duty, not a description. It names one situation, the one entry skill that carries it by the full path of the file a run opens, and the act the run owes at that moment: open that skill by the path and follow what its body states. A line that names the file and stops there - *goes through the skill at*, *is read from the entry skill at* - is not a rule line: it leaves the run free to read the situation as information and go on without the skill. A line stating the steps of a procedure the named body already carries is not a rule line either; those steps belong to the body, and the rules texts gain no copy of them.
+
+The reader's own text and the machine's are held to the same shape. The list the installer writes from is `rules/skill-and-tool-rules.md`, and the check `units/workbench/route-lines-name-the-duty.test.mjs` fails naming every line of it that reaches a skill file and states no act. A sentence that names no skill still owes its placement to the weighing above; this shape is what a rule line carries once the home is chosen.
+
 ## The homes an instruction can live in
 
 1. **The machine rules text** - how the workbench itself works: a tool it registers, a skill it ships, a

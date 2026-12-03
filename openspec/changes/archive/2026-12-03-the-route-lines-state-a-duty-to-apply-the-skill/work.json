@@ -1,0 +1,68 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/route-lines-name-the-duty.test.mjs",
+        "rules/skill-and-tool-rules.md"
+      ],
+      "notes": [
+        "The red run is taken against the list as it stands: `bun /dev/shm/pi-drafts/duty-word-survey.mjs` (2026-12-03) read six rule lines in `rules/skill-and-tool-rules.md` and in `~/.pi/agent/MACHINE_RULES.md`, three of them carrying no duty verb - the lines starting 'a step that needs more time', 'the order of an OpenSpec change's steps', 'a review of a tool this repository adds'.",
+        "The new test reads `^- ` lines naming a `SKILL.md` path and fails naming those without the act; `units/workbench/code-rules-stand-in-one-route.test.mjs:138` reads for the heading 'Writing code.', so headings and the six named skills stay."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "rules/skill-and-tool-rules.md",
+        "rules/retired-rule-lines.md"
+      ],
+      "notes": [
+        "`install-extension.sh:90-106` writes a rule line only when `grep -Fxq` cannot find it byte for byte, so the reworded lines would be appended while the old wording stands - two lines for one situation, which `routeDuplicatesOf` names as a defect. The six current lines go into `rules/retired-rule-lines.md` with the `> ` prefix and `retire_rule_lines` (`install-extension.sh:129-141`) takes them out of the live text."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "install-extension.sh",
+        "~/.pi/agent/MACHINE_RULES.md"
+      ],
+      "notes": [
+        "The install step writes the machine rules text only; `install-extension.sh:19` states that the reader's `RULES.md` is never written by it. The reader's own line already carries the duty form (written 2026-12-03 in `~/.pi/agent/RULES.md`)."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "skills/place-the-instruction/SKILL.md"
+      ],
+      "notes": [
+        "The body already holds 'The two texts stand as catalogues' and 'The writing'; the duty form goes into that shape rather than into a new section, and the body stands under the entry-skill bound `entry-skill-body-bound.test.mjs` guards."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T11:48:28Z",
+      "set_by": "the reader",
+      "reason": "Надо переформулировать ссылки на навыки как правила, обязывающие их использовать и в навыки создании правил и навыков тоже это указать"
+    },
+    "propose": {
+      "state": "approved",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T12:21:31Z",
+      "set_by": "the reader",
+      "reason": "Продолжай работу"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of propose: Продолжай работу",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T12:21:31Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a23b5c-ed88-75e2-90de-640869cb351c"
+    }
+  ]
+}

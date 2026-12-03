@@ -309,7 +309,7 @@ test("a named rule that sends a run to a skill names that skill's file, and a li
 // line - the line about calling a tool as it stood after the ask-first step grew into it - and left this guard
 // asking for two. Row 2.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands retires that
 // line as it last stood, and the guard asks for four. Row 1.6 of 2026-12-03-the-appeal-to-the-reader-leaves-the-shipped-package
-// retires the line that routed an appeal to the reader to a shipped skill, and the guard asks for five. Measured the
+// retires the line that routed an appeal to the reader to a shipped skill, and the guard asks for five. Row 1.1 of the-route-lines-state-a-duty-to-apply-the-skill re-cuts it once more: the six lines the list itself reworded join the record, and the guard asks for eleven. Measured the
 // same day over the live text of this machine (~/.pi/agent/MACHINE_RULES.md): none of the retired lines
 // stands there byte for byte, and no line the checkout names is also retired. The
 // claim the guard holds - every retired line out, every other line untouched - is the one the row 1.2 named.
@@ -318,7 +318,7 @@ test("the installer takes the retired lines out of the machine rules text and le
 	const rulesFile = join(s.dir, "MACHINE_RULES.md");
 	const named = readFileSync(join(CHECKOUT, "rules", "skill-and-tool-rules.md"), "utf8").split("\n").filter((line) => /^- /.test(line));
 	const retired = readFileSync(join(CHECKOUT, "rules", "retired-rule-lines.md"), "utf8").split("\n").filter((line) => /^> /.test(line)).map((line) => line.slice(2));
-	assert.equal(retired.length, 5, "the checkout names " + retired.length + " retired lines where the five the file names its own text are asked for");
+	assert.equal(retired.length, 11, "the checkout names " + retired.length + " retired lines where the eleven the file names its own text are asked for");
 	const header = "# The machine rules text";
 	const readerLine = "- **A line the reader wrote.** His own text, which no installer of this repository names.";
 	writeFileSync(rulesFile, [header, readerLine].concat(retired).concat([named[0]]).join("\n") + "\n");
