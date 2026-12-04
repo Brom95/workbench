@@ -37,29 +37,25 @@ is not this work and opens nothing here.
 2. Keep what is never cut for brevity: validation at a trust boundary, error handling that prevents data loss,
    security, accessibility, anything the reader asked for, and the test that a changed verdict belongs to. A
    smaller change that removes one of those is not a smaller change; it is a different piece of work.
-3. Read what is about to be changed before changing it. An edit whose target was looked at through a shell command
-   rather than read as a file is an edit written blind.
-4. Write a code pattern search or replacement by structure, not by text: open the skill at
-   `~/.pi/agent/npm/node_modules/pi-lens/skills/pi-lens-ast-grep/SKILL.md` and use its rule form. A grep over a
-   source tree answers a different question.
-5. Code, its comments, the names it carries, and the documentation a run writes are written in English. A message
+3. Read what is about to be changed before changing it.
+4. Code, its comments, the names it carries, and the documentation a run writes are written in English. A message
    to the reader is written in his language, and the reader's own rules text states how it is drafted.
-6. Choose the smallest change that keeps the behaviour, and keep the change in the files the work belongs to:
+5. Choose the smallest change that keeps the behaviour, and keep the change in the files the work belongs to:
    no second copy of a rule the standing text already carries, no helper written where the platform has one, no
    abstraction invented for one caller.
-7. Run the gate the project names before calling a step done - its test suite, its type check, the check its
+6. Run the gate the project names before calling a step done - its test suite, its type check, the check its
    instruction file names - and read the answer rather than assume it. A step that could outlive one turn goes to
    the skill named below for long steps.
-8. Where the work is finding or fixing a defect, write the check that fails for the defect first, then the change
+7. Where the work is finding or fixing a defect, write the check that fails for the defect first, then the change
    that makes it pass. Where a script was written to answer one question, the row that used it removes it.
-9. Report what was done in the shape the reader's own rules text names, and name what was skipped or not checked
+8. Report what was done in the shape the reader's own rules text names, and name what was skipped or not checked
    in the same sentences that name what is unfinished.
 
 ## What a test is held to
 
 - One use case is guarded by the one test that states it; when the use case changes, exactly that test changes with it.
 - A defect search writes the failing check first and runs it against the machine lacking the behaviour; the printed failure is quoted in the row's evidence. A red-first test is not asked for at every row.
-- A test states a presence - a behaviour the machine must keep; removal is closed by the shell-measured deletion, the path read back as gone, the suite answering 0 fail.
+- A test states a presence - a behaviour the machine must keep. Where a behaviour is removed, the test that held it is removed with it and no test is written for the absence; the removal is closed by the shell-measured deletion, the path read back as gone, the suite answering 0 fail.
 - A guard holding a sentence a tool prints, not the use case that sentence states, is not kept.
 
 ## Which skill to open for which situation
@@ -74,7 +70,6 @@ This file routes and opens nothing itself. Each line names the file the run open
 | A report or a question goes to the reader while the work is in progress | `~/.pi/agent/RULES.md`, the reader's own rules text |
 | The code being written is a tool this repository adds to the agent's own session | `~/.pi/agent/packages/pi-workbench/skills/review-agent-tools/SKILL.md` |
 | The reader asked what a finished run of this machine cost, or what would make it faster and less defect-prone | `~/.pi/agent/packages/pi-workbench/skills/session-harness-analysis/SKILL.md` |
-| A code pattern has to be found or replaced by its structure | `~/.pi/agent/npm/node_modules/pi-lens/skills/pi-lens-ast-grep/SKILL.md` |
 | A question is answered by a tool of this machine | the tool itself, asked through that tool rather than through the shell |
 
 A route for a project's own conventions is that project's instruction file, at the root the work stands in; this

@@ -1,0 +1,102 @@
+{
+  "goal": null,
+  "tasks": {
+    "4.1": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The three addresses were read in this run: kernel.js:372, :375-376, composed at :1291-1294 and :1614-1620. The step-level carriage this removal leans on is kernel.js:656 stepReminderOf with STEP_REMINDER_MARK, wired at index.ts:2405 - untouched.",
+        "Fixture copied from a real record, not from memory: the archived change openspec/changes/archive/2026-12-03-the-rules-reminder-stops-interrupting-tool-results/tasks.md row 1.1 shows the shape a removal row closes with (names read back gone, suite 0 fail, no test written for the absence)."
+      ]
+    },
+    "4.2": {
+      "files": [
+        "units/workbench/rules-stand-in-every-request.test.mjs",
+        "units/workbench/rules-watch-notices-only-the-rules-texts.test.mjs"
+      ],
+      "notes": [
+        "Read in this run: rules-stand-in-every-request.test.mjs:91 (the reminder stands in the composed system text), :134-135 (the prompt closes with the rules_check section and that section carries the duty). rules-watch-notices-only-the-rules-texts.test.mjs:103 plants a <rules_check> part in the fixture string.",
+        "The reader's word of 2026-12-04: «только там, где удаляешь функционал, удаляй тесты, а не пиши тесты на отсутствие функционала»."
+      ]
+    },
+    "4.3": {
+      "files": [
+        "units/workbench/tool-notice-names-the-tool-a-step-ran-into.test.mjs"
+      ],
+      "notes": [
+        "Fixture copied from what this machine's own guard printed in this run, quoted from the live answer: \"workbench: grep over index.ts searches the text of files of a source kind (*.ts). That question answers more directly from symbol_search { query, limit, paths, lang }, called from a codemode script.\" - the shape the new test must reproduce for a program instead of a search.",
+        "Catalog rows read in this run at index.ts:3914 (read), :3916 (edit), :3937 (python), :3947 (the lens code-pattern four)."
+      ]
+    },
+    "4.4": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/source-search-guard.test.mjs"
+      ],
+      "notes": [
+        "Read in this run: index.ts:5650 TEXT_SEARCH_VERBS, :5685-5735 sourceSearchGuard (command.split(/;&|/ plus shellTokensOf), :5736-5752 pointerTool with the measured note that naming ast_grep_search for a symbol was wrong, :5753-5800 carryCallAdvice and shellFoundNothingAdvice.",
+        "agent-tool-review requirement «A pointer names only tools the session's own surface carries» stays in force and its test file is not moved."
+      ]
+    },
+    "4.5": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The five read in this run: kernel.js:1247 and :1260, index.ts:4668, :5685, :5778.",
+        "The reader's word of 2026-12-04 on hiding bash: «не прятать буквально, пусть тоже будет, просто shell мы дадим рядом с read» - so no setActiveTools act stands in this change."
+      ]
+    },
+    "4.6": {
+      "files": [
+        "skills/working-with-code/SKILL.md",
+        "units/workbench/code-rules-stand-in-one-route.test.mjs",
+        "units/workbench/entry-skill-body-bound.test.mjs"
+      ],
+      "notes": [
+        "Body read in this run: step 4 names ~/.pi/agent/npm/node_modules/pi-lens/skills/pi-lens-ast-grep/SKILL.md; the route table repeats it as «A code pattern has to be found or replaced by its structure»; step 3 carries «An edit whose target was looked at through a shell command rather than read as a file is an edit written blind»; «What a test is held to» already carries «removal is closed by the shell-measured deletion».",
+        "No spec requirement names the ast-grep route: grep over openspec/specs answers no blind/read-before requirement, and the only ast-grep test mentions are in skill-selection.test.mjs (a foreign skill must not be named as carrying this project's work) and surface-declared-units.test.mjs."
+      ]
+    },
+    "4.7": {
+      "files": [
+        "install-extension.sh",
+        "units/workbench/installer.test.mjs"
+      ],
+      "notes": [
+        "place-the-instruction names the live texts as the only rules a run is greeted with, and this change writes none of them - the duty line was composed, never stored."
+      ]
+    },
+    "4.8": {
+      "files": [
+        "package.json"
+      ],
+      "notes": [
+        "Scripts read from package.json: test = bun test --timeout 30000, typecheck = tsc -p tsconfig.json. Long runs go to a background run of this session by the long-steps skill, not to a foreground wait."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T19:02:09Z",
+      "set_by": "the reader",
+      "reason": "«делаем а и в, но без замеров, это долго и ненужно» (2026-12-04); дальше он уточнил чтение: «только там, где удаляешь функционал, удаляй тесты, а не пиши тесты на отсутствие функционала», «про питон говорим, когда его вызывают из bash», «если в вызове bash было что-то похожее на существующий у нас инструмент, мы подсказываем его модели»."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: «делаем а и в, но без замеров, это долго и ненужно» (2026-12-04); дальше он уточнил чтение: «только там, где удаляешь функционал, удаляй тесты, а не пиши тесты на отсутствие функционала», «про питон говорим, когда его вызывают из bash», «если в вызове bash было что-то похожее на существующий у нас инструмент, мы подсказываем его модели».",
+      "at": "2026-12-03",
+      "set_at": "2026-12-03T19:02:09Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a23d20-e03f-77ed-9701-34d3a6762780"
+    }
+  ]
+}

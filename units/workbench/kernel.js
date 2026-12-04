@@ -365,15 +365,10 @@ export function standingShapeDuplicationOf(composedText) {
 export const RULES_MARK_OPEN = "[[pi-workbench:rules";
 export const RULES_MARK_CLOSE = "[[/pi-workbench:rules]]";
 
-// Row 1.4 of the-standing-rules-block-is-placed-and-counted: the reader's word of 2026-11-29 is to try the
-// reminder always. It stands as the last line of the block a run reads, tens of characters and no second
-// copy of the rules. Whether it changes anything is measured, not assumed - the refused-and-omitted call
-// count before and after is what keeps it or takes it back out.
-export const RULES_REMINDER_LINE = "Check this rulebook against the step you are about to take, before you take it.";
-
-// The closing section of the run prompt: the same reminder, standing where a run reads last.
-export const RULES_CHECK_SECTION = "rules_check";
-export const RULES_CHECK_LINE = RULES_REMINDER_LINE + " The standing rulebook stands in the machine_rules section of this prompt.";
+// The duty to check the step in front of the run against its rules is no longer composed into the standing
+// text (row 4.1 of the-rule-check-leaves-and-the-tool-notice-is-unified, the reader's word of 2026-12-04).
+// It is carried by the reminder inside the answer of the step a standing rule governs - stepReminderOf and
+// STEP_REMINDER_MARK below - and a rules block closes at its own last line.
 
 // Rows 1.7-1.8 of the-standing-rules-block-is-placed-and-counted. Row 1.7 stamped the reminder onto the
 // message that opens a run; on the reader's word of 2026-11-29 row 1.8 widened it to EVERY user message the
@@ -1239,12 +1234,22 @@ export function scriptToolRefusalAdvice(deps) {
 	};
 }
 
+// Row 4.5 of the-rule-check-leaves-and-the-tool-notice-is-unified: a shell step is one named shape. The five
+// places that asked "is this the bash tool?" - shellPointer, the tool notice, the advice carrier, the bound and
+// the bound's notice - ask this list instead, so the next shell tool this repository designs lands as one edit
+// here instead of five searches for the string.
+export const SHELL_STEP_TOOLS = Object.freeze(["bash"]);
+
+export function isShellStep(event) {
+return !!event && SHELL_STEP_TOOLS.indexOf(String(event.toolName)) >= 0;
+}
+
 export const DEFAULT_SHELL_BOUND_SECONDS = 120;
 
 export function shellCallBound(deps, event) {
 	const held = Number(deps && deps.shellBoundSeconds);
 	const bound = Number.isFinite(held) && held > 0 ? held : DEFAULT_SHELL_BOUND_SECONDS;
-	if (!event || event.toolName !== "bash") return 0;
+	if (!isShellStep(event)) return 0;
 	const input = event.input;
 	if (!input || typeof input !== "object") return 0;
 	if (input.timeout !== undefined && input.timeout !== null) return 0;
@@ -1257,7 +1262,7 @@ export function shellCallBound(deps, event) {
 // machine. The harness answers a killed shell step with `timeout:<seconds>` (dist/core/tools/bash.js).
 export function shellBoundNotice(deps, bounded) {
 	return function onToolResult(event) {
-		if (!event || event.toolName !== "bash" || typeof event.toolCallId !== "string") return undefined;
+		if (!isShellStep(event) || typeof event.toolCallId !== "string") return undefined;
 		const seconds = bounded.get(event.toolCallId);
 		if (seconds === undefined) return undefined;
 		bounded.delete(event.toolCallId);
@@ -1274,9 +1279,9 @@ export function shellBoundNotice(deps, bounded) {
 	};
 }
 
-// The duty to check the step in front of the run against the rules is carried once, in the standing text: what the
-// composition closes the rules area with is RULES_CHECK_LINE below, so nothing here stamps that line onto a tool
-// result or onto a message the reader wrote (the-rules-reminder-stops-interrupting-tool-results, rows 1.1-1.2).
+// The marked block of one watched rules text: the text as the file holds it, closed at its own last line.
+// No duty line is added here, beside a tool result or beside a message the reader wrote (rows 1.1-1.2 of
+// the-rules-reminder-stops-interrupting-tool-results, row 4.1 of the-rule-check-leaves-and-the-tool-notice-is-unified).
 export function markedRulesBlock(deps) {
 	return markedRulesBlockOf(deps, liveRulesPathOf(deps || defaultRulesSource()));
 }
@@ -1291,7 +1296,7 @@ function markedRulesBlockOf(deps, path) {
 	const reading = rulesReadingOf(deps || defaultRulesSource(), path);
 	if (reading.text === "") return "";
 	return RULES_MARK_OPEN + " file=" + reading.livePath + " read=" + String(reading.readAt || "unknown") + "]]\n"
-		+ reading.text + "\n" + RULES_REMINDER_LINE + "\n" + RULES_MARK_CLOSE;
+		+ reading.text + "\n" + RULES_MARK_CLOSE;
 }
 
 // True when a text already carries the marked block - how a look tells the current block from a piece of an older
@@ -1610,14 +1615,12 @@ export function machineRulesSection(deps) {
 		// Standing means the section already carried a block naming each watched text: the block was rewritten where it
 		// stands, so nothing was added on top of the text the run was already met with.
 		const standing = placed.rewritten > 0 && !placed.appended;
-		const closing = sections[RULES_CHECK_SECTION];
-		if (composed === harnessRules && closing === RULES_CHECK_LINE && !hasOwnRulesSection(sections)) return "already right";
+		if (composed === harnessRules && !hasOwnRulesSection(sections)) return "already right";
 		sections[HARNESS_RULES_SECTION] = composed;
 		if (hasOwnRulesSection(sections)) delete sections[MACHINE_RULES_SECTION];
-		// Row 1.5 of the-standing-rules-block-is-placed-and-counted: the reminder closes the prompt as well as the
-		// rules block, so the last text a run reads before its work is the instruction to check the rulebook. It is
-		// one line, not a second copy of the rules.
-		sections[RULES_CHECK_SECTION] = RULES_CHECK_LINE;
+		// Row 1.5 of the-standing-rules-block-is-placed-and-counted composed a closing reminder section here. Row 4.1 of
+		// the-rule-check-leaves-and-the-tool-notice-is-unified took it out: the composition writes the marked rules
+		// blocks into the rules part of the prompt and adds nothing after them.
 		// Row 2.2 of the-machine-rules-come-from-the-extension: this is the only trace, per process, that the standing text
 		// was sent. pibot pipes pi's stderr into the journal (internal/agent/pi/stderr_journal_test.go), so a later
 		// review asks the journal for this line instead of trying to read a prompt.

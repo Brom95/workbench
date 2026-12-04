@@ -100,7 +100,7 @@ async function opened(options) {
 	await m.fire("session_start", { reason: "startup" });
 	const promptEvent = { type: "before_agent_start", prompt: "do the work", systemPromptOptions: { sections: { rules: "" }, contextFiles: [] } };
 	await m.fire("before_agent_start", promptEvent);
-	const standing = "front\n<rules>\n" + String(promptEvent.systemPromptOptions.sections.rules || "") + "\n</rules>\n<rules_check>\nback\n";
+	const standing = "front\n<rules>\n" + String(promptEvent.systemPromptOptions.sections.rules || "") + "\n</rules>\nback\n";
 	assert(standing.includes("[[pi-workbench:rules"), "the run was not met with a marked rules block: " + standing.slice(0, 200));
 	// Past the next millisecond: the moment a reading names is a millisecond stamp, so a case that asks what a
 	// re-read of unchanged text costs has to stand where a new stamp would be a different moment.

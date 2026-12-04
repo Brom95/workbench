@@ -85,10 +85,7 @@ test("a request that carries no rules section is given the held rules text", asy
 	const patched = handed.filter((out) => systemOf(out).indexOf("<machine_rules>") !== -1)[0];
 	assert(patched !== undefined, "a request whose system text carried no rules section was sent out without one: " + JSON.stringify(handed.map((o) => (o === undefined || o === null ? "nothing" : Object.keys(o).join("|")))).slice(0, 300));
 	assert(systemOf(patched).indexOf("Rule 1 first") !== -1, "the rules section added to the request does not hold the held rules text: " + systemOf(patched).slice(0, 240));
-	// Row 1.4 of the-standing-rules-block-is-placed-and-counted: the reader's word of 2026-11-29
-	// is to try the reminder always first - the block reaches the run with a line telling it to check the
-	// rulebook against the step being taken.
-	assert(/rulebook against the step you are about to take/.test(systemOf(patched)), "the rules section reaches this run without the reminder to check it against the step being taken: " + systemOf(patched).slice(-260));
+	// The carriage is what this test holds: the held text reached a request that carried no rules section.
 });
 
 test("a request that carries the section is rewritten in place and only there", async () => {
@@ -121,20 +118,13 @@ test("the held reading answers several requests without reading the file again",
 	assert(/added|replaced/.test(said), "the journal never says whether the rules text was added to a request or replaced inside it: " + said.slice(0, 300));
 });
 
-// Row 1.5 of the-standing-rules-block-is-placed-and-counted: the reader's word of 2026-11-29 is that the
-// reminder is put in as often as the machine can put it in without paying twice for the rules. It stands
-// inside the rules block and again as the closing section of the composed prompt, at the end of what a run
-// reads last.
-test("the reminder closes the composed prompt as well as closing the rules block", async () => {
-	const f = host();
-	await f.fire("session_start", { reason: "startup" });
-	const sections = {};
-	await f.fire("before_agent_start", { systemPromptOptions: { sections } });
-	const names = Object.keys(sections);
-	assert(names[names.length - 1] === "rules_check", "the composed prompt does not close with the section carrying the reminder: " + JSON.stringify(names));
-	assert(/rulebook/.test(String(sections.rules_check || "")), "the closing section carries no reminder to check the rulebook: " + String(sections.rules_check || "(absent)").slice(0, 240));
-});
+// Row 1.5 of the-standing-rules-block-is-placed-and-counted held the duty line as the closing section of the
+// composed prompt. The section and the line inside it left with row 4.1 of
+// the-rule-check-leaves-and-the-tool-notice-is-unified (the reader's word of 2026-12-04), and the test that
+// held that closing section left with them - no test is written for a section the machine no longer composes.
+// The duty is named inside the answer of the step a standing rule governs (stepReminderOf, held by
+// step-rule-reminder.test.mjs), and these tests hold the carriage alone.
 
 // The reminder stamped onto EVERY user message (row 1.7 of the-standing-rules-block-is-placed-and-counted) went
-// with row 1.2 of the-rules-reminder-stops-interrupting-tool-results. The duty to check the step stands in the
-// standing text alone, which is what the two tests above hold.
+// with row 1.2 of the-rules-reminder-stops-interrupting-tool-results. What stands here is the carriage: the
+// marked block in the standing text, rewritten in place and never copied beside itself.

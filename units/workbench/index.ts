@@ -25,7 +25,7 @@ import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, creat
 import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
 import { declarationCarrierTool } from "./declaration-carrier.js";
 import { journalAppend } from "./journal.js";
-import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, skillBodyFiguresOf, SKILL_BODY_FIGURES_MARK, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, skillBodyFiguresOf, SKILL_BODY_FIGURES_MARK, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
 /**
@@ -3875,7 +3875,17 @@ function surfaceReading(deps: Deps): { ours: any[]; shown: any[]; hidden: any[];
 // 2026-11-18 in one session of this bridge, a single call to it declared all eleven tools, and the counts of that
 // process then answered "declared to this session 11" and "hidden 0" - 37432 characters back where the deferral had
 // put them out of the request, while a script in the same session reached tools that had never been declared at all.
-export type CatalogGroup = { work: string; tools: string[]; replaces: string };
+// Row 4.4 of the-rule-check-leaves-and-the-tool-notice-is-unified: a row may also carry the shell shape it
+// answers - the programs a step runs for that work (`runs`), or the search verbs it takes over together with
+// the tool that answers a question put by NAME and the one that answers a question put as a SHAPE (`search`).
+// The shell guard reads its lists from these rows and holds no verb list and no pair of tool names of its own.
+export type CatalogGroup = {
+	work: string;
+	tools: string[];
+	replaces: string;
+	runs?: { programs: string[] };
+	search?: { verbs: string[]; nameTool: string; shapeTool: string };
+}
 
 // Rows 2.1-2.3 of a-run-reaches-a-tool-by-its-own-words: the table of hand-copied argument lines is gone. Every
 // shape the catalog prints is composed from the declaration the process reports for that tool
@@ -3934,7 +3944,7 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	{ work: "where this machine's extension, skills and rules file came from", tools: ["agent_files"], replaces: "diffing the installed copies against the checkout by hand" },
 	// Rows 1.2-1.3 of a-python-tool-shaped-like-bash: the work is its own kind, because the route it replaces is not a
 	// command of the shell - it is a here-document, with its quoting and its temp file.
-	{ work: "running python the way the bash tool runs a command", tools: ["python"], replaces: "a python here-document through bash, with its quoting, its escaping and its temp file" },
+	{ work: "running python the way the bash tool runs a command", tools: ["python"], replaces: "a python here-document through bash, with its quoting, its escaping and its temp file", runs: { programs: ["python", "python3"] } },
 	// Row 2.1 of the-mode-notice-names-the-web-tools: the web tools are a kind of work of their own. Reading the
 	// web is not reading the checkout - the run that goes for a fact this repository does not hold is a different
 	// thought from the run that searches its own tree, and the standing machine rules already send it out there
@@ -3944,7 +3954,7 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	// Row 1.2: the tools another extension registers. These are the ones that answer the shell work the
 	// baseline counts: over one session file, grep stood in 246 script runs and sed in 149, while these names were
 	// called twice between them. A machine without these extensions simply never prints the lines.
-	{ work: "searching the source by what it is rather than by its text", tools: ["symbol_search", "ast_grep_search", "ast_grep_outline", "ast_grep_replace"], replaces: "grep and sed over the source, then whole files read to see what matched" },
+	{ work: "searching the source by what it is rather than by its text", tools: ["symbol_search", "ast_grep_search", "ast_grep_outline", "ast_grep_replace"], replaces: "grep and sed over the source, then whole files read to see what matched", search: { verbs: ["grep", "egrep", "fgrep", "rg", "ag", "ack"], nameTool: "symbol_search", shapeTool: "ast_grep_search" } },
 	// Row 2.2: the lens call that makes its situational tools callable is a tool itself, and its tag names no
 	// shell command because no shell command stands in for it.
 	{ work: "opening another extension's situational tools for the next turn", tools: ["pi_lens_activate_tools"], replaces: "nothing in the shell - this is the call that makes the lens tools named above callable" },
@@ -3954,6 +3964,13 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	{ work: "a question put to the reader instead of written into the answer", tools: ["ask_user_question"], replaces: "a question left in the prose of a reply" },
 	{ work: "naming the one tool that answers the work a run describes, and what extensions other than this unit register", tools: ["find_tool"], replaces: "nothing in the shell - this is the answer a run asks instead of walking a list of tools, and instead of reading another extension's manifest by hand" },
 ];
+
+// Rows 4.4-4.5 of the-rule-check-leaves-and-the-tool-notice-is-unified: the two readings a shell step is matched
+// against, taken from the rows above rather than from lists this file keeps beside them. A row carries `runs`
+// when a step runs one of its programs, and `search` when a step searches with one of its verbs.
+export const SHELL_PROGRAM_ROWS = TOOL_CATALOG.filter((group) => !!group.runs && group.runs.programs.length > 0);
+export const SHELL_SEARCH_ROWS = TOOL_CATALOG.filter((group) => !!group.search && group.search.verbs.length > 0);
+export const SHELL_SEARCH_VERBS = SHELL_SEARCH_ROWS.reduce((all: string[], group) => all.concat(group.search ? group.search.verbs : []), []);
 
 // The catalog lines for the tools one process reports, and the untagged tail: a name the process reports that no
 // group carries arrives in the message named as such, so a run never mistakes it for a tool that answers the work.
@@ -4665,7 +4682,7 @@ export type PiHost = {
  */
 export function shellPointer(deps: Deps, pointers: Map<string, string>) {
 	return async function onToolCall(event: any): Promise<unknown> {
-		if (!event || event.toolName !== "bash") return undefined;
+		if (!isShellStep(event)) return undefined;
 		const command = event.input && typeof event.input.command === "string" ? event.input.command : "";
 		const leak = core.shellLeak(command);
 		if (!leak) return undefined;
@@ -5270,7 +5287,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		const boundedCalls = new Map<string, number>();
 		const searchAdvised = new Set<string>();
 		const callAdvice = carryCallAdvice(deps, callPointers);
-		const guards = [shellPointer(deps, callPointers), rowTickGuard(deps), editCallWholeGuard(deps), markerGuard(deps), sourceSearchGuard(deps, callPointers, searchAdvised)];
+		const guards = [shellPointer(deps, callPointers), rowTickGuard(deps), editCallWholeGuard(deps), markerGuard(deps), shellStepToolNotice(deps, callPointers, searchAdvised)];
 		pi.on("tool_call", async (event: any) => {
 			// Row 6.1 keeps one memory of its own: whether the run that just finished asked the OpenSpec tools
 			// anything. A run that did already holds the state of the work, so the next one is not handed it again.
@@ -5647,7 +5664,9 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 // (tools/agent-measure/session-scan.mjs, its source-glob default); they stand a second time here because an installed
 // extension carries no module from that directory, and the wiring test reads both files to tie them.
 export const SOURCE_SUFFIXES = ["go", "ts", "tsx", "mjs", "js", "py"];
-const TEXT_SEARCH_VERBS = ["grep", "egrep", "fgrep", "rg", "ag", "ack"];
+// Row 4.4: the verbs are the code-pattern row's own (SHELL_SEARCH_VERBS), read from the catalog - this file no
+// longer keeps a verb list beside the table it is supposed to describe.
+const TEXT_SEARCH_VERBS = SHELL_SEARCH_VERBS;
 
 // Words of a shell piece, quoted runs kept whole. Not a shell parser: it answers one question, which token names a
 // file or a glob.
@@ -5674,15 +5693,18 @@ function sourceSuffixOf(word: string): string {
 	return SOURCE_SUFFIXES.indexOf(suffix) >= 0 ? suffix : "";
 }
 
-// One refusal per command, then the same command runs: the pointer with a memory the OpenSpec shell leak already uses.
-// A guard that reads paths can be wrong about a path, so what it says is said beside a call that ran rather than
-// in front of a call it stopped: the reader's word of 2026-11-20 (in the proposal of guards-declare-instead-of-
+// One notice per step, then the same step runs: the pointer with a memory the OpenSpec shell leak already uses.
+// A guard that reads a step can be wrong about it, so what it says is said beside a call that ran rather than in
+// front of a call it stopped: the reader's word of 2026-11-20 (in the proposal of guards-declare-instead-of-
 // refusing) is that this side does not block a tool call, and a call the model makes that we did not want means the
-// tools were declared or explained badly. A search over a whole tree is left unmentioned: no path rule tells a
-// source tree from a tree of records.
-function sourceSearchGuard(deps: Deps, pointers: Map<string, string>, advised: Set<string>) {
+// tools were declared or explained badly. Rows 4.4-4.5 of the-rule-check-leaves-and-the-tool-notice-is-unified give
+// the two readings of a step: a search verb over files of a source kind, and a step that runs a program the catalog
+// lists under `runs` as work a tool answers - the latter with no path rule at all. A search over a whole tree is
+// left unmentioned (no path rule tells a source tree from a tree of records), and so is a program the catalog
+// does not list.
+function shellStepToolNotice(deps: Deps, pointers: Map<string, string>, advised: Set<string>) {
 	return async function onToolCall(event: any): Promise<unknown> {
-		if (!event || event.toolName !== "bash") return undefined;
+		if (!isShellStep(event)) return undefined;
 		const command = event.input && typeof event.input.command === "string" ? event.input.command : "";
 		if (!command.trim()) return undefined;
 		let hit: { verb: string; pattern: string; target: string; suffix: string } | null = null;
@@ -5706,48 +5728,103 @@ function sourceSearchGuard(deps: Deps, pointers: Map<string, string>, advised: S
 			}
 			if (hit) break;
 		}
-		if (!hit) return undefined;
+		// Row 4.4: the same leak read the other way - a step that runs a program the catalog lists as work a tool
+		// answers. The search reading wins when a step does both, and a program no row lists stays unmentioned.
+		const searchRow = SHELL_SEARCH_ROWS[0];
+		const programHit = hit ? null : programStepOf(command);
+		if (!hit && !programHit) return undefined;
 		const key = command.trim();
-		// Once per search: the same command again is the writer's own reading, not a question to answer twice.
+		// Once per step: the same command again is the writer's own reading, not a question to answer twice.
 		if (advised.has(key)) return undefined;
 		if (advised.size >= 256) advised.clear();
 		advised.add(key);
-		const tool = pointerTool(deps, hit.pattern);
-		const advice =
-			hit.verb + " over " + hit.target + " searches the text of files of a source kind (*." + hit.suffix + ")." +
-			(tool
-				? " That question answers more directly from " + tool + ", called from a codemode script."
-				// Row 3.2 of the-codemode-description-stands-in-the-rules-alone: the half that used to send the run to
-				// "the catalog of the mode notice" names the finding answer - the mode notice carries no catalog since row 3.1
-				// of rules-carry-routes-and-machine-rules-stand-alone, and no tool list stands in the standing text since the
-				// reader's word of 2026-12-02.
-				: " No ready-made tool of this machine answers that question; ask await tools.find_tool({ query }) from the script for the tool that does.") +
-			(hit.pattern ? " The pattern you were looking for stands in the call: " + hit.pattern.slice(0, 120) + "." : "") +
-			" This search ran; the shell is not held back here.";
+		const tool = hit
+			? searchToolOf(deps, searchRow, hit.pattern)
+			: catalogToolOf(deps, programHit ? programHit.row.tools[0] : "");
+		let advice: string;
+		let log: string;
+		if (hit) {
+			advice =
+				hit.verb + " over " + hit.target + " searches the text of files of a source kind (*." + hit.suffix + ")." +
+				toolSentenceOf(tool) +
+				(hit.pattern ? " The pattern you were looking for stands in the call: " + hit.pattern.slice(0, 120) + "." : "") +
+				" This search ran; the shell is not held back here.";
+			log = "source-search: " + hit.verb + " over " + hit.target + " (suffix ." + hit.suffix + ") ran; the notice names " + (tool || "no tool this process reports") + " and travels with the result";
+			// Row 4.4: the program reading names the work the row carries and the tool of that row.
+			} else {
+				const row = programHit ? programHit.row : searchRow;
+				const program = programHit ? programHit.program : "";
+				advice =
+					"This step runs " + program + ". The work it does - " + row.work + " -" +
+					toolSentenceOf(tool) +
+					" This step ran; the shell is not held back here.";
+				log = "tool-notice: " + program + " ran; the notice names " + (tool || "no tool this process reports") + " and travels with the result";
+			}
 		if (event && typeof event.toolCallId === "string" && event.toolCallId) {
 			if (pointers.size >= 256) pointers.clear();
 			pointers.set(event.toolCallId, advice);
 		}
-		deps.log("source-search: " + hit.verb + " over " + hit.target + " (suffix ." + hit.suffix + ") ran; the pointer names " + (pointerTool(deps, hit.pattern) || "no tool this process reports") + " and travels with the result");
+		deps.log(log);
 		return undefined;
 	};
 }
 
-function pointerTool(deps: Deps, pattern: string): string {
+// The tools this process actually reports, read from its own catalog: the rows of `this.registry.descriptors()`
+// carry no extension name, so it is the manifest text - "name <params>", the shape the agent's own rules tell it
+// to write calls in - that is searched for the name. A name no manifest carries is a tool this process does not
+// answer with, and naming it would put a call in front of the agent that it cannot make.
+function reportedCatalogTools(deps: Deps): Map<string, CatalogEntry> {
 	const inventory = typeof deps.sessionToolInventory === "function" ? deps.sessionToolInventory() : null;
-	// Row 2.3: the pointer names the tool with the shape its own declaration carries, the same reading the catalog
+	// Row 2.3: the notice names the tool with the shape its own declaration carries, the same reading the catalog
 	// uses - no hand-written argument line is left anywhere in this file.
 	const reported = new Map<string, CatalogEntry>();
 	if (inventory) {
 		for (const tool of (inventory.registered || [])) reported.set(String(tool.name), tool as CatalogEntry);
 		for (const name of (inventory.declared || [])) if (!reported.has(String(name))) reported.set(String(name), String(name));
 	}
-	// A question put by NAME is answered by the tool that reads names; a question put as a SHAPE is the shape
-	// tool's own work. Naming ast_grep_search for a symbol was measured wrong in the session that opened this
-	// change: three calls ended on Go method patterns the tool never matches.
-	const tool = /^[A-Za-z_][A-Za-z0-9_]*$/.test(String(pattern || "")) ? "symbol_search" : "ast_grep_search";
-	if (!reported.has(tool)) return "";
-	return catalogShape(reported.get(tool) || tool);
+	return reported;
+}
+
+// A tool a catalog row names, spelled the way this machine spells a call to it - or nothing, when this process
+// does not report it.
+function catalogToolOf(deps: Deps, name: string): string {
+	if (!name) return "";
+	const reported = reportedCatalogTools(deps);
+	if (!reported.has(name)) return "";
+	return catalogShape(reported.get(name) || name);
+}
+
+// Row 4.4's shape rule, read from the row and not from the guard: a question put by NAME - one word that reads
+// like a defined identifier - goes to the row's `nameTool`; a question put as a SHAPE goes to its `shapeTool`.
+// That choice was measured wrong the other way round (issue 2026-12-06-03): naming ast_grep_search for a symbol
+// ended three calls on Go method patterns the tool never matches.
+function searchToolOf(deps: Deps, row: CatalogGroup, pattern: string): string {
+	const byName = /^[A-Za-z_][A-Za-z0-9_]*$/.test(String(pattern || ""));
+	const name = row.search ? (byName ? row.search.nameTool : row.search.shapeTool) : String(row.tools[0] || "");
+	return catalogToolOf(deps, name);
+}
+
+// Row 4.4: the row a step belongs to, read from the first program it runs. A step is read piece by piece
+// (`a | b`, `a; b`, `a && b`) and a row owns the step when it lists that program under `runs`.
+function programStepOf(command: string): { row: CatalogGroup; program: string } | null {
+	for (const piece of command.split(/[;&|]{1,2}/)) {
+		const tokens = shellTokensOf(piece.trim());
+		if (!tokens.length) continue;
+		const program = String(tokens[0]).split("/").pop() || "";
+		for (const group of SHELL_PROGRAM_ROWS) {
+				if (group.runs && group.runs.programs.indexOf(program) >= 0) return { row: group, program };
+		}
+	}
+	return null;
+}
+
+// Row 4.5: the sentence both readings end with. Its fallback names the finding answer (row 3.2 of the-codemode-
+// description-stands-in-the-rules-alone - the mode notice carries no catalog since row 3.1 of rules-carry-routes-
+// and-machine-rules-stand-alone, and no tool list stands in the standing text since the reader's word of 2026-12-02).
+function toolSentenceOf(tool: string): string {
+	return tool
+		? " That question answers more directly from " + tool + ", called from a codemode script."
+		: " No ready-made tool of this machine answers that question; ask await tools.find_tool({ query }) from the script for the tool that does.";
 }
 
 // The second half of the same guard, on the channel that can speak beside a call: the call ran, and the pointer to
@@ -5775,7 +5852,7 @@ function shellFoundNothingAdvice(content: unknown, isError: boolean): string {
 
 function carryCallAdvice(deps: Deps, pointers: Map<string, string>) {
 	return async function onToolResult(event: any): Promise<unknown> {
-		if (!event || event.toolName !== "bash" || typeof event.toolCallId !== "string") return undefined;
+		if (!isShellStep(event) || typeof event.toolCallId !== "string") return undefined;
 		const content = Array.isArray(event.content) ? event.content.slice() : [];
 		const advice = pointers.get(event.toolCallId);
 		if (advice) {
