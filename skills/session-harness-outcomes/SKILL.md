@@ -13,6 +13,13 @@ license: MIT
 
 A finding of an analysis has been read and has to be turned into what the machine writes next.
 
+## What following it consists of
+
+Size the finding against the record it came from, name one outcome for it - a rule, a change to a rule, an
+extension, a changed extension, a skill carried by a named trigger, an extension prepared for another machine,
+or an explicit nothing - and shape the answer for the reader by what stops happening in the harness once the
+finding is worked.
+
 ## What an outcome is
 
 An outcome is one of: a rule, a change to a rule, an extension, a change to an extension, a skill carried by a
@@ -43,6 +50,9 @@ and its archive are the change's own work, said in `skills/openspec-pipeline/SKI
   happens - the refusal a tool answers, a gate at the step, a line in the catalog the run is handed - rather
   than another reading of the same record.
 - No new measuring script: the machine reads its runs with the record and `units/self-review/review.mjs`.
+- A rule or a change to a rule that the reader's named word has cleared is written with `agent_rules`, which
+  answers the home the sentence was placed in and the fact that choice was read from; a rules text is never
+  edited by hand.
 
 An extension is prepared for another machine when the finding is about what the extension assumes about the rig
 it runs on - the paths it names, the agent home it expects, the build of pi it is loaded into. The outcome then

@@ -21,6 +21,19 @@ import { callShapePartOf, standingCallShapeTextOf } from "./standing-prompt.js";
 const SCRIPT_CALL_SETTINGS = { codemode: { mode: "only" } };
 
 const standingText = callShapePartOf();
+// Row 1.1 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the part is held to name the calls a
+// script of this machine writes on nearly every turn - the file-reading call and the finding answer it names today,
+// beside the shell call, the two file writes, this machine's own script call and the harness's three search calls.
+const BASE_SPANS = [
+	"await tools.bash({ command, timeout })",
+	"await tools.write({ path, content })",
+	"await tools.edit({ path, edits })",
+	"await tools.python({ code, timeout })",
+	// The grep shape is the whole list its declaration carries (pi 1.8.0 dist/core/tools/grep.js:11-21).
+	"await tools.grep({ pattern, path, glob, ignoreCase, literal, context, limit })",
+	"await tools.find({ pattern, path, limit })",
+	"await tools.ls({ path, limit })",
+];
 const askFirst = String(standingText.match(/Ask it before[^.]*\./));
 assert.match(askFirst, /any piece of work goes through that finding answer first/);
 const callShapeRule = String(standingText.match(/Write every call[^.]*\./));
@@ -51,7 +64,10 @@ function scriptDoorOf(settings) {
 test("the composed part hands the script door the calls it names and both rule sentences (3.1)", () => {
 	// A real call a script can write, never a `<name>` placeholder - the same reading the harness declaration is
 	// filled from (units/workbench/kernel.js, StandingCallSpansOf).
-	assert.deepEqual(standingCallSpansOf(standingText), ["await tools.read({ path: \"src/app.ts\" })", "await tools.find_tool({ query })"]);
+	assert.deepEqual(
+		standingCallSpansOf(standingText),
+		["await tools.read({ path: \"src/app.ts\" })", "await tools.find_tool({ query })"].concat(BASE_SPANS),
+		"the composed part names " + standingCallSpansOf(standingText).length + " calls where the two it names today and the machine's seven base calls are expected");
 	const rules = scriptDoorRulesOf(standingText);
 	assert.equal(rules.length, 2);
 	assert.ok(flat(rules).includes(flat(askFirst)), "the ask-first sentence is not read out of the composed part");
@@ -72,6 +88,8 @@ test("the door is filled from the standing text only on a measured script-call m
 	assert.ok(door.includes("await tools.find_tool({ query })"), "the script door names no call the script can write");
 	assert.ok(flat(door).includes(flat(askFirst)), "the script door lacks the ask-first sentence the standing text composes");
 	assert.ok(flat(door).includes(flat(callShapeRule)), "the script door lacks the rule about writing a call");
+	// Row 1.1: the door is filled from the same part, so the base calls it names are the part's own spans.
+	for (const span of BASE_SPANS) assert.ok(door.includes(span), "the script door names no base call: " + span);
 });
 
 test("the script door names the standing text's own span and states the call shape once (3.1)", () => {

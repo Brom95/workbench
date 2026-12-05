@@ -13,6 +13,17 @@ license: MIT
 A standing sentence is placed before it is written. The weighing names one home and the fact it was read from;
 a home chosen without a fact is a guess, and a guess is not written anywhere.
 
+## When this skill applies
+
+A run has a standing sentence to place - a rule the reader asked for, a behaviour a mechanism of the machine
+should hold, a step of a procedure a skill states - and has to decide the home it lives in before it is written.
+
+## What following it consists of
+
+Weigh the homes an instruction can live in, name the one home the sentence chose with the fact the choice was
+read from, say when the sentence belongs to a skill body instead of a rules text, and write it by the hand its
+home names - the rules tool for a rules text, the change that carries the skill for a body.
+
 ## What the machine's rules are made of
 
 The rules a run is greeted with come from two watched texts at the agent home, and only those two: the reader's
@@ -82,3 +93,9 @@ The own body of an entry skill stands under 8 000 characters (measured 2026-12-0
 967 and 5 732 characters). A body passing the bound calls for the child split: the parts answering one situation of
 their own move into a child skill, which the entry names by the full path of its file, and the entry keeps the order
 and the route lines. A leaf skill is read once when a run opens it and stands outside the bound.
+
+## Where this skill ends
+
+It ends when the sentence is placed: the home it chose is named with the fact the choice was read from, and the
+sentence is written by the hand that home names. When the sentence could belong to two homes at once, the skill
+ends with nothing written and both readings named.

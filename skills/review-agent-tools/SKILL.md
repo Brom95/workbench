@@ -19,6 +19,16 @@ it, answer from memory instead, fill a parameter wrongly, or reach for the shell
 share of moments in which the agent ends up doing the right thing with it - and the cheapest place to win that
 is the description and the parameter names, not the implementation.
 
+## When this skill applies
+
+A tool the agent's session uses is added or changed, the reader asks what to improve about the agent's tools,
+or a review of the tool surface is being written up.
+
+## What following it consists of
+
+Take stock of what the session already used, judge every tool the review reaches - new or existing - against the
+checklist below, and name for each finding either the change to open or the measurement that would show it.
+
 ## The checklist
 
 Before this checklist reaches for anything new, it takes stock of what the session already used: for every tool,

@@ -1,0 +1,73 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/skill-states-its-three-parts.test.mjs, skills/openspec-artifact-writing/SKILL.md, skills/openspec-pipeline/SKILL.md, skills/place-the-instruction/SKILL.md, skills/review-agent-tools/SKILL.md, skills/session-harness-analysis/SKILL.md, skills/session-harness-outcomes/SKILL.md, skills/session-harness-reading/SKILL.md"
+      ],
+      "notes": [
+        "Red first: the test reads the headings of every skills/*/SKILL.md; read 2026-12-04 it fails over seven bodies missing a part - openspec-artifact-writing, openspec-pipeline, place-the-instruction (all three), review-agent-tools, session-harness-analysis, session-harness-outcomes, session-harness-reading (the last two lack 'what following it consists of'). Green after each body gains the heading with the sentence the body already states; nothing a body carries is cut. The test is the check the agent-tool-review delta names; the gate is bun test."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/entry-skill-body-stands-under-its-bound.test.mjs"
+      ],
+      "notes": [
+        "The bound is place-the-instruction's: the own body of an entry skill stands under 8000 characters. Read 2026-12-04 over skills/*/SKILL.md the entry skills stand under it - working-with-code 6526, review-agent-tools 6709, place-the-instruction 6236, session-harness-analysis 3773, long-steps 1978, openspec 1294 - so this test is green on arrival; it gives the bound a check that runs with the suite instead of a reading that printed figures."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/skill-hides-itself-from-the-models-choice.test.mjs"
+      ],
+      "notes": [
+        "The file carries a SCAN constant naming measure/skill-structure-scan.mjs and a comment saying a case reads the standing measure; measure/ was deleted 2026-12-02 and no case reads SCAN. Remove the constant, the comment line about the measure column, and the spawnSync import if nothing else uses it."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "install-extension.sh, units/workbench/installer.test.mjs"
+      ],
+      "notes": [
+        "Read 2026-12-04: the installed copy at ~/.pi/agent/packages/pi-workbench carries empty dirs measure/ and skills/answer-the-reader-before-going-on/ - shells of retired names. The retirement loop covers declared names but leaves empty directories; it must remove an empty directory it retires. Suite case: a scratch install home with an empty dir under a retired name; after the installer runs, the dir is gone and a declared dir is untouched."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "skills/review-agent-tool-measurement/SKILL.md"
+      ],
+      "notes": [
+        "Re-cut to the standard agent-tool-review carries since 2026-12-02 ('A claim about the machine is carried by a test result or a read-back', live spec :1019). Keeps: a finding names what the repository can re-run; a finding nothing can re-run is stated as read off the shape of the code and named as such. Drops: the four-numbers instrument, the histogram, the reachability probe - they were built by measure/ and run_measure, both deleted. review-agent-tools' route line to this skill stays."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "openspec/specs/agent-tool-review/spec.md, openspec/specs/planning-tools/spec.md"
+      ],
+      "notes": [
+        "Purpose lines edited directly - a delta carries requirements and Purpose is not one. agent-tool-review :4 stops promising 'a later review re-measures the earlier one' and 'how a claim about it is measured and re-run'; planning-tools :5 stops naming 'a standing measure may point'. Closed by strict validation of this change answering valid and the edited text read back."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-04",
+      "set_at": "2026-12-04T19:36:57Z",
+      "set_by": "the reader",
+      "reason": "the reader's tap of 2026-12-04: «Всё найденное» - the answer to «Какой объём работы взять по остаткам измерений в pi-workbench?», after the reading was reported to him"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: the reader's tap of 2026-12-04: «Всё найденное» - the answer to «Какой объём работы взять по остаткам измерений в pi-workbench?», after the reading was reported to him",
+      "at": "2026-12-04",
+      "set_at": "2026-12-04T19:36:57Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a24223-fae3-7244-bf2c-f5b0f8b75687"
+    }
+  ]
+}

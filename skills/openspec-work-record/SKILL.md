@@ -40,7 +40,10 @@ over by the hand that offers the next task, and the reason travels with it; sett
 final message, take the count of what is open from `openspec_read` action=rows for the change this run worked
 in - never from memory - and do one of two things with it: close the rows with `openspec_close` and their
 measured evidence, or say in the final message why they stay open and whose hands they are in. A row left open
-silently is the one thing this file does not allow, whatever the reason it sounds like at the moment.
+silently is the one thing this file does not allow, whatever the reason it sounds like at the moment. Where this
+run will not finish the change it worked in, the session that picks the work up is ordered with `next_session`
+and the record says what it picks up - the work travels in the record, not in a session started by hand and
+remembered from memory.
 
 **The report.** Numbers and quotes come from tool answers taken in this run: the open-row count of every active
 change from `openspec_read` action=changes, the evidence from what was measured. State what is done, what is

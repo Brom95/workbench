@@ -1,0 +1,57 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/boundary-reads-the-roots-under-its-directory.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Measured over ~/.pi/agent/journal/workbench-2026-12-03.log and .../workbench-2026-12-04.log (grep -h -c 'openspec-settle: agent_before_settle reached' -> 15 and 30; grep -h 'openspec-work-loop' | sed 's/ - .*//' | sort | uniq -c): 45 boundary arrivals, 45 `openspec-work-loop: none`, 0 continue, 0 end - every none carrying 'no OpenSpec root to ask about: No OpenSpec root here: this directory has no openspec directory and no store is configured'.",
+        "No existing test covered a session standing above child roots: every boundary case in units/workbench/workbench.wiring.test.mjs passes `project: <root>` outright (:1846, :1862, :1868, :1874).",
+        "pi re-checks `canContinue` after a boundary handler's drafts are committed (dist/core/agent-session.js:1653-1668) and sets no cap on repeated continuations - the cap belongs to this extension."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js"
+      ],
+      "notes": [
+        "rootsForWork stands at index.ts:644, workTarget at :660, rootNote at :688; the four boundaries read them at :1293/:1295 (boundaryContinue), :1365/:1369 (markUnannouncedEnd), :1415/:1423 (restStanding), :1447/:1454 (clearAgentRest).",
+        "subProjectRoots (index.ts:700) looks one level down only - the bound row 1.2 of the-roots-above-a-session-are-named-within-a-bound keeps (a session started in /tmp was once greeted with 39156 root names).",
+        "A session inside its own root gets store \"\" and therefore no store line in the hand; a session above child roots gets `store: \"<child>\"` in the pushed entry (openspec-core.js:1755).",
+        "Two roots holding open work with no change taken are handed up as `openspec-work-choose-change` naming each change with its store, in the shape row 4.1 of change-work-continuity already used for two changes inside one root."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/boundary-reads-the-roots-under-its-directory.test.mjs"
+      ],
+      "notes": [
+        "Every say the boundary answers after it has a target carries rootNote(target) (index.ts:1310, :1316, :1318, :1320, :1322, :1335); the wrapper writes the say into the one journal line it logs (index.ts:1345-1348)."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-04",
+      "set_at": "2026-12-04T15:11:29Z",
+      "set_by": "the reader",
+      "reason": "После подтверждения explore работа дальше идет автоматически"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: После подтверждения explore работа дальше идет автоматически",
+      "at": "2026-12-04",
+      "set_at": "2026-12-04T15:11:29Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a2418c-6f54-7234-a673-fbf302099fab"
+    }
+  ]
+}

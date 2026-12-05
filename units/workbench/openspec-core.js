@@ -1534,11 +1534,16 @@ function renderWork(current, op, rows) {
 			goalHeld = held;
 		} else {
 			const by = kind === "close" ? "the closing of row " + touched : "the lifting of the block on row " + touched;
+			// Row 3.2 of the-machine-arms-the-goal-and-the-goal-carries-the-run: a goal these writes moved owes the
+			// record its hand. A close or an unblock is the machine's own act, so the hand is named even when the
+			// call handed none; a record naming no hand for a goal cannot be read by the next session as either
+			// side's decision, and readersWordClears has to leave such a rest standing.
+			const movedBy = Object.assign({}, o, { setBy: String(o.setBy || "").trim() !== "" ? String(o.setBy).trim() : "agent" });
 			if (!doc.goal) {
-				doc.goal = goalReturned(doc.goal, o, "the work is carried on: " + by, "");
+				doc.goal = goalReturned(doc.goal, movedBy, "the work is carried on: " + by, "");
 				goalMoved = true;
 			} else if (doc.goal.state !== "active") {
-				doc.goal = goalReturned(doc.goal, o, "returned to active by " + by, doc.goal.holder || "");
+				doc.goal = goalReturned(doc.goal, movedBy, "returned to active by " + by, doc.goal.holder || "");
 				goalMoved = true;
 			} else {
 				goalMoved = false;
@@ -1749,8 +1754,79 @@ function pushHand(facts) {
 	}
 	const goal = f.goal;
 	if (goal && goal.state) lines.push(goalLine(goal));
+	// Row 1.2 of the-machine-arms-the-goal-and-the-goal-carries-the-run: a session standing above child roots is
+	// handed a row of a change that lives in one of them, and the hand is unusable unless it names the root the
+	// call has to pass.
+	if (String(f.store || "") !== "") lines.push("The change lives in the OpenSpec root " + String(f.root || "") + " - name it in every call about it: store: " + JSON.stringify(String(f.store)) + ".");
 	lines.push("To close a row: openspec_close { change: " + JSON.stringify(String(f.change || "")) + ", row: " + JSON.stringify(String(next.id || "")) + ", evidence: \"<the measurement this Verify line asks for>\" }.");
 	lines.push("To end this pushing while rows stay open: openspec_work { action: \"goal\", change: " + JSON.stringify(String(f.change || "")) + ", state: \"paused\", reason: \"<why>\" } - the reason is what the reader and the next session read. Every further turn brings the same row back; no count of turns ends it.");
+	return lines.join("\n");
+}
+
+// The step the loop hands when the checklist is closed but the change still stands: the archive that clears the
+// goal (row 2.1 of the-machine-arms-the-goal-and-the-goal-carries-the-run). The call it names is the one the run
+// takes itself - openspec_change action=archive behind the change name repeated - and the entry says what that
+// move does, because a hand that names a call without naming its effect is a hint.
+function pushArchiveHand(facts) {
+	const f = facts || {};
+	const counts = f.counts || {};
+	const lines = [VOICE];
+	lines.push("Every row of " + String(f.change || "") + " is closed: " + Number(counts.done || 0) + "/" + Number(counts.total || 0) + " closed, " + Number(counts.open || 0) + " open. The change still stands in openspec/changes, so the work is not at its end.");
+	if (f.goal && f.goal.state) lines.push(goalLine(f.goal));
+	lines.push("The step that clears that goal is the archive, and it is the run's own step: openspec_change { action: \"archive\", change: " + JSON.stringify(String(f.change || "")) + ", confirm: " + JSON.stringify(String(f.change || "")) + " }. It moves the directory into openspec/changes/archive/, syncs the specs its delta promises, and clears the goal the record holds.");
+	if (String(f.store || "") !== "") lines.push("The change lives in the OpenSpec root " + String(f.root || "") + " - name it in the call: store: " + JSON.stringify(String(f.store)) + ".");
+	lines.push("To end this pushing without archiving: openspec_work { action: \"goal\", change: " + JSON.stringify(String(f.change || "")) + ", state: \"paused\", reason: \"<why the change stands unarchived>\" } - the reason is what the reader and the next session read.");
+	return lines.join("\n");
+}
+
+// Rows 2.3-2.4 of the-machine-arms-the-goal-and-the-goal-carries-the-run: the artifacts a change owes, in the
+// order the standing pipeline states them - the proposal, the specs delta, the design, the checklist. The order
+// is already standing text (skills/openspec-pipeline/SKILL.md), so a hand that names what is owed next is one
+// comparison against the change directory, not a question put to the model.
+const OWED_ARTIFACTS = [
+	{ kind: "proposal", label: "the proposal", file: "proposal.md" },
+	{ kind: "specs", label: "the specs delta", file: "specs/<capability>/spec.md" },
+	{ kind: "design", label: "the design", file: "design.md" },
+	{ kind: "tasks", label: "the checklist", file: "tasks.md" },
+];
+
+// The first artifact the change directory does not hold. `held` is the reading of that directory - one boolean
+// per kind - and the answer is the entry of OWED_ARTIFACTS it stops at, or null when the change holds all four.
+function owedArtifactOf(held) {
+	const h = held || {};
+	for (const a of OWED_ARTIFACTS) {
+		if (!h[a.kind]) return { kind: a.kind, label: a.label, file: a.file };
+	}
+	return null;
+}
+
+// The call that writes the owed artifact, named the way the tool declares it. The checklist is written row by
+// row through the same tool, so a change that owes its rows is handed the row call rather than a skeleton.
+function owedWriteCall(change, owed) {
+	const name = JSON.stringify(String(change || ""));
+	if (owed && owed.kind === "specs") {
+		return 'openspec_write { action: "artifact", change: ' + name + ', kind: "specs", capability: "<the capability it is about>", content: "<the whole delta>" }';
+	}
+	if (owed && owed.kind === "tasks") {
+		return 'openspec_write { action: "row", change: ' + name + ', title: "<the row>", verify: "<how it is shown done>", files: ["<file the row touches>"], notes: ["<what the next session would otherwise rediscover>"] }';
+	}
+	return 'openspec_write { action: "artifact", change: ' + name + ', kind: ' + JSON.stringify(String((owed && owed.kind) || "")) + ', content: "<the whole artifact>" }';
+}
+
+// The hand the boundary makes for a change whose goal is active and whose checklist holds no row (row 2.3). Like
+// every other hand of this loop it names the call the run takes itself and what that call does.
+function pushOwedArtifact(facts) {
+	const f = facts || {};
+	const owed = f.owed || {};
+	const counts = f.counts || {};
+	const lines = [VOICE];
+	lines.push("The change " + String(f.change || "") + " stands in openspec/changes with its goal active and its checklist holding no row to work"
+		+ (Number(counts.total || 0) > 0 ? " (" + Number(counts.done || 0) + "/" + Number(counts.total || 0) + " closed)" : "") + ".");
+	lines.push("What it owes first is " + String(owed.label || "the artifact it owes") + ", at " + String(owed.file || "") + " under its directory.");
+	if (f.goal && f.goal.state) lines.push(goalLine(f.goal));
+	lines.push("Write it in one call: " + owedWriteCall(f.change, owed) + ". Ask the shape it keeps first with openspec_read { action: \"instructions\", args: { kind: " + JSON.stringify(String(owed.kind || "")) + " }, change: " + JSON.stringify(String(f.change || "")) + " }.");
+	lines.push("The order the pipeline states - proposal, the specs delta, design, the checklist - is where this hand stops: at the first one missing.");
+	lines.push("To end this pushing without writing it: openspec_work { action: \"goal\", change: " + JSON.stringify(String(f.change || "")) + ", state: \"paused\", reason: \"<why the change stands unwritten>\" } - the reason is what the reader and the next session read.");
 	return lines.join("\n");
 }
 
@@ -2780,6 +2856,10 @@ export default {
 	rowListOmission: rowListOmission,
 	questionOutstanding: questionOutstanding,
 	pushHand: pushHand,
+	pushArchiveHand: pushArchiveHand,
+	pushOwedArtifact: pushOwedArtifact,
+	owedArtifactOf: owedArtifactOf,
+	OWED_ARTIFACTS: OWED_ARTIFACTS,
 	pushChoose: pushChoose,
 	briefingText: briefingText,
 	goalAgeText: goalAgeText,

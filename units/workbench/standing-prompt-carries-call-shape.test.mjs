@@ -11,8 +11,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeDeps } from "./index.ts";
-import { standingPromptReplacement } from "./standing-prompt.js";
-import { RULES_MARK_OPEN, RULES_MARK_CLOSE } from "./kernel.js";
+import { callShapePartOf, standingPromptReplacement } from "./standing-prompt.js";
+import { RULES_MARK_OPEN, RULES_MARK_CLOSE, baseCallMismatchOf } from "./kernel.js";
 
 const READER_RULES = "- **A rule of the reader.** The reader's own rule, as it stands in his text.\n";
 // The machine rules text of the fixture carries its catalogue line and no line about writing a call from a script -
@@ -69,6 +69,52 @@ test("the call-shape part stands once, outside both marked rules blocks", async 
 	assert.equal(outside.split(CALL_SHAPE_MARK).length - 1, 1, "the composed text carries the call-shape part a second time, or not at all: " + outside.slice(0, 300));
 	assert.equal(text.slice(0, text.indexOf(CALL_SHAPE_MARK)).indexOf(CALL_SHAPE_MARK), -1, "the part stands inside a rules block instead of beside it");
 	assert.ok(blocks.length > 0 && text.indexOf(CALL_SHAPE_MARK) > blocks.length - 1, "the part does not stand after the marked rules blocks: " + text.slice(0, 200));
+});
+
+// Row 1.3 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the composition weighs the base calls
+// it names against the calls the process reports, and a mismatch reaches the machine's own log while the composed
+// text stays one text.
+const BASE_NAMES_FOR_FIXTURE = ["bash", "read", "write", "edit", "python", "grep", "find"];
+const MISSING_MARK = "base call named without the process reporting it";
+
+test("the reading answers a base call the session was not given (1.3)", () => {
+	assert.equal(typeof baseCallMismatchOf, "function", "kernel.js answers no baseCallMismatchOf(part, reportedNames)");
+	const part = callShapePartOf();
+	assert.deepEqual(baseCallMismatchOf(part, BASE_NAMES_FOR_FIXTURE), ["ls"], "the reading left a base call the fixture does not report unnamed: " + JSON.stringify(baseCallMismatchOf(part, BASE_NAMES_FOR_FIXTURE)));
+	assert.deepEqual(baseCallMismatchOf(part, BASE_NAMES_FOR_FIXTURE.concat(["ls"])), [], "every base call is reported, so the reading named something: " + JSON.stringify(baseCallMismatchOf(part, BASE_NAMES_FOR_FIXTURE.concat(["ls"]))));
+	assert.deepEqual(baseCallMismatchOf(part, []), [], "a bare name that is no call of the part reached the answer: " + JSON.stringify(baseCallMismatchOf(part, [])));
+});
+
+test("the composition names the base call the process does not report in its own log and still composes one text (1.3)", async () => {
+	const home = fixtureHome();
+	const logs = [];
+	const deps = makeDeps({
+		cwd: () => home,
+		dataHome: () => home,
+		agentHome: () => home,
+		log: (line) => { logs.push(String(line)); },
+		sessionMode: () => "only",
+		sessionToolInventory: () => ({ registered: BASE_NAMES_FOR_FIXTURE.map((name) => ({ name })), declared: ["codemode"] }),
+	});
+	const event = { systemPromptOptions: { skills: [], contextFiles: [], cwd: home } };
+	await standingPromptReplacement(deps)(event);
+	const text = String(event.systemPromptOptions.forceSystemPrompt || "");
+	const named = logs.filter((line) => line.indexOf(MISSING_MARK) !== -1);
+	assert.equal(named.length, 1, "the composition logged nothing about the base call the process does not report: " + JSON.stringify(logs.slice(-3)));
+	assert.ok(/\bls\b/.test(named[0]), "the log did not name the call it weighed: " + named[0]);
+	assert.equal(text.split("await tools.ls(").length - 1, 1, "the composition trimmed the part or stated it twice instead of logging the mismatch: " + (text.split("await tools.ls(").length - 1));
+});
+
+// Row 1.1 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the part names the calls a script of
+// this machine writes on nearly every turn, each in the form a script writes it.
+const BASE_CALL_MARKS = ["tools.bash({", "tools.read({", "tools.write({", "tools.edit({", "tools.python({", "tools.grep({", "tools.find({", "tools.ls({"];
+
+test("the composed part names the machine's base calls in the form a script writes them", async () => {
+	const { text } = await composedOn("only");
+	const at = text.indexOf(CALL_SHAPE_MARK);
+	assert.notEqual(at, -1, "no call-shape part was composed for a script-call host");
+	const missing = BASE_CALL_MARKS.filter((mark) => text.slice(at).indexOf(mark) === -1);
+	assert.deepEqual(missing, [], "the composed part names no call for: " + missing.join(", ") + " -> " + text.slice(at, at + 400));
 });
 
 test("the composed standing text carries one part naming the shape of a call written from a script", async () => {

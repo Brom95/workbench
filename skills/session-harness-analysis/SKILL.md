@@ -18,6 +18,17 @@ Everything an analysis finds is aimed at one thing: the harness the agent runs i
 A finding that does not serve that aim is not a result, and an analysis that finds nothing worth changing says
 so and opens nothing. The aim is not a quota.
 
+## When this skill applies
+
+The reader asks what a finished run of this machine cost, or what would make the harness faster and less
+defect-prone, and his word has opened the analysis - no boundary of the machine offers one.
+
+## What following it consists of
+
+Take his word as the one permission, read the finished run's own record in one bounded pass with the reading
+skill the route table below names, turn every finding into an outcome through the outcomes skill the same table
+names, and shape the answer for the reader by what the record supports.
+
 ## Whose word opens the analysis
 
 An analysis of a finished run begins with the reader's word. No boundary of the machine opens one: a settling

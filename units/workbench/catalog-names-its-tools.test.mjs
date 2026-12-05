@@ -15,7 +15,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildTools, makeDeps, makeWorkState, toolCatalog, findingAnswerOf } from "./index.ts";
+import { buildTools, makeDeps, makeWorkState, catalogShape, toolCatalog, findingAnswerOf } from "./index.ts";
 
 // The declarations this process reports for its own tools, read off the tools themselves rather than copied.
 function declaredShape(tool) {
@@ -28,9 +28,17 @@ function declaredShape(tool) {
 const ours = buildTools(makeDeps({ log: () => {} }), makeWorkState()).map(declaredShape);
 // Two tools another extension registers, with the parameters this session's own prompt carries for them: web
 // search (query, maxResults, timeoutMs) and the file writer (path, content). Neither declares an action.
+// Row 2.1 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the harness's own search calls, with
+// the parameter lists read off its own declarations (pi 1.8.0, dist/core/tools/grep.js:11-21, find.js:18-24,
+// ls.js:8-11). The live reading hands this process their names with no parameter list at all, which is the second
+// half of the guard below.
+const SEARCH_NAMES = ["grep", "find", "ls"];
 const foreign = [
 	{ name: "web_search", args: ["query", "maxResults", "timeoutMs"], actionValues: null, declared: true },
 	{ name: "write", args: ["path", "content"], actionValues: null, declared: true },
+	{ name: "grep", args: ["pattern", "path", "glob", "ignoreCase", "literal", "context", "limit"], actionValues: null, declared: true },
+	{ name: "find", args: ["pattern", "path", "limit"], actionValues: null, declared: true },
+	{ name: "ls", args: ["path", "limit"], actionValues: null, declared: true },
 ];
 const fixture = [...ours, ...foreign];
 const message = toolCatalog(fixture).join("\n");
@@ -40,11 +48,28 @@ const names = fixture.map((t) => t.name);
 // line with. A tool named in no catalog line prints nothing and is reported as absent.
 // A name is found where it stands as a name of its own - not inside a longer one: "write" must not match
 // inside "openspec_write", which is how this guard first reported a tool that no line names at all.
+// Row 2.1 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the shape a line prints names its
+// arguments inside braces, and there an action word can read as another tool's name - find_tool's own line names
+// "action: find | surface | offer | place" beside the call named `find`. A name that stands inside a brace region
+// is an argument or an action word, not the next tool of the line.
+function braceSpansOf(line) {
+	const spans = [];
+	let start = -1;
+	for (let at = 0; at < line.length; at += 1) {
+		if (line[at] === "{") { if (start === -1) start = at; continue; }
+		if (line[at] === "}" && start !== -1) { spans.push([start, at]); start = -1; }
+	}
+	return spans;
+}
+
 function nameAt(line, name, from) {
 	const re = new RegExp("(?:^|[,;\\s])" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?=[ ,{]|$)", "g");
 	re.lastIndex = from;
-	const m = re.exec(line);
-	return m ? m.index : -1;
+	const spans = braceSpansOf(line);
+	for (let m = re.exec(line); m; m = re.exec(line)) {
+		if (!spans.some((span) => m.index > span[0] && m.index < span[1])) return m.index;
+	}
+	return -1;
 }
 
 function printedFragment(name) {
@@ -124,6 +149,26 @@ test("the catalog composes the shape the declaration carries for the two names t
 	const surfaceTool = ours.find((t) => t.name === "agent_files");
 	for (const value of surfaceTool.actionValues) {
 		assert(surface.includes(value), `agent_files declares ${value} and the line does not name it: ${surface.trim()}`);
+	}
+});
+
+// Row 2.1 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the search calls are reached by the
+// finding answer only when a group carries them, and the answer prints a shape only where the machine states one.
+test("the harness's search calls carry a catalog group and a stated shape (2.1)", () => {
+	const tail = String(message.split("\n").find((line) => /no tag covers/.test(line)) || "");
+	// A name counts only as a name of its own - the tail line says "agent_rules ... until a line says", and "ls"
+	// stands inside neither.
+	const ungrouped = SEARCH_NAMES.filter((name) => printedFragment(name) === null || nameAt(tail, name, 0) !== -1);
+	assert.deepEqual(ungrouped, [], "no catalog group carries these search calls: " + ungrouped.join(", ") + " -> tail: " + tail.slice(0, 200));
+	const bare = SEARCH_NAMES.filter((name) => catalogShape(name) === name);
+	assert.deepEqual(bare, [], "the harness reports these calls with no parameter list and the machine states no shape for them: " + bare.join(", "));
+	for (const name of SEARCH_NAMES) {
+		const shape = catalogShape(name);
+		for (const arg of (printedFragment(name) || "").match(/\{([^}]*)\}/)[1].split(",")) {
+			const word = String(arg).trim();
+			if (word === "" || word === "no arguments") continue;
+			assert(shape.indexOf(word) !== -1, "the stated shape for " + name + " does not carry " + JSON.stringify(word) + " the catalog line prints: " + shape);
+		}
 	}
 });
 

@@ -51,11 +51,16 @@ test("a machine rules text still carrying the retired calling line is caught, an
 	}
 });
 
+// Row 1.1 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the base calls the composed part names
+// are marks too, so a rules text that repeats one of them beside the part is caught as the generic shape is.
+const BASE_SHAPE_MARKS = ["await tools.bash(", "await tools.write(", "await tools.edit(", "await tools.python(", "await tools.grep(", "await tools.find(", "await tools.ls("];
+
 test("the standing text composed from this checkout's list states each call shape once", async () => {
 	const { text, outcome } = await greetedWith(listLines.join("\n") + "\n", "checkout");
 	assert.equal(outcome, "forced", "no standing text was composed for this fixture");
 	const duplicates = standingShapeDuplicationOf(text);
 	assert.deepEqual(duplicates, [], "the composed text states a call shape in the rules blocks and beside them: " + JSON.stringify(duplicates));
+	for (const shape of BASE_SHAPE_MARKS) assert(CALL_SHAPE_MARKS.indexOf(shape) !== -1, "CALL_SHAPE_MARKS holds no mark for the base call shape " + shape);
 	for (const shape of CALL_SHAPE_MARKS) {
 		assert.equal(text.split(shape).length - 1, 1, "the composed text states " + JSON.stringify(shape) + " " + (text.split(shape).length - 1) + " times");
 	}

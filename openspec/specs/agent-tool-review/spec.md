@@ -1,7 +1,7 @@
 # agent-tool-review Specification
 
 ## Purpose
-Keeps the standards by which a tool the repository adds to an agent's own session is written and reviewed present in the machine rather than in one conversation, so a later review re-measures the earlier one instead of arguing it again. It covers what such a tool must state about itself, how a claim about it is measured and re-run, and how the installed copy of an extension is checked against the repository that builds it.
+Keeps the standards by which a tool the repository adds to an agent's own session is written and reviewed present in the machine rather than in one conversation, so a later review works from the earlier one's record instead of arguing it again. It covers what such a tool must state about itself, what carries a claim about it, and how the installed copy of an extension is checked against the repository that builds it.
 
 ## Requirements
 
@@ -489,16 +489,17 @@ be named with the command it asked and what came back, and SHALL NOT arrive as a
 
 ### Requirement: A machine skill states its three parts
 
-Every skill the repository installs for the machine MUST state three parts in natural language: when the skill
-applies, what following it consists of, and where it ends - the fact that makes the session stop following the
-skill and return to plain work. A standing measure MUST print, per installed skill, whether all three are
-present, and a skill missing one is a failed check, not a style note.
+Every skill the repository installs for the machine MUST state three parts in natural language: when the skill applies, what following it consists of, and where it ends - the fact that makes the session stop following the skill and return to plain work. The repository checks this with its own test suite, and a skill missing one of the parts is a failed check, not a style note. No standing measure prints the parts: the machine runs no measure, and the test is the check.
 
 #### Scenario: A skill with no end fails the standing check
 
-- **WHEN** the standing measure runs over a skill whose front matter says when to load it and whose body never
-  says where following it stops
-- **THEN** the skill's row names the missing part, and the check exits non-zero
+- **WHEN** the repository's test suite runs over a skill whose front matter says when to load it and whose body never says where following it stops
+- **THEN** the suite answers one fail naming the skill and the missing part, and the test exits non-zero
+
+#### Scenario: Every shipped skill states its three parts
+
+- **WHEN** the repository's test suite runs over the skills it ships and each states all three parts
+- **THEN** the suite answers 0 fail and names no skill
 
 ### Requirement: The installed skill copy is the repository's copy
 
@@ -994,12 +995,12 @@ The workbench kernel SHALL NOT hand a settling session an entry that offers an a
 
 ### Requirement: The installer leaves the harness's own tools callable from a script
 
-The installer of this repository SHALL write and check the harness's tool-selection setting as a list whose entries only add or remove tools from the selection the harness carries by default, naming the script door it adds, and SHALL NOT write a plain tool list that replaces that default selection. A tool the harness enables but does not declare to the model SHALL stay callable from a script.
+The installer of this repository SHALL write and check the harness's tool-selection setting as a list whose entries only add or remove tools from the selection the harness carries by default, naming the script door it adds and the harness's own search calls the standing text names as additions, and SHALL NOT write a plain tool list that replaces that default selection. A tool the harness enables but does not declare to the model SHALL stay callable from a script.
 
 #### Scenario: The install writes the tool selection over a home that names none
 
 - **WHEN** the installer runs against an agent home whose settings carry no tool-selection setting
-- **THEN** the settings hold a list whose every entry names the script door as an addition, and the tool set the harness enables by default stays enabled
+- **THEN** the settings hold a list whose every entry names the script door or one of the harness's own search calls as an addition, and the tool set the harness enables by default stays enabled
 
 #### Scenario: A plain name that switched the harness's own tools off is named as wrong
 
@@ -1010,6 +1011,11 @@ The installer of this repository SHALL write and check the harness's tool-select
 
 - **WHEN** a script of a session in the script-only tool mode calls one of the tools the harness enables by default
 - **THEN** that call is made and answered, and the request the run sends carries no declaration for that tool
+
+#### Scenario: The standing text names a search call the settings left out
+
+- **WHEN** the standing text names one of the harness's search calls and the settings the installer writes do not enable it
+- **THEN** the installer's check names that setting as standing wrong, and the install that follows writes the additions list that carries it
 
 ### Requirement: A claim about the machine is carried by a test result or a read-back
 

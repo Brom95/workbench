@@ -47,7 +47,13 @@ if (existsSync(file)) {
 }
 
 const wanted = [
-	{ name: "defaultTools", value: ["+codemode"], read: (s) => s.defaultTools, holds: (v) => Array.isArray(v) && v.length === 1 && v[0] === "+codemode" },
+	// Row 5.1 of the-base-tools-are-named-and-the-finding-tool-searches-skills, on the reader's word of 2026-12-04
+	// that the base calls are described in the settings so that a user can add his own. The additions list is where
+	// the machine's base calls are named for the session: a "+" keeps the harness's own set enabled beside them, and
+	// the three search calls stand here because the harness reports them by name while the script could not write
+	// one until it was enabled (measured 2026-12-04: tools.grep of this session's own script answered that the name
+	// does not exist).
+	{ name: "defaultTools", value: ["+codemode", "+grep", "+find", "+ls"], read: (s) => s.defaultTools, holds: (v) => Array.isArray(v) && v.length === 4 && v[0] === "+codemode" && v[1] === "+grep" && v[2] === "+find" && v[3] === "+ls" },
 	{ name: "codemode.mode", value: "only", read: (s) => ((s.codemode || {}).mode) },
 	{ name: "codemode.inlineBudget", value: 0, read: (s) => ((s.codemode || {}).inlineBudget) },
 ];

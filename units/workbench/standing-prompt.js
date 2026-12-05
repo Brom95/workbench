@@ -13,7 +13,7 @@
 // finds the block by its mark.
 
 import { join } from "node:path";
-import { markedRulesBlock, markedMachineRulesBlock, routeDuplicatesOf, rulesReadingsOf, skillRoutesOf, skillsListedFor } from "./kernel.js";
+import { baseCallMismatchOf, markedRulesBlock, markedMachineRulesBlock, routeDuplicatesOf, rulesReadingsOf, skillRoutesOf, skillsListedFor } from "./kernel.js";
 import { SCRIPT_ONLY_MODE, modeFromHarness } from "./unit-support-core.js";
 
 // callingAToolText and findingAToolText stood here: composed sentences about how a script is called and how a tool
@@ -38,14 +38,41 @@ const CALL_SHAPE_LINES = [
 	"no file system, no network, no timer and no Node API: every piece of work this machine can do arrives through a",
 	// The call that reads a file is kept whole on its own line: the kernel reads a call a script writes out of
 	// a backtick span (units/workbench/kernel.js, StandingCallSpansOf), and a call split over two lines is no span.
+	// Row 1.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills names the slice arguments beside it.
 	"call the script writes, and a file of this directory or of another one is read as",
-	"`await tools.read({ path: \"src/app.ts\" })`.",
+	"`await tools.read({ path: \"src/app.ts\" })` - a whole file, or from `offset` for `limit` lines.",
 	"",
+	// Row 1.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills, on the reader's word of 2026-12-04
+	// that the base calls get a plain description of where they are used, with their arguments written in script
+	// form. The argument names are read off the declarations themselves (pi 1.8.0, dist/core/tools: grep
+	// { pattern, path, glob, ignoreCase, literal, context, limit }, find { pattern, path, limit }, ls { path, limit },
+	// bash { command, timeout }, read { path, offset, limit }, write { path, content }, edit { path, edits }) - the
+	// harness hands this process those names but answers no parameter list for them (find_tool action surface,
+	// 2026-12-04), so the shapes are stated where the machine states shapes. One call per span: a span broken over
+	// two lines is no span to the reading.
 	"Write every call the way the tool's own declaration asks for it - the name this process reports, the arguments",
 	"that declaration names, an action word it accepts. One call is written `await tools.<name>({ ...args })`, where",
 	"`<name>` names a tool this process reports and `{ ...args }` is the shape that declaration asks for. A tool the",
 	"session was not shown is asked for with `await tools.find_tool({ query })`, which answers up to three tools that",
 	"fit the work or says that none fits.",
+	"",
+	// Row 1.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills, on the reader's word of 2026-12-04
+	// that the base calls get a plain description of where they are used, with their arguments written in script
+	// form. The argument names are read off the declarations themselves (pi 1.8.0, dist/core/tools: grep
+	// { pattern, path, glob, ignoreCase, literal, context, limit }, find { pattern, path, limit }, ls { path, limit },
+	// bash { command, timeout }, read { path, offset, limit }, write { path, content }, edit { path, edits }) - the
+	// harness hands this process those names but answers no parameter list for them (find_tool action surface,
+	// 2026-12-04), so the shapes are stated where the machine states shapes. One call per span: a span broken over
+	// two lines is no span to the reading, and the block stands after the generic call shape so the part names the
+	// shape before it names the calls.
+		"These are the calls a script of this machine writes on nearly every turn, each written the way a script writes",
+	"it and with the arguments its own declaration carries: `await tools.bash({ command, timeout })` runs one command",
+	"in the working directory, `await tools.write({ path, content })` writes a whole file, `await tools.edit({ path, edits })`",
+	"changes one file by exact text replacement, `await tools.python({ code, timeout })` runs python the way bash runs",
+	"a command, `await tools.grep({ pattern, path, glob, ignoreCase, literal, context, limit })` searches text through",
+	"files, `await tools.find({ pattern, path, limit })` finds a file by the name it is written with, and",
+	"`await tools.ls({ path, limit })` lists a directory. Where one of these answers the work, the run writes it from",
+	"the script; the shell call is what shell work goes to when no narrower call answers it.",
 	"",
 	"Ask it before the work is written another way: any piece of work goes through that finding answer first, and",
 	"only after it says no tool fits does the run take the shell or a name it remembers.",
@@ -74,6 +101,18 @@ function callShapeReadingOf(deps) {
 	const raw = String((typeof deps.sessionMode === "function" ? deps.sessionMode() : "") || "").trim();
 	if (raw === "") return { held: false, scriptCall: false, raw: "" };
 	return { held: true, scriptCall: modeFromHarness(raw) === SCRIPT_ONLY_MODE, raw };
+}
+
+// Row 1.3 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the weigh the composition runs on the
+// part it just composed. The names the process does not report are logged, never trimmed out of the text - a
+// prompt that changed with the tool surface would be a different prompt for every session of one machine.
+function weighBaseCallsAgainstTheProcess(deps, partText) {
+	const inventory = typeof deps.sessionToolInventory === "function" ? deps.sessionToolInventory() : null;
+	const reported = inventory && Array.isArray(inventory.registered) ? inventory.registered.map((entry) => String(entry && entry.name)) : null;
+	const missing = baseCallMismatchOf(partText, reported);
+	if (missing.length === 0) return 0;
+	deps.log("standing prompt: " + missing.length + " base call named without the process reporting it: " + missing.join(", ") + " - the composed text stands as written, the machine names the reading instead");
+	return missing.length;
 }
 
 // The whole greeting. An empty rules text composes nothing: the machine leaves the prompt to the harness, which is
@@ -150,6 +189,11 @@ export function standingPromptReplacement(deps) {
 			callShapeText: scriptCallMode ? callShapePartOf() : "",
 			cwd: options.cwd,
 		});
+		// Row 1.3 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the part names the machine's base
+		// calls, and the composition weighs them against the calls this process reports. The text a run is greeted with
+		// is left as written - a prompt that changed with the tool surface would be a different prompt for every
+		// session, paid as a cache miss on every request - and the mismatch is named in the machine's own log.
+		if (scriptCallMode) weighBaseCallsAgainstTheProcess(deps, callShapePartOf());
 		if (!scriptCallMode) {
 			deps.log("standing prompt: no call-shape part composed - " + (mode.held ? "the host reports " + JSON.stringify(mode.raw) + ", not the mode a run writes its calls from a script in" : "the host answered nothing about its own tool mode, and the machine does not guess one"));
 		}

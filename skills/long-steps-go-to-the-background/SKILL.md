@@ -13,9 +13,9 @@ a test suite that takes minutes - or a step already ran past the machine's bound
 
 ## What following it consists of
 
-The run starts the step as a background task of its own session, then goes on with the other work it has, and
-reads the task's result when it lands. It does not sit polling, and it does not split the step into turns it
-waits for. A step kept in the foreground carries the time it expects and a bound to stop at; a step that could
+The run starts the step with `bg_start`, goes on with the other work it has, weighs how the task stands with
+`bg_status`, and takes its result with `bg_take` when it lands. It does not sit polling - `bg_status` is asked
+when the answer is needed, not in a loop - and it does not split the step into turns it waits for. A step kept in the foreground carries the time it expects and a bound to stop at; a step that could
 outlive that bound is background work, not a wait in front of the reader.
 
 ## The size of a run's own context is not a limit on the work
@@ -27,6 +27,6 @@ the work is assumed to be short.
 
 ## Where this skill ends
 
-When the step's result has been read and used, or when the step is no longer needed - in which case it is
-cancelled, not left running. A long step that finished in the foreground while other work waited is a failure of
+When the step's result has been taken with `bg_take` and used, or when the step is no longer needed - in which
+case `bg_stop` cancels it, and it is not left running. A long step that finished in the foreground while other work waited is a failure of
 this skill, not a success with poor timing.

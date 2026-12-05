@@ -259,6 +259,15 @@ if [[ -f "${RECORD}" ]]; then
   done < "${RECORD}"
 fi
 
+# Row 2.1 of the-specs-stop-ordering-readings-the-machine-no-longer-runs: a file retired above leaves its
+# directory standing when this run ships no name under it - an empty directory under the installed copy is the
+# shell of a retired name (measure/ and skills/<retired>/ are what an older install left behind), and the
+# installer removes it. find walks with -depth, so a directory emptied by this pass is visited after its empty
+# children are gone and removed with the pass that emptied them; a directory holding any file is never touched.
+find "${PKG}" -mindepth 1 -depth -type d -empty -print -delete | while IFS= read -r empty_dir; do
+  printf '%-9s %s  (empty after its retired names left)\n' "retired" "${empty_dir}"
+done
+
 for dir_in_units in units skills measure; do  # measure stays in the list: it names what an older install left behind, so it can be retired
   [[ -d "${PKG}/${dir_in_units}" ]] || continue
   while IFS= read -r file; do

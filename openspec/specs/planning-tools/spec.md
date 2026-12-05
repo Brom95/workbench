@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The tools a run uses over its own planning, and what they owe the repository that installs them. It covers where a tool text or a standing measure may point, the bound a repository states for its own tool text and the guard that names a tool or a total passing it, the settings and the cached record the unit reads under its own names, and the claim of a change name by the same act that fills it.
+The tools a run uses over its own planning, and what they owe the repository that installs them. It covers where a tool text may point, the bound a repository states for its own tool text and the guard that names a tool or a total passing it, the settings and the cached record the unit reads under its own names, and the claim of a change name by the same act that fills it.
 
 ## Requirements
 

@@ -1780,12 +1780,15 @@ test("the settle handler answers nothing when the loop takes no turn, and leaves
 	const out = await pi.handlers.agent_before_settle(event, { cwd: root });
 	assert.equal(out, undefined, "a project with no open change gets no proposal from this handler at all: " + JSON.stringify(out));
 	// A project with nothing open is not an end the loop announces - it is the ordinary state of most of this
-	// machine's sessions, and naming it at every settle would be noise. An end the agent chose is different:
-	// a change whose rows are all closed is stated in the journal, in the words the reader can quote back.
+	// machine's sessions, and naming it at every settle would be noise. A change whose rows are all closed is
+	// other work: the archive is the step that clears its goal, so the loop hands it (row 2.1 of
+	// the-machine-arms-the-goal-and-the-goal-carries-the-run, the reader's word of 2026-12-04 that the goal
+	// carries the run until the goal is cleared) and the hand is written in words the reader can quote back.
 	const closed = workProject("mu-change", { tasks: WORK_TASKS.replace(/- \[ \] 1\.2/, "- [x] 1.2").replace(/- \[ \] 1\.3/, "- [x] 1.3").replace(/- \[ \] 1\.4/, "- [x] 1.4") });
 	const closedOut = await pi.handlers.agent_before_settle({ type: "agent_before_settle", entries: [], continue: false, outcome: {}, context: { contextMessages: [], canContinue: true } }, { cwd: closed });
-	assert.equal(closedOut, undefined, "a change with every row closed asks for no turn: " + JSON.stringify(closedOut));
-	assert.match(f.calls.log.join("\n"), /openspec-work-loop: the pushing ends - every row of this change is closed/, "the end it took is named where the next reader looks: " + f.calls.log.join(" | "));
+	assert.ok(closedOut && closedOut.continue === true, "a change with every row closed is asked for the turn that archives it: " + JSON.stringify(closedOut));
+	assert.equal((closedOut.entries || [])[0].customType, "openspec-work-archive-change", "the entry names the step it hands: " + JSON.stringify((closedOut.entries || []).map((e) => e.customType || e.type)));
+	assert.match(f.calls.log.join("\n"), /openspec-work-loop: continue - every row of this change is closed/, "the hand is written where the next reader looks: " + f.calls.log.join(" | "));
 	rmSync(root, { recursive: true, force: true });
 });
 
@@ -1856,12 +1859,19 @@ test("at the boundary an open change with an open row asks for one further turn,
 });
 
 test("the ends of the pushing are the named ones, and each says which end it took (4.3)", async () => {
-	// Every row closed.
+	// Every row closed - the end that moved. Row 2.1-2.2 of the-machine-arms-the-goal-and-the-goal-carries-the-run
+	// put the archive between the closed checklist and the end: the first settling hands the step that clears the
+	// goal, and the end comes after that hand was made, naming it.
 	const closed = fakeDeps();
+	const closedWork = makeWorkState();
 	const closedRoot = workProject("closed-change", { tasks: WORK_TASKS.replace(/- \[ \] 1\.2/, "- [x] 1.2").replace(/- \[ \] 1\.3/, "- [x] 1.3").replace(/- \[ \] 1\.4/, "- [x] 1.4") });
-	const one = await boundary(closed, makeWorkState(), { project: closedRoot });
-	assert.equal(one.kind, "end");
-	assert.match(one.say, /every row of this change is closed/i, "closed rows are an end, and the end is named: " + one.say);
+	const one = await boundary(closed, closedWork, { project: closedRoot });
+	assert.equal(one.kind, "continue", "closed rows are not an end while the change stands: " + one.say);
+	assert.equal(one.entry.customType, "openspec-work-archive-change", "the archive is handed as the next step: " + one.say);
+	assert.match(one.say, /every row of this change is closed/i, "and the hand names the state of the checklist: " + one.say);
+	const after = await boundary(closed, closedWork, { project: closedRoot });
+	assert.equal(after.kind, "end");
+	assert.match(after.say, /the archive was handed to this session and the change still stands/, "the end that follows the hand names it: " + after.say);
 	// The goal of the change set to blocked with a reason.
 	const blockedGoal = fakeDeps();
 	const bg = workProject("bg-change", { work: { goal: { state: "blocked", reason: "the reader stopped it", at: "2026-11-15", holder: "s" } } });
@@ -1875,12 +1885,18 @@ test("the ends of the pushing are the named ones, and each says which end it too
 	assert.equal(three.kind, "end");
 	assert.match(three.say, /no open row of the change is actionable/, "nothing actionable is an end: " + three.say);
 	assert.ok(three.say.includes("the transport is not merged"), "and the reasons travel to the reader's line: " + three.say);
-	// A goal set to blocked in the middle of a run: the first pass continues, the next pass ends.
+	// A goal set to blocked in the middle of a run: the first pass hands the row, the next pass ends. The words
+	// this fixture used to carry - "while the goal is unset the work goes on" - moved with the use case (design D6
+	// of the-machine-arms-the-goal-and-the-goal-carries-the-run): with row 3.1 the hand of that row writes the goal
+	// the record held none for, so a record holding no goal is no longer the state a running change is read in.
 	const mid = fakeDeps();
 	const midRoot = workProject("mid-change");
 	const midWork = makeWorkState();
 	const first = await boundary(mid, midWork, { project: midRoot });
-	assert.equal(first.kind, "continue", "while the goal is unset the work goes on: " + first.kind);
+	assert.equal(first.kind, "continue", "the row is handed as it was: " + first.kind);
+	const midRecord = JSON.parse(readFileSync(join(midRoot, "openspec", "changes", "mid-change", core.WORK_FILE), "utf8"));
+	assert.equal(midRecord.goal && midRecord.goal.state, "active", "and the hand armed the goal its record held none for: " + JSON.stringify(midRecord.goal));
+	assert.equal(midRecord.goal.set_by, "agent", "naming the hand that did it: " + JSON.stringify(midRecord.goal));
 	await tool(mid, "openspec_work").execute("mid-1", { action: "goal", change: "mid-change", state: "blocked", reason: "the shape of the seam is wrong", project: midRoot });
 	const second = await boundary(mid, midWork, { project: midRoot });
 	assert.equal(second.kind, "end", "a goal set mid-run ends the pushing at the next boundary: " + second.kind);
@@ -2777,10 +2793,12 @@ test("a boundary where pi reports canContinue false is decided from the state of
 	const handlers2 = {};
 	activate({ registerTool: () => undefined, on: (name, h) => { handlers2[name] = h; } }, done.deps);
 	const closed = await handlers2.agent_before_settle({ type: "agent_before_settle", entries: [], continue: false, outcome: {}, context: { contextMessages: [], canContinue: false } }, { cwd: doneRoot });
-	assert.ok(closed === undefined || !closed.continue, "a change with every row closed asks for nothing: " + JSON.stringify(closed));
+	assert.ok(closed && closed.continue === true, "a closed checklist is handed its archive at this boundary, flag or no flag: " + JSON.stringify(closed));
 	const logged2 = done.calls.log.join("\n");
-	assert.match(logged2, /openspec-work-loop: the pushing ends - .*every row of this change is closed/, "and says which end it took: " + logged2);
-	assert.match(logged2, /canContinue false/, "with pi's flag named beside that end: " + logged2);
+	assert.match(logged2, /openspec-work-loop: continue - .*every row of this change is closed/, "and says which step it handed: " + logged2);
+	assert.match(logged2, /canContinue false/, "with pi's flag named beside that decision: " + logged2);
+	const second = await handlers2.agent_before_settle({ type: "agent_before_settle", entries: [], continue: false, outcome: {}, context: { contextMessages: [], canContinue: false } }, { cwd: doneRoot });
+	assert.ok(second === undefined || !second.continue, "the next settling asks for nothing, because the hand was already made: " + JSON.stringify(second));
 	rmSync(root, { recursive: true, force: true });
 	rmSync(doneRoot, { recursive: true, force: true });
 });

@@ -11,6 +11,17 @@ row is what the next session, possibly a different agent, finishes from. Written
 an artifact cannot be validated, cannot be diffed against the spec it rewrites, and cannot be picked
 up cold - so it costs the next change, not this one.
 
+## When this skill applies
+
+One OpenSpec change is being written: a proposal, a spec delta, a design or a task row is opened or edited, or
+the change is about to be archived.
+
+## What following it consists of
+
+Read what is already there and copy the shape from the newest finished change, write every artifact through the
+tool that owns it, name what changes rather than the mechanism, write the test that can fail before the code,
+copy a MODIFIED requirement whole, and close the change only when every row carries its evidence.
+
 Before writing anything, read what is already there and copy the shape from the newest finished change - each
 question asked of `openspec_read`, the tool that reads a change's planning, not of a shell loop over the files:
 

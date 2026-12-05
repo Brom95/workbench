@@ -87,3 +87,19 @@ test("a run that hands no skills section says it could not speak, and nothing el
 	assert.ok(said, "the run was left to wonder whether the selection reached it: " + JSON.stringify(log));
 	assert.match(said, /no skills section/, "and the journal line does not name what was missing: " + said);
 });
+
+// Row 1.2 of the-specs-stop-ordering-readings-the-machine-no-longer-runs: the standing reading that printed a
+// character figure beside every shipped body leaves the composed text, and the bound keeps its own test in
+// entry-skill-body-bound.test.mjs. Red first: the section the code composes today carries the mark.
+test("the skills section carries no character figure beside a shipped body (1.2)", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "skill-selection-no-figures-"));
+	try {
+		const section = skillSelectionSection(makeDeps({ cwd: () => dir, log: () => {} }));
+		const event = eventWithSkills();
+		await section(event, { cwd: dir });
+		const text = event.systemPromptOptions.sections.skills;
+		assert.ok(!text.includes("Shipped skill bodies"), "the composed text prints a figure beside every shipped body: " + text.slice(-260));
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});

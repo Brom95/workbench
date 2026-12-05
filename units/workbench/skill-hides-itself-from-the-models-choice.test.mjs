@@ -2,19 +2,16 @@
 // skills leave the model's context. The flag is the harness's own mechanism (dist/core/skills.js filters
 // disableModelInvocation out of the list a run is shown, and docs/skills.md says such a skill is offered only
 // through its explicit /skill:name), so a machine skill that wants out of the choice states it in its own
-// frontmatter. The second case reads the standing measure, which row 3.3 owes the column to.
+// frontmatter.
 //   bun test --timeout 30000 units/workbench/skill-hides-itself-from-the-models-choice.test.mjs
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { spawnSync } from "node:child_process";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const REPO_SKILLS = join(HERE, "..", "..", "skills");
-const SCAN = join(HERE, "..", "..", "measure", "skill-structure-scan.mjs");
 
 function skillFiles(dir) {
 	const found = [];

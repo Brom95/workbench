@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildTools, makeDeps, makeWorkState, findingAnswerOf } from "./index.ts";
+import { buildTools, makeDeps, makeWorkState, catalogShape, findingAnswerOf } from "./index.ts";
 import { callShapePartOf } from "./standing-prompt.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -169,6 +169,32 @@ const SCRIPT_REPORTED = [
 	{ name: "bash", args: ["command", "timeout"], actionValues: null, description: "Execute a bash command in the current working directory." },
 	{ name: "python", args: ["code", "timeout"], actionValues: null, description: "Runs a python snippet and answers with what it printed." },
 ];
+
+// Row 2.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the three search calls as the live
+// reading reports them - a bare name with no parameter list, so the shape the answer prints is the one the machine
+// states. The queries name the work of each call, not the shell that used to answer it.
+const SCRIPT_SEARCHED = SCRIPT_REPORTED.concat(["grep", "find", "ls"]);
+const SCRIPT_SEARCH_CALLS = [
+	["search text through the files of a directory for a word", "grep"],
+	["find a file by the name it is written with", "find"],
+	["list the contents of a directory", "ls"],
+];
+
+test("the finding answer names the search call the work asks for, with the shape its declaration carries (2.2)", () => {
+	const missed = [];
+	for (const [asked, wanted] of SCRIPT_SEARCH_CALLS) {
+		const answer = findingAnswerOf(SCRIPT_SEARCHED, asked);
+		const shown = answer.tools || [];
+		const shape = catalogShape(wanted);
+		if (shown[0] !== wanted) missed.push(asked + " -> wanted " + wanted + " first, the answer said: " + JSON.stringify(shown) + " / " + String(answer.text || answer.refused || "").slice(0, 160));
+		if (answer.text.indexOf(shape) === -1) missed.push(asked + " -> " + wanted + " named without the shape " + shape + ": " + answer.text.slice(0, 200));
+	}
+	assert.deepEqual(missed, [], "the finding answer does not reach the harness's search calls by the work they answer:\n" + missed.join("\n"));
+	const listing = findingAnswerOf(SCRIPT_SEARCHED, "list the files in a directory");
+	const listed = listing.tools || [];
+	assert(listed[0] === "ls", "the answer placed something above the call whose own work is a directory listing: " + JSON.stringify(listed));
+	assert(listed.indexOf("bash") !== -1 && listed.indexOf("bash") > listed.indexOf("ls"), "the answer left the shell out of the listing ranking or put it above ls: " + JSON.stringify(listed));
+});
 
 const SCRIPT_CALLS = [
 	["read the contents of a file", "read"],

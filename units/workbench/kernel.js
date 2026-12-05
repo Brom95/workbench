@@ -289,6 +289,24 @@ export function standingMachineRules(deps) {
 // catalog leaves the standing text: the one declaration a script-only session keeps is written from the calls the
 // standing rules name, so the two lists cannot drift apart. A call is a backtick span naming a tool in the form a
 // script writes it in; the placeholder shape (await tools.<name>({ ...args })) names no tool and is not one.
+// Row 1.3 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the calls the call-shape part names as
+// the machine's own. The reading weighs them against the calls the process reports and answers the names the part
+// carries that the process does not report. A reading that answers nothing - no inventory, an empty one - answers
+// no mismatch: the question is what this process reported, not what it might not hold.
+export const BASE_CALL_NAMES = Object.freeze(["bash", "read", "write", "edit", "python", "grep", "find", "ls"]);
+
+export function baseCallMismatchOf(text, reportedNames) {
+	const list = Array.isArray(reportedNames) ? reportedNames.map((name) => String(name)) : [];
+	if (list.length === 0) return [];
+	const named = new Set();
+	for (const span of standingCallSpansOf(text)) {
+		const match = String(span).match(/tools\.([a-z_]+)\x28/);
+		if (match) named.add(match[1]);
+	}
+	const held = new Set(list);
+	return BASE_CALL_NAMES.filter((name) => named.has(name) && !held.has(name));
+}
+
 export function standingCallSpansOf(text) {
 	const spans = [];
 	for (const match of String(text || "").matchAll(/`([^`\n]*tools\.[a-z_]+\x28[^`\n]*)`/g)) {
@@ -321,11 +339,20 @@ export function scriptDoorRulesOf(text) {
 // beside it - each one with the two counts that name both places. The state it is written for is an installed
 // machine rules text an installer left behind, still carrying the rule line this checkout retired (row 2.1) while
 // the standing prompt composes its own part beside it.
+// Row 1.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the base calls the part names are
+// marks too, so a rules text that repeats one of them beside the composed part is caught as the generic shape is.
 export const CALL_SHAPE_MARKS = Object.freeze([
 	"await tools.<name>({ ...args })",
 	"await tools.read(",
 	"await tools.find_tool(",
 	"// @options:",
+	"await tools.bash(",
+	"await tools.write(",
+	"await tools.edit(",
+	"await tools.python(",
+	"await tools.grep(",
+	"await tools.find(",
+	"await tools.ls(",
 ]);
 
 export function standingShapeDuplicationOf(composedText) {
@@ -994,20 +1021,6 @@ export function standingReadingAnswerOf(deps) {
 // names by path, and the entry keeps the order and the route lines.
 export const ENTRY_SKILL_BODY_BOUND = 8000;
 
-// Row 4.3 of the-rule-the-readers-word-is-written-by-its-own-tool: the standing skill reading says the figures
-// it measured. Every shipped body is printed beside the bound, and a body passing the bound is named for the
-// child split it calls for - the parts answering one situation moving into a skill the entry names by path.
-export const SKILL_BODY_FIGURES_MARK = "Shipped skill bodies:";
-
-export function skillBodyFiguresOf(skills, entryNames, bound) {
-	const limit = Number.isFinite(bound) && bound > 0 ? Number(bound) : ENTRY_SKILL_BODY_BOUND;
-	const figures = (skills || []).map((skill) => skill.name + " " + skill.characters).join(", ");
-	const over = entrySkillSplitsOf(skills, entryNames, limit);
-	return "bound " + limit + ": " + figures + (over.length
-		? " - " + over.map((skill) => skill.name + " " + skill.characters + " passes the bound and calls for a child skill its entry names by path").join("; ")
-		: "");
-}
-
 export function entrySkillSplitsOf(skills, entryNames, bound) {
 	const limit = Number.isFinite(bound) && bound > 0 ? Number(bound) : ENTRY_SKILL_BODY_BOUND;
 	const entries = new Set(entryNames || []);
@@ -1030,7 +1043,12 @@ export function skillsListedFor(source, dirs) {
 			try { text = String(source.readFile(file)); } catch { continue; }
 			const at = text.startsWith("---") ? text.indexOf("\n---", 3) : -1;
 			const body = at < 0 ? "" : text.slice(at + 4).trim();
-			listed.push({ name, file, characters: body.length });
+			// Row 3.1 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the front matter of the skill's
+			// own file carries the sentence that says what work that skill does. The reading that ranks a query against
+			// the machine's skills reads it here, so a skill is reached by the work it states and not by its name.
+			const front = at < 0 ? "" : text.slice(0, at);
+			const stated = front.match(/^description:[ \t]*(.*)$/m);
+			listed.push({ name, file, characters: body.length, description: stated ? stated[1].trim().replace(/^["']|["']$/g, "") : "" });
 		}
 	}
 	return listed;

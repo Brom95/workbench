@@ -1,0 +1,156 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/script-door-description.test.mjs",
+        "units/workbench/standing-prompt-carries-call-shape.test.mjs",
+        "units/workbench/call-shape-stands-once.test.mjs"
+      ],
+      "notes": [
+        "The two lists the guards read today hold two spans: await tools.read({ path: \"src/app.ts\" }) and await tools.find_tool({ query }) (script-door-description.test.mjs, standingCallSpansOf assertion). Eight base spans are added by row 1.2."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/standing-prompt.js",
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "CALL_SHAPE_LINES stands in units/workbench/standing-prompt.js:15; standingCallSpansOf (kernel.js:292) reads a span as one backtick span, so each base call keeps its own line. The harness answers no parameter list for read/write/edit/bash/grep/find/ls - measured through find_tool action surface 2026-12-04."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/standing-prompt.js",
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "toolNamesHiddenFromRunOf stands in kernel.js with no caller today (grep over units/workbench answers nothing). The composition reads deps.sessionMode and composes the part in standingPromptReplacement.",
+        "Address correction for the close of row 1.3, read back after the close: BASE_CALL_NAMES stands at units/workbench/kernel.js:296 and baseCallMismatchOf at :298 (the close quoted 314 and 316); weighBaseCallsAgainstTheProcess stands at units/workbench/standing-prompt.js:109 and its call site at :196 (the close quoted 104 and 162). The measurement the row closed on is unchanged."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/catalog-names-its-tools.test.mjs"
+      ],
+      "notes": [
+        "TOOL_SHAPE_EXCEPTIONS (index.ts ~3890) carries the four hand-measured shapes; TOOL_CATALOG starts at index.ts:3916. The bash row already claims listing a directory and finding a file by name - its phrase is re-cut where it would claim the work of the call that now answers it."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/finding-answer-names-one-tool.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "findingAnswerOf (index.ts:4123) ranks only names that stand in both the reported set and a TOOL_CATALOG group; FINDING_ANSWER_CANDIDATES 3, FINDING_ANSWER_CHAR_LIMIT 4500."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/finding-answer-names-a-skill.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The fixture reads buildTools over an injected agent home holding the machine's skill roots; findingAnswerOf is asked directly, as catalog-names-its-tools.test.mjs asks it."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "Skills are read by skillsListedFor (kernel.js); the placement reading already weighs agentHome/skills, sourceRoot/skills and the declared packages' skills (declaredPackageSkills). Route situations: skillRoutesOf and routeSituationOf."
+      ]
+    },
+    "4.1": {
+      "files": [
+        "units/workbench/skill-bodies-name-their-calls.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The table stands beside CODE_PATTERN_TOOLS (index.ts), the pattern the repository already uses to tie a named table to the text it describes. Gaps measured 2026-12-04 over skills/*/SKILL.md: bg_* named nowhere, agent_files nowhere, next_session nowhere, restart_host nowhere."
+      ]
+    },
+    "4.2": {
+      "files": [
+        "skills/long-steps-go-to-the-background/SKILL.md",
+        "skills/review-agent-tool-measurement/SKILL.md",
+        "skills/openspec-work-record/SKILL.md",
+        "skills/session-harness-reading/SKILL.md"
+      ],
+      "notes": [
+        "Entry skills the bound guards: openspec, openspec-pipeline, review-agent-tools, session-harness-analysis, working-with-code (entry-skill-body-bound.test.mjs, bound 8000). The four bodies edited here are leaves."
+      ]
+    },
+    "4.3": {
+      "files": [
+        "units/workbench/every-call-has-its-place.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Names weighed: buildTools (openspec_*, agent_files, agent_rules, python, find_tool) plus the four background-work.js registers (bg_*), plus bash, read, write, edit, grep, find, ls. Places: the base line, TOOL_CATALOG groups, the sentences shellStepToolNotice and toolSentenceOf travel with, skill bodies."
+      ]
+    },
+    "5.1": {
+      "files": [
+        "install-settings.mjs",
+        "installer.test.mjs"
+      ],
+      "notes": [
+        "Row 4.7 of the-rule-check-leaves-and-the-tool-notice-is-unified measured the same read-back: install-extension.sh --check, then --force, then a diff and md5 between the installed SKILL.md and the checkout's.",
+        "install-settings.mjs holds defaultTools with holds: (v) => Array.isArray(v) && v.length === 1 && v[0] === \"+codemode\"; installer.test.mjs asserts that list. The settings file measured today at ~/.pi/agent/settings.json holds [\"+codemode\"].",
+        "Row 5.1 and 5.2 were added on 2026-12-04 after rows 1-2 closed: the measurement in design.md decision 9 shows the harness's search calls are NOT callable from a script today (38 callable calls; await tools.grep/find/ls each answer that the name does not exist), so the standing text's base line needs the settings that enable them. The two contexts earlier attached to 5.1 and 5.2 - install-extension.sh and the installed-copy measure - belong to rows 6.1 and 6.2 after the renumbering."
+      ]
+    },
+    "5.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/agent-measure"
+      ],
+      "notes": [
+        "The installed copy is driven from a script rather than by restarting this session: the archived row 4.7 composed the standing prompt over the live agent home through the installed copy. agent_files action installed answers what a session started after the install registers."
+      ]
+    },
+    "6.1": {
+      "files": [
+        "install-extension.sh"
+      ],
+      "notes": [
+        "Row 4.7 of the-rule-check-leaves-and-the-tool-notice-is-unified measured the same read-back: install-extension.sh --check, then --force, then a diff and md5 between the installed SKILL.md and the checkout's."
+      ]
+    },
+    "6.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The installed copy is driven from a script rather than by restarting this session: the archived row 4.7 composed the standing prompt over the live agent home through the installed copy. agent_files action installed answers what a session started after the install registers."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-04",
+      "set_at": "2026-12-04T13:19:59Z",
+      "set_by": "the reader",
+      "reason": "the reader's taps of 2026-12-04 at the explore: «Six, plus pi's find and ls» (the base tools named are bash, read, write, edit, python and pi's own grep, find and ls, all enabled), «Skills in the same answer» (the finding tool ranks the machine's skills beside the tools in one answer), «Approved - work to the archive»."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: the reader's taps of 2026-12-04 at the explore: «Six, plus pi's find and ls» (the base tools named are bash, read, write, edit, python and pi's own grep, find and ls, all enabled), «Skills in the same answer» (the finding tool ranks the machine's skills beside the tools in one answer), «Approved - work to the archive».",
+      "at": "2026-12-04",
+      "set_at": "2026-12-04T13:19:59Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a24118-b227-76f5-8230-7ee4e7bf02e6"
+    }
+  ]
+}

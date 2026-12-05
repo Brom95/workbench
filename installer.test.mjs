@@ -128,6 +128,28 @@ test("the check answers what differs, and a copy somebody else edited is kept un
 	rmSync(s.dir, { recursive: true, force: true });
 });
 
+// Row 2.1 of the-specs-stop-ordering-readings-the-machine-no-longer-runs: retiring a file this installer wrote
+// leaves its directory standing when this run ships no name under it - the empty measure/ and
+// skills/answer-the-reader-before-going-on/ in the installed copy at 2026-12-04 are the shells of retired names.
+// An empty directory under the installed copy is such a shell, and the installer removes it.
+test("an empty directory a retired name leaves behind is removed, and a declared directory is untouched (2.1)", () => {
+	const s = agentScratch();
+	assert.equal(runExt([], s).status, 0);
+	const retiredSkill = join(s.pkg, "skills", "answer-the-reader-before-going-on");
+	mkdirSync(retiredSkill, { recursive: true });
+	writeFileSync(join(retiredSkill, "SKILL.md"), "---\nname: answer-the-reader-before-going-on\ndescription: a retired name.\n---\n\nA body an older install wrote.\n");
+	appendFileSync(s.record, join(retiredSkill, "SKILL.md") + "\tdeadbeef\t" + join(CHECKOUT, "skills", "answer-the-reader-before-going-on", "SKILL.md") + "\n");
+	mkdirSync(join(s.pkg, "measure"), { recursive: true });
+	writeFileSync(join(s.pkg, "measure", "skill-structure-scan.mjs"), "// a measure an older install wrote\n");
+	appendFileSync(s.record, join(s.pkg, "measure", "skill-structure-scan.mjs") + "\tdeadbeef\t" + join(CHECKOUT, "measure", "skill-structure-scan.mjs") + "\n");
+	const ran = runExt([], s);
+	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+	assert(!existsSync(retiredSkill), "the empty directory a retired skill name leaves behind still stands: " + ran.stdout);
+	assert(!existsSync(join(s.pkg, "measure")), "the empty directory a retired measure name leaves behind still stands: " + ran.stdout);
+	assert(existsSync(join(s.pkg, "skills", "openspec-pipeline", "SKILL.md")), "a declared directory was taken with the empty one: " + ran.stdout);
+	rmSync(s.dir, { recursive: true, force: true });
+});
+
 // Row 1.1 and row 1.2 of the-installed-copy-carries-the-measures-its-own-tool-runs: the measure tool of an
 // installed copy reads its measures from the package the harness loaded, so the installer ships them. The
 // fixture is the measure this repository keeps for the rules reminder (measure/reminder-before-after.mjs) and the
@@ -231,7 +253,10 @@ test("the install writes the three settings that leave the script door the only 
 	const ran = runExt([], s);
 	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
 	const settings = JSON.parse(readFileSync(join(s.dir, "settings.json"), "utf8"));
-	assert.deepEqual(settings.defaultTools, ["+codemode"], "the install left a plain tool list that switches the harness's own tools off: " + JSON.stringify(settings.defaultTools));
+	// Row 5.1 of the-base-tools-are-named-and-the-finding-tool-searches-skills, on the reader's word of 2026-12-04
+	// that the base calls are named in the settings so a user can add his own: the additions list carries the script
+	// door and the harness's three search calls, each with a "+" so the harness's own set stays enabled beside them.
+	assert.deepEqual(settings.defaultTools, ["+codemode", "+grep", "+find", "+ls"], "the install left an additions list that switches the harness's own tools off or names no search call: " + JSON.stringify(settings.defaultTools));
 	assert.equal(((settings.codemode || {}).mode) || "", "only", "the install wrote no codemode mode: " + JSON.stringify(settings.codemode));
 	assert.equal(settings.codemode && settings.codemode.inlineBudget !== undefined ? settings.codemode.inlineBudget : "missing", 0, "the install wrote no codemode.inlineBudget 0: " + JSON.stringify(settings.codemode));
 	assert.equal(((settings.foreignSetting || {}).keptWhole) || "", "as the reader wrote it", "the install rewrote a setting that is not its own: " + JSON.stringify(settings));
@@ -253,6 +278,20 @@ test("the check names a plain tool list that switches the harness's own tools of
 	const check = runExt(["--check"], s);
 	assert.notEqual(check.status, 0, "a plain defaultTools that switches the harness's own tools off passed the check: " + check.stdout);
 	assert(check.stdout.includes('defaultTools stands as ["codemode"]'), "the check does not name the plain defaultTools it refuses: " + check.stdout);
+	rmSync(s.dir, { recursive: true, force: true });
+});
+
+// Row 5.1: the additions list as it stood before this change - the script door alone - is a list the check now
+// refuses, because the search calls it left out are calls a script of this machine writes.
+test("the check names an additions list that carries the script door and no search call (5.1)", () => {
+	const s = agentScratch();
+	assert.equal(runExt([], s).status, 0);
+	const settings = JSON.parse(readFileSync(join(s.dir, "settings.json"), "utf8"));
+	settings.defaultTools = ["+codemode"];
+	writeFileSync(join(s.dir, "settings.json"), JSON.stringify(settings, null, 2));
+	const check = runExt(["--check"], s);
+	assert.notEqual(check.status, 0, "the additions list of the earlier install passed the check: " + check.stdout);
+	assert(check.stdout.includes('defaultTools stands as ["+codemode"]'), "the check does not name the additions list it refuses: " + check.stdout);
 	rmSync(s.dir, { recursive: true, force: true });
 });
 

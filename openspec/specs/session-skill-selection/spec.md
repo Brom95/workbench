@@ -91,17 +91,17 @@ The standing text SHALL NOT compose a skills section or a heading of its own, an
 
 ### Requirement: An entry skill over its bound splits into skills its own text names
 
-The workbench SHALL state one character bound for the own body of an entry skill, SHALL print that figure beside the body of every skill the machine ships, and SHALL name the child split a body passing the bound calls for: the parts answering one situation of their own move into a child skill the entry names by path, and the entry keeps the order and the route lines.
+The workbench SHALL state one character bound for the own body of an entry skill and SHALL name the child split a body passing the bound calls for: the parts answering one situation of their own move into a child skill the entry names by path, and the entry keeps the order and the route lines. The check that a shipped entry skill stands under the bound is a test the repository runs with its suite; no standing reading prints a figure beside a body.
 
 #### Scenario: An entry skill passes the bound
 
-- **WHEN** the standing skill reading measures an entry skill whose own body passes the bound the machine states
-- **THEN** the answer names that skill with its figure and the bound, and names the parts a child skill would take
+- **WHEN** the repository's test finds an entry skill whose own body passes the bound the machine states
+- **THEN** the test names that skill, the bound it passed and the parts a child skill would take, and the split is written as the change the finding asks for
 
 #### Scenario: Every entry skill stands under the bound
 
-- **WHEN** the standing reading measures the shipped skills and each entry skill stands under the bound
-- **THEN** the answer prints each figure beside its skill and names no split
+- **WHEN** the repository's test runs over the shipped entry skills and each stands under the bound
+- **THEN** the test answers 0 fail and names no split
 
 #### Scenario: A child skill is carved and the route still holds
 
@@ -140,3 +140,22 @@ The workbench SHALL look for a situation named by more than one route line acros
 
 - **WHEN** every situation of the run's work is named by exactly one route line across both texts
 - **THEN** the reading answers no duplicate
+
+### Requirement: A skill body names the calls its procedure uses
+
+The machine SHALL carry one named table pairing each of its skills with the calls that skill's procedure reaches for, and a check SHALL read every paired skill body against its row of that table. A body that does not name a call the table pairs with it fails the check and is named with the call it left out. A call the table pairs with a skill SHALL be a call a session of this machine can write, and the table names no call a procedure does not use.
+
+#### Scenario: A body leaves out a call its procedure uses
+
+- **WHEN** the check reads a skill whose procedure starts a step in the background and takes its result later, and the body names none of the calls that start, weigh and take that step
+- **THEN** the check fails naming the skill and each call the body left out
+
+#### Scenario: A table names a call no session can write
+
+- **WHEN** the table pairs a skill with a call the session's own tool surface does not carry
+- **THEN** the check fails naming the pair, because the procedure would reach for a call its run cannot write
+
+#### Scenario: A skill whose procedure uses no named call
+
+- **WHEN** a skill carries a procedure that asks no call of this machine - a reading of a file, a weighing written in prose
+- **THEN** the table names no call for it and the check answers that skill as paired with nothing

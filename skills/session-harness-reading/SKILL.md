@@ -12,6 +12,12 @@ license: MIT
 
 The reader's word has opened an analysis of a finished run and the reading is being taken.
 
+## What following it consists of
+
+Read the finished run's own record once with the ordinary read tools and `units/self-review/review.mjs` beside
+it, trace every rule the live rules text carries against that record, and state for each rule whether its trace
+held, broke, or cannot exist.
+
 ## What the instruments answer
 
 The instrument is the record of the finished run - the JSONL pi wrote for it - read with the ordinary read tools

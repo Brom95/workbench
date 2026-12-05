@@ -25,7 +25,7 @@ import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, creat
 import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
 import { declarationCarrierTool } from "./declaration-carrier.js";
 import { journalAppend } from "./journal.js";
-import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, skillBodyFiguresOf, SKILL_BODY_FIGURES_MARK, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
 /**
@@ -635,6 +635,60 @@ function locateRoot(deps: Deps, rawPath: string | undefined) {
 	return { root: "", reason: said.ok ? "no OpenSpec root here: " + base : String(said.message || "") };
 }
 
+// Row 1.2 of the-machine-arms-the-goal-and-the-goal-carries-the-run: the OpenSpec roots a boundary that carries
+// a run can work in - the directory's own root, else the child roots standing one level under it, the same
+// bound the session's greeting keeps (a walk of the tree is what row 1.2 of
+// the-roots-above-a-session-are-named-within-a-bound refused). Measured before this existed: 45 of the 45
+// settle decisions in the journals of 2026-12-03 and 2026-12-04 answered "no OpenSpec root to ask about" while
+// the sessions stood above pi-workbench/ and pibot/.
+function rootsForWork(deps: Deps, rawPath: string | undefined) {
+	const dir = rawPath && String(rawPath).trim() !== "" ? resolve(deps.cwd(), String(rawPath)) : deps.cwd();
+	if (!existsSafe(deps, dir)) return { dir, roots: [] as { id: string; root: string; open: string[] }[], reason: "no such directory: " + dir };
+	if (deps.existsDir(join(dir, "openspec"))) return { dir, roots: [{ id: "", root: dir, open: activeChanges(deps, dir) }], reason: "" };
+	const children = subProjectRoots(deps, dir);
+	if (children.length === 0) {
+		const said = core.rootState(false, "changes");
+		return { dir, roots: [] as { id: string; root: string; open: string[] }[], reason: String(said.message || "no OpenSpec root here") + " (looked in " + dir + ", which holds no root of its own or one level under it)" };
+	}
+	return { dir, roots: children.map((c) => ({ id: c.id, root: c.root, open: activeChanges(deps, c.root) })), reason: "" };
+}
+
+// Which change one of those roots carries the run on with. A session that took a change is answered about that
+// change in the root that holds it; a root holding open work names its own change; and two roots holding open
+// work are handed up rather than guessed between, in the same shape the loop already uses for two changes
+// inside one root (row 1.2, and row 4.1 of change-work-continuity).
+function workTarget(deps: Deps, held: string, where: { dir: string; roots: { id: string; root: string; open: string[] }[] }) {
+	const working = where.roots.filter((r) => r.open.length > 0);
+	// No open change anywhere under the directory: the answer still names a root, because a rest can stand in a
+	// record of a change that has just been archived and the notice has to reach it.
+	const nowhere = { root: where.roots[0].root, store: where.roots[0].id, change: "", source: "no change is open under " + where.dir, open: [] as string[], pairs: [] as string[] };
+	if (working.length === 0) return nowhere;
+	const first = working[0];
+	if (held !== "") {
+		const heldAt = working.filter((r) => r.open.indexOf(held) >= 0);
+		if (heldAt.length === 1) return { root: heldAt[0].root, store: heldAt[0].id, change: held, source: "this session took it", open: heldAt[0].open, pairs: [] };
+	}
+	if (working.length === 1) {
+		const picked = core.chooseChange({ sessionChange: held, activeChanges: first.open, goals: goalStates(deps, first.root) });
+		return { root: first.root, store: first.id, change: picked.change, source: picked.source, open: picked.open, pairs: picked.open.map((c: string) => first.id === "" ? c : c + " (store " + JSON.stringify(first.id) + ")") };
+	}
+	const named = working
+		.map((r) => ({ r, picked: core.chooseChange({ sessionChange: held, activeChanges: r.open, goals: goalStates(deps, r.root) }) }))
+		.filter((b) => b.picked.change !== "");
+	if (named.length === 1) return { root: named[0].r.root, store: named[0].r.id, change: named[0].picked.change, source: named[0].picked.source, open: named[0].r.open, pairs: [] };
+	return {
+		root: first.root, store: first.id, change: "",
+		source: "several OpenSpec roots under " + where.dir + " hold open changes and this session has taken none of them",
+		open: first.open,
+		pairs: working.flatMap((r) => r.open.map((c) => c + " (store " + JSON.stringify(r.id === "" ? r.root : r.id) + ")")),
+	};
+}
+// The root a decision read, carried into the line the journal keeps: a session inside one root is not told
+// where it stands, and a session above child roots is (row 1.3).
+function rootNote(target: { store: string; root: string }) {
+	return target.store === "" ? "" : " at " + target.root;
+}
+
 function existsSafe(_deps: Deps, p: string): boolean {
 	try {
 		return statSync(p).isDirectory();
@@ -869,6 +923,20 @@ function archiveDir(deps: Deps, root: string): string {
 function archivedChanges(deps: Deps, root: string): string[] {
 	const dir = archiveDir(deps, root);
 	return deps.listDir(dir).filter((n) => !n.startsWith(".") && deps.existsDir(join(dir, n))).sort();
+}
+
+// Rows 2.3-2.4 of the-machine-arms-the-goal-and-the-goal-carries-the-run: which artifacts the change directory
+// holds, read one comparison per kind. The delta counts as held when some capability under specs/ holds its
+// spec.md; an empty specs/ directory holds no delta.
+function changeArtifacts(deps: Deps, changeDir: string): Record<string, boolean> {
+	const specsDir = join(changeDir, "specs");
+	const caps = deps.existsDir(specsDir) ? deps.listDir(specsDir).filter((n) => deps.existsDir(join(specsDir, n)) && readOrEmpty(deps, join(specsDir, n, "spec.md")).trim() !== "") : [];
+	return {
+		proposal: readOrEmpty(deps, join(changeDir, "proposal.md")).trim() !== "",
+		specs: caps.length > 0,
+		design: readOrEmpty(deps, join(changeDir, "design.md")).trim() !== "",
+		tasks: readOrEmpty(deps, join(changeDir, "tasks.md")).trim() !== "",
+	};
 }
 
 // The archived directory a name reaches: the directory the caller named, or the one a bare name moved into when
@@ -1178,10 +1246,10 @@ export type MovedRule = { number: string; state: string; body: string };
 
 export type MovedRuleText = { added: string[]; gone: string[]; truncated: boolean };
 
-export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[]; rulesTextLast: string; rulesMoved: string[] | null; rulesMovedEntries: MovedRule[] | null; rulesMovedText: MovedRuleText | null; rulesOutOfDate: boolean; readerMessages: number; steppedOverBound: boolean; };
+export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[]; archiveOffered: string[]; owedOffered: string[]; rulesTextLast: string; rulesMoved: string[] | null; rulesMovedEntries: MovedRule[] | null; rulesMovedText: MovedRuleText | null; rulesOutOfDate: boolean; readerMessages: number; steppedOverBound: boolean; };
 
 export function makeWorkState(): WorkState {
-	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [], rulesTextLast: "", rulesMoved: null, rulesMovedEntries: null, rulesMovedText: null, rulesOutOfDate: false, readerMessages: 0, steppedOverBound: false, };
+	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [], archiveOffered: [], owedOffered: [], rulesTextLast: "", rulesMoved: null, rulesMovedEntries: null, rulesMovedText: null, rulesOutOfDate: false, readerMessages: 0, steppedOverBound: false, };
 }
 
 /**
@@ -1236,40 +1304,107 @@ export function boundaryContinue(deps: Deps, work: WorkState) {
 		if (facts.aborted) return { kind: "none", entry: null, say: "the reader stopped this run: the loop asks for nothing over a run he stopped" };
 		const asked = core.questionOutstanding(facts.messages || []);
 		if (asked.open) return { kind: "none", entry: null, say: "a question to the reader is still standing in this conversation, and the pushing waits for his answer" };
-		const where = locateRoot(deps, facts.project);
+		const where = rootsForWork(deps, facts.project);
 		if (where.reason !== "") return { kind: "none", entry: null, say: "no OpenSpec root to ask about: " + where.reason };
-		const root = where.root;
-		const open = activeChanges(deps, root);
-		if (open.length === 0) return { kind: "none", entry: null, say: "no change is open in " + root + ": there is no work here for the loop to carry on" };
-		const goals = goalStates(deps, root);
-		const picked = core.chooseChange({ sessionChange: facts.change || work.heldChange, activeChanges: open, goals: goals });
-		if (picked.change === "") {
-			// Two changes open and neither taken: the loop does not guess which one a run is working on. It hands
-			// the choice up, and the session asks the reader (row 4.1).
-			return { kind: "continue", entry: { type: "custom_message", customType: "openspec-work-choose-change", content: core.pushChoose({ open: picked.open, source: picked.source }), display: false }, say: picked.source };
+		const target = workTarget(deps, facts.change || work.heldChange, where);
+		if (target.change === "" && target.pairs.length === 0) return { kind: "none", entry: null, say: target.source + ": there is no work here for the loop to carry on" };
+		if (target.change === "") {
+			// Two changes open and neither taken - inside one root or across several of them: the loop does not
+			// guess which one a run is working on. It hands the choice up, and the session asks the reader (row 4.1).
+			return { kind: "continue", entry: { type: "custom_message", customType: "openspec-work-choose-change", content: core.pushChoose({ open: target.pairs, source: target.source }), display: false }, say: target.source };
 		}
-		const change = picked.change;
+		const root = target.root;
+		const change = target.change;
 		const tasksFile = tasksPath(deps, root, change);
+		const recordFile = recordPath(deps, root, change);
 		let tasksText = "";
+		// A change that holds no checklist at all is a state the boundary now reads rather than a state it stops
+		// on: row 2.4 of the-machine-arms-the-goal-and-the-goal-carries-the-run hands it the artifact it owes.
+		let tasksMissing = false;
 		try {
 			tasksText = deps.readFile(tasksFile);
 			}
 		catch {
-			return { kind: "none", entry: null, say: "change " + change + " holds no tasks.md at " + tasksFile + ": the checklist is the work, and there is none to hand" };
+			tasksMissing = true;
 		}
-		const recordText = readRecord(deps, recordPath(deps, root, change));
+		const recordText = readRecord(deps, recordFile);
 		const n = core.nextTask(tasksText, recordText);
-		const goal = n.record.goal;
+		let goal = n.record.goal;
 		if (goal && (goal.state === "blocked" || goal.state === "paused" || goal.state === "interrupted")) {
-			return { kind: "end", entry: null, say: change + ": its goal is " + goal.state + (goal.reason ? " - " + goal.reason : "") + " - the work is at rest by the agent's own record" };
+			return { kind: "end", entry: null, say: change + ": its goal is " + goal.state + (goal.reason ? " - " + goal.reason : " - the record names no reason for it") + " - the work is at rest by the agent's own record" + rootNote(target) };
 		}
-		if (n.noOpen) return { kind: "end", entry: null, say: "every row of this change is closed (" + change + "): the change is done, and the archive is the run's own next step" };
+		// Rows 2.3-2.4: an active goal over a checklist that holds no row is a change that owes an artifact, not
+		// a change that is done. The hand names the first one missing in the order the standing pipeline states -
+		// proposal, the specs delta, design, the checklist - with the call that writes it. The state that used to
+		// answer "holds no tasks.md" and ask for nothing is a handed turn when the goal is standing; with no goal
+		// recorded it keeps the answer it gave today.
+		if ((n.noOpen && n.counts.total === 0) || tasksMissing) {
+			const owed = goal && goal.state === "active" ? core.owedArtifactOf(changeArtifacts(deps, join(changesDir(deps, root), change))) : null;
+			if (owed) {
+				const owedKey = root + "/" + change + "/" + owed.kind;
+				if (work.owedOffered.indexOf(owedKey) === -1) {
+					work.owedOffered.push(owedKey);
+					const owedContent = core.pushOwedArtifact({
+						change: change, owed: owed, goal: goal,
+						counts: { done: n.counts.done, open: n.counts.open, total: n.counts.total },
+						store: target.store, root: root,
+					});
+					return { kind: "continue", entry: { type: "custom_message", customType: "openspec-work-owed-artifact", content: owedContent, display: false }, say: change + " holds no row to work and owes " + owed.label + " at " + owed.file + " (named from " + target.source + ")" + rootNote(target) };
+				}
+				return { kind: "end", entry: null, say: change + ": the owed artifact was handed to this session and the change still holds no row - " + owed.label + " stands unwritten" + rootNote(target) };
+			}
+			if (tasksMissing) return { kind: "none", entry: null, say: "change " + change + " holds no tasks.md at " + tasksFile + ": the checklist is the work, and there is none to hand" + rootNote(target) };
+		}
+		if (n.noOpen) {
+			// Rows 2.1-2.2: closed rows are not an end while the change still stands in openspec/changes - the
+			// archive is the step that clears its goal. It is handed once per change per session, and the next
+			// settling names that the hand was made: pi's own warning is that an unconditional continue "can
+			// create an endless loop", so the guard is a fact about this session, not a count of turns.
+			const key = root + "/" + change;
+			if (n.counts.total > 0 && work.archiveOffered.indexOf(key) === -1) {
+				work.archiveOffered.push(key);
+				const closedCounts = core.shareOf(n.counts);
+				const archiveContent = core.pushArchiveHand({
+					change: change,
+					counts: { done: n.counts.done, open: n.counts.open, total: n.counts.total, share: closedCounts.percent },
+					goal: goal, store: target.store, root: root,
+				});
+				return { kind: "continue", entry: { type: "custom_message", customType: "openspec-work-archive-change", content: archiveContent, display: false }, say: "every row of this change is closed (" + change + "): the archive is the step that clears its goal (named from " + target.source + ")" + rootNote(target) };
+			}
+			return { kind: "end", entry: null, say: "every row of this change is closed (" + change + "): " + (work.archiveOffered.indexOf(key) >= 0 ? "the archive was handed to this session and the change still stands" : "the change is done, and the archive is the run's own next step") + rootNote(target) };
+		}
 		if (n.noneActionable) {
-			return { kind: "end", entry: null, say: "no open row of the change is actionable: " + n.blocked.map((b: any) => b.id + " " + b.reason + " (" + b.whose + ")").join("; ") };
+			return { kind: "end", entry: null, say: "no open row of the change is actionable: " + n.blocked.map((b: any) => b.id + " " + b.reason + " (" + b.whose + ")").join("; ") + rootNote(target) };
 		}
-		if (!n.row) return { kind: "none", entry: null, say: "no open row of " + change + " is handed: the checklist answered nothing" };
+		if (!n.row) return { kind: "none", entry: null, say: "no open row of " + change + " is handed: the checklist answered nothing" + rootNote(target) };
 		const counts = n.counts;
 		const share = core.shareOf(counts);
+		// A row handed again is the work moving: the archive hand this session already made for this change is
+		// spent, so a change that took a new row is offered the archive again when its rows close a second time.
+		work.archiveOffered = work.archiveOffered.filter((k) => k !== root + "/" + change);
+		// Row 3.1 of the-machine-arms-the-goal-and-the-goal-carries-the-run (design D2): the hand of a row is the
+		// machine taking the work, and a record holding no goal gets its goal from that act - active, the machine's
+		// own hand named, the moment to the second, and a reason naming the row whose hand armed it. A rest is not
+		// reached here (the rest branch ends the pushing first), so the rest the run left stands where it was;
+		// the pair handed up as a choice never reaches this line either (row 3.3).
+		if (!goal) {
+			const armed = core.renderWork(recordText, {
+				kind: "goal", change: change, state: "active",
+				reason: "armed at the hand of row " + n.row.id + ": the machine took this change and its record held no goal",
+				setBy: "agent", holder: deps.sessionId() || "", setAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+			}, core.parseTasks(tasksText)) as unknown as {
+				error?: string;
+				text?: string;
+				goal?: { state: string; reason: string; at: string; set_at: string; set_by: string; left_row: string; unfinished_at: string; unfinished_row: string; holder: string; history: { state: string; reason: string; at: string; set_at: string; set_by: string; left_row: string; holder: string }[] } | null;
+			};
+			if (!armed.error && armed.text && armed.goal) {
+				deps.writeFile(recordFile, armed.text);
+				goal = armed.goal;
+				deps.log("openspec-work-loop: the hand of row " + n.row.id + " of " + change + " armed the goal its record held none for - active, set by " + armed.goal.set_by + " at " + armed.goal.set_at);
+			} else {
+				deps.log("openspec-work-loop: the hand of row " + n.row.id + " of " + change + " left the record's goal as it stood: " + (armed.error || "the write answered no goal"));
+			}
+		}
 		const work0 = n.context || {};
 		const content = core.pushHand({
 			change: change,
@@ -1277,8 +1412,10 @@ export function boundaryContinue(deps: Deps, work: WorkState) {
 			counts: { done: counts.done, open: counts.open, total: counts.total, share: share.percent },
 			goal: goal,
 			blocked: n.blocked,
+			store: target.store,
+			root: root,
 		});
-		return { kind: "continue", entry: { type: "custom_message", customType: "openspec-work-next-task", content: content, display: false }, say: "row " + n.row.id + " of " + change + " is still open (named from " + picked.source + ")" };
+		return { kind: "continue", entry: { type: "custom_message", customType: "openspec-work-next-task", content: content, display: false }, say: "row " + n.row.id + " of " + change + " is still open (named from " + target.source + ")" + rootNote(target) };
 	};
 	// Every decision is written down, the asking-for-nothing included. Measured 2026-11-17: three hours of a
 	// session holding a change with open rows and an active goal carried no `openspec-work-loop` line at all, and
@@ -1299,7 +1436,7 @@ export function boundaryContinue(deps: Deps, work: WorkState) {
 		// pi's closed option.
 		if (facts && facts.piClosesOption) line += " (pi reported canContinue false at this boundary)";
 		deps.log(line);
-			return a;
+		return a;
 	};
 }
 
@@ -1308,12 +1445,14 @@ export function boundaryContinue(deps: Deps, work: WorkState) {
 // rest by itself is refused. A run the reader stopped himself is his own act and owes no mark.
 function markUnannouncedEnd(deps: Deps, work: WorkState, facts: { project: string; aborted: boolean }): void {
 	if (facts.aborted || work.declaredRest) return;
-	const where = locateRoot(deps, facts.project);
+	const where = rootsForWork(deps, facts.project);
 	if (where.reason !== "") return;
-	const root = where.root;
-	const open = activeChanges(deps, root);
-	if (open.length === 0) return;
-	const change = core.chooseChange({ sessionChange: work.heldChange, activeChanges: open, goals: goalStates(deps, root) }).change || open[0];
+	// Row 1.2: the mark belongs to the change this session was working, in the root that holds it - a session
+	// above child roots used to reach no root at all and leave no mark.
+	const target = workTarget(deps, work.heldChange, where);
+	const root = target.root;
+	if (target.open.length === 0) return;
+	const change = target.change || target.open[0];
 	let tasksText = "";
 	try {
 		tasksText = deps.readFile(tasksPath(deps, root, change));
@@ -1356,19 +1495,20 @@ function markUnannouncedEnd(deps: Deps, work: WorkState, facts: { project: strin
 // that set it, the row it was left on and the check that stopped the clearing. A record with no rest standing owes
 // no line: that silence is the right answer, not the hole this row closes.
 function restStanding(deps: Deps, work: WorkState, facts: { project: string; why: string }): void {
-	const where = locateRoot(deps, facts.project);
+	const where = rootsForWork(deps, facts.project);
 	if (where.reason !== "") {
 		deps.log("openspec-work-rest: a rest may stand and no openspec root was found for "
 			+ (facts.project === "" ? "this conversation" : facts.project) + "; the clearing did not run: " + facts.why);
 		return;
 	}
-	const root = where.root;
+	// Row 1.2: the roots under this session's directory are read, so a rest standing in a child root is met by
+	// the line instead of by the silence that "no root here" used to answer with.
+	const target = workTarget(deps, work.heldChange, where);
+	const root = target.root;
 	// The change is named by the session's own hand when it holds one, so a project whose open-change list came back
 	// empty is not silently let off while a rest stands in the change this session was working.
-	const open = activeChanges(deps, root);
-	const change = work.heldChange !== "" ? work.heldChange
-		: (core.chooseChange({ sessionChange: work.heldChange, activeChanges: open, goals: goalStates(deps, root) }).change || (open.length === 0 ? "" : open[0]));
-	if (change === "") return;
+	const change = work.heldChange !== "" ? work.heldChange : (target.change || (target.open.length === 0 ? "" : target.open[0]));
+	if (change === "" || root === "") return;
 	const recordText = readRecord(deps, recordPath(deps, root, change));
 	if (recordText === "") {
 		deps.log("openspec-work-rest: " + change + " - a rest may stand and there is no work record to read; the clearing did not run: " + facts.why);
@@ -1387,13 +1527,16 @@ function restStanding(deps: Deps, work: WorkState, facts: { project: string; why
 }
 
 function clearAgentRest(deps: Deps, work: WorkState, facts: { project: string; session: string }): { change: string; state: string; reason: string; set_by: string; left_row: string } | null {
-	const where = locateRoot(deps, facts.project);
+	const where = rootsForWork(deps, facts.project);
 	if (where.reason !== "") {
-		restStanding(deps, work, { project: facts.project, why: "no openspec root was found for this conversation" });
+		restStanding(deps, work, { project: facts.project, why: "no openspec root was found for this conversation: " + where.reason });
 		return null;
 	}
-	const root = where.root;
-	const open = activeChanges(deps, root);
+	// Row 1.2: his word lifts the rest of the change this session works, wherever that change's root stands -
+	// in the directory itself or in a child of it.
+	const target = workTarget(deps, work.heldChange, where);
+	const root = target.root;
+	const open = target.open;
 	if (open.length === 0) {
 		restStanding(deps, work, { project: facts.project, why: "no open change was listed under " + root });
 		return null;
@@ -3277,8 +3420,8 @@ const STEP_PAYS: Record<string, string> = {
 	const findTool = {
 		name: "find_tool",
 		description:
-			"The finding answer: ask what tool this process reports for the work you describe. Up to three tools are named, in the order the finding answer ranked them, each with the argument names and action words its own declaration carries and the description it gives; the answer names the candidates it passed over, and any of the three its own text bound left out. Nothing fitting says so plainly and names bash; a question naming no rankable work is refused with nothing guessed. It takes action (find | surface | offer | place, find when the call names none) with query for find and work for offer and place. It never names a tool this process does not report, and it is not the way to do the work - the answer is a shortlist of names and their declarations, not a call made for you.",
-		promptSnippet: "one question in, up to three tools named with their declarations out - or bash named when nothing fits.",
+			"The finding answer: ask what tool this process reports for the work you describe. Up to three tools are named, in the order the finding answer ranked them, each with the argument names and action words its own declaration carries and the description it gives; the answer names the candidates it passed over, and any of the three its own text bound left out. When a skill of this machine carries the asked work, the answer names it after the tools with the file its own rule line points a run to. Nothing fitting says so plainly and names bash; a question naming no rankable work is refused with nothing guessed. It takes action (find | surface | offer | place, find when the call names none) with query for find and work for offer and place. It never names a tool this process does not report, and it is not the way to do the work - the answer is a shortlist of names and their declarations, not a call made for you.",
+		promptSnippet: "one question in, up to three tools named with their declarations out and the skill of this machine that carries the work - or bash named when nothing fits.",
 		parameters: {
 			type: "object",
 			properties: {
@@ -3324,8 +3467,22 @@ const STEP_PAYS: Record<string, string> = {
 					entries.push({ name, args, actionValues, description });
 				}
 			}
-			const answer = findingAnswerOf(entries, String((params && params.query) || ""));
-			return textResult(answer.text === "" ? answer.refused || "" : answer.text, { tool: answer.tool, tools: answer.tools, passed_over: answer.passedOver, no_fit: answer.noFit === true, refused: answer.refused || null });
+			// Row 3.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills, on the reader's word of
+			// 2026-12-04 («Skills in the same answer»): the same question the tools are ranked with is weighed against
+			// the skills this machine holds - the ones its own rule list reaches by a situation and the ones whose own
+			// front matter states the work - and the answer carries what it reached. A machine that answers no rules
+			// text hands no skill reading, and the answer stays the tool ranking.
+			const skillReading = (): SkillReading | undefined => {
+				try {
+					const home = deps.agentHome();
+					const held = skillsListedFor(deps, [join(home, "skills"), join(deps.sourceRoot(), "skills"), join(home, "packages", "pi-workbench", "skills")]);
+					return { listed: held, routes: skillRoutesOf(readTextOr(deps, join(home, "MACHINE_RULES.md")), held) };
+				} catch {
+					return undefined;
+				}
+			};
+			const answer = findingAnswerOf(entries, String((params && params.query) || ""), skillReading());
+			return textResult(answer.text === "" ? answer.refused || "" : answer.text, { tool: answer.tool, tools: answer.tools, passed_over: answer.passedOver, skills: answer.skills, no_fit: answer.noFit === true, refused: answer.refused || null });
 		},
 		exposure: "deferred",
 	};
@@ -3905,6 +4062,13 @@ export const TOOL_SHAPE_EXCEPTIONS: Record<string, string> = {
 	write: "{ path, content }",
 	edit: "{ path, edits }",
 	bash: "{ command, timeout }",
+	// Row 2.1 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the harness reports the three search
+	// calls by name and answers no parameter list for them - measured through the finding tool's own surface reading
+	// on 2026-12-04, the same line shape as the four above. The three shapes are read off the declarations
+	// themselves (pi 1.8.0, dist/core/tools/grep.js:11-21, find.js:18-24, ls.js:8-11) and stand here beside them.
+	grep: "{ pattern, path, glob, ignoreCase, literal, context, limit }",
+	find: "{ pattern, path, limit }",
+	ls: "{ path, limit }",
 };
 
 // Row 1.1 of tool-catalog-in-the-mode-message-names-what-a-tool-replaces: the catalog the mode message carries, one
@@ -3924,7 +4088,15 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	{ work: "a file's contents, or a slice of it by line", tools: ["read"], replaces: "cat, head and sed -n over a file" },
 	{ work: "writing a whole file at once", tools: ["write"], replaces: "a here-document redirected to a path" },
 	{ work: "one file edited by exact text replacement", tools: ["edit"], replaces: "sed -i, and a python snippet that rewrites a file" },
-	{ work: "a command run in the working directory, and the shapes one command answers - listing a directory, finding a file by name, counting lines, moving a file", tools: ["bash"], replaces: "nothing in the shell - this is the call the shell work goes to when no narrower tool answers it" },
+	// Row 2.1 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the harness's own search calls join
+	// the catalog the finding answer ranks from, as the narrower work they answer, and the shell row keeps the shell
+	// work no narrower call answers. They stand before the shell row so a question that names their own work ranks
+	// them first; the row carries no `search` field, so the notice a shell search step travels with keeps reading
+	// the code-pattern row it reads today (design.md decision 4).
+	{ work: "text searched through file contents", tools: ["grep"], replaces: "grep, rg and ag through the shell" },
+	{ work: "a file found by the name it is written with", tools: ["find"], replaces: "find and fd through the shell" },
+	{ work: "the contents of a directory, listed by name", tools: ["ls"], replaces: "ls over a path through the shell" },
+	{ work: "a command run in the working directory, and the shell work no narrower call answers - counting lines, moving a file, a pipeline of both", tools: ["bash"], replaces: "nothing in the shell - this is the call the shell work goes to when no narrower tool answers it" },
 	{ work: "what a change holds and where it stands", tools: ["openspec_read"], replaces: "grep over openspec/ and the reading of tasks.md and specs/" },
 	{ work: "which row is next, and the preflight before the first edit", tools: ["openspec_work"], replaces: "the openspec command line, and a guess read off tasks.md" },
 	{ work: "a change's artifacts, its checklist rows and their close", tools: ["openspec_write", "openspec_close", "openspec_change"], replaces: "editing proposal.md and tasks.md by hand, and git add of what they write" },
@@ -3971,6 +4143,55 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 export const SHELL_PROGRAM_ROWS = TOOL_CATALOG.filter((group) => !!group.runs && group.runs.programs.length > 0);
 export const SHELL_SEARCH_ROWS = TOOL_CATALOG.filter((group) => !!group.search && group.search.verbs.length > 0);
 export const SHELL_SEARCH_VERBS = SHELL_SEARCH_ROWS.reduce((all: string[], group) => all.concat(group.search ? group.search.verbs : []), []);
+
+// Row 4.3 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the places a call of this machine
+// stands where a run reaches for that work. Four kinds, each read from the structure that carries it rather than
+// from a list kept beside it: the base line of the standing text (the call span the script-door part names), a
+// group of the catalog the finding answer ranks from, the sentence a shell step travels with (the pointer
+// composed off a catalog row's own `search` pair, and the fallback that names the finding answer when the step
+// found nothing - SHELL_FOUND_NOTHING_LINE and toolSentenceOf in this file), and the body of a skill whose
+// procedure reaches for it (the pairing table with its body read back). A call no place carries is named in
+// `uncovered` - the reading guesses no place for it.
+export type CallPlace = { kind: string; detail: string };
+export type CallCoverageReading = { readings: { call: string; places: CallPlace[] }[]; uncovered: string[] };
+
+export function callCoverageReadingOf(
+	calls: string[],
+	input: { shapeText: string; pairs: { skill: string; calls: string[] }[]; bodyOf: (skill: string) => string },
+): CallCoverageReading {
+	const standing = new Map<string, string>();
+	for (const span of standingCallSpansOf(String((input && input.shapeText) || ""))) {
+		const named = String(span).match(/tools\.([a-z_]+)\x28/);
+		if (named && !standing.has(named[1])) standing.set(named[1], span);
+	}
+	const stepSentences = new Map<string, string>();
+	for (const group of SHELL_SEARCH_ROWS) {
+		if (!group.search) continue;
+		for (const tool of [group.search.nameTool, group.search.shapeTool]) {
+			const name = String(tool || "");
+			if (name !== "" && !stepSentences.has(name)) stepSentences.set(name, "the pointer a shell step travels with, for: " + group.work);
+		}
+	}
+	if (!stepSentences.has("find_tool")) stepSentences.set("find_tool", "the sentence a shell step that found nothing travels with");
+	const readings: { call: string; places: CallPlace[] }[] = [];
+	const uncovered: string[] = [];
+	for (const raw of calls || []) {
+		const call = String(raw);
+		if (call === "") continue;
+		const places: CallPlace[] = [];
+		if (standing.has(call)) places.push({ kind: "the standing text names the call", detail: standing.get(call) || "" });
+		for (const group of TOOL_CATALOG) if (group.tools.indexOf(call) !== -1) places.push({ kind: "a catalog group the finding answer ranks from", detail: group.work });
+		if (stepSentences.has(call)) places.push({ kind: "the words a step travels with", detail: stepSentences.get(call) || "" });
+		for (const row of (input && input.pairs) || []) {
+			if ((row.calls || []).indexOf(call) === -1) continue;
+			const body = String((input && typeof input.bodyOf === "function" ? input.bodyOf(row.skill) : "") || "");
+			if (new RegExp("\\b" + call + "\\b").test(body)) places.push({ kind: "the body of the skill whose procedure uses it", detail: row.skill });
+		}
+		if (places.length === 0) { uncovered.push(call); continue; }
+		readings.push({ call, places });
+	}
+	return { readings, uncovered };
+}
 
 // The catalog lines for the tools one process reports, and the untagged tail: a name the process reports that no
 // group carries arrives in the message named as such, so a run never mistakes it for a tool that answers the work.
@@ -4035,7 +4256,7 @@ export function toolCatalog(entries: CatalogEntry[]): string[] {
 // Row 4.2 of find-tool-three-results-ranked-by-declaration, on the reader's word of 2026-12-03 («Только три
 // результата»): the finding answer carries the candidates it shows in `tools` as well as the first one in
 // `tool`, so a guard or a caller can read the shortlist without re-reading its prose.
-export type FindingAnswer = { tool: string; tools: string[]; text: string; passedOver: string; noFit?: boolean; refused?: string };
+export type FindingAnswer = { tool: string; tools: string[]; text: string; passedOver: string; skills: string[]; noFit?: boolean; refused?: string };
 
 const FINDING_STOP_WORDS = new Set(["the", "and", "for", "its", "from", "with", "this", "that", "into", "own", "says", "are", "was", "not", "does", "way", "one", "too", "how", "when", "then", "them", "they", "you", "your", "our", "who", "what", "which", "instead", "instead"]);
 
@@ -4120,10 +4341,104 @@ export function candidateFindingLine(entry: CatalogEntry): string {
 	return description !== "" ? shape + " - it does: " + description : shape;
 }
 
-export function findingAnswerOf(entries: CatalogEntry[], query: string): FindingAnswer {
+// Row 3.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills, on the reader's word of 2026-12-04
+// («Skills in the same answer»): the words a query asks with, cut the one way the tool ranking and the skill
+// ranking cut them, so the two readings of one answer weigh the same words.
+export function findingWordSetOf(text: string): Set<string> {
+	return new Set(String(text || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !FINDING_STOP_WORDS.has(w)));
+}
+
+// The depth of the skill half of the answer and the least the reading has to meet before it names a skill. A query
+// that meets a skill in one word - the word through, standing in three route lines - is that word meeting the
+// reading, not the work meeting a skill. Measured 2026-12-04 over this unit's own skills and its own rule list:
+// at two met words the ask «play a beep sound through the speakers» names no skill, while the two asks the machine
+// answers itself reach the skill they belong to in six words and more.
+export const SKILL_FINDING_LIMIT = 2;
+export const SKILL_FINDING_MIN_WORDS = 2;
+
+export type SkillListedEntry = { name: string; file: string; characters?: number; description?: string };
+// A route reaches the skill reading in either shape: the rule line itself, or the situation the caller already cut
+// out of it. Both are read; neither is rewritten.
+export type SkillRouteEntry = { skill: string; file: string; line?: string; situation?: string; holds?: boolean };
+export type SkillFinding = { name: string; file: string; situation: string; line: string; score: number; metWords: string[] };
+export type SkillReading = { listed: SkillListedEntry[]; routes: SkillRouteEntry[] };
+
+// The skills of this machine whose own text carries the asked work. A skill is reached by two readings: the route
+// line that names the situation it is opened for (weighed heaviest - it is the machine's own statement of when),
+// and the description the skill's own front matter states. A skill the ranking reached far below the one it ranked
+// first is left out: the answer names the skill a run should open, not every skill that shares a word.
+export function skillFindingOf(listed: SkillListedEntry[], routes: SkillRouteEntry[], query: string): SkillFinding[] {
+	const words = findingWordSetOf(query);
+	if (words.size === 0) return [];
+	const routeTextOf = (route: SkillRouteEntry): string => {
+		const line = String((route && route.line) || "");
+		return line !== "" ? line : String((route && route.situation) || "");
+	};
+	const situations = new Map<string, { words: Set<string>; line: string }>();
+	for (const route of routes || []) {
+		const skill = String((route && route.skill) || "");
+		if (skill === "" || (route && route.holds === false)) continue;
+		const text = routeTextOf(route);
+		const held = situations.get(skill) || { words: new Set<string>(), line: "" };
+		for (const word of findingWordSetOf(routeSituationOf(text))) held.words.add(word);
+		if (held.line === "") held.line = text;
+		situations.set(skill, held);
+	}
+	const wordList = [...words];
+	const scored: SkillFinding[] = [];
+	for (const skill of listed || []) {
+		const name = String((skill && skill.name) || "");
+		if (name === "") continue;
+		const situation = situations.get(name) || { words: new Set<string>(), line: "" };
+		const described = findingWordSetOf(String((skill && skill.description) || ""));
+		const called = findingWordSetOf(name.replace(/[-_]/g, " "));
+		const met = wordList.filter((w) => situation.words.has(w) || described.has(w) || called.has(w));
+		if (met.length < SKILL_FINDING_MIN_WORDS) continue;
+		const score = wordList.reduce((total, w) => total
+			+ (situation.words.has(w) ? 3 : 0)
+			+ (called.has(w) ? 2 : 0)
+			+ (described.has(w) && !situation.words.has(w) && !called.has(w) ? 1 : 0), 0);
+		if (score === 0) continue;
+		const namedRoute = (routes || []).find((route) => String((route && route.skill) || "") === name && routeTextOf(route) !== "");
+		// The situation as the rule line states it: the words before the line begins to name the skill it points at.
+		const situationWords = namedRoute ? routeSituationOf(routeTextOf(namedRoute)).split(/\.\s/)[0] : "";
+		scored.push({ name, file: String((skill && skill.file) || ""), situation: situationWords, line: situation.line || (namedRoute ? String(namedRoute.line) : ""), score, metWords: met });
+	}
+	if (scored.length === 0) return [];
+	scored.sort((a, b) => b.score - a.score || (a.name < b.name ? -1 : 1));
+	// A second skill is named only while it stands near the first one: the machine names the skill a run should open
+	// for the work it asked about, not every skill that shares a word with the question.
+	const top = scored[0];
+	return scored.filter((skill) => skill.score * 2 >= top.score && skill.metWords.length * 2 >= top.metWords.length).slice(0, SKILL_FINDING_LIMIT);
+}
+
+// Row 3.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the line a named skill is shown with,
+// and the bound it is weighed against. The tool lines the run asked for come first; a skill line that does not fit
+// the answer's own bound is named as left out instead of crowding a tool out of the answer.
+function skillFindingLinesOf(skills: SkillFinding[], budget: number): { name: string; text: string }[] {
+	if (budget <= 0 || (skills || []).length === 0) return [];
+	const kept: { name: string; text: string }[] = [];
+	const dropped: string[] = [];
+	let used = 0;
+	for (const skill of skills) {
+		const text = "A skill of this machine carries that work: " + skill.name + " - open it at " + skill.file
+			+ (skill.situation !== "" ? " (the situation its rule line names: " + skill.situation + ")" : "")
+			+ ". The reading met it in " + skill.metWords.join(", ") + ".";
+		if (used + text.length + 1 > budget) { dropped.push(skill.name); continue; }
+		used += text.length + 1;
+		kept.push({ name: skill.name, text });
+	}
+	if (dropped.length) {
+		const notice = "Left out for the answer's own bound: the skill " + dropped.join(", ") + ".";
+		if (used + notice.length + 1 <= budget) kept.push({ name: "", text: notice });
+	}
+	return kept;
+}
+
+export function findingAnswerOf(entries: CatalogEntry[], query: string, skillReading?: SkillReading): FindingAnswer {
 	const words = String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !FINDING_STOP_WORDS.has(w));
 	if (words.length === 0) {
-		return { tool: "", tools: [], text: "", passedOver: "", refused: "the finding answer takes a question naming the work asked; this one names none, and nothing is guessed." };
+		return { tool: "", tools: [], text: "", passedOver: "", skills: [], refused: "the finding answer takes a question naming the work asked; this one names none, and nothing is guessed." };
 	}
 	const reported = new Map<string, CatalogEntry>();
 	for (const entry of entries) if (!reported.has(catalogName(entry))) reported.set(catalogName(entry), entry);
@@ -4146,7 +4461,19 @@ export function findingAnswerOf(entries: CatalogEntry[], query: string): Finding
 		}
 	}
 	if (scored.length === 0) {
-		return { tool: "", tools: [], noFit: true, passedOver: [...reported.keys()].slice(6).join(", "), text: "No tool this process reports answers that work. It weighed the request against " + [...reported.keys()].slice(0, 6).join(", ") + ". What is left is the shell (bash), and it is the last resort, not the first call of a run." };
+		// Row 3.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills: a question no tool answers is
+		// still a question this machine may know how to work, and the skill that carries it is named beside bash.
+		const carriedSkills = skillReading ? skillFindingOf(skillReading.listed, skillReading.routes, query) : [];
+		const skillLines = skillFindingLinesOf(carriedSkills, FINDING_ANSWER_CHAR_LIMIT);
+		return {
+			tool: "",
+			tools: [],
+			noFit: true,
+			passedOver: [...reported.keys()].slice(6).join(", "),
+			skills: skillLines.map((line) => line.name),
+			text: "No tool this process reports answers that work. It weighed the request against " + [...reported.keys()].slice(0, 6).join(", ") + ". What is left is the shell (bash), and it is the last resort, not the first call of a run."
+				+ (skillLines.length ? "\n" + skillLines.map((line) => line.text).join("\n") : ""),
+		};
 	}
 	scored.sort((a, b) => b.score - a.score);
 	// Rows 4.2 and 4.3 of find-tool-three-results-ranked-by-declaration, on the reader's word of 2026-12-03: the
@@ -4172,6 +4499,11 @@ export function findingAnswerOf(entries: CatalogEntry[], query: string): Finding
 	// Row 3.1 of the-codemode-description-stands-in-the-rules-alone: every line was composed from the declaration
 	// the process reports for that tool, so no second call is spent learning what a named tool does.
 	const carriesDeclaration = lines.some((line) => line.indexOf(" - it does: ") !== -1);
+	// Row 3.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills, on the reader's word of 2026-12-04:
+	// the answer that ranks the tools names beside them the skill of this machine whose own text carries the asked
+	// work, with the file a run opens it by. The skill lines stand after the tool lines they were ranked beside,
+	// and the answer's own bound is kept over the whole text.
+	const shownSkills = skillReading ? skillFindingOf(skillReading.listed, skillReading.routes, query) : [];
 	const parts = [
 		lines.join("\n"),
 		`Ranking reached ${scored.length} candidate${scored.length === 1 ? "" : "s"} for that question; ${lines.length} shown.`,
@@ -4181,7 +4513,16 @@ export function findingAnswerOf(entries: CatalogEntry[], query: string): Finding
 			? "The arguments, the action words and what each tool does are taken from that tool's own declaration; nothing else has to be asked for."
 			: "The arguments and action words are the ones each named tool's own declaration carries.",
 	];
-	return { tool: names[0] || "", tools: names, passedOver: passedOver.join(", "), text: parts.filter((part) => part !== "").join("\n") };
+	const bodyParts = parts.filter((part) => part !== "");
+	const skillLines = skillFindingLinesOf(shownSkills, FINDING_ANSWER_CHAR_LIMIT - bodyParts.join("\n").length - 1);
+	const text = [...bodyParts.slice(0, 1), ...skillLines.map((line) => line.text), ...bodyParts.slice(1)].join("\n");
+	return {
+		tool: names[0] || "",
+		tools: names,
+		passedOver: passedOver.join(", "),
+		skills: skillLines.map((line) => line.name).filter((name) => name !== ""),
+		text,
+	};
 }
 
 
@@ -4619,12 +4960,6 @@ export function skillSelectionSection(deps: Deps, _work?: WorkState) {
 			{ path: join(agentHome, "RULES.md"), text: rulesReading(deps).text },
 			{ path: join(agentHome, "MACHINE_RULES.md"), text: machineText },
 		], heldSkills, declaredPackageSkills(deps));
-		// Row 4.3 of the-rule-the-readers-word-is-written-by-its-own-tool: the bound is printed beside every shipped
-		// body, and the entry skills are the ones the machine rules text names by path.
-		const entryNames = skillRoutesOf(machineText, heldSkills).map((route: { skill: string }) => route.skill).filter((name: string) => name !== "");
-		const figures = skillBodyFiguresOf(heldSkills, entryNames);
-		sections.skills += "\n" + SKILL_BODY_FIGURES_MARK + " " + figures;
-		deps.log("skill-figures: " + figures);
 		sections.skills += "\n" + SKILL_RULE_DANGLING_MARK + " " + (dangling.length
 			? dangling.map((entry: { name: string; path: string; rulesText: string }) => entry.name + " (" + (entry.path !== "" ? entry.path : "no skill file the machine holds") + ", named in " + entry.rulesText + ")").join("; ")
 			: "no rule names a skill the machine does not hold");
