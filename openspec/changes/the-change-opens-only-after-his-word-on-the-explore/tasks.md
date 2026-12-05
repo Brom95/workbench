@@ -19,4 +19,5 @@
 
 ## 3. Integration
 
-- [ ] 3.1 the gate answers for the whole machine: the suite green, tsc clean, the change validates strict, and the rule catalogue carries no new line because the procedure lives in the skill bodies
+- [x] 3.1 the gate answers for the whole machine: the suite green, tsc clean, the change validates strict, and the rule catalogue carries no new line because the procedure lives in the skill bodies
+  Measured 2026-12-05: Measured 2026-12-05: the gate answers for the whole machine - suite 704 pass 0 fail (bun test --timeout 30000), tsc clean; openspec_validate strict on the change answers valid true with 0 issues; git diff 807f897..HEAD touches only the change's own files (tasks.md, the two skill bodies, the roots spec body trim, the wiring test rows) and no rules-catalog file, because the procedure lives in the skill bodies.
