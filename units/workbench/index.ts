@@ -6194,30 +6194,9 @@ function shellStepToolNotice(deps: Deps, pointers: Map<string, string>, advised:
 		if (!isShellStep(event)) return undefined;
 		const command = event.input && typeof event.input.command === "string" ? event.input.command : "";
 		if (!command.trim()) return undefined;
-		let hit: { verb: string; pattern: string; target: string; suffix: string } | null = null;
-		for (const piece of command.split(/[;&|]{1,2}/)) {
-			const tokens = shellTokensOf(piece.trim());
-			const verbIndex = tokens.findIndex((token) => TEXT_SEARCH_VERBS.indexOf(String(token).split("/").pop() ?? "") >= 0);
-			if (verbIndex < 0) continue;
-			const verb = String(tokens[verbIndex]).split("/").pop() ?? "";
-			let pattern = "";
-			for (const token of tokens.slice(verbIndex + 1)) {
-				const word = String(token);
-				if (word.startsWith("--include=") || word.startsWith("--exclude=")) {
-					const includeSuffix = sourceSuffixOf(word.slice(word.indexOf("=") + 1));
-					if (includeSuffix) { hit = { verb, pattern, target: word, suffix: includeSuffix }; break; }
-					continue;
-				}
-				if (word.startsWith("-")) continue;
-				if (!pattern) { pattern = word; continue; }
-				const suffix = sourceSuffixOf(word);
-				if (suffix) { hit = { verb, pattern, target: word, suffix }; break; }
-			}
-			if (hit) break;
-		}
+		const hit = searchHitOf(command);
 		// Row 4.4: the same leak read the other way - a step that runs a program the catalog lists as work a tool
 		// answers. The search reading wins when a step does both, and a program no row lists stays unmentioned.
-		const searchRow = SHELL_SEARCH_ROWS[0];
 		const programHit = hit ? null : programStepOf(command);
 		if (!hit && !programHit) return undefined;
 		const key = command.trim();
@@ -6225,34 +6204,70 @@ function shellStepToolNotice(deps: Deps, pointers: Map<string, string>, advised:
 		if (advised.has(key)) return undefined;
 		if (advised.size >= 256) advised.clear();
 		advised.add(key);
-		const tool = hit
-			? searchToolOf(deps, searchRow, hit.pattern)
-			: catalogToolOf(deps, programHit ? programHit.row.tools[0] : "");
-		let advice: string;
-		let log: string;
-		if (hit) {
-			advice =
+		const notice = noticeOf(deps, hit, programHit);
+		if (event && typeof event.toolCallId === "string" && event.toolCallId) {
+			if (pointers.size >= 256) pointers.clear();
+			pointers.set(event.toolCallId, notice.advice);
+		}
+		deps.log(notice.log);
+		return undefined;
+	};
+}
+
+// The search reading of a step, lifted out of the notice so the step reads as one question and one answer: a
+// step is read piece by piece, and the first search verb over files of a source kind names the hit the notice
+// carries - the verb, the pattern it was looking for, the target word and the suffix it found.
+type SearchHit = { verb: string; pattern: string; target: string; suffix: string };
+
+function searchHitOf(command: string): SearchHit | null {
+	for (const piece of command.split(/[;&|]{1,2}/)) {
+		const tokens = shellTokensOf(piece.trim());
+		const verbIndex = tokens.findIndex((token) => TEXT_SEARCH_VERBS.indexOf(String(token).split("/").pop() ?? "") >= 0);
+		if (verbIndex < 0) continue;
+		const verb = String(tokens[verbIndex]).split("/").pop() ?? "";
+		let pattern = "";
+		for (const token of tokens.slice(verbIndex + 1)) {
+			const word = String(token);
+			if (word.startsWith("--include=") || word.startsWith("--exclude=")) {
+				const includeSuffix = sourceSuffixOf(word.slice(word.indexOf("=") + 1));
+				if (includeSuffix) return { verb, pattern, target: word, suffix: includeSuffix };
+				continue;
+			}
+			if (word.startsWith("-")) continue;
+			if (!pattern) { pattern = word; continue; }
+			const suffix = sourceSuffixOf(word);
+			if (suffix) return { verb, pattern, target: word, suffix };
+		}
+	}
+	return null;
+}
+
+// The notice a step composes and the journal line beside it (rows 4.4-4.5): the search reading names the verb,
+// the target and the suffix, and the program reading names the work the row carries and the tool of that row.
+// The tool sentence is the same in both, and its fallback names the finding answer.
+function noticeOf(deps: Deps, hit: SearchHit | null, programHit: { row: CatalogGroup; program: string } | null): { advice: string; log: string } {
+	const searchRow = SHELL_SEARCH_ROWS[0];
+	const tool = hit
+		? searchToolOf(deps, searchRow, hit.pattern)
+		: catalogToolOf(deps, programHit ? programHit.row.tools[0] : "");
+	if (hit) {
+		return {
+			advice:
 				hit.verb + " over " + hit.target + " searches the text of files of a source kind (*." + hit.suffix + ")." +
 				toolSentenceOf(tool) +
 				(hit.pattern ? " The pattern you were looking for stands in the call: " + hit.pattern.slice(0, 120) + "." : "") +
-				" This search ran; the shell is not held back here.";
-			log = "source-search: " + hit.verb + " over " + hit.target + " (suffix ." + hit.suffix + ") ran; the notice names " + (tool || "no tool this process reports") + " and travels with the result";
-			// Row 4.4: the program reading names the work the row carries and the tool of that row.
-			} else {
-				const row = programHit ? programHit.row : searchRow;
-				const program = programHit ? programHit.program : "";
-				advice =
-					"This step runs " + program + ". The work it does - " + row.work + " -" +
-					toolSentenceOf(tool) +
-					" This step ran; the shell is not held back here.";
-				log = "tool-notice: " + program + " ran; the notice names " + (tool || "no tool this process reports") + " and travels with the result";
-			}
-		if (event && typeof event.toolCallId === "string" && event.toolCallId) {
-			if (pointers.size >= 256) pointers.clear();
-			pointers.set(event.toolCallId, advice);
-		}
-		deps.log(log);
-		return undefined;
+				" This search ran; the shell is not held back here.",
+			log: "source-search: " + hit.verb + " over " + hit.target + " (suffix ." + hit.suffix + ") ran; the notice names " + (tool || "no tool this process reports") + " and travels with the result",
+		};
+	}
+	const row = programHit ? programHit.row : searchRow;
+	const program = programHit ? programHit.program : "";
+	return {
+		advice:
+			"This step runs " + program + ". The work it does - " + row.work + " -" +
+			toolSentenceOf(tool) +
+			" This step ran; the shell is not held back here.",
+		log: "tool-notice: " + program + " ran; the notice names " + (tool || "no tool this process reports") + " and travels with the result",
 	};
 }
 
