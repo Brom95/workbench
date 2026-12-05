@@ -24,7 +24,11 @@ A message the reader sends while a run is working MUST become one of three thing
 
 ### Requirement: A standing rule is written by the rules tool and not by an openspec tool
 
-The machine SHALL write a standing rule through a tool that answers no openspec question: the call names the rules file and carries one rule sentence, the tool creates a rules file that does not exist, refuses a rule the file already carries, refuses a call that names no file, and writes nothing in either refusal. The OpenSpec writing tool SHALL refuse a rule-write call and name the tool that answers it.
+The machine SHALL write a standing rule through a tool that answers no openspec question: the call names one of
+the machine's three rules places by its target and carries one rule sentence; the tool creates a rules file that
+does not exist, refuses a rule the file already carries, refuses a call that names no target or names a file by
+path, and writes nothing in either refusal. The OpenSpec writing tool SHALL refuse a rule-write call and name
+the tool that answers it.
 
 #### Scenario: A project with no rules file
 
@@ -47,6 +51,16 @@ The machine SHALL write a standing rule through a tool that answers no openspec 
 - **WHEN** a rule the reader stated is written through the rules tool
 - **THEN** the answer names the rules text it wrote into, the rule it wrote, and how many rules that text now carries
 
+#### Scenario: The place is named by its target, not by a path
+
+- **WHEN** a call hands a target and a rule sentence and no path
+- **THEN** the rule stands in the file that target names, and the answer names that file without asking for a scope
+
+#### Scenario: A call hands a file path
+
+- **WHEN** a call names a rules file by a file argument instead of a target
+- **THEN** the call is refused, no byte is written, and the refusal names the target shape the call answers
+
 ### Requirement: The rules tool names which rules text a rule belongs to
 
 The rules tool SHALL decide, from the rule it is handed, whether the rule states how the workbench works or how the reader wants his work done. A rule naming a tool, a skill or a mechanism the workbench owns goes to the machine rules text; a rule about the reader's own way of being worked with goes to his text. When the rule could be either, the tool SHALL write nothing and name both texts with the facts it read.
@@ -68,12 +82,15 @@ The rules tool SHALL decide, from the rule it is handed, whether the rule states
 
 ### Requirement: The rules tool names the home the instruction belongs to
 
-Before writing, the rules tool SHALL weigh the homes the instruction can live in - the machine rules text, the reader's own rules text, the rules file of the repository the call names, and the skill of the machine that carries the situation - and SHALL name the home it chose with the fact the choice was read from.
+Before writing, the rules tool SHALL weigh the homes the instruction can live in - the machine rules text, the
+reader's own rules text, the project's local rules text the call's target names, and the skill of the machine
+that carries the situation - and SHALL name the home it chose with the fact the choice was read from.
 
 #### Scenario: The instruction belongs to one repository
 
-- **WHEN** the call hands a rule about how one repository is worked and names that repository's rules file
-- **THEN** the rule stands in that file, and the answer names the file and the fact the choice was read from
+- **WHEN** the call hands a rule about how one repository is worked and targets the project's place, naming the
+  project by the optional path when the working root holds several
+- **THEN** the rule stands in that project's local rules text, and the answer names the file and the fact the choice was read from
 
 #### Scenario: A skill of the machine already carries the situation
 
@@ -84,15 +101,6 @@ Before writing, the rules tool SHALL weigh the homes the instruction can live in
 
 - **WHEN** the tool chooses a rules text over a skill
 - **THEN** the answer names the skill it passed over, or states that no skill of the machine carries the situation
-
-### Requirement: A rule sentence is not written into a skill file
-
-The rules tool SHALL refuse a call that asks it to append a rule sentence to a skill file, and SHALL answer with the path of that skill file, the sentence it would have carried, and the statement that a skill body moves through the change that carries it.
-
-#### Scenario: A call aims the rule at a skill body
-
-- **WHEN** a call hands the rules tool a skill file and a rule sentence
-- **THEN** no byte is written, and the refusal names the skill file, the sentence, and the change route a skill edit goes by
 
 ### Requirement: A written rule keeps the form the machine uses for it
 
@@ -107,3 +115,26 @@ A rule the rules tool writes for a situation one of the machine's skills carries
 
 - **WHEN** the rules tool writes a rule for a situation no skill of the machine carries
 - **THEN** the sentence is written plain and the answer states that no skill was named
+
+### Requirement: The local place is named by an optional project path
+
+The rules tool SHALL take an optional path that works only for the project's local rules text, naming which
+project under the working root the rule belongs to when that root holds several. The path SHALL name a directory
+that already exists; the local rules text inside it is created when the directory does not yet hold one. A path
+handed to the machine's place or the reader's place is refused.
+
+#### Scenario: One root holds several projects
+
+- **WHEN** the working root holds more than one project and the call targets the local place with a path naming
+  one of them
+- **THEN** the rule stands in that project's local rules text, and the answer names the file it wrote
+
+#### Scenario: The path is handed to a place that is not the local one
+
+- **WHEN** a call targets the machine's or the reader's place and carries a path
+- **THEN** the call is refused, no byte is written, and the refusal names that the path works for the local place alone
+
+#### Scenario: The path names no existing directory
+
+- **WHEN** the path a call hands names a directory that does not exist
+- **THEN** the call is refused, and no directory or rules text is created for it

@@ -1,0 +1,55 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/standing-prompt-carries-call-shape.test.mjs"
+      ],
+      "notes": [
+        "The composed part is read by callShapePartOf and by the standingPromptReplacement fixture; the voice guard in standing-voice.test.mjs reads the same composed text and forbids invented words and guillemets, so the new sentences carry no guillemet quotes and no tool name beyond the base calls the part already names."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/standing-prompt.js"
+      ],
+      "notes": [
+        "One reading fills both the standing text and the script door's description (standingCallShapeTextOf), so the edit stands in CALL_SHAPE_LINES alone."
+      ]
+    },
+    "2.1": {
+      "files": [],
+      "notes": [
+        "bunx tsc and bun test over the repo, as the previous changes measured."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "install-extension.sh"
+      ],
+      "notes": [
+        "install-extension.sh --check before and after; .installed-record hash of standing-prompt.js read back against sha256sum."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-05",
+      "set_at": "2026-12-05T09:15:42Z",
+      "set_by": "the reader",
+      "reason": "The reader's word of 2026-12-05 in the session: «Мы сами регулируем описание codemode, так что можем применить все твои рекомендации» - given after the run named the frictions of the session and the fix each asks for: the two habits into the codemode description this machine composes, and the root resolution into a second change."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: The reader's word of 2026-12-05 in the session: «Мы сами регулируем описание codemode, так что можем применить все твои рекомендации» - given after the run named the frictions of the session and the fix each asks for: the two habits into the codemode description this machine composes, and the root resolution into a second change.",
+      "at": "2026-12-05",
+      "set_at": "2026-12-05T09:15:42Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a24541-1146-7620-946f-a93978f4d7fd"
+    }
+  ]
+}

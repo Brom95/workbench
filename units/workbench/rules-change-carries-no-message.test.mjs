@@ -80,7 +80,7 @@ function rulesMessages(entries) {
 test("a rule written during a run leaves no message about the move at the settle boundary", async () => {
 	const mach = runMachine();
 	await mach.call("session_start", { reason: "startup" }, { cwd: mach.root });
-	await mach.tool("agent_rules").execute("nc-1", { action: "write", file: mach.rulesPath, rule: NEW_RULE, scope: "every project" });
+	await mach.tool("agent_rules").execute("nc-1", { action: "write", target: "user", rule: NEW_RULE });
 	const entries = await mach.call("agent_before_settle", {}, { cwd: mach.root });
 	const messages = rulesMessages(entries);
 	assert.equal(messages.length, 0, "the settle boundary wrote a message about the moved rules into the session: " + JSON.stringify(messages).slice(0, 300));

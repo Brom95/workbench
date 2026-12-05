@@ -493,13 +493,13 @@ test("a change opens only on a name that is a name, and never over an existing o
 		assert.match(text(res), /kebab-case/, "refused " + JSON.stringify(bad) + ": " + text(res).slice(0, 80));
 	}
 	assert.equal(f.calls.cli.length, 0, "a name that is not a name never reaches the CLI: " + JSON.stringify(f.calls.cli));
-	const taken = await tool(f, "openspec_change").execute("n5", { action: "new", change: "taken-change", project: root });
+	const taken = await tool(f, "openspec_change").execute("n5", { action: "new", change: "taken-change", whose: "the reader", reason: "His word on the explore findings.", project: root });
 	assert.match(text(taken), /already exists/, "an existing change is refused, not merged into: " + text(taken));
 	assert.equal((taken.details || {}).created, false, "and the answer says nothing was created: " + JSON.stringify(taken.details));
 	assert.equal(f.calls.cli.length, 1, "the refusal came from the claim itself - the tool no longer looks first and then creates: " + JSON.stringify(f.calls.cli));
 	const reserved = await tool(f, "openspec_change").execute("n6", { action: "new", change: "archive", project: root });
 	assert.match(text(reserved), /not a change name/, "and the archive directory is not a name to take");
-	await tool(f, "openspec_change").execute("n7", { action: "new", change: "fresh-change", project: root });
+	await tool(f, "openspec_change").execute("n7", { action: "new", change: "fresh-change", whose: "the reader", reason: "His word on the explore findings.", project: root });
 	assert.deepEqual(f.calls.cli[1], ["new", "change", "fresh-change", "--json"], "a clean name makes exactly one call, the argv the table builds: " + JSON.stringify(f.calls.cli));
 	assert.equal(f.calls.cli.length, 2, "one claim refused by the CLI, one accepted: " + JSON.stringify(f.calls.cli));
 });
@@ -1153,14 +1153,17 @@ test("the two tools about the install are named for the install (3.1)", () => {
 	rmSync(f.dir, { recursive: true, force: true });
 });
 
-test("the project argument is `project`, and no property of these tools is `path` (3.2)", async () => {
+test("the project argument is `project`, and the one tool offering `path` offers it for the project place alone (3.2)", async () => {
 	const f = fakeDeps();
 	const offenders = [];
 	for (const t of f.tools) {
 		const props = (t.parameters && t.parameters.properties) || {};
-		if (Object.prototype.hasOwnProperty.call(props, "path")) offenders.push(t.name);
+		// Row 1.3 of the-rules-tool-writes-to-a-named-place: agent_rules carries an optional path by the
+		// reader's word of 2026-12-05 - it names which project under the working root a local rule belongs to,
+		// and works for the project target alone. No other tool of the extension offers a property named path.
+		if (Object.prototype.hasOwnProperty.call(props, "path") && t.name !== "agent_rules") offenders.push(t.name);
 	}
-	assert.deepEqual(offenders, [], "no tool of this extension offers a property named path: " + offenders.join(", "));
+	assert.deepEqual(offenders, [], "no tool of this extension other than agent_rules offers a property named path: " + offenders.join(", "));
 	const root = scratchProject(["alpha-change"]);
 	const res = await tool(f, "openspec_read").execute("c1", { action: "changes", project: root });
 	assert.ok(text(res).indexOf("alpha-change: ") >= 0, "the project argument answers for the named repository: " + text(res).split("\n")[0]);
@@ -3154,10 +3157,16 @@ test("a tool standing above two OpenSpec sub-projects names both and writes noth
 	}
 	assert.match(asked.content[0].text, /2 open/, "and it carries the open-row count of each root: " + asked.content[0].text.slice(0, 500));
 	assert.match(asked.content[0].text, /store/, "and names the argument that picks one: " + asked.content[0].text.slice(0, 500));
+	// Row 1.2 of the-openspec-calls-find-their-root-by-the-change-name: the write above two roots names a change
+	// exactly one child holds, and the resolution works in that child instead of refusing - the contract this
+	// test held as "writes nothing until one is named" moved with the reader's word of 2026-12-05. A write naming
+	// a change no child holds still meets the refusal.
 	const w = tool(f, "openspec_write");
-	const above = await w.execute("w-above", { change: "alpha-change", action: "artifact", kind: "proposal", content: "# Why\n\nA tool standing above two roots.\n" });
-	assert.ok(above.details.refused && !above.details.created, "the writing tool above two roots writes nothing: " + JSON.stringify(above.details).slice(0, 200));
-	assert.ok(!existsSync(join(f.dir, "repo-a", "openspec", "changes", "alpha-change", "proposal.md")), "no proposal appeared in either sub-project");
+	const resolved = await w.execute("w-resolved", { change: "alpha-change", action: "artifact", kind: "proposal", content: "# Why\n\nA tool above two roots naming a change one child holds.\n" });
+	assert.ok(resolved.details.created, "a write above two roots that names a change one child holds works in that child: " + JSON.stringify(resolved.details).slice(0, 200));
+	assert.ok(existsSync(join(f.dir, "repo-a", "openspec", "changes", "alpha-change", "proposal.md")), "the resolved write did not land in the child that holds the change");
+	const nowhere = await w.execute("w-nowhere", { change: "no-such-change", action: "artifact", kind: "proposal", content: "# Why\n\nA tool above two roots naming a change no child holds.\n" });
+	assert.ok(nowhere.details.refused && !nowhere.details.created, "a write naming a change no child holds writes nothing: " + JSON.stringify(nowhere.details).slice(0, 200));
 	const named = await w.execute("w-named", { change: "alpha-change", action: "artifact", kind: "proposal", content: "# Why\n\nA tool that named repo-a.\n", store: "repo-a" });
 	assert.ok(named.details.created, "a call naming a sub-project writes in it: " + named.content[0].text.slice(0, 300));
 	assert.equal(readFileSync(join(f.dir, "repo-a", "openspec", "changes", "alpha-change", "proposal.md"), "utf8"), "# Why\n\nA tool that named repo-a.\n", "the artifact lands under the repository the call named");

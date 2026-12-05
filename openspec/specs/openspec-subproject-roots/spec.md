@@ -7,7 +7,7 @@ Which OpenSpec root a call works in, and how one machine holding several reposit
 
 ### Requirement: A directory above several OpenSpec roots names the roots it holds
 
-When the directory a call works in holds no OpenSpec root and a child of it does, the answer SHALL name those children as the roots it can work in, each by the full path of the directory that holds it together with the name a call passes as `store:`, with the open-row count of each, and SHALL write nothing until a call names one.
+When the directory a call works in holds no OpenSpec root but a child of it does, the answer SHALL name those children as roots it can work in, each by the path of the directory holding it and the name a call passes as `store:`, with its open-row count, and write nothing until a call names one - unless the call names a change exactly one child holds, in which case it works in that root and names the resolved path. A change no child holds, or two that both hold it, leave the refusal standing.
 
 #### Scenario: A session stands above two repositories
 
@@ -18,6 +18,16 @@ When the directory a call works in holds no OpenSpec root and a child of it does
 
 - **WHEN** a writing call names one of those children
 - **THEN** its artifact or its row lands under that repository's openspec/changes/, and the answer names the path
+
+#### Scenario: The call names a change one child holds
+
+- **WHEN** a tool is called above two repositories without naming a store, root or project, and names a change exactly one of the children holds
+- **THEN** the call works in that child's root, its answer names the resolved path, and no refusal asks for the root by hand
+
+#### Scenario: The change no child holds, or two hold
+
+- **WHEN** a tool is called above two repositories without naming a root and names a change no child holds, or a change both children hold
+- **THEN** the answer is the refusal that names both roots, and nothing is read or written
 
 #### Scenario: A directory holds thousands of roots
 

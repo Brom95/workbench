@@ -1,0 +1,18 @@
+# Tasks
+
+## 1. The gate on the creation call
+
+- [x] 1.1 the test that can fail is written first: openspec_change action=new with no word of the reader is refused and creates no directory, and with his word it opens a change whose record is born holding the explore approval and the goal armed under his hand - red against the current build, then green after 1.2
+  Measured 2026-12-05: Measured 2026-12-05: units/workbench/change-opens-only-with-his-word.test.mjs written red first against the 2026-12-05 tree - 2 fail, 0 pass (bun test --timeout 30000): the no-word creation is answered {"ok":true,...} instead of a refusal naming explore and whose, and the with-word creation leaves no work.json behind.
+- [ ] 1.2 the gate lands: the new path takes whose and reason, refuses a creation without them naming the call that carries his word, and writes the record born with the explore approval and the goal armed under his hand
+- [ ] 1.3 openspec_work action=approve keeps covering a change that already exists without the approval: the artifact and row gates (index.ts:2770-2776, 3153-3157) are untouched and the existing approval tests stay green
+
+## 2. The skills carry the new order
+
+- [ ] 2.1 openspec-pipeline is re-cut: explore opens no change and ends with the findings answered to the reader, and propose opens the change carrying his word on them
+
+- [ ] 2.2 openspec-exploration is re-cut: the findings reach the reader before any change exists, the artifacts carry them only after his word, and a reading that owes no change creates nothing
+
+## 3. Integration
+
+- [ ] 3.1 the gate answers for the whole machine: the suite green, tsc clean, the change validates strict, and the rule catalogue carries no new line because the procedure lives in the skill bodies

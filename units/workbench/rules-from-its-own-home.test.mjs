@@ -13,7 +13,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFile
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildTools, makeDeps, makeWorkState, rulesReading, standingMachineRules } from "./index.ts";
+import { makeDeps, rulesReading, standingMachineRules } from "./index.ts";
 import { liveRulesPathOf } from "./kernel.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -104,16 +104,6 @@ test("a rule written into the live text reaches the next reading, and no second 
 	assert(after.text.includes("A run reads its rules from the one file it owns"), "the second reading did not carry the rule written since the first: " + after.text.slice(-200));
 	assert(!existsSync(join(f.dataHome, "pi-workbench")), "a second rules text was written under the state home while the one file stands: " + join(f.dataHome, "pi-workbench"));
 	assert(!existsSync(IN_SOURCE_TREE), "the checkout holds a rules text of its own: " + IN_SOURCE_TREE);
-});
-
-test("a rule write aimed at the extension's own source tree is refused, naming the one file", async () => {
-	const f = homeFixture();
-	const tool = buildTools(f.deps, makeWorkState()).filter((t) => t.name === "agent_rules")[0];
-	const answer = await tool.execute("call-1", { action: "write", file: IN_SOURCE_TREE, rule: "A run rewrites its rules in the one file the machine reads." });
-	const body = String(answer.content[0].text);
-	assert(answer.details.wrote === false, "a rule was written inside the extension's source tree: " + body.slice(0, 200));
-	assert(body.includes(f.live), "the refusal does not name the one rules file the write belongs in: " + body.slice(0, 300));
-	assert(!existsSync(IN_SOURCE_TREE), "the refusal still wrote a rules file into the checkout: " + IN_SOURCE_TREE);
 });
 
 test("the home the rules text stands in is not the source tree", () => {

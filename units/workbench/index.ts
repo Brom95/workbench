@@ -845,7 +845,20 @@ async function rootNamed(deps: Deps, params: Record<string, unknown>): Promise<{
 		const where = locateRoot(deps, projectNamed);
 		if (where.reason !== "") {
 			const roots = subProjectRoots(deps, deps.cwd());
-			if (roots.length > 0) return { root: "", reason: rootsAboveAnswer(roots), store: "", subProject: false };
+			if (roots.length > 0) {
+				// Row 1.2 of the-openspec-calls-find-their-root-by-the-change-name: the change a call names is a fact
+				// about which repository the work is in, and when exactly one child holds it the call works there
+				// instead of paying a refusal that asks for the root by hand. The 2026-11-26 guard stands for every
+				// other call - a pick above several roots without a name is how an answer once came from another
+				// repository - and for a change no child holds or two children both hold. The name is read as one
+				// path piece: a name carrying a separator or a dot walks out of the changes folder and is no name.
+				const changeNamed = String((((params.args as Record<string, unknown>) || {}).change) || params.change || "").trim();
+				if (changeNamed !== "" && changeNamed.indexOf("/") === -1 && changeNamed.indexOf("\\") === -1 && changeNamed.indexOf(".") !== 0) {
+					const holders = roots.filter((r) => deps.existsDir(join(r.root, "openspec", "changes", changeNamed)));
+					if (holders.length === 1) return { root: holders[0].root, reason: "", store: holders[0].id, subProject: true };
+				}
+				return { root: "", reason: rootsAboveAnswer(roots), store: "", subProject: false };
+			}
 		}
 		return { root: where.root, reason: where.reason, store: "", subProject: false };
 	}
@@ -1164,6 +1177,8 @@ function changeParameters() {
 			confirm: { type: "string", description: "For archive only: the change name repeated exactly. Without it nothing runs." },
 			schema: { type: "string", description: "Optional workflow schema for new; leave it out for the project's own default." },
 			description: { type: "string", description: "Optional one-line description stored with a new change." },
+			whose: { type: "string", description: "For new only: the hand the reader's word stands on - \"the reader\". A change opens only with his word on the explore findings, and the creation call carries it." },
+			reason: { type: "string", description: "For new only: his words on the explore findings, carried beside the creation and kept in the record beside the approval." },
 			// Row 1.2 of the-tool-surface-answers-its-own-failures: the fields are taken from beside the action or
 			// under args, so a call that nests them reaches this tool instead of being refused before it runs.
 			args: { type: "object", additionalProperties: true, description: "This tool's own fields carried under args instead of beside the action: change, confirm, schema, description, store." },
@@ -2694,7 +2709,7 @@ const STEP_PAYS: Record<string, string> = {
 		promptSnippet: "Write one OpenSpec artifact whole, or create one task row with the context it was created with; a refusal writes nothing.",
 		promptGuidelines: [
 		"Write artifacts with openspec_write, not by hand: first ask openspec_read for the shape the kind keeps - openspec_read { action: \"instructions\", args: { kind: \"proposal | specs | design | tasks | apply\" }, change: ... } - then write it whole in one call.",
-		"A comment of the reader's about how the agent should behave is a rule (a rule answers HOW, work answers WHAT) and goes into a live rules text in the same run, through agent_rules: into the machine's own rules text, with scope saying every project, when it binds every project the machine works in, and into the reader's own rules text when it is his to write. No rules file stands in a repository on this machine; work that belongs to one repository is worked as its OpenSpec change.",
+		"A comment of the reader's about how the agent should behave is a rule (a rule answers HOW, work answers WHAT) and goes into a live rules text in the same run, through agent_rules: the call names its place by target - machine, user or project - and carries the one sentence. A rule that binds every project the machine works in goes to the machine's or the reader's rules text, and a rule about how one project is worked goes to that project's AGENTS.md, named by the optional path when the working root holds several projects. Work that belongs to one repository is worked as its OpenSpec change.",
 		],
 		parameters: {
 			type: "object",
@@ -2731,7 +2746,7 @@ const STEP_PAYS: Record<string, string> = {
 			// Row 1.2 of the-rule-the-readers-word-is-written-by-its-own-tool: a standing rule is not OpenSpec work - the
 			// reader's word of 2026-11-30 - so this tool refuses the shape and names the tool that answers it. The write
 			// itself stands in rulesWriteAnswer, reached from agent_rules.
-			if (writeAction === "rule") return textResult("openspec_write: a standing rule is not OpenSpec work - the reader's word of 2026-11-30 - and this tool no longer writes one. agent_rules answers the write: agent_rules { action: \"write\", file: <the rules file>, rule: <one sentence> }, with scope: \"every project\" for the machine's own rules text. Nothing was written here.", { refused: "rule write belongs to agent_rules", wrote: false, useTool: "agent_rules" });
+			if (writeAction === "rule") return textResult("openspec_write: a standing rule is not OpenSpec work - the reader's word of 2026-11-30 - and this tool no longer writes one. agent_rules answers the write: agent_rules { action: \"write\", target: <machine | user | project>, rule: <one sentence> }, with the optional path naming the project when the call targets the project place and the working root holds several. Nothing was written here.", { refused: "rule write belongs to agent_rules", wrote: false, useTool: "agent_rules" });
 			// The root the call names - a store, a sub-project, a path - the way the reading tools read it.
 			const where = await rootNamed(deps, params);
 			if (where.reason !== "") return textResult("openspec_write: " + where.reason, { refused: true, created: false });
@@ -2804,7 +2819,7 @@ const STEP_PAYS: Record<string, string> = {
 		name: "openspec_change",
 		label: "OpenSpec change lifecycle",
 		description:
-			"Open a change directory or archive a finished one through the CLI, without a shell. Opening refuses a name that is not one kebab-case word, or one already taken. Archiving refuses until the caller repeats the change name exactly, and says how many rows are still open: an archive moves the directory and syncs the specs, so the name is repeated, and the caller that closed every row of a change is the one who archives it. Its own arguments: `action` is new or archive; `change` is the name in both cases; `confirm` is the change name repeated, and without it nothing runs; `schema` and `description` belong to new only (a workflow schema, and a one-line note kept with the change); `store` is a registered store id when the change lives in one; `project` names another repository. Ask openspec_read first when you are not sure the change is open or whether its rows are shut: its `linked` answer arrives with the open rows and their Verify lines, and the refusal that quotes them is cheaper than an archive that will be refused. In the shell this is `openspec new change <name>` and `openspec archive <name>`, with the name and the open-row count checked by eye first. What this tool never does is write inside a change: proposal.md, tasks.md, design.md and the spec deltas are files, and a row is closed by openspec_close.",
+			"Open a change directory or archive a finished one through the CLI, without a shell. Opening refuses a name that is not one kebab-case word, or one already taken, and opens only with the reader's word on the explore findings: `whose` names the hand (\"the reader\") and `reason` carries his words; a creation without them is refused and creates nothing, and an explore that owes no change makes no call. Archiving refuses until the caller repeats the change name exactly, and says how many rows are still open: an archive moves the directory and syncs the specs, so the name is repeated, and the caller that closed every row of a change is the one who archives it. Its own arguments: `action` is new or archive; `change` is the name in both cases; `confirm` is the change name repeated, and without it nothing runs; `schema` and `description` belong to new only (a workflow schema, and a one-line note kept with the change); `store` is a registered store id when the change lives in one; `project` names another repository. Ask openspec_read first when you are not sure the change is open or whether its rows are shut: its `linked` answer arrives with the open rows and their Verify lines, and the refusal that quotes them is cheaper than an archive that will be refused. In the shell this is `openspec new change <name>` and `openspec archive <name>`, with the name and the open-row count checked by eye first. What this tool never does is write inside a change: proposal.md, tasks.md, design.md and the spec deltas are files, and a row is closed by openspec_close.",
 		promptSnippet: "Open a change, or archive one behind a repeated name; refuses on a bad name and quotes the open rows.",
 		promptGuidelines: [
 			"Archive a change whose rows are all closed yourself, passing confirm equal to the change name, and report the CLI's own answer about what it moved and synced; a refusal naming open rows is the completion criterion speaking.",
@@ -2835,6 +2850,26 @@ const STEP_PAYS: Record<string, string> = {
 					return textResult("openspec_change: " + problem + ";" + shape + " Nothing was created.", { refused: true, created: false });
 				}
 				if (name === "archive") return textResult('openspec_change: "archive" names the directory finished changes move into, so it is not a change name.', { refused: true, created: false });
+				// Rows 1.1-1.2 of the-change-opens-only-after-his-word-on-the-explore: the reader's word of 2026-12-05
+				// («Изменение создается только после того, как пользователь одобрил выводы сделанные в explore шаге») moves
+				// the gate from the artifacts to the change itself: the creation call carries his word - whose names the hand
+				// and reason his words - and the record the opening writes is born holding the explore approval with the goal
+				// armed under his hand. An explore that owes no change asks for no word and creates nothing.
+				const hand = String(params.whose || "").trim();
+				const words = String(params.reason || "").replace(/\s+/g, " ").trim();
+				if (hand !== core.APPROVAL_HAND || words === "") {
+					return textResult(
+						"openspec_change: a change opens only with the reader's word on the explore findings - the call carries whose: \"the reader\" and reason: \"<his words>\" beside { action: \"new\", change: " + JSON.stringify(name) + " }. A creation without them is work started he never started. Nothing was created.",
+						{ refused: true, created: false, waitsOn: "explore", change: name },
+					);
+				}
+				const armed = goalStates(deps, where.root).filter((g) => g.state === "active" && g.change !== name);
+				if (armed.length) {
+					return textResult(
+						"openspec_change: " + name + " cannot be armed by his approval of the explore stage while " + armed.map((o) => o.change + (o.holder ? " (held by session " + o.holder + ")" : "")).join(" and ") + " already holds this project's active goal. One project carries one active goal. Put that one to rest first - openspec_work { action: \"goal\", change: " + JSON.stringify(armed[0].change) + ", state: \"paused\", reason: \"<why>\" } - and nothing was created.",
+						{ refused: true, created: false, activeGoal: armed[0].change, wouldArm: name },
+					);
+				}
 				const target = join(changesDir(deps, where.root), name);
 				// Rows 1.1-1.2 of opening-a-change-claims-its-name-before-the-cli-does: what used to sit here was a look
 				// (deps.existsDir(target) refused) and a create by another process - a check and a create in two acts,
@@ -2861,7 +2896,23 @@ const STEP_PAYS: Record<string, string> = {
 					}
 					return textResult("openspec_change: " + answer.message, { refused: true, created: false, exit: (answer as any).exit ?? null, argv: built.argv });
 				}
-				return textResult(clip(answer.stdout, deps.maxAnswerChars), { created: true, root: where.root, change: name, argv: built.argv });
+				// The record the opening writes is born holding his approval: the same renderWork the work tool's approve
+				// walks, so the one word arrives in one act - approval recorded, goal armed under his hand (design decision
+				// 4 of this change). A change opened before this gate still carries its word through openspec_work approve.
+				const recordFile = recordPath(deps, where.root, name);
+				const born = core.renderWork("", { kind: "approve", change: name, whose: hand, reason: words, stage: core.CHANGE_STAGES[0], holder: sessionName(deps), setBy: core.APPROVAL_HAND, at: new Date().toISOString().slice(0, 10) }, []) as unknown as { error?: string; text?: string };
+				if (born.error) {
+					return textResult(
+						"openspec_change: the change is open but its record was not written: " + born.error + " Carry the word again with openspec_work { action: \"approve\", change: " + JSON.stringify(name) + ", stage: \"explore\", whose: \"the reader\", reason: \"<his words>\" }.",
+						{ refused: true, created: true, root: where.root, change: name },
+					);
+				}
+				deps.mkdir(dirname(recordFile));
+				deps.writeFile(recordFile, String(born.text || ""));
+				return textResult(
+					clip(answer.stdout, deps.maxAnswerChars) + "\nthe work record for " + name + " was written at " + relative(where.root, recordFile) + " born holding the explore approval: " + core.approvalLine(core.parseWork(String(born.text || "")).stages) + ", and the goal was armed by it under his hand.",
+					{ created: true, root: where.root, change: name, argv: built.argv, record: recordFile },
+				);
 			}
 			if (action === "archive") {
 				const s = rowSummary(deps, tasksPath(deps, where.root, name));
@@ -3582,31 +3633,31 @@ const STEP_PAYS: Record<string, string> = {
 		return textResult("Tools this process reports outside this unit: " + rows.length + ". " + lines.join("\n"), { foreign: rows.length });
 	};
 	// Row 1.1 of the-rule-the-readers-word-is-written-by-its-own-tool: a standing rule is written by a tool that
-	// answers no OpenSpec question - the reader's word of 2026-11-30. The guards the old action of the writing tool
-	// held travel with the write rather than being copied: the two bounds, the duplicate refusal, the refusal of a
-	// call naming no file, the refusal of a ~ path that is not the machine's rules file, the refusal of the
-	// extension's own source tree, and the words every project for the machine's rules text.
+	// answers no OpenSpec question - the reader's word of 2026-11-30. Row 1.3 of the-rules-tool-writes-to-a-named-
+	// place names its place by target - machine, user or project - and derives the file from it, by the reader's
+	// word of 2026-12-05. The guards the write keeps: the two bounds, the duplicate refusal, the refusal of a call
+	// naming no target or a file path instead of one, the path refusing the places that are not the project's, and
+	// the home weighing that answers a situation a machine skill carries instead of writing it.
 	const agentRulesTool = {
 		name: "agent_rules",
 		label: "Write a standing rule",
 		description:
 			"Write one standing rule into a rules text, through a tool that answers no OpenSpec question. " +
-			"action write takes file (the machine's own rules text at the agent home, or a path under the directory this call resolves) and rule (one sentence in the voice that file already uses), and it needs the scope argument saying every project when the call aims at the machine's own rules text. It creates a rules file that does not exist with a Rules heading, refuses a rule the file already carries, a call naming no file or no sentence, a ~ path that is not the machine's rules file, the extension's own source tree, and a text whose bound this write would cross - and it writes nothing in any refusal. The answer names the file it wrote, the rule it wrote and how many rules that file now holds. A rule sentence is not written into a skill file, and the artifacts of a change go to openspec_write.",
+			"action write takes target - machine (the machine's own rules text), user (the reader's rules text) or project (the AGENTS.md of the project) - and rule (one sentence in the voice that file already uses), plus an optional path that works only for the project target and names which project under the working root the rule belongs to when that root holds several; the path must name a directory that exists. It creates a rules file that does not exist with a Rules heading, refuses a rule the file already carries, a call naming no target or a file path instead of one, a path handed to the machine's or the reader's place, a path naming no existing directory, and a text whose bound this write would cross - and it writes nothing in any refusal. The answer names the file it wrote, the rule it wrote and how many rules that file now holds. The artifacts of a change go to openspec_write.",
 		promptSnippet: "Append one standing rule to a rules text; every refusal writes nothing.",
 		parameters: {
 			type: "object",
 			properties: {
-				action: { type: "string", description: "write is the only action this tool answers today: it appends one rule sentence to the rules file named by file." },
-				file: { type: "string", description: "For action write: the rules file to append to - the machine's own rules text at the agent home (its whole path, or the ~/ form, which is accepted for no other file), or a path relative to the directory this call resolves, or a whole absolute path." },
+				action: { type: "string", description: "write is the only action this tool answers today: it appends one rule sentence to the rules file the target names." },
+				target: { type: "string", description: "For action write: the place the rule goes - machine (the machine's own rules text), user (the reader's rules text) or project (the AGENTS.md of the project under the working directory).", enum: ["machine", "user", "project"] },
 				rule: { type: "string", description: "For action write: the standing sentence, one sentence, in the voice the rules file already uses. A rule the file already carries is refused." },
-				scope: { type: "string", description: "For action write aimed at the machine's own rules text: the words every project, saying the rule holds for every project a run works in. A rule that is the reader's own goes into his rules text and needs no scope." },
-				project: { type: "string", description: "The directory a relative file is resolved under; leave it out for the session's working directory." },
+				path: { type: "string", description: "For action write aimed at the project place only: the project directory under the working root the rule belongs to, when that root holds several. It must name a directory that exists; leave it out for the working directory itself." },
 			},
 		},
 		execute: async (_id: string, params: Record<string, unknown>) => {
 			const action = String((params && params.action) || "").trim();
 			if (action !== "write") {
-				return textResult("agent_rules: the action this tool answers is write - file plus rule, and scope saying every project for the machine's own rules text." + (action === "" ? " The call named no action." : " " + JSON.stringify(action) + " is not an action this tool answers.") + " Nothing was written.", { refused: true, wrote: false, missing: "action" });
+				return textResult("agent_rules: the action this tool answers is write - target plus rule, the target one of machine, user and project, and an optional path for the project place." + (action === "" ? " The call named no action." : " " + JSON.stringify(action) + " is not an action this tool answers.") + " Nothing was written.", { refused: true, wrote: false, missing: "action" });
 			}
 			return await rulesWriteAnswer(deps, work, params, "agent_rules");
 		},
@@ -5327,10 +5378,29 @@ async function artifactWriteGuard(deps: Deps, root: string, file: string, rel: s
 // agent_rules, and row 2.1 moved the texts that pointed at that action. The tool name travels into every
 // refusal, so an answer says which tool spoke.
 async function rulesWriteAnswer(deps: Deps, work: WorkState, params: Record<string, unknown>, toolName: string) {
-		const ruleFile = String(params.file || "").trim();
+		// Row 1.3 of the-rules-tool-writes-to-a-named-place: the call names its place by target - machine, user
+		// or project - and the file is derived from it. A file argument is refused, not mapped: one shape for one
+		// thing (the reader's word of 2026-12-05).
 		const ruleText = String(params.rule || "").trim();
-		if (ruleFile === "") return textResult(toolName + ": the write needs the rules file to append to - pass file (the machine's own rules text at the agent home, or a path under the directory this call resolves, or an absolute path). Nothing was written.", { refused: true, wrote: false, missing: "file" });
 		if (ruleText === "") return textResult(toolName + ": the write needs the sentence to write - pass rule. Nothing was written.", { refused: true, wrote: false, missing: "rule" });
+		const legacyFile = String(params.file || "").trim();
+		const target = String(params.target || "").trim();
+		const pathArg = String(params.path || "").trim();
+		const liveRules = liveRulesPathOf(deps);
+		const machineText = machineRulesPathOf(deps);
+		if (legacyFile !== "") return textResult(toolName + ": the write names its place by target, not by a file path - the reader's word of 2026-12-05. The places are machine (the machine's own rules text at " + machineText + "), user (the reader's rules text at " + liveRules + ") and project (the AGENTS.md of the project, named by an optional path when the working root holds several). Pass target with rule. Nothing was written.", { refused: true, wrote: false, missing: "target" });
+		let ruleFile = "";
+		if (target === "machine" || target === "user") {
+			if (pathArg !== "") return textResult(toolName + ": the path argument works for the project's place alone - it names which project under the working root a rule belongs to when that root holds several. The " + target + " place stands at " + (target === "machine" ? machineText : liveRules) + " and needs no path. Nothing was written.", { refused: true, wrote: false, missing: "path" });
+			ruleFile = target === "machine" ? machineText : liveRules;
+		} else if (target === "project") {
+			const dir = pathArg === "" ? deps.cwd() : (pathArg.startsWith("/") ? pathArg : join(deps.cwd(), pathArg));
+			if (pathArg !== "" && !deps.existsDir(dir)) return textResult(toolName + ": the path names no existing directory - " + dir + " is not a directory this machine holds, and the write mints no directory for a path. Name a project the root already holds, or leave the path out for the working directory. Nothing was written.", { refused: true, wrote: false, missing: "path" });
+			ruleFile = join(dir, "AGENTS.md");
+		} else {
+			return textResult(toolName + ": the write names its place by target - machine (the machine's own rules text at " + machineText + "), user (the reader's rules text at " + liveRules + ") or project (the AGENTS.md of the project under the working directory, or under a path naming one of the projects the root holds). Got " + JSON.stringify(target) + ". Nothing was written.", { refused: true, wrote: false, missing: "target" });
+		}
+		const path = ruleFile;
 		// Row 3.1 of the-rule-the-readers-word-is-written-by-its-own-tool: the four homes an instruction can
 		// live in are weighed before a byte is written, and the chosen home travels into the answer with the
 		// fact the choice was read from. A situation an entry skill of the machine carries is answered, not written.
@@ -5339,49 +5409,11 @@ async function rulesWriteAnswer(deps: Deps, work: WorkState, params: Record<stri
 		if (homeReading.home === "skill") {
 				return textResult(toolName + ": the situation belongs to a skill this machine holds at " + homeReading.path + " - no rules sentence was written. The sentence that skill body would carry: " + homeReading.sentence + ". A skill body moves through the change that carries it.", { wrote: false, refused: false, home: "skill", skillFile: homeReading.path });
 		}
-		const base = params.project ? String(params.project) : deps.cwd();
-		// Row 3.2 of the-rule-the-readers-word-is-written-by-its-own-tool: a skill body is not a rules text.
-		// The call aimed at one is refused, and the answer names the route - the skill file a run opens for
-		// the situation - and the sentence that body would have carried. Nothing is written.
-		if (/(?:^|\/)SKILL\.md$/.test(ruleFile)) {
-			const skillPath = ruleFile.startsWith("/") ? ruleFile : join(base, ruleFile);
-			return textResult(toolName + ": " + skillPath + " is a skill body, and a rule sentence is not written into a skill file. The route this call names is the skill file a run opens for the situation: " + skillPath + ". The sentence that body would have carried: " + ruleText + ". A skill body moves through the change that carries it.", { refused: true, wrote: false, skillFile: skillPath, rule: ruleText });
-		}
-		// Row 3 of the-analysis-run-and-the-readers-words-are-kernel-work: the machine's own rules file is one path
-		// (the kernel names it), and the ~/ form the reader writes it in is honoured only when it points at exactly
-		// that file. Handed on as it stands, a ~ path is a directory literally named ~ under whatever directory
-		// the call resolves - measured 2026-11-27, when the guard written first for this row printed
-		// «openspec_write: created ~/.pi/agent/RULES.md» and left a ~ directory in the repository.
-		const machineRules = liveRulesPathOf(deps);
-		const home = homedir();
-		const machineRulesTilde = home !== "" && machineRules.startsWith(home + "/") ? "~/" + relative(home, machineRules) : "";
-		if (ruleFile.startsWith("~") && ruleFile !== machineRulesTilde) {
-			return textResult(toolName + ": a path starting with ~ is not expanded here - it is written as a directory literally named ~ under " + base + ". Name the rules file by its whole path; the machine's own rules text stands at " + machineRules + ". Nothing was written.", { refused: true, wrote: false, path: ruleFile, liveRules: machineRules });
-		}
-		let path = join(base, ruleFile);
-		if (ruleFile === machineRulesTilde) path = machineRules;
-		else if (ruleFile.startsWith("/")) path = ruleFile;
-		const forMachine = path === machineRules;
-		// Row 1.4 of the-standing-rules-come-from-a-file-the-extension-re-reads and row 2.1 of
-		// the-rules-file-is-one-file-in-the-agent-home: the extension ships no rules text at all, so a rules write aimed
-		// at its own source tree is refused and names the one file the machine's rules stand in.
-		const sourceTree = deps.sourceRoot();
-		if (path === sourceTree || path.startsWith(sourceTree + "/")) {
-			return textResult(
-				toolName + ": " + path + " stands inside the source tree of the extension, which ships no rules text; the rules a run rewrites are the one file the extension reads at " + liveRulesPathOf(deps) + ". Nothing was written.",
-				{ refused: true, wrote: false, path: path, liveRules: liveRulesPathOf(deps) },
-			);
-		}
-		// The reader's word of 2026-11-27: "Rules that fall under RULES.md must be universal for any project."
-		// The tool does not judge whether a sentence holds everywhere - the call names the scope it writes for,
-		// and the one rules text every project's runs are greeted with is written only by a call that says so.
-		const scope = String(params.scope || "").trim();
-		if (forMachine && scope !== "every project") {
-			return textResult(
-				toolName + ": " + path + " is the one rules text every project's runs are greeted with, so a rule written into it must hold for every project a run works in - the reader's word of 2026-11-27. Say that in the call too, with scope: \"every project\", or write the rule into the rules file of the repository it belongs to. Nothing was written.",
-				{ refused: true, wrote: false, path: path, missing: "scope", scope: scope, liveRules: machineRules },
-			);
-		}
+		// Row 1.3 of the-rules-tool-writes-to-a-named-place: the guards that existed for the shapes a fixed
+		// target cannot make left with those shapes - the ~ path, the relative resolution, the skill file, the
+		// source tree and the scope ritual. The live rules text keeps the mark that reaches the run about to
+		// leave: a rule written into it during a run is carried by that run's next request.
+		const forUser = ruleFile === liveRules;
 		let held: string | null = null;
 		try { held = deps.readFile(path); } catch { held = null; }
 		if (held !== null && core.ruleAlreadyPresent(held, ruleText)) {
@@ -5406,14 +5438,14 @@ async function rulesWriteAnswer(deps: Deps, work: WorkState, params: Record<stri
 		// text moved, this session is marked, and the boundary that reads the mark rewrites the request about to
 		// leave. Row 1.1 of a-changed-rules-file-rebuilds-context-and-prompt removed the second thing that mark
 		// used to drive: the run is told nothing about the move.
-		if (forMachine) rulesWrittenDuringRun(deps, work, written.text);
+		if (forUser) rulesWrittenDuringRun(deps, work, written.text);
 		return textResult(
 			toolName + ": " + (written.created ? "created " : "appended to ") + path + (written.created ? " and wrote the rule into it" : " with the rule") + ". " + core.ruleLine(ruleText) +
 			(written.created ? "\n\nThe file had no rules of its own before this call, so it starts with a Rules heading." : "") +
 				"\n\nThe file now carries " + rulesShapeOf(written.text).rules + " rules." +
 				"\n\nHome weighed: " + homeReading.home + " - " + homeReading.fact +
-			(forMachine ? "\n\nThis is the one rules text every project's runs are greeted with: the standing text this run is met with and the request it sends next carry the rule, and nothing about the move is written into the session. It carries rules that hold for every project, not for one repository." : ""),
-			{ wrote: true, created: written.created, path: path, rules: rulesShapeOf(written.text).rules, machineRulesFile: forMachine, scope: forMachine ? "every project" : "" },
+			(forUser ? "\n\nThis is the one rules text every project's runs are greeted with: the standing text this run is met with and the request it sends next carry the rule, and nothing about the move is written into the session. It carries rules that hold for every project, not for one repository." : ""),
+			{ wrote: true, created: written.created, path: path, rules: rulesShapeOf(written.text).rules, liveRulesFile: forUser },
 		);
 }
 

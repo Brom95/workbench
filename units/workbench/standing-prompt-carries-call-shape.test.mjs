@@ -128,3 +128,25 @@ test("the composed standing text carries one part naming the shape of a call wri
 		assert.notEqual(part.indexOf(mark), -1, "the composed part names no " + mark + ": " + part.slice(0, 300));
 	}
 });
+
+// Row 1.1 of the-call-shape-holds-the-habits-the-session-paid-for: the session of 2026-12-05 paid a re-run for each of
+// two frictions of its own making - a call's answer printed by a plain string conversion and read as [object Object],
+// and a text search written as a pattern and refused for a brace and quotes the pattern reading did not escape. The
+// reader's word of that day is that the description of codemode is this machine's and both habits stand. Red first:
+// CALL_SHAPE_LINES carries neither sentence today.
+
+test("the composed part states that a call's answer is a value the script prints (1.1)", async () => {
+	const { text } = await composedOn("only");
+	const at = text.indexOf(CALL_SHAPE_MARK);
+	assert.notEqual(at, -1, "no call-shape part was composed for a script-call host");
+	const part = text.slice(at);
+	assert(part.indexOf("[object Object]") !== -1 && part.indexOf("JSON.stringify") !== -1, "the part does not state that a call's answer is printed with serialization: " + part.slice(-400));
+});
+
+test("the composed part states a search for text a script carries is written with the literal flag (1.1)", async () => {
+	const { text } = await composedOn("only");
+	const at = text.indexOf(CALL_SHAPE_MARK);
+	assert.notEqual(at, -1, "no call-shape part was composed for a script-call host");
+	const part = text.slice(at);
+	assert(part.indexOf("literal flag") !== -1, "the part does not state the literal search: " + part.slice(-400));
+});

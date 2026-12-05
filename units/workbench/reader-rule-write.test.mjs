@@ -2,7 +2,7 @@
 // the-analysis-run-and-the-readers-words-are-kernel-work.
 // A message the reader sends while a run is working has to land somewhere a later run can read: a row in an open
 // change, a rule in a rules file, or a new change proposal. This suite guards the middle of those three - the
-// writing tool appending a rule to the file the call names, creating it when the project holds none, and -
+// writing tool appending a rule to the place the call's target names, creating the file when it does not hold
 // since the reader's word of 2026-11-27 that a comment about how the agent should behave is a rule and
 // belongs in the list - the capture reaching the machine's own rules file and reaching the request the run
 // is about to send.
@@ -16,7 +16,7 @@
 // every case here reaches the same guards through that tool (openspec_write refuses the shape now).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildTools, makeDeps, makeWorkState, liveRulesPathOf, default as activate } from "./index.ts";
@@ -36,12 +36,12 @@ function writeTool(root) {
 
 function body(res) { return (res.content || []).map((c) => String(c.text || "")).join("\n"); }
 
-test("action rule creates the rules file a project does not have and writes the sentence into it", async () => {
+test("the project target creates the rules file a project does not have and writes the sentence into it", async () => {
 	const root = scratch();
-	const res = await writeTool(root).execute("rr-1", { action: "write", file: "AGENTS.md", rule: RULE });
+	const res = await writeTool(root).execute("rr-1", { action: "write", target: "project", rule: RULE });
 	const text = body(res);
 	const path = join(root, "AGENTS.md");
-	assert(existsSync(path), "the call named AGENTS.md and the project has no rules file to append to: " + text);
+	assert(existsSync(path), "the call targeted the project and the project has no rules file to append to: " + text);
 	const written = readFileSync(path, "utf8");
 	assert(written.includes(RULE), "the sentence the reader wrote is not in the file the call named: " + written);
 	assert.equal((res.details || {}).wrote, true, "the answer says a rule was written: " + JSON.stringify(res.details));
@@ -51,8 +51,8 @@ test("action rule creates the rules file a project does not have and writes the 
 test("a rule the file already carries is refused and the file keeps one copy", async () => {
 	const root = scratch();
 	const tool = writeTool(root);
-	await tool.execute("rr-2a", { action: "write", file: "AGENTS.md", rule: RULE });
-	const again = await tool.execute("rr-2b", { action: "write", file: "AGENTS.md", rule: "  - " + RULE + "  " });
+	await tool.execute("rr-2a", { action: "write", target: "project", rule: RULE });
+	const again = await tool.execute("rr-2b", { action: "write", target: "project", rule: "  - " + RULE + "  " });
 	const text = body(again);
 	assert(/already/.test(text), "the second call repeats a rule the file carries and was accepted: " + text);
 	const written = readFileSync(join(root, "AGENTS.md"), "utf8");
@@ -62,21 +62,22 @@ test("a rule the file already carries is refused and the file keeps one copy", a
 	rmSync(root, { recursive: true, force: true });
 });
 
-test("a rule call that names no file says which argument it wants and writes nothing", async () => {
+test("a rule call that names no target says which argument it wants and writes nothing", async () => {
 	const root = scratch();
 	const res = await writeTool(root).execute("rr-3", { action: "write", rule: RULE });
 	const text = body(res);
-	assert(/file/.test(text), "the refusal does not name the argument it needs: " + text);
+	assert(/target/.test(text), "the refusal does not name the argument it needs: " + text);
 	assert(!existsSync(join(root, "AGENTS.md")), "a refused rule call wrote a file anyway: " + text);
 	assert.equal((res.details || {}).wrote, false, "the answer says nothing was written: " + JSON.stringify(res.details));
 	rmSync(root, { recursive: true, force: true });
 });
 
-test("a rule lands in the rules file the call names under the root the call resolves", async () => {
+test("a rule lands in the AGENTS.md of the project the path names under the root", async () => {
 	const root = scratch();
-	const res = await writeTool(root).execute("rr-4", { action: "write", file: "notes/RULES.md", rule: RULE });
-	const path = join(root, "notes", "RULES.md");
-	assert(existsSync(path), "the call named notes/RULES.md under the resolved root and nothing stands there: " + body(res));
+	mkdirSync(join(root, "notes"));
+	const res = await writeTool(root).execute("rr-4", { action: "write", target: "project", path: "notes", rule: RULE });
+	const path = join(root, "notes", "AGENTS.md");
+	assert(existsSync(path), "the call named the notes project under the resolved root and nothing stands there: " + body(res));
 	assert(readFileSync(path, "utf8").includes(RULE), "the file holds no rule: " + path);
 	rmSync(root, { recursive: true, force: true });
 });
@@ -114,10 +115,10 @@ function runMachine() {
 	};
 }
 
-test("a rule written during a run reaches the machine's own rules file and the request about to leave", async () => {
+test("a rule written during a run reaches the reader's rules text and the request about to leave", async () => {
 	const mach = runMachine();
 	await mach.fire("session_start", { reason: "startup" }, { cwd: mach.root });
-	const answer = await mach.tool("agent_rules").execute("rr-5", { action: "write", file: mach.rulesPath, rule: MACHINE_RULE, scope: "every project" });
+	const answer = await mach.tool("agent_rules").execute("rr-5", { action: "write", target: "user", rule: MACHINE_RULE });
 	const said = body(answer);
 	assert(existsSync(mach.rulesPath) && readFileSync(mach.rulesPath, "utf8").includes(MACHINE_RULE), "the call named the machine's own rules file and the rule is not in it: " + said);
 	assert(liveRulesPathOf(mach.deps) === mach.rulesPath, "the file the call wrote is not the one the extension reads: " + liveRulesPathOf(mach.deps));
@@ -141,7 +142,7 @@ test("a rule written during a run reaches the machine's own rules file and the r
 test("a rule the run wrote is not announced to the run at its settle boundary", async () => {
 	const mach = runMachine();
 	await mach.fire("session_start", { reason: "startup" }, { cwd: mach.root });
-	await mach.tool("agent_rules").execute("rr-6", { action: "write", file: mach.rulesPath, rule: MACHINE_RULE, scope: "every project" });
+	await mach.tool("agent_rules").execute("rr-6", { action: "write", target: "user", rule: MACHINE_RULE });
 	const handed = await mach.fire("agent_before_settle", { entries: [], context: { contextMessages: [] } }, { cwd: mach.root });
 	const notice = handed.filter((entry) => /rules/i.test(String((entry && entry.content) || "")))[0];
 	assert(notice === undefined, "the rule this run wrote was announced to the run at its settle boundary: " + JSON.stringify(handed.map((e) => e && e.customType)).slice(0, 300));
@@ -155,37 +156,13 @@ test("a rule the run wrote is not announced to the run at its settle boundary", 
 test("the answer of a machine rules write names the file and the rule and promises the run no tell", async () => {
 	const mach = runMachine();
 	await mach.fire("session_start", { reason: "startup" }, { cwd: mach.root });
-	const answer = await mach.tool("agent_rules").execute("rr-8", { action: "write", file: mach.rulesPath, rule: MACHINE_RULE, scope: "every project" });
+	const answer = await mach.tool("agent_rules").execute("rr-8", { action: "write", target: "user", rule: MACHINE_RULE });
 	const said = body(answer);
 	assert(said.includes(mach.rulesPath), "the answer does not name the rules file it wrote: " + said.slice(0, 240));
 	assert(said.includes(MACHINE_RULE.slice(0, 40)), "the answer does not carry the sentence it wrote: " + said.slice(0, 240));
 	assert(!/is told|will be told|the rule moved/.test(said), "the answer promises the run a tell about the moved rule: " + said.slice(0, 420));
 	rmSync(mach.root, { recursive: true, force: true });
 	rmSync(mach.rulesPath, { recursive: true, force: true });
-});
-
-test("a rule call aimed at a ~ path refuses and names the machine's own rules file instead of writing a ~ directory", async () => {
-	const mach = runMachine();
-	const answer = await mach.tool("agent_rules").execute("rr-7", { action: "write", file: "~/.pi/agent/RULES.md", rule: MACHINE_RULE });
-	const said = body(answer);
-	assert(!existsSync(join(mach.root, "~")), "a ~ path was written as a directory named ~ under the working directory: " + said);
-	assert((answer.details || {}).wrote === false, "a rule call whose path the tool cannot resolve wrote anyway: " + said);
-	assert(said.includes(mach.rulesPath), "the refusal does not name the file the machine's own rules stand in: " + said.slice(0, 400));
-	rmSync(mach.root, { recursive: true, force: true });
-});
-
-// The reader's word of 2026-11-27: "Rules that fall under RULES.md must be universal for any project." The tool
-// does not judge a sentence - the call says which scope it writes for, and the machine's own rules file is
-// written only by a call that says so.
-test("a rule aimed at the machine's rules file without the statement that it holds in every project is refused", async () => {
-	const mach = runMachine();
-	const before = readFileSync(mach.rulesPath, "utf8");
-	const answer = await mach.tool("agent_rules").execute("rr-8", { action: "write", file: mach.rulesPath, rule: "Every row of this repository's checklist carries the owner's name." });
-	const said = body(answer);
-	assert(readFileSync(mach.rulesPath, "utf8") === before, "the machine's rules text gained a rule no call said was universal: " + said.slice(0, 300));
-	assert((answer.details || {}).wrote === false, "a rule call the tool should have refused wrote anyway: " + said.slice(0, 300));
-	assert(/every project/i.test(said), "the refusal does not say what the call owes - that the rule holds in every project: " + said.slice(0, 400));
-	rmSync(mach.root, { recursive: true, force: true });
 });
 
 // Measured live on this machine on 2026-11-27: three runs ended with the provider answering

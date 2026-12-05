@@ -73,8 +73,9 @@ When a sentence could belong to two homes at once, nothing is written and both r
 
 ## The writing
 
-- A standing rule is written by the rules tool, not by an OpenSpec tool: `agent_rules { action: "write", file, rule }`,
-  with `scope: "every project"` for the machine rules text. The tool refuses a rule sentence inside a skill file.
+- A standing rule is written by the rules tool, not by an OpenSpec tool: `agent_rules { action: "write", target, rule }`,
+  where `target` is one of `machine`, `user` or `project` (the reader's word of 2026-12-05), and an optional `path`
+  names the checkout when the working root holds several projects. The tool refuses a rule sentence inside a skill file.
 - A rule sentence is never written into a skill file. A skill body moves through the change that carries it, so it
   arrives as a row of a change and not as an appended line.
 - The answer of a write names the home it chose and the fact the choice was read from. If a rules text was chosen

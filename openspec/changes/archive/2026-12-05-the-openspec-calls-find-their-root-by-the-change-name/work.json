@@ -1,0 +1,55 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/change-tool-root.test.mjs"
+      ],
+      "notes": [
+        "The fixture builds two child roots under a temp dir, opens a change in one, and calls through the registered tool with cwd above both; the 2026-11-26 guard (rootsAboveAnswer) is the refusal the negative cases must still meet."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The lookup runs only when no store, root or project is named and the working directory holds no root of its own; subProjectRoots keeps the one-level bound."
+      ]
+    },
+    "2.1": {
+      "files": [],
+      "notes": [
+        "bunx tsc and bun test over the repo, as the other changes measured."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "install-extension.sh"
+      ],
+      "notes": [
+        "install-extension.sh --check before and after; .installed-record hash of index.ts read back against sha256sum."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-05",
+      "set_at": "2026-12-05T09:19:32Z",
+      "set_by": "the reader",
+      "reason": "The reader's word of 2026-12-05: «можем применить все твои рекомендации» - over the run's named fix that a call naming a change finds the root holding it instead of refusing a working directory that holds two roots. The explore read the refusal's own reason in the code: picking above roots without a name was a measured defect of 2026-11-26 (index.ts, rootsAboveAnswer), so the fix keeps the guard and resolves only when exactly one root under the directory holds the named change."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: The reader's word of 2026-12-05: «можем применить все твои рекомендации» - over the run's named fix that a call naming a change finds the root holding it instead of refusing a working directory that holds two roots. The explore read the refusal's own reason in the code: picking above roots without a name was a measured defect of 2026-11-26 (index.ts, rootsAboveAnswer), so the fix keeps the guard and resolves only when exactly one root under the directory holds the named change.",
+      "at": "2026-12-05",
+      "set_at": "2026-12-05T09:19:32Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a24541-1146-7620-946f-a93978f4d7fd"
+    }
+  ]
+}

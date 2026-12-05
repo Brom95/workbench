@@ -77,9 +77,23 @@ const CALL_SHAPE_LINES = [
 	"Ask it before the work is written another way: any piece of work goes through that finding answer first, and",
 	"only after it says no tool fits does the run take the shell or a name it remembers.",
 	"",
+	// Row 1.1 of the-call-shape-holds-the-habits-the-session-paid-for, on the reader's word of 2026-12-05 that the
+	// description of codemode is this machine's and both habits stand: the session of that day paid a re-run for a
+	// result printed by a plain string conversion - read as [object Object] - and for a text search written as a
+	// pattern and refused for a brace and quotes the pattern reading did not escape. The sentence names the flag and
+	// no second call span: a call shape stands once in the composed text (call-shape-stands-once), so the search
+	// habit points at the flag among the search call's own arguments instead of writing the call a second time.
+	"A search for text a script carries - a sentence, a quoted argument, a shape with braces or quotes - is written",
+	"with the search call's own literal flag - `literal: true` among the arguments its declaration names - because",
+	"the pattern reading refuses a brace or a quote it did not escape.",
+	"",
 	"A call that is malformed, refused for its arguments, or read as the wrong kind raises an error, and the text of",
 	"that error is what the script continues from - it names the shape that broke or the arguments the tool accepts.",
 	"A call the script never awaited is lost, and one still running when the script ends is aborted.",
+	"",
+	"A call's answer is a value the script prints: it is read with `JSON.stringify(...)` so its shape is read whole,",
+	"because a plain string conversion of an object answer prints [object Object] and the script reads nothing of",
+	"the answer it paid for.",
 	"",
 	"A long answer goes to a file the script writes, and the call carries the path it wrote. The script states its",
 	"own bounds on its first line: `// @options: {\"max_output_tokens\": 10000, \"timeout_ms\": 60000}`."

@@ -2847,6 +2847,7 @@ export default {
 	WORK_FILE: WORK_FILE,
 	GOAL_STATES: GOAL_STATES,
 	CHANGE_STAGES: CHANGE_STAGES,
+	APPROVAL_HAND: APPROVAL_HAND,
 	readStages: readStages,
 	stageApproval: stageApproval,
 	stageApproved: stageApproved,

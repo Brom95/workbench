@@ -1,0 +1,78 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "armed by his approval of explore: «Изменение создается только после того, как пользователь одобрил выводы сделанные в explore шаге. Иногда рассуждение не приводит к изменениям, по этому артефакты нужно заводить после того, как выводы explore одобрены.»",
+    "at": "2026-12-05",
+    "set_at": "2026-12-05T10:21:59Z",
+    "set_by": "the reader",
+    "holder": "01a2458a-6893-7578-b39c-b3c895d663d2",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/change-opens-only-with-his-word.test.mjs"
+      ],
+      "notes": [
+        "Copied shape from units/workbench/explore-approval-carries-the-change.test.mjs: it drives the registered tools through the same deps the wiring test uses.",
+        "The refusal expectation names explore and the arguments that carry his word (whose, reason), per the ADDED requirement in specs/openspec-workflow-access."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/openspec-core.js"
+      ],
+      "notes": [
+        "The arming reuses the goalReturned path openspec_work approve already walks (openspec-core.js:1440-1445), so one word arms once.",
+        "One-project-one-armed-goal stays: the creation refuses an arming over another change's armed goal, as approve does."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/explore-approval-carries-the-change.test.mjs"
+      ],
+      "notes": [
+        "Design decision 2: a change opened before this change, or an explore of an already-open change, still carries its word through approve."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "skills/openspec-pipeline/SKILL.md"
+      ],
+      "notes": [
+        "Step 1 loses \"This step opens a change (openspec_change action=new)\"; step 2 names the creation call that carries his word.",
+        "The one-confirmation sentence stays: his word on the explore remains the only confirmation a change asks him for."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "skills/openspec-exploration/SKILL.md"
+      ],
+      "notes": [
+        "The ending moves from \"findings written in proposal.md and design.md\" to findings answered to the reader; artifacts carry them once the change opens.",
+        "The record notes a row carried (openspec_work action=note) stay available for a change that already exists; for an explore with no change, the reading lives in the answer."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "rules/skill-and-tool-rules.md"
+      ],
+      "notes": [
+        "The catalogue line about OpenSpec routes to the entry skill and names no procedure - place-the-instruction keeps procedure steps out of the rules texts, so the file is read, not changed."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-05",
+      "set_at": "2026-12-05T10:21:59Z",
+      "set_by": "the reader",
+      "reason": "«Изменение создается только после того, как пользователь одобрил выводы сделанные в explore шаге. Иногда рассуждение не приводит к изменениям, по этому артефакты нужно заводить после того, как выводы explore одобрены.»"
+    }
+  }
+}

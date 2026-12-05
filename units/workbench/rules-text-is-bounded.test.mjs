@@ -41,7 +41,7 @@ test("a rule that would push the rules text past the rule-count bound is refused
 	try {
 		const path = join(root, "AGENTS.md");
 		writeFileSync(path, rulesText(RULES_LIMITS.rules));
-		const res = await writeTool(root).execute("rb-1", { action: "write", file: "AGENTS.md", rule: "A rule the reader cannot keep beside the ones he already holds has to be traded for one of them, and the run says which." });
+		const res = await writeTool(root).execute("rb-1", { action: "write", target: "project", rule: "A rule the reader cannot keep beside the ones he already holds has to be traded for one of them, and the run says which." });
 		const text = body(res);
 		assert.equal((res.details || {}).wrote, false, "the call wrote past the rule bound: " + text);
 		assert.equal((res.details || {}).refused, true, "the answer does not say it refused: " + text);
@@ -60,7 +60,7 @@ test("a rule that would push the rules text past the character bound is refused 
 		while (rulesText(count + 1).length + 200 < RULES_LIMITS.characters) count += 1;
 		const path = join(root, "AGENTS.md");
 		writeFileSync(path, rulesText(count));
-		const res = await writeTool(root).execute("rb-2", { action: "write", file: "AGENTS.md", rule: "A".repeat(RULES_LIMITS.characters) });
+		const res = await writeTool(root).execute("rb-2", { action: "write", target: "project", rule: "A".repeat(RULES_LIMITS.characters) });
 		const text = body(res);
 		assert(text.indexOf("character") !== -1, "the refusal does not name the character bound it crossed: " + text);
 		assert((readFileSync(path, "utf8")).length === rulesText(count).length, "the refused rule was written anyway");

@@ -42,7 +42,7 @@ test("a taken name is refused by the claim itself, not by a look before the clai
 	const root = projectWith(["taken-change"]);
 	const target = join(root, "openspec", "changes", "taken-change");
 	const { tool, calls } = toolOf(root, () => ({ code: 1, stdout: "✖ Error: Change 'taken-change' already exists at " + target, stderr: "", killed: false, failedToStart: null }));
-	const res = await tool.execute("claim-1", { action: "new", change: "taken-change", project: root });
+	const res = await tool.execute("claim-1", { action: "new", change: "taken-change", project: root, whose: "the reader", reason: "One word on the explore." });
 	const text = body(res);
 	assert.equal(calls.length, 1, "the claim is one act in the CLI: the tool ran " + calls.length + " commands - a look that refuses before any claim is the window this row closes: " + text);
 	assert.deepEqual(calls[0].slice(0, 2), ["new", "change"], "the claim is the CLI's own new change: " + JSON.stringify(calls[0]));
@@ -55,10 +55,15 @@ test("a taken name is refused by the claim itself, not by a look before the clai
 
 test("a name nobody holds is claimed and filled in the same act (1.1)", async () => {
 	const root = projectWith([]);
-	const { tool, calls } = toolOf(root, () => ({ code: 0, stdout: JSON.stringify({ change: { id: "fresh-change" } }), stderr: "", killed: false, failedToStart: null }));
-	const res = await tool.execute("claim-2", { action: "new", change: "fresh-change", description: "a name nobody holds", project: root });
+	const { tool, calls } = toolOf(root, () => {
+		// The directory must not stand when the claim runs: the tool creates nothing of its own before the CLI.
+		// Read at the claim, not after it - since the gate of the-change-opens-only-after-his-word-on-the-explore
+		// the creation writes the record the claim succeeded with, so the directory stands after the fact.
+		assert(!existsSync(join(root, "openspec", "changes", "fresh-change")), "the tool created a directory of its own before the CLI ran");
+		return { code: 0, stdout: JSON.stringify({ change: { id: "fresh-change" } }), stderr: "", killed: false, failedToStart: null };
+	});
+	const res = await tool.execute("claim-2", { action: "new", change: "fresh-change", description: "a name nobody holds", project: root, whose: "the reader", reason: "One word on the explore." });
 	assert.equal(calls.length, 1, "one claim, one fill: " + JSON.stringify(calls));
 	assert.equal((res.details || {}).created, true, "the answer says the change was created: " + body(res));
-	assert(!existsSync(join(root, "openspec", "changes", "fresh-change")), "the tool created no directory of its own before the CLI ran: " + body(res));
 	rmSync(root, { recursive: true, force: true });
 });

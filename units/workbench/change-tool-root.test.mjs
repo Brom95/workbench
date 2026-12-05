@@ -21,7 +21,7 @@ function scratchChange(root, name) {
 	mkdirSync(join(root, "openspec", "changes", name), { recursive: true });
 	writeFileSync(join(root, "openspec", "changes", name, "tasks.md"), CLOSED);
 	writeFileSync(join(root, "openspec", "changes", name, "proposal.md"), NO_CAPABILITIES);
-	writeFileSync(join(root, "openspec", "changes", name, "README.md"), "# " + name + "\n\na stored change\n");
+	writeFileSync(join(root, "openspec", "changes", name, "README.md"), `# ${name}\n\na stored change\n`);
 	return root;
 }
 
@@ -70,7 +70,7 @@ function host(opts) {
 
 function tool(h, name) {
 	const found = h.tools.find((t) => t.name === name);
-	assert.ok(found, "the tool is built: " + name);
+	assert.ok(found, `the tool is built: ${name}`);
 	return found;
 }
 
@@ -87,11 +87,11 @@ test("an archive asked through a store runs in that store's repository (1.1)", a
 		action: "archive", change: "the-stored-change", confirm: "the-stored-change", store: "pi-workbench",
 	}));
 
-	assert.ok(answer.indexOf("No OpenSpec root") === -1, "the store names the root the archive works in: " + answer.slice(0, 400));
+	assert.ok(answer.indexOf("No OpenSpec root") === -1, `the store names the root the archive works in: ${answer.slice(0, 400)}`);
 	const ran = h.calls.cli.filter((c) => c.argv[0] === "archive");
-	assert.equal(ran.length, 1, "one archive command ran: " + JSON.stringify(h.calls.cli));
-	assert.ok(ran[0].argv.join(" ").indexOf("--store pi-workbench") !== -1, "it carries the store the call named: " + ran[0].argv.join(" "));
-	assert.equal(ran[0].cwd, stored, "it ran in the store's repository: " + ran[0].cwd);
+	assert.equal(ran.length, 1, `one archive command ran: ${JSON.stringify(h.calls.cli)}`);
+	assert.ok(ran[0].argv.join(" ").indexOf("--store pi-workbench") !== -1, `it carries the store the call named: ${ran[0].argv.join(" ")}`);
+	assert.equal(ran[0].cwd, stored, `it ran in the store's repository: ${ran[0].cwd}`);
 });
 
 test("a change opened through a store runs its command in that store's repository (1.1)", async () => {
@@ -101,13 +101,14 @@ test("a change opened through a store runs its command in that store's repositor
 
 	const answer = textOf(await tool(h, "openspec_change").execute("c2", {
 		action: "new", change: "a-change-named-by-store", store: "pi-workbench", description: "opened through a store id",
+		whose: "the reader", reason: "One word on the explore.",
 	}));
 
-	assert.ok(answer.indexOf("No OpenSpec root") === -1, "the store names the root the open works in: " + answer.slice(0, 400));
+	assert.ok(answer.indexOf("No OpenSpec root") === -1, `the store names the root the open works in: ${answer.slice(0, 400)}`);
 	const ran = h.calls.cli.filter((c) => c.argv.join(" ").indexOf("new") === 0);
-	assert.equal(ran.length, 1, "one open command ran: " + JSON.stringify(h.calls.cli));
-	assert.ok(ran[0].argv.join(" ").indexOf("--store pi-workbench") !== -1, "it carries the store: " + ran[0].argv.join(" "));
-	assert.equal(ran[0].cwd, stored, "it ran in the store's repository: " + ran[0].cwd);
+	assert.equal(ran.length, 1, `one open command ran: ${JSON.stringify(h.calls.cli)}`);
+	assert.ok(ran[0].argv.join(" ").indexOf("--store pi-workbench") !== -1, `it carries the store: ${ran[0].argv.join(" ")}`);
+	assert.equal(ran[0].cwd, stored, `it ran in the store's repository: ${ran[0].cwd}`);
 });
 
 test("a store the machine does not register is refused with the ids it knows (1.2)", async () => {
@@ -119,7 +120,48 @@ test("a store the machine does not register is refused with the ids it knows (1.
 		action: "archive", change: "the-sessions-own-change", confirm: "the-sessions-own-change", store: "no-such-store",
 	}));
 
-	assert.match(answer, /no-such-store/, "the refusal names the store it could not resolve: " + answer.slice(0, 400));
-	assert.match(answer, /pi-workbench/, "and names the ids the machine registers: " + answer.slice(0, 400));
-	assert.equal(h.calls.cli.filter((c) => c.argv[0] === "archive").length, 0, "no archive ran in a directory the call did not name: " + JSON.stringify(h.calls.cli));
+	assert.match(answer, /no-such-store/, `the refusal names the store it could not resolve: ${answer.slice(0, 400)}`);
+	assert.match(answer, /pi-workbench/, `and names the ids the machine registers: ${answer.slice(0, 400)}`);
+	assert.equal(h.calls.cli.filter((c) => c.argv[0] === "archive").length, 0, `no archive ran in a directory the call did not name: ${JSON.stringify(h.calls.cli)}`);
+});
+
+// Row 1.1 of the-openspec-calls-find-their-root-by-the-change-name: a call that names a change names which
+// repository the work is in, and a working directory above two roots answers the call in the root that holds it
+// instead of refusing and asking for the root by hand. Red first (2026-12-05): the refusal above several roots
+// stands for every call today, including the one that names a change exactly one child holds.
+
+const REFUSAL_MARK = "this directory holds no openspec/ of its own";
+
+function hostAboveTwoRoots() {
+	const h = host();
+	mkdirSync(join(h.dir, "alpha", "openspec", "changes"), { recursive: true });
+	mkdirSync(join(h.dir, "beta", "openspec", "changes"), { recursive: true });
+	return h;
+}
+
+test("a call above two roots that names a change one child holds works in that child (1.1)", async () => {
+	const h = hostAboveTwoRoots();
+	mkdirSync(join(h.dir, "alpha", "openspec", "changes", "the-held-change"), { recursive: true });
+	writeFileSync(join(h.dir, "alpha", "openspec", "changes", "the-held-change", "tasks.md"), "- [x] 1.1 a closed row\n");
+	writeFileSync(join(h.dir, "alpha", "openspec", "changes", "the-held-change", "proposal.md"), NO_CAPABILITIES);
+
+	const answer = textOf(await tool(h, "openspec_read").execute("c1", { action: "rows", change: "the-held-change" }));
+
+	assert.ok(answer.indexOf(REFUSAL_MARK) === -1, `the call was refused above the roots although exactly one holds the change it names: ${answer.slice(0, 400)}`);
+});
+
+test("a change no child holds leaves the refusal standing (1.1)", async () => {
+	const h = hostAboveTwoRoots();
+	const answer = textOf(await tool(h, "openspec_read").execute("c2", { action: "rows", change: "no-such-change" }));
+	assert.ok(answer.indexOf(REFUSAL_MARK) !== -1, `the refusal went away for a change no root holds: ${answer.slice(0, 400)}`);
+});
+
+test("a change two children both hold leaves the refusal standing (1.1)", async () => {
+	const h = hostAboveTwoRoots();
+	mkdirSync(join(h.dir, "alpha", "openspec", "changes", "the-twin-change"), { recursive: true });
+	mkdirSync(join(h.dir, "beta", "openspec", "changes", "the-twin-change"), { recursive: true });
+	writeFileSync(join(h.dir, "alpha", "openspec", "changes", "the-twin-change", "tasks.md"), "- [x] 1.1 a closed row\n");
+	writeFileSync(join(h.dir, "beta", "openspec", "changes", "the-twin-change", "tasks.md"), "- [x] 1.1 a closed row\n");
+	const answer = textOf(await tool(h, "openspec_read").execute("c3", { action: "rows", change: "the-twin-change" }));
+	assert.ok(answer.indexOf(REFUSAL_MARK) !== -1, `the machine picked between two roots that both hold the change: ${answer.slice(0, 400)}`);
 });
