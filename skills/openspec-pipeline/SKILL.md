@@ -36,18 +36,21 @@ between them, and whose word opens the next step is being asked.
 
 The order, and where each step stops:
 
-1. **explore** - read the territory before anything is claimed. The step opens a change (`openspec_change`
-   action=new) when the topic is the reader's named work, and what the reading covers and what it owes the record
-   is the exploration skill named below - always. The stage ends with the findings written in `proposal.md` (its Why names the measured fact) and
-   `design.md` (each option the explore left, with what was rejected); a proposal claiming a fact the explore did
-   not read is not explored.
-   **His word on the explore is the one confirmation a change asks him for.** `openspec_work` action=approve with
-   `stage: "explore"` records it, arms the change's goal `active` under his hand with the moment to the second, and
-   clears every rest the record held. Until the record carries it, artifact writes, the checklist write and the row ask
-   are refused; after it they go without a second word - the reader's word of 2026-12-03, in the shape the
-   `work-goal-lifecycle` spec holds.
-2. **propose** - `openspec_change` action=new when no change was opened at the explore, then write proposal,
-   spec delta, design, tasks. This step writes artifacts and nothing else: no code, no test, no fix. Before
+1. **explore** - read the territory before anything is claimed. This step opens no change: a reading that owes no
+   change creates nothing, and the findings reach the reader before any change exists - what the reading covers and
+   what it owes the record is the exploration skill named below - always. The stage ends with the findings answered
+   to the reader, who judges them; the artifacts that carry them are written only after his word, at propose below.
+   A proposal claiming a fact the explore did not read is not explored.
+   **His word on the explore is the one confirmation a change asks him for.** The creation call carries it -
+   `openspec_change` action=new with `whose: "the reader"` and `reason` with his words - and the record the opening
+   writes is born holding the approval, the goal armed under his hand; a change already open carries the word through
+   `openspec_work` action=approve with `stage: "explore"`, which records it, arms the goal `active` under his hand
+   with the moment to the second, and clears every rest the record held. Until the record carries it, artifact writes,
+   the checklist write and the row ask are refused; after it they go without a second word - the reader's word of
+   2026-12-03, in the shape the `work-goal-lifecycle` spec holds.
+2. **propose** - `openspec_change` action=new carrying his word on the explore findings (`whose: "the reader"`,
+   `reason` with his words) opens the change, then write proposal, spec delta, design, tasks. A reading the explore
+   left owing no change opens nothing. This step writes artifacts and nothing else: no code, no test, no fix. Before
    writing, ask the artifact's own guidance of the CLI: `openspec_read` action=instructions with kind proposal
    | specs | design | tasks and the change name. The CLI wrote that text; it is the standard, not this file.
    The shape *inside* that standard - what a section carries, how a requirement and a row are named, how a test is
