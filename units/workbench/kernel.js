@@ -1166,13 +1166,45 @@ export const SKILL_RULE_DANGLING_MARK = "Named by a rule with no skill the machi
 export const SKILL_OPEN_FILE_TOOLS = Object.freeze({ read: true, read_symbol: true, read_enclosing: true });
 export const SKILL_RULE_OPEN_MARK = "rule-named skill opened";
 
+// The path shape of a skill file: a skills/<name>/SKILL.md standing under any directory. Both the open counting
+// and the watch registry below read the shape from here, so the bound is stated once.
+export const SKILL_FILE_PATH = /(?:^|\/)skills\/([^/]+)\/SKILL\.md$/;
+
+// The marker the pull writes where stale skill text stood. A stable line so the compaction summary carries it as written, and a reader of the journal and of a request can tell a pulled standing from a live one.
+export const SKILL_STALE_MARK = "[[workbench:stale-skill]]";
+
+// The pull (row 2.1): every stale standing of a moved skill's text is replaced by the marker line in the messages the next request is built from. Two doors the text stands at: the skill-shaped block body pi's /skill:name expansion writes into the user message, and the result of the file-open call that brought the body in. The messages handed in are never edited in place - a changed list comes back - and that is how the session record stays untouched: the record stands on disk, and the list this was handed is the request's own copy.
+//
+// Returns null when nothing stale stands in the list, so the caller sends the request unchanged.
+// The marker line that replaces a stale standing (row 2.2). It is a pointer, not a general reminder: it names the
+// skill, names its file, and states the duty to read it again - the sentence the compaction summary carries as written.
+function skillStaleBodyOf(name, path) {
+	return SKILL_STALE_MARK + " the skill \"" + name + "\" moved on disk - the reading of it in this context is stale; read " + path + " again before you rely on what it said";
+}
+
+// The skill a file path names, read from the path itself - the same reading the watch arms on.
+function skillNameOf(path) {
+	const found = SKILL_FILE_PATH.exec(String(path));
+	return found ? found[1] : String(path);
+}
+
+// Replace the body of every stale skill block in the text with the marker line. The block's own name and location stay: they are the pointer to the file to read again, not stale text.
+function pullBlockBodies(text, stale, pulled) {
+	if (text.indexOf("<skill name=") === -1) return text;
+	return text.replace(/<skill name="([^"]*)" location="([^"]*)">[\s\S]*?<\/skill>/g, (whole, name, location) => {
+		if (!stale.has(location)) return whole;
+		pulled.push(location);
+		return "<skill name=\"" + name + "\" location=\"" + location + "\">\n" + skillStaleBodyOf(name, location) + "\n</skill>";
+	});
+}
+
 export function ruleSkillOpenCountingOf(deps, skillDirs) {
 	const opened = new Set();
 	let sizes = null;
 	return function onToolResult(event) {
 		if (!event || typeof event.toolName !== "string" || SKILL_OPEN_FILE_TOOLS[event.toolName] !== true) return undefined;
 		const path = event.input && typeof event.input.path === "string" ? event.input.path : "";
-		const match = /(?:^|\/)skills\/([^/]+)\/SKILL\.md$/.exec(path);
+		const match = SKILL_FILE_PATH.exec(path);
 		if (!match || opened.has(match[1])) return undefined;
 		if (sizes === null) {
 			const named = ruleNamedSkillsOf(rulesReading(deps).text, skillsListedFor(deps, skillDirs));
@@ -1182,6 +1214,179 @@ export function ruleSkillOpenCountingOf(deps, skillDirs) {
 		opened.add(match[1]);
 		deps.log(SKILL_RULE_OPEN_MARK + ": " + match[1] + " (" + sizes.get(match[1]) + " characters) opened once for this session");
 		return undefined;
+	};
+}
+
+// Row 1.1 of the-changed-skill-is-pulled-from-the-context-and-read-again: the registry of watches over the skill
+// files whose text has entered the session's context. An opening of a skill file by a file-open call arms an
+// asynchronous watch on it - deps.watchFile, the one the rules texts stand on - and holds the stamp of that
+// reading, taken by a stat at the moment of the arm. The callback does the file reading off the request path; a
+// model request consults the held state only and reads no skill file for the check. An opening through a tool the
+// machine does not name as file-open is not seen: the bound is the one SKILL_OPEN_FILE_TOOLS states.
+// The shape of a skill-shaped block as pi's /skill:name expansion writes it into the conversation
+// (agent-session.js _expandSkillCommand, read 2026-12-05): <skill name="..." location="..."> around the body.
+export const SKILL_BLOCK_LOCATION = /<skill name="[^"]*" location="([^"]*)">/g;
+
+function skillBlockStandsIn(path, text) {
+	if (text.indexOf("<skill name=") === -1) return false;
+	for (const match of String(text).matchAll(SKILL_BLOCK_LOCATION)) {
+		if (match[1] === path) return true;
+	}
+	return false;
+}
+
+// The text of a skill stands in the context while either door holds it: a skill-shaped block naming the path,
+// or a tool-call block of a file-open tool naming the path. The scan reads the messages in memory and reads no
+// file - the request path pays nothing for the release.
+export function skillTextStandsIn(path, messages) {
+	for (const message of messages || []) {
+		const content = message && message.content;
+		if (typeof content === "string") {
+			if (skillBlockStandsIn(path, content)) return true;
+			continue;
+		}
+		if (!Array.isArray(content)) continue;
+		for (const block of content) {
+			if (!block) continue;
+			if (block.type === "toolCall") {
+				if (SKILL_OPEN_FILE_TOOLS[block.name] !== true) continue;
+				const argPath = block.arguments && typeof block.arguments.path === "string" ? block.arguments.path : "";
+				if (argPath === path) return true;
+			} else if (typeof block.text === "string" && skillBlockStandsIn(path, block.text)) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+export function loadedSkillWatchesOf(deps) {
+	const watches = new Map();
+	const stale = new Set();
+	// The move is read by the callback itself, off the request path: the file's stamp now against the stamp the
+	// reading held. A file that is not there counts as moved - the text the context holds has no truth behind it.
+	const moved = (path, held) => {
+		const now = deps.stat(path);
+		return !now || !held || now.size !== held.size || now.mtimeMs !== held.mtimeMs;
+	};
+	const arm = (path) => {
+		if (watches.has(path)) return;
+		const entry = { handle: null, stamp: deps.stat(path) };
+		entry.handle = deps.watchFile(path, (file) => {
+			if (!moved(path, entry.stamp)) return;
+			stale.add(path);
+			deps.log("loaded skill watch: " + (file || path) + " moved - the reading this session held is stale and the skill is to be read again");
+		});
+		watches.set(path, entry);
+		deps.log("loaded skill watch: " + path + " opened - the watch stands on it and the reading's stamp is held");
+	};
+	return {
+		onToolResult(event) {
+			if (!event || typeof event.toolName !== "string" || SKILL_OPEN_FILE_TOOLS[event.toolName] !== true) return undefined;
+			const path = event.input && typeof event.input.path === "string" ? event.input.path : "";
+			if (!SKILL_FILE_PATH.test(path)) return undefined;
+			const held = watches.get(path);
+			if (held) {
+				// An opening of the same file again re-arms: the fresh reading's stamp replaces the held one and the
+				// stale mark clears. The watch handle stands and is not doubled.
+				held.stamp = deps.stat(path);
+				stale.delete(path);
+				deps.log("loaded skill watch: " + path + " opened again - the reading's stamp is refreshed and the stale mark cleared");
+				return undefined;
+			}
+			arm(path);
+			return undefined;
+		},
+		// Row 1.4 of the-changed-skill-is-pulled-from-the-context-and-read-again: a skill-shaped block standing in
+		// the context arms the watch on the file it names. pi's /skill:name expansion writes the block into the user
+		// message, and message_end sees it as it arrives - off the request path, which reads no skill file.
+		onMessageEnd(event) {
+			const message = event && event.message;
+			if (!message || message.role !== "user") return undefined;
+			const text = typeof message.content === "string"
+				? message.content
+				: Array.isArray(message.content) ? message.content.map((block) => String((block && block.text) || "")).join("\n") : "";
+			if (text.indexOf("<skill name=") === -1) return undefined;
+			for (const match of text.matchAll(SKILL_BLOCK_LOCATION)) arm(match[1]);
+			return undefined;
+		},
+		// The text of a skill stands in the context while an opening of its file stands among the messages (the
+		// scan above). The scan reads the messages in memory and reads no file - the request path pays nothing.
+		// The pull (row 2.1) on the messages the next request is built from. The file-open ids are collected first: a result is stale by the call that produced it, and the result itself carries no path.
+		pullFrom(messages) {
+			if (!Array.isArray(messages) || stale.size === 0) return null;
+			const openIds = new Map();
+			for (const message of messages) {
+				const content = message && message.content;
+				if (!Array.isArray(content)) continue;
+				for (const block of content) {
+					if (!block || block.type !== "toolCall") continue;
+					if (SKILL_OPEN_FILE_TOOLS[block.name] !== true) continue;
+					const argPath = block.arguments && typeof block.arguments.path === "string" ? block.arguments.path : "";
+					if (stale.has(argPath)) openIds.set(String(block.id), argPath);
+				}
+			}
+			const pulled = [];
+			const patched = messages.map((message) => {
+				if (message && message.role === "toolResult" && openIds.has(String(message.toolCallId))) {
+					const path = openIds.get(String(message.toolCallId));
+					pulled.push(path);
+					return { ...message, content: [{ type: "text", text: skillStaleBodyOf(skillNameOf(path), path) }] };
+				}
+				if (!message) return message;
+				if (typeof message.content === "string") {
+					const text = pullBlockBodies(message.content, stale, pulled);
+					return text === message.content ? message : { ...message, content: text };
+				}
+				if (Array.isArray(message.content)) {
+					let changed = false;
+					const newContent = message.content.map((block) => {
+						if (!block || typeof block.text !== "string") return block;
+						const text = pullBlockBodies(block.text, stale, pulled);
+						if (text === block.text) return block;
+						changed = true;
+						return { ...block, text };
+					});
+					return changed ? { ...message, content: newContent } : message;
+				}
+				return message;
+			});
+			if (pulled.length === 0) return null;
+			// Row 2.2: the journal counts the pull beside the write - one line per moved skill, naming it, its file,
+			// and the number of stale standings replaced, the way the rules check counts its rewrite.
+			const counts = new Map();
+			for (const path of pulled) counts.set(path, (counts.get(path) || 0) + 1);
+			for (const [path, count] of counts) {
+				deps.log("skill pull: " + skillNameOf(path) + " (" + path + ") moved - " + count + " stale standing(s) of its text replaced with the duty to read it again in the request the next call is built from");
+			}
+			return { messages: patched, pulled };
+		},
+
+		releaseGoneOf(messages) {
+			const gone = [];
+			for (const path of [...watches.keys()]) {
+				if (skillTextStandsIn(path, messages)) continue;
+				const held = watches.get(path);
+				if (!held) continue;
+				try { held.handle.close(); } catch { /* the watch is already gone */ }
+				watches.delete(path);
+				stale.delete(path);
+				deps.log("loaded skill watch: " + path + " released - the skill's text no longer stands in the context");
+				gone.push(path);
+			}
+			return gone;
+		},
+		// Every watch is closed on session shutdown: a session that ended holds no live watchers. The rule
+		// watches close the same way on the same event.
+		closeAll() {
+			for (const [path, held] of watches) {
+				try { held.handle.close(); } catch { /* already gone */ }
+				watches.delete(path);
+			}
+			stale.clear();
+		},
+		watches,
+		stale,
 	};
 }
 // Row 1.1 of the-tool-surface-answers-its-own-failures: a script call that never parsed says what broke and

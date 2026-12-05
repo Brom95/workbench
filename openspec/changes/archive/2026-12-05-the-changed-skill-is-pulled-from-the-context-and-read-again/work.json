@@ -1,0 +1,97 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts",
+        "units/workbench/loaded-skill-watches.test.mjs"
+      ],
+      "notes": [
+        "Red first: the test builds the machine without the behaviour and fails on the missing watch.",
+        "The watch is deps.watchFile - the one the rules texts stand on; it re-opens on inode replacement and closes on session_shutdown."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/loaded-skill-watches.test.mjs"
+      ],
+      "notes": [
+        "The stale set lives in deps; the callback runs off the request path, so no request is ever made to wait for a check."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "Release on the skill block leaving the live context; a session that ended holds no live watchers. deps.watchFile mirrors fs.watchFile semantics the rules texts already stand on."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/pull-marks-stale-skill-text.test.mjs"
+      ],
+      "notes": [
+        "The transform sits at the one point every request is built from; the session record on disk keeps the original text and stays the source of the replay."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "One marker shape, built in one place; journal event beside journal_write."
+      ]
+    },
+    "2.3": {
+      "files": [
+        "units/workbench/kernel.js"
+      ],
+      "notes": [
+        "The loop of re-read and re-mark keeps working without special cases."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench"
+      ],
+      "notes": [
+        "The whole suite, not only the new tests."
+      ]
+    },
+    "1.4": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/index.ts",
+        "units/workbench/loaded-skill-watches.test.mjs"
+      ],
+      "notes": [
+        "pi's /skill:name expansion writes a <skill name=... location=...> block into the user message (agent-session.js _expandSkillCommand, read 2026-12-05); message_end sees the block as it arrives, off the request path.",
+        "The spec requirement names both doors: a skill-shaped block or the opening of the file by a file-open call. The release scan must read the block door too, or a block-armed watch would be released while its block stands."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-05",
+      "set_at": "2026-12-05T13:18:02Z",
+      "set_by": "the reader",
+      "reason": "The reader's word of 2026-12-05: «Отлично, я согласен» - on the design as walked in this session: async watch instead of a per-request comparison, a pointer marker instead of the skill body, compaction carrying the marker through."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: The reader's word of 2026-12-05: «Отлично, я согласен» - on the design as walked in this session: async watch instead of a per-request comparison, a pointer marker instead of the skill body, compaction carrying the marker through.",
+      "at": "2026-12-05",
+      "set_at": "2026-12-05T13:18:02Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a245d2-732d-74f9-85c1-5ab2a9fb75bb"
+    }
+  ]
+}

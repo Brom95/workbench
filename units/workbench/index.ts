@@ -25,7 +25,7 @@ import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, creat
 import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
 import { declarationCarrierTool } from "./declaration-carrier.js";
 import { journalAppend } from "./journal.js";
-import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
 /**
@@ -5794,6 +5794,31 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// text names is counted once per session, in the log alone - the body characters the run paid for it.
 		const skillOpens = ruleSkillOpenCountingOf(deps, [join(deps.agentHome(), "skills"), join(deps.sourceRoot(), "skills")]);
 		pi.on("tool_result", async (event: any) => skillOpens(event));
+		// Row 1.1 of the-changed-skill-is-pulled-from-the-context-and-read-again: the watch over the skill files
+		// whose text has entered this session's context. An opening of a skill file arms the asynchronous watch on
+		// the same tool_result channel the rule-named opening count stands on; the registry holds the watch and the
+		// reading's stamp, and a model request consults the held state only and reads no skill file.
+		const skillWatches = loadedSkillWatchesOf(deps);
+		pi.on("tool_result", async (event: any) => skillWatches.onToolResult(event));
+		// Row 1.4 of the same change: a skill-shaped block standing in the context arms the watch on the file it
+		// names - message_end sees pi's /skill:name expansion as it arrives, off the request path.
+		pi.on("message_end", async (event: any) => skillWatches.onMessageEnd(event));
+		// Row 1.3 of the-changed-skill-is-pulled-from-the-context-and-read-again: a watch is released when the
+		// skill's text leaves the context - the conversation the next request is built from no longer holds an
+		// opening of the file - and every watch is closed on session shutdown, as the rule watches are. The
+		// release scan reads the messages in memory and reads no file.
+		// Row 2.1 of the same change: the pull runs at the same point - the context the next request is built from.
+		// A stale standing of a moved skill's text is replaced by the marker line in the list the request carries, and
+		// the changed list is handed back so pi replays it; the session record stands outside this hook and is not touched.
+		pi.on("context", async (event: any) => {
+			const messages = event && Array.isArray(event.messages) ? event.messages : null;
+			if (!messages) return undefined;
+			skillWatches.releaseGoneOf(messages);
+			const pull = skillWatches.pullFrom(messages);
+			if (pull) return { messages: pull.messages };
+			return undefined;
+		});
+		pi.on("session_shutdown", () => { skillWatches.closeAll(); });
 		pi.on("agent_end", async () => { boundedCalls.clear(); });
 		// A session's first run in a project holding an open change is handed the state of that work, unasked, so
 		// a fresh context window does not spend its first turns rediscovering what the checklist already says.
