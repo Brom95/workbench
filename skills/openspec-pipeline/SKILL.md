@@ -4,8 +4,8 @@ disable-model-invocation: true
 description: The order of the OpenSpec stages and the boundaries between them - what each stage stops at, whose word
   opens the next, and which skill carries the exploration, the evidence that closes a row, and the work record.
   Use when a change of this project is being explored, proposed, worked or archived. Every question itself is
-  answered by a tool (openspec_read, openspec_close, openspec_change, openspec_project); nothing here is a command
-  to run.
+  answered by a tool (openspec_read, openspec_validate, openspec_close, openspec_change, openspec_project); nothing
+  here is a command to run.
 license: MIT
 ---
 
@@ -18,6 +18,8 @@ the end.
 - `openspec_read` - what is open (`changes`), a change's open rows as the file holds them (`rows`), its status
   and links (`status`, `linked`), a spec or an item (`spec`, `show`), an artifact's guidance (`instructions`),
   plus `validate`, `list`, `context`, `schemas`, `doctor`. It never writes.
+- `openspec_validate` - the CLI's own verdict for one change or the whole tree; a validate question goes through it,
+  never through `openspec validate` in a shell. It never writes.
 - `openspec_close` - tick one row with its evidence; an empty evidence is refused.
 - `openspec_change` - open (`new`) or archive (`archive`, behind the change name repeated) a change.
 - `openspec_project` - the stores (`stores`), a schema's templates (`templates`), a project root (`init`, behind

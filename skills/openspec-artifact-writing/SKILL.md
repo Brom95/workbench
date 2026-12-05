@@ -187,8 +187,8 @@ most of them.
 Close every row with the measurement it asked for, then validate before archiving, because archiving
 writes the delta into the main spec and syncs what will be read as truth:
 
-`openspec_read { action: "validate", args: { item: "<change>", strict: true } }` answers the CLI's own strict check,
-and `openspec_read { action: "rows", args: { change: "<change>" } }` answers which rows are still open.
+`openspec_validate { item: "<change>" }` answers the CLI's own strict verdict for the change, and `openspec_read
+{ action: "rows", args: { change: "<change>" } }` answers which rows are still open.
 
 Archiving is the run's own step once every row above is closed with its evidence - `openspec_change`
 action=archive with the change name repeated, and no second word of the reader asked for - not a judgement call: it

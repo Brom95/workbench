@@ -201,8 +201,8 @@ through with one journal line saying the pointer was read and the run was made a
 #### Scenario: validate asked of the shell
 
 - **WHEN** a shell run executes `openspec validate <change> --type change --strict`
-- **THEN** nothing spawns, and the answer carries `openspec_read` with `action: "validate"` and the change
-  name inside its own `args`
+- **THEN** nothing spawns, and the answer carries `openspec_validate` with the change name and the strict knob
+  among its own arguments
 
 #### Scenario: The same run is repeated
 
@@ -1077,3 +1077,25 @@ A change that answers OpenSpec questions SHALL NOT carry a local edit to a gener
 - **THEN** the finding stands in the project's dated observations, naming the file it was read from, and the requirement asks no figure beside it
 
 Removal note: the old scenario "The number is quoted" asked an answer claiming the tools did or did not remove the shell habit to name a measurement window with two counts; no instrument of the machine takes those counts today, and the scenario is dropped with the requirement's measured-leakage tail. The requirement is re-added under a new name because a MODIFIED block must carry every scenario the live spec still has.
+
+### Requirement: The validation question has a tool named for it
+
+The machine SHALL register a tool named for the project's OpenSpec validation question. It SHALL answer the
+validation of one named item or of the whole tree, SHALL take the strict check and the store in the same
+argument words the query tool's validation action takes, and SHALL answer with the same verdict, the same
+stamp of the command that ran and the same per-item verdicts that action gives.
+
+#### Scenario: One change named
+
+- **WHEN** the tool is asked to validate a named change
+- **THEN** the answer is the CLI's own verdict for that change and names the command that ran
+
+#### Scenario: The whole tree asked
+
+- **WHEN** the tool is asked with no item named
+- **THEN** the whole tree is validated and the answer carries the CLI's own counts
+
+#### Scenario: The description names the call it replaces
+
+- **WHEN** an agent reads the tool's description before calling it
+- **THEN** the description names `openspec validate` as the shell call the tool stands in for

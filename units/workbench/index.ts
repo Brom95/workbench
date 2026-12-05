@@ -1141,7 +1141,7 @@ function queryParameters() {
 				// 2026-11-14: 2 of 14 openspec_read calls in one session were refused for giving validate the name
 				// every other action of this tool uses.
 				description:
-					"The action's own arguments, and what each one changes in the answer. change and item name the same thing - a change for rows/status/linked/instructions/validate, a change or a spec for show/spec - and either word is accepted where the action reads the other, as long as the two do not disagree. requirements (a flag, on show or spec) asks for the spec with its scenarios left out; requirement (a whole number above 0) reads one requirement by the number the list printed - a number above the count is answered with the count. kind names which instructions to return (proposal, specs, design, tasks, apply). strict asks the CLI's own strict check on validate. specs, changes and sort are the list action's own filters; archived: true on changes lists the archive. store is a registered store id - only the actions whose CLI takes --store accept it - and project names a repository by path.",
+					"The action's own arguments, and what each one changes in the answer. change and item name the same thing - a change for rows/status/linked/instructions/validate, a change or a spec for show/spec - and either word is accepted where the action reads the other, as long as the two do not disagree. requirements (a flag, on show or spec) asks for the spec with its scenarios left out; requirement (a whole number above 0) reads one requirement by the number the list printed - a number above the count is answered with the count. kind names which instructions to return (proposal, specs, design, tasks, apply). strict asks the CLI's own strict check on validate; for the standalone validation question there is a door of its own, openspec_validate, and this action stays for batch questions and the linked set. specs, changes and sort are the list action's own filters; archived: true on changes lists the archive. store is a registered store id - only the actions whose CLI takes --store accept it - and project names a repository by path.",
 			},
 			project: { type: "string", description: "Which OpenSpec project this question is about: leave it out for the working directory's own, name another repository when the question is about it - it names a project, never a file inside one. The command runs in that project. It is read here, in an action's own args, or in one question of the list." },
 			store: { type: "string", description: "Which OpenSpec root this call reads, named by its registered store id. It may sit here, in an action's own args, or in one question of the list; the levels it sits at cannot name different roots." },
@@ -2443,6 +2443,72 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		},
 	};
 
+	// The door named for the validate question (validate-stands-as-its-own-tool): an agent thinking "validate
+	// this" looks for a tool called validate, and the question leaked to the shell most of all - 4 of the 6 shell
+	// runs of tool-answered questions were `openspec validate` (measured 2026-11-09, recorded above LEAK_COVERED).
+	// One answer path, two doors: the execute delegates to the same answerOne the read tool runs, so the strict
+	// stamp, the per-item verdicts and the bounds cannot drift between them.
+	const openspecValidate = {
+		name: "openspec_validate",
+		label: "OpenSpec validate",
+		description:
+			"Check that an OpenSpec change or the whole tree still validates, without a shell - it never writes. " +
+			"In the shell this is `openspec validate <change> --type change --strict` for one change and " +
+			"`openspec validate --all` for the tree; reaching for the shell here is what this tool is for. " +
+			"item names one change (change is accepted as the same value) and the answer is the CLI's own verdict " +
+			"for it, validated strictly; leave item out and the whole tree is validated with the CLI's default " +
+			"check, and a refusal names each item with the reason the CLI gave it. strict asks the strict check " +
+			"for the whole tree, and strict: false takes --strict off a named change. store names the OpenSpec root " +
+			"to read, as everywhere on this surface. What it does not answer is a change's rows, status or " +
+			"artifacts - those are openspec_read, which keeps a validate action for batch questions and the linked set.",
+		promptSnippet: "Validate one OpenSpec change or the whole tree: the CLI's own verdict, strict or default, with the command that ran.",
+		promptGuidelines: [
+			"For the validation of one change or of the whole tree, call openspec_validate instead of `openspec validate` in a shell.",
+			"A whole-tree refusal names the items it refused; ask one item on its own with item for its own verdict and issues.",
+		],
+		parameters: {
+			type: "object",
+			additionalProperties: true,
+			properties: {
+				item: {
+					type: "string",
+					description:
+						"The change to validate, alone and strictly. change names the same value and is accepted. Leave it out and the whole tree is validated with the CLI's default check.",
+				},
+				strict: {
+					type: "boolean",
+					description:
+						"The CLI's strict check by name: set it for the whole tree, or false to take --strict off a named change, which validates strictly by default. The answer names the command that ran and which check it carried.",
+				},
+				store: {
+					type: "string",
+					description: "Which OpenSpec root this call reads, named by its registered store id or by the name of a sub-project that holds an openspec/ directory of its own. Leave it out for the working directory's own.",
+				},
+				project: {
+					type: "string",
+					description: "Which repository the command runs in, by path: a question about another repository is answered there.",
+				},
+			},
+			required: [],
+		},
+		async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal) {
+			const named = await rootNamed(deps, params);
+			if (named.reason !== "") return textResult("openspec_validate: " + named.reason, { refused: true, created: false, store: named.store });
+			const args: Record<string, unknown> = {};
+			const item = params.item !== undefined ? params.item : params.change;
+			if (item !== undefined) args.item = item;
+			if (params.strict !== undefined) args.strict = params.strict;
+			const one = await answerOne("validate", args, named.root, signal);
+			// The shared answer path prefixes its refusals with the read tool's name; through this door the
+			// refusal names this door, so a caller reading it is not sent back to a call it just made.
+			const said = one.refused ? one.text.replace(/^openspec_read: /, "openspec_validate: ") : one.text;
+			return textResult(
+				said + (named.store !== "" ? "\nroot: " + named.root + " - named by store " + JSON.stringify(named.store) + "." : ""),
+				one.details,
+			);
+		},
+	};
+
 // The calls that pay what a step owes, named by the tools that perform the step (rules-are-kept-by-reminders-at-
 // the-step, row 2.1). The kernel names the debt; the tool that carries it names the payment, because this file is
 // the half that owns the planning tools.
@@ -3546,7 +3612,7 @@ const STEP_PAYS: Record<string, string> = {
 		},
 		exposure: "deferred",
 	};
-	const tools = [openspecQuery, openspecRowClose, openspecWrite, openspecWork, openspecChange, openspecInstallState, openspecInstallUpdate, openspecProject, agentFilesTool, pythonTool, findTool, agentRulesTool];
+	const tools = [openspecQuery, openspecValidate, openspecRowClose, openspecWrite, openspecWork, openspecChange, openspecInstallState, openspecInstallUpdate, openspecProject, agentFilesTool, pythonTool, findTool, agentRulesTool];
 	if (mode !== "codemode-only") return tools;
 	return tools.map((tool: Record<string, unknown>) => ({ ...tool, exposure: "deferred" }));
 }
@@ -4098,6 +4164,10 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	{ work: "the contents of a directory, listed by name", tools: ["ls"], replaces: "ls over a path through the shell" },
 	{ work: "a command run in the working directory, and the shell work no narrower call answers - counting lines, moving a file, a pipeline of both", tools: ["bash"], replaces: "nothing in the shell - this is the call the shell work goes to when no narrower tool answers it" },
 	{ work: "what a change holds and where it stands", tools: ["openspec_read"], replaces: "grep over openspec/ and the reading of tasks.md and specs/" },
+	// Row 3.1 of validate-stands-as-its-own-tool: the validate question is a kind of work of its own, because the route
+	// it replaces is a command the run measured reaching for - 4 of the 6 shell runs of tool-answered questions were
+	// `openspec validate` (session record 2026-11-09). The tool answers through the read tool's own glue.
+	{ work: "the verdict that an OpenSpec change or the whole tree still validates", tools: ["openspec_validate"], replaces: "openspec validate through the shell, with its quoting and its exit code read by hand" },
 	{ work: "which row is next, and the preflight before the first edit", tools: ["openspec_work"], replaces: "the openspec command line, and a guess read off tasks.md" },
 	{ work: "a change's artifacts, its checklist rows and their close", tools: ["openspec_write", "openspec_close", "openspec_change"], replaces: "editing proposal.md and tasks.md by hand, and git add of what they write" },
 	{ work: "the project root, its stores and the OpenSpec install", tools: ["openspec_project", "openspec_installed", "openspec_update"], replaces: "ls over openspec/ and the install files read by hand" },

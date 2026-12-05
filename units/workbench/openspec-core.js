@@ -2365,7 +2365,10 @@ const LEAK_COVERED = {
 	instructions: { tool: "openspec_read", action: "instructions", positional: "kind" },
 	schemas: { tool: "openspec_read", action: "schemas" },
 	doctor: { tool: "openspec_read", action: "doctor" },
-	validate: { tool: "openspec_read", action: "validate", positional: "item" },
+	// Row 3.4 of validate-stands-as-its-own-tool: the validate question has a door of its own (openspec_validate),
+	// and the pointer names that door. It takes no action parameter, so no action stands here; strict rides the
+	// args because the shell line asked it - a named change validates strictly by default, the whole tree does not.
+	validate: { tool: "openspec_validate", positional: "item", flagsInto: { strict: "flag" } },
 	archive: { tool: "openspec_change", action: "archive", positional: "change" },
 	// Covered since the same evening they became tool answers (the change that retired the generated skills
 	// could not say "no step is left in the shell" while these three verbs were the escape hatch).
@@ -2405,16 +2408,22 @@ function splitCommandSegment(seg) {
 	return out;
 }
 
-/** The call to make instead, written the way the tool's own declaration asks for it. */
+/** The call to make instead, written the way the tool's own declaration asks for it. A tool that takes no action
+ * (openspec_validate) gets no action part: its call shape carries its parameters and nothing else. */
 function leakCallText(toolName, action, args) {
-	const parts = ['action: "' + action + '"'];
+	const parts = action ? ['action: "' + action + '"'] : [];
 	if (toolName === "openspec_change") {
 		if (args.change !== undefined) parts.push('change: "' + args.change + '"');
 		if (action === "archive") parts.push('confirm: "' + (args.change || "<change name>") + '"');
+	} else if (!action) {
+		// A tool that takes no action takes its parameters at the top level, as openspec_validate's declaration asks.
+		Object.keys(args).forEach((k) => parts.push(k + ": " + JSON.stringify(args[k])));
 	} else {
 		const keys = Object.keys(args);
 		if (keys.length > 0) parts.push("args: { " + keys.map((k) => k + ": " + JSON.stringify(args[k])).join(", ") + " }");
 	}
+	// A call with no arguments asks nothing: the whole tree is the question, and the shape says so plainly.
+	if (!parts.length) return toolName + "({})";
 	return toolName + "({ " + parts.join(", ") + " })";
 }
 
@@ -2486,7 +2495,7 @@ function shellLeak(command) {
 				args[k] = cover.flagsInto[k] === "flag" ? true : String(seg.flags[k]);
 			});
 		}
-		return { verb: seg.verb, tool: cover.tool, action: cover.action, args: args, callText: leakCallText(cover.tool, cover.action, args), segment: segments[s].trim() };
+		return { verb: seg.verb, tool: cover.tool, action: cover.action === undefined ? null : cover.action, args: args, callText: leakCallText(cover.tool, cover.action, args), segment: segments[s].trim() };
 	}
 	return null;
 }

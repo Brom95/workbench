@@ -1,0 +1,66 @@
+{
+  "goal": null,
+  "tasks": {
+    "3.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/validate-tool.test.mjs"
+      ],
+      "notes": [
+        "Design decision 1: the new tool delegates to the same query answer function openspec_read uses with action \"validate\" - one answer path, two doors. Description drafted under the review-agent-tool-description skill: it names the call it replaces, what each argument changes, and what it does not answer (rows, status, artifacts stay on openspec_read)."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/validate-tool.test.mjs"
+      ],
+      "notes": [
+        "The strict stamp and core.wholeTreeVerdicts already exist in the read glue; the test pins that the new door carries them verbatim rather than a second copy of the wording."
+      ]
+    },
+    "3.3": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The read action stays for batch calls and the linked set; only the description sentence points the standalone question at the new door."
+      ]
+    },
+    "3.4": {
+      "files": [
+        "units/workbench/openspec-core.js",
+        "units/workbench/openspec-core.test.js"
+      ],
+      "notes": [
+        "shellPointer builds its advice from cover.tool/cover.action/cover.args, so the pointer text follows the table entry without a second wording."
+      ]
+    },
+    "3.5": {
+      "files": [],
+      "notes": [
+        "Baseline measured 2026-12-05 before any edit: the two failures are the journal name in the composed standing text and 3 rule lines against 10 - unrelated to this change and not taken up here."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-05",
+      "set_at": "2026-12-05T07:01:31Z",
+      "set_by": "the reader",
+      "reason": "the reader tapped \"Одобряю (рекомендую)\" on the explore question of 2026-12-05: validate hides inside openspec_read, agents reach for bash (4 of 6 leaks measured 2026-11-09), a dedicated openspec_validate is proposed"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: the reader tapped \"Одобряю (рекомендую)\" on the explore question of 2026-12-05: validate hides inside openspec_read, agents reach for bash (4 of 6 leaks measured 2026-11-09), a dedicated openspec_validate is proposed",
+      "at": "2026-12-05",
+      "set_at": "2026-12-05T07:01:31Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a244f1-a400-76f0-a797-da8e59c1e85e"
+    }
+  ]
+}

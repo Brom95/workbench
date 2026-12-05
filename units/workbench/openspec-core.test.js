@@ -316,8 +316,10 @@ test("a change opens and archives through the table, and a bad name never reache
 // the-openspec-skills-call-the-tools-not-the-shell, row 1.1). Nothing here runs a process.
 test("a shell run of a covered question names the call that asks the same thing", () => {
 	const covered = [
-		["openspec validate some-change --type change --strict --json", "validate", "openspec_read", "validate", { item: "some-change" }, 'openspec_read({ action: "validate", args: { item: "some-change" } })'],
-		["cd <workspace>/pibot && openspec validate other-change --strict", "validate", "openspec_read", "validate", { item: "other-change" }, 'openspec_read({ action: "validate", args: { item: "other-change" } })'],
+		// Row 3.4 of validate-stands-as-its-own-tool: the validate question now has a door of its own, so the pointer
+		// names that door and the call shape it asks for - no action, because openspec_validate takes none.
+		["openspec validate some-change --type change --strict --json", "validate", "openspec_validate", null, { item: "some-change", strict: true }, 'openspec_validate({ item: "some-change", strict: true })'],
+		["cd <workspace>/pibot && openspec validate other-change --strict", "validate", "openspec_validate", null, { item: "other-change", strict: true }, 'openspec_validate({ item: "other-change", strict: true })'],
 		["cd /repo && openspec status --change one-change --json", "status", "openspec_read", "status", { change: "one-change" }, 'openspec_read({ action: "status", args: { change: "one-change" } })'],
 		["openspec status --all --json", "status", "openspec_read", "status", {}, 'openspec_read({ action: "status" })'],
 		["openspec list --json", "list", "openspec_read", "list", {}, 'openspec_read({ action: "list" })'],
@@ -330,7 +332,8 @@ test("a shell run of a covered question names the call that asks the same thing"
 		["openspec doctor --json", "doctor", "openspec_read", "doctor", {}, 'openspec_read({ action: "doctor" })'],
 		["openspec archive done-change --json --yes", "archive", "openspec_change", "archive", { change: "done-change" }, 'openspec_change({ action: "archive", change: "done-change", confirm: "done-change" })'],
 		["openspec new change fresh-change --json", "new change", "openspec_change", "new", { change: "fresh-change" }, 'openspec_change({ action: "new", change: "fresh-change" })'],
-		["echo ready && openspec validate x-change --json | head -3", "validate", "openspec_read", "validate", { item: "x-change" }, 'openspec_read({ action: "validate", args: { item: "x-change" } })'],
+		["echo ready && openspec validate x-change --json | head -3", "validate", "openspec_validate", null, { item: "x-change" }, 'openspec_validate({ item: "x-change" })'],
+		["openspec validate --all --json", "validate", "openspec_validate", null, {}, 'openspec_validate({})'],
 		["sudo openspec doctor --json", "doctor", "openspec_read", "doctor", {}, 'openspec_read({ action: "doctor" })'],
 		["PILOT=1 openspec doctor --json", "doctor", "openspec_read", "doctor", {}, 'openspec_read({ action: "doctor" })'],
 	];

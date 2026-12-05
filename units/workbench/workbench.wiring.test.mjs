@@ -151,14 +151,16 @@ function tool(f, name) {
 // inventory the guard below counts is seventeen again.
 // Row 1.1 of the-rule-the-readers-word-is-written-by-its-own-tool added the nineteenth: agent_rules, the tool a standing
 // rule goes through, answering no OpenSpec question (the reader's word of 2026-11-30).
-test("the workbench unit registers exactly the seventeen tools the project keeps here", () => {
+// Row 3.1 of validate-stands-as-its-own-tool added the twentieth: openspec_validate, the door a validate question
+// goes through instead of a shell call (measured 2026-11-09: 4 of the 6 shell runs were `openspec validate`).
+test("the workbench unit registers exactly the eighteen tools the project keeps here", () => {
 	const registered = [];
 	activate({ registerTool: (t) => registered.push(t.name) }, {
 		runCli: async () => ({ code: 0, stdout: "{}", stderr: "", killed: false, failedToStart: null }),
 		cwd: () => process.cwd(),
 		stateFile: join(tmpdir(), "openspec-activate-" + process.pid + ".json"),
 	});
-	assert.deepEqual(registered.sort(), ["agent_files", "agent_rules", "bg_start", "bg_status", "bg_stop", "bg_take", "find_tool", "openspec_change", "openspec_close", "openspec_installed", "openspec_project", "openspec_read", "openspec_update", "openspec_work", "openspec_write", "prompt_surface", "python"].sort());
+	assert.deepEqual(registered.sort(), ["agent_files", "agent_rules", "bg_start", "bg_status", "bg_stop", "bg_take", "find_tool", "openspec_change", "openspec_close", "openspec_installed", "openspec_project", "openspec_read", "openspec_update", "openspec_validate", "openspec_work", "openspec_write", "prompt_surface", "python"].sort());
 });
 
 // Row 2.1 of bridge-tools-and-session-handoff: the three tools whose act is the bridge's or the process's own are
@@ -591,7 +593,8 @@ test("the shell pointer runs a covered question and carries the call to make wit
 	}
 	const carried = { content: resultBlocks };
 	const text = ((carried && carried.content) || []).map((part) => (part && part.text) || "").join(" ");
-	assert.ok(text.indexOf('openspec_read({ action: "validate", args: { item: "some-change" } })') >= 0, "the result carries no call to make instead: " + text);
+	// Row 3.4 of validate-stands-as-its-own-tool: the pointer names the validate door of its own, not the read action.
+	assert.ok(text.indexOf('openspec_validate({ item: "some-change", strict: true })') >= 0, "the result carries no call to make instead: " + text);
 	assert.equal(cli.length, 0, "the extension ran no command of its own");
 
 	// The chained case is the reason the block is gone rather than a rule to keep: measured 2026-11-18 at call

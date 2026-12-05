@@ -177,7 +177,7 @@ test("the harness's search calls carry a catalog group and a stated shape (2.1)"
 // Row 1.3 of one-finding-door-answers-a-wrong-or-missing-tool-call: foreign_tools is no longer among the plain
 // names - the reading of what other extensions register answers under find_tool's action words.
 test("the unit registers its tools under the plain names (1.2)", () => {
-	const expected = ["openspec_read", "openspec_close", "openspec_write", "openspec_work", "openspec_change", "openspec_installed", "openspec_update", "openspec_project", "agent_files", "agent_rules", "python", "find_tool"];
+	const expected = ["openspec_read", "openspec_validate", "openspec_close", "openspec_write", "openspec_work", "openspec_change", "openspec_installed", "openspec_update", "openspec_project", "agent_files", "agent_rules", "python", "find_tool"];
 	assert.deepEqual(ours.map((t) => t.name).slice().sort(), expected.slice().sort(), "the unit registers: " + ours.map((t) => t.name).join(", "));
 });
 
