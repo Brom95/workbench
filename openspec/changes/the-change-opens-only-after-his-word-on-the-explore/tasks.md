@@ -14,7 +14,8 @@
 - [x] 2.1 openspec-pipeline is re-cut: explore opens no change and ends with the findings answered to the reader, and propose opens the change carrying his word on them
   Measured 2026-12-05: Measured 2026-12-05: skills/openspec-pipeline/SKILL.md re-cut - explore opens no change (a reading that owes no change creates nothing) and ends with the findings answered to the reader, who judges them; propose names the creation call carrying his word (openspec_change action=new with whose "the reader" and reason), and a reading owing no change opens nothing. The one-confirmation sentence stays, with both paths named: the creation call carries the word and the record is born holding it; an already-open change carries it through openspec_work approve. Body stands at 7962 characters under the 8000 bound; suite 704 pass 0 fail, tsc clean.
 
-- [ ] 2.2 openspec-exploration is re-cut: the findings reach the reader before any change exists, the artifacts carry them only after his word, and a reading that owes no change creates nothing
+- [x] 2.2 openspec-exploration is re-cut: the findings reach the reader before any change exists, the artifacts carry them only after his word, and a reading that owes no change creates nothing
+  Measured 2026-12-05: Measured 2026-12-05: skills/openspec-exploration/SKILL.md re-cut - the findings reach the reader before any change exists (the skill applies before any change of the work exists), the artifacts carry them only after his word (proposal.md's Why and design.md's options are written at propose, and the creation call carries his word with whose and reason), and a reading that owes no change creates nothing: no change is opened and the answer stands as the finding. Suite 704 pass 0 fail after the re-cut.
 
 ## 3. Integration
 
