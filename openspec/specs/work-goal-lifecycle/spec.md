@@ -57,7 +57,7 @@ the change holding the rest, the reason that makes it his, and the calls that en
 
 ### Requirement: A stage is worked only after the stage before it carries the reader's approval
 
-A change's work record SHALL carry the reader's approval of its explore stage, and that one approval SHALL be what lets the change's artifacts be written, its rows be offered and its archive be taken. No stage after the explore SHALL ask him for a second word, and a refusal SHALL name explore as the stage whose word is missing and the call that carries his word.
+A change's work record SHALL carry the reader's approval of its explore stage, and that one approval SHALL be what lets the change be opened, its artifacts be written, its rows be offered and its archive be taken. No change nor any artifact of it SHALL exist before his word. No stage after the explore SHALL ask him for a second word, and a refusal SHALL name explore as the stage whose word is missing and the call that carries his word.
 
 #### Scenario: Artifacts asked for with no approved explore
 
@@ -78,6 +78,11 @@ A change's work record SHALL carry the reader's approval of its explore stage, a
 
 - **WHEN** a run records an approval naming stage "propose"
 - **THEN** the write is refused, nothing is written, and the refusal names explore as the stage his word clears
+
+#### Scenario: A change asked to open with no word on the explore
+
+- **WHEN** a run asks to open a change while no approval of the explore findings stands
+- **THEN** the tool refuses, no change directory is created, and the refusal names explore and the call that carries his word
 
 ### Requirement: The archive clears the goal of the change it moves
 
