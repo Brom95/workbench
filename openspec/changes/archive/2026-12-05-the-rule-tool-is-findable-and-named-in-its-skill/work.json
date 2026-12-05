@@ -1,0 +1,74 @@
+{
+  "goal": null,
+  "tasks": {
+    "3.1": {
+      "files": [
+        "units/workbench/finding-reaches-every-reported-tool-by-its-name.test.mjs"
+      ],
+      "notes": [
+        "Run it against the code as it stands and quote the printed failure in the row's evidence.",
+        "The fixture reads the unit's registered tools plus foreign names the way catalog-names-its-tools.test.mjs builds its fixture."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Design decision 1 and 2: word-sequence equality over folded names, read beside the group loop.",
+        "No weight changes: the name bonus adds to group hits as today."
+      ]
+    },
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/finding-answer-names-one-tool.test.mjs"
+      ],
+      "notes": [
+        "Red first: the work query «write a standing rule into a rules text» run against today's catalog and its failure quoted.",
+        "The group's work states writing one standing rule into a rules text; the replaces field names the agent-home rules file edited by hand.",
+        "The line prints the arguments the declaration carries - action, file, rule, scope, project - and no action vocabulary, the declaration offering no enum."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/catalog-names-its-tools.test.mjs",
+        "units/workbench/mode-notice-catalog.test.mjs",
+        "units/workbench/every-call-has-its-place.test.mjs"
+      ],
+      "notes": [
+        "The tail line of the composed message loses agent_rules once a group carries it; the coverage pairs read names the catalog group beside the two skill bodies.",
+        "A guard that asserts the old state changes with the row and its measurement is quoted in the close."
+      ]
+    },
+    "3.3": {
+      "files": [
+        "install-extension.sh"
+      ],
+      "notes": [
+        "The sha of the installed units/workbench/index.ts is read back against the checkout from .installed-record.",
+        "The running session keeps the ranking it loaded at its start; the answer says so rather than claiming the fix live."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-05",
+      "set_at": "2026-12-05T08:34:21Z",
+      "set_by": "the reader",
+      "reason": "The reader's word of 2026-12-05: the tool the rules already mention must be reachable through the finding search, and through search every tool of the machine must be reachable."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: The reader's word of 2026-12-05: the tool the rules already mention must be reachable through the finding search, and through search every tool of the machine must be reachable.",
+      "at": "2026-12-05",
+      "set_at": "2026-12-05T08:34:21Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a24541-1146-7620-946f-a93978f4d7fd"
+    }
+  ]
+}

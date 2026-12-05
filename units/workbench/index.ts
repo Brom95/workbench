@@ -4184,6 +4184,10 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	// the reader carrying what this run left unfinished.
 	{ work: "the session this run orders for the work it did not finish", tools: ["next_session"], replaces: "starting the next session by hand, and the reader holding what this run left undone" },
 	{ work: "where this machine's extension, skills and rules file came from", tools: ["agent_files"], replaces: "diffing the installed copies against the checkout by hand" },
+	// Row 1.1 of the-rule-tool-is-findable-and-named-in-its-skill, on the reader's word of 2026-12-05: the rules
+	// tool the skills already name stands in no group, so the finding answer could not name it however often a run
+	// asked for that work - measured live, «write a standing rule into a rules text» answered agent_files alone.
+	{ work: "writing one standing rule into a rules text", tools: ["agent_rules"], replaces: "the agent home's rules file appended by hand, and the openspec_write call that refuses the rule write" },
 	// Rows 1.2-1.3 of a-python-tool-shaped-like-bash: the work is its own kind, because the route it replaces is not a
 	// command of the shell - it is a here-document, with its quoting and its temp file.
 	{ work: "running python the way the bash tool runs a command", tools: ["python"], replaces: "a python here-document through bash, with its quoting, its escaping and its temp file", runs: { programs: ["python", "python3"] } },
@@ -4513,6 +4517,16 @@ export function findingAnswerOf(entries: CatalogEntry[], query: string, skillRea
 	const reported = new Map<string, CatalogEntry>();
 	for (const entry of entries) if (!reported.has(catalogName(entry))) reported.set(catalogName(entry), entry);
 	const scored: { name: string; score: number }[] = [];
+	// Row 3.2 of the-rule-tool-is-findable-and-named-in-its-skill, on the reader's word of 2026-12-05: the name
+	// reading folds the separators of both sides - a question of the whole name meets the name cut the one way the
+	// question's words are cut - because a raw word can never equal a name carrying a separator, and the bonus read
+	// this way was dead for every openspec_*, agent_* and bg_* name the machine reports.
+	const nameHitOf = (name: string): number => {
+		const whole = String(name).toLowerCase();
+		const parts = whole.split(/[^a-z0-9]+/).filter((part) => part !== "");
+		if (parts.length <= 1) return words.filter((w) => w === whole).length;
+		return words.length === parts.length && parts.every((part, i) => words[i] === part) ? 1 : 0;
+	};
 	// Row 5.2 of the-standing-text-holds-only-rules-and-machine-rules, on the reader's word that a request no tool
 	// answers goes to bash. A group answers the work only when the question's own words meet what the tool does
 	// (group.work); the shell route the group replaces is not work a query can ask for, and one passing word there
@@ -4522,13 +4536,24 @@ export function findingAnswerOf(entries: CatalogEntry[], query: string, skillRea
 		const hits = words.filter((w) => workWords.has(w)).length;
 		for (const name of group.tools) {
 			if (!reported.has(name)) continue;
-			const nameHits = words.filter((w) => w === name.toLowerCase()).length;
+			const nameHits = nameHitOf(name);
 			if (hits === 0 && nameHits === 0) continue;
 			const held = scored.find((s) => s.name === name);
 			const score = hits + nameHits * 2;
 			if (held) held.score = Math.max(held.score, score);
 			else scored.push({ name, score });
 		}
+	}
+	// Row 3.2 of the-rule-tool-is-findable-and-named-in-its-skill: the name reading stands over the whole reported
+	// set, not over the tools a catalog group carries - a tool in no group (the withdrawn finding call, the prompt
+	// surface) is reached by its own whole name, which is what the reader's word of 2026-12-05 asks of every tool.
+	const grouped = new Set<string>();
+	for (const group of TOOL_CATALOG) for (const name of group.tools) grouped.add(name);
+	for (const name of reported.keys()) {
+		if (grouped.has(name)) continue;
+		const nameHits = nameHitOf(name);
+		if (nameHits === 0) continue;
+		scored.push({ name, score: nameHits * 2 });
 	}
 	if (scored.length === 0) {
 		// Row 3.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills: a question no tool answers is

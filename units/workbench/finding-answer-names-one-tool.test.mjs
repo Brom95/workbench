@@ -238,6 +238,18 @@ test("the answer that finds no fitting tool names bash and the tools it reached 
 	assert(named.length > 0, `the no-fit answer names none of the tools the reported set holds: ${text.slice(0, 240)}`);
 });
 
+// Row 1.1 of the-rule-tool-is-findable-and-named-in-its-skill, on the reader's word of 2026-12-05: «Если оно в
+// правилах уже есть, то надо сделать доступным через поиск». The rules tool the skills already name is reached by
+// the work it answers once a catalog group carries it - measured before the group stood: the same query answered
+// write, edit and grep live, and agent_rules was named nowhere.
+test("the finding answer names the rules tool for the work of writing a standing rule (1.1)", () => {
+	const entries = declaredEntries();
+	const answer = findingAnswerOf(entries, "write a standing rule into a rules text");
+	const shown = answer.tools || [];
+	assert(shown.indexOf("agent_rules") !== -1, "the work of writing a standing rule does not reach the rules tool: " + JSON.stringify(shown) + " / " + String(answer.text || answer.refused || "").slice(0, 200));
+	assert(answer.text.indexOf("agent_rules {") !== -1, "the answer names the rules tool without the arguments its declaration carries: " + answer.text.slice(0, 240));
+});
+
 test("the finding answer is registered for the session", () => {
 	const names = buildTools(makeDeps({ log: () => {}, sourceRoot: () => HERE }), makeWorkState()).map((tool) => String(tool.name));
 	assert(names.indexOf("find_tool") !== -1, "no finding answer is registered for the session; the unit registers: " + names.join(", "));
