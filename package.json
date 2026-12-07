@@ -3,13 +3,14 @@
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
-  "description": "The workbench extension for pi processes: the tools that read a project's own planning (OpenSpec), the guards over a run's written work, and the skills that carry the pipeline. It answers without any bridge of a particular project.",
+  "description": "An overlay over pi that changes how the agent works inside it: the rules stand as a catalogue of situations routing the run to the entry skill that carries the procedure, and the package supplies what pi defers - the OpenSpec pipeline tools, the guards over a run's written work, background steps, and the post-run analysis. It names no bridge of a particular project.",
+  "keywords": ["pi-package"],
   "pi": {
     "extensions": ["./units/workbench/index.ts"],
     "skills": ["./skills"]
   },
   "scripts": {
-    "test": "bun test --timeout 30000",
+    "test": "bun test --timeout 30000 --path-ignore-patterns 'scratch/**'",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {

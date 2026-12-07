@@ -1,51 +1,94 @@
 # pi-workbench
 
-The workbench extension for pi sessions: the tools a run uses over its own planning (OpenSpec queries, rows, changes,
-the project root and the OpenSpec install), the guards over a run's written work, the reading of the machine's own
-installed surface, the standing measures, and the pipeline skills. Nothing here knows about any particular project's
-bridge: it installs into any pi installation.
+An overlay over pi that changes how the agent works inside it. It does not modify pi: the package installs into any
+pi installation through pi's own package surfaces - a manifest-declared extension and a directory of skills. What
+changes is the behaviour of the session that loads it.
+
+The approach the package carries: **the rules stand as a catalogue of situations, and the skills carry the
+procedures.** A rule line names one situation the run meets and the one entry skill that carries it, by the full
+path of the file the run opens. The procedures live in the skill bodies and move through a change; the rules text
+holds no procedure and never grows one. Pi ships the primitives - codemode, skills, extensions - and defers, on
+purpose, the methodology, the standing of behaviour across a long session, background steps, and self-measurement.
+This package is what fills that deferral.
+
+## What you get
+
+- **The tool surface a run works through.** The OpenSpec pipeline as session tools - `openspec_read`,
+  `openspec_write`, `openspec_change`, `openspec_close`, `openspec_validate`, `openspec_setup`,
+  `openspec_project`, `openspec_work` - over rows, artifacts and archive; `agent_files` and `agent_rules`
+  over the machine's own installed surface, `agent_rules` being the one channel through which a run writes a rule
+  at the reader's word; `find_tool` as the finding door for a tool the session was not shown; `python`.
+- **The pipeline skills.** `working-with-code` is the entry router - the order a run walks before it writes, what
+  it must not cut for brevity, and the table that names which skill to open for which situation. Beside it: the
+  openspec stage skills, `long-steps-go-to-the-background` (a step that outlives one turn runs as a background
+  session of its own, read when it lands, never polled), `review-agent-tools`, `place-the-instruction`, and
+  `session-harness-analysis` - the reading of the machine's own records over a finished run, offered only on the
+  reader's word.
+- **The rules lifecycle.** The catalogue lines are ensured in the machine's rules text at the agent home
+  (`MACHINE_RULES.md`); one live text, compiled to one file, carried through compaction and re-sent on events, and
+  watched - a line an install no longer ships is retired by name, and a line that names a skill without the file a
+  run opens is refused before anything is written. The reader's own rules text is never written by the installer.
+- **The guards over written work.** A rule text refused at the wrong home, an artifact collapse caught at the
+  write, whole-file edit calls, and the route a skill's body names held to the file it names.
+- **The journal and the standing measures.** Acts stand in a file, and the measures read the machine's own records.
 
 ## Install
 
+Full install - the one that stands the whole machine up (package, declaration, rules catalogue, settings):
+
 ```bash
-pi install /path/to/pi-workbench      # or pi install git:<remote>
-pi list                               # names pi-workbench
+git clone https://github.com/Brom95/workbench && cd workbench
+./install-extension.sh            # add --check to answer without writing
 ```
 
-A new pi process is what loads it. `pi config` narrows which of its extensions and skills a machine loads.
+The installer copies the shipped bytes into `<agent home>/packages/pi-workbench` - the manifest, the unit's
+sources and the skills the manifest declares - declares the installed package to the harness, retires a declaration
+that still resolves to a checkout, ensures the catalogue rule lines in `MACHINE_RULES.md`, and ensures the three
+settings the script door stands on (`install-settings.mjs`, reported by the same run). An install over an edited
+copy is refused without `--force`.
+
+Light install - loads the extension and the skills, and nothing else:
+
+```bash
+pi install git:github.com/Brom95/workbench    # or: pi install ./workbench
+```
+
+A light install does not write the rules catalogue and does not touch settings: without the catalogue lines the
+entry skills stand unopened, because a rule - not the model's choice - is what sends the run to them. Add the lines
+of `rules/skill-and-tool-rules.md` to `~/.pi/agent/MACHINE_RULES.md` by hand, or run the installer above for the
+full stand-up.
+
+A new pi process is what loads a package. `pi config` narrows which of its extensions and skills a machine loads.
+
+## What it needs
+
+A build of pi that loads package-declared extensions, and `bun` for the tests and the standing measures. OpenSpec
+is not required for the extension to load: where a repository holds no OpenSpec root, `openspec_read` answers that
+there is no root here and names the paths it checked, and creates nothing.
 
 ## Layout
 
 ```text
-units/workbench/index.ts          the extension pi loads
-units/workbench/openspec-core.js  the verb table it imports
-units/workbench/unit-support-core.js
+units/workbench/index.ts          the extension pi loads (the manifest names it; nothing else loads twice)
+units/workbench/*.js              the verb tables and support the entry point imports
 units/workbench/*.test.mjs        the suite, run with: bun test --timeout 30000
+units/gates/, units/self-review/  development-only arms and review; the manifest does not declare them
 skills/                           the pipeline skills the package carries
-measure/                          the standing measures over the machine and this repository's own work files
+rules/                            the catalogue the installer writes, and the lines it retires
+openspec/                         this repository's own OpenSpec root
+install-extension.sh              the full stand-up
+install-settings.mjs              the three settings the script door stands on
 ```
-
-The unit lives under `units/`, not `extensions/`: a package carries both a manifest and conventional directories,
-and a path only the manifest knows is what keeps one file from being found twice.
-
-## Work
-
-This repository is its own OpenSpec root: `openspec/` holds the specs and the changes, and the work of these tools
-is filed here rather than in the repository of the bridge they once sat beside.
 
 ## Running it on another machine
 
 The extension is written for any project and any build of pi: it names no repository of its own, needs no bridge,
-and reads the machine it is loaded into.
+and reads the machine it is loaded into. Every reading of a session record resolves the agent home from the machine
+- `PI_AGENT_HOME` when the operator sets it, otherwise `.pi/agent` under the current user's home directory - and
+refuses naming the path it looked for and what stood there.
 
-- **What it needs.** A build of pi that loads package-declared extensions, and `bun` for the tests and the
-  standing measures. OpenSpec is not required for the extension to load: where a repository holds no OpenSpec
-  root, `openspec_read` answers that there is no root here and names the paths it checked, and creates nothing.
-- **Where a reading of runs looks.** Every reading of a session record resolves the agent home from the machine -
-  `PI_AGENT_HOME` when the operator sets it, otherwise `.pi/agent` under the current user's home directory - and
-  refuses naming the path it looked for and what stood there. Measured 2026-11-29: six of these readings carried
-  one person's home directory in their source, and the sweep over `measure/` now reports none
-  (`bun test measure/agent-home-reading.test.mjs`).
-- **What a publication does not promise.** No bridge, no project, no personal paths, and no rules text: the
-  standing rules the extension composes are shipped in the extension, and a machine's own rules file stays the
-  operator's file. The package carries `"license": "MIT"` and the repository carries the matching `LICENSE`.
+## What a publication does not promise
+
+No bridge, no project, no personal paths, and no rules text: the standing rules the extension composes are shipped
+in the extension, and a machine's own rules file stays the operator's file. The package carries `"license": "MIT"`
+and the repository carries the matching `LICENSE`.
