@@ -34,7 +34,7 @@ function fixture() {
 	const archived = join(store, "openspec", "changes", "archive", "2026-11-27-the-quoting-habit");
 	mkdirSync(archived, { recursive: true });
 	mkdirSync(join(archived, "specs", "self-review"), { recursive: true });
-	writeFileSync(join(archived, "specs", "self-review", "spec.md"), "## ADDED Requirements\n\n### Requirement: A run's own quoting is written once\n\nThe run SHALL write a script the way the standing rules say, so its own quoting cannot kill it.\n");
+	writeFileSync(join(archived, "specs", "self-review", "spec.md"), "## ADDED Requirements\n\n### Requirement: A script call that never parsed is answered with the shape that broke\n\nThe machine SHALL answer a script call that never parsed with one line naming the shape that broke the script and the cheaper way to hand the text over.\n");
 	return { dir: dir, store: store };
 }
 

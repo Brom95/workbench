@@ -10,7 +10,7 @@ import { join } from "node:path";
 // The families, in the shape measure/wrapper-call-scan.py already prints. Each carries the words a covering change
 // would use, so a mistake already written down is named as covered instead of opened a second time.
 export const FAMILIES = [
-	{ family: "the script's own quoting", patterns: [/SyntaxError/, /Unexpected token/, /codemode\.js:\d+:\d+/], guardWords: ["own quoting", "its own quoting", "here-document"], measure: "units/self-review/review.mjs over the machine's session records" },
+	{ family: "the script's own quoting", patterns: [/SyntaxError/, /Unexpected token/, /codemode\.js:\d+:\d+/], guardWords: ["never parsed", "shape that broke the script"], measure: "units/self-review/review.mjs over the machine's session records" },
 	{ family: "a half-applied edit", patterns: [/PARTIAL APPLY/, /appears \d+ times/, /must match a unique/], guardWords: ["half-applied", "partial apply"], measure: "units/self-review/review.mjs over the machine's session records" },
 	{ family: "an edit without a read", patterns: [/Edit without read/], guardWords: ["an edit follows a read", "edit follows a read"], measure: "units/self-review/review.mjs over the machine's session records" },
 	{ family: "a refused argument", patterns: [/Validation failed for tool/, /expected string, got/, /needs a value/], guardWords: ["argument refusal", "refused argument"], measure: "units/self-review/review.mjs over the machine's session records" },
