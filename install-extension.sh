@@ -73,7 +73,7 @@ fi
 collect_shipped() {
   # No rules text is shipped: the machine's rules stand in one file at the agent home (row 2.1 of
   # the-rules-file-is-one-file-in-the-agent-home), and an installed package that carried a copy of them has that copy retired by name.
-  local out=(package.json units/workbench/index.ts units/workbench/kernel.js units/workbench/journal.js units/workbench/openspec-core.js units/workbench/unit-support-core.js units/workbench/background-work.js units/workbench/standing-prompt.js units/workbench/declaration-carrier.js)
+  local out=(package.json units/workbench/index.ts units/workbench/kernel.js units/workbench/journal.js units/workbench/openspec-core.js units/workbench/unit-support-core.js units/workbench/background-work.js units/workbench/standing-prompt.js units/workbench/declaration-carrier.js units/workbench/thought-loop-guard.js)
   if [[ -d "${REPO_DIR}/skills" ]]; then
     while IFS= read -r rel; do out+=("skills/${rel#./}"); done < <(cd "${REPO_DIR}/skills" && find . -type f | sort)
   fi

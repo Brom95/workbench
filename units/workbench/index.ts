@@ -23,6 +23,7 @@ import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, creat
 import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
 import { declarationCarrierTool } from "./declaration-carrier.js";
 import { journalAppend } from "./journal.js";
+import { createThoughtLoopGuard, DEFAULT_MIN_UNIT_CHARS, DEFAULT_MAX_RESTARTS } from "./thought-loop-guard.js";
 import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
@@ -162,6 +163,11 @@ export type Deps = {
 	/** Seconds a shell step without its own stop time is given (rows 1.1-1.3 of
 	 * no-foreground-shell-step-runs-unbounded). One setting, no second knob. */
 	shellBoundSeconds: number;
+	/** Rows 1.1-2.2 of thought-loop-guard: the bounds of the guard over the model's own generation - the unit
+	 * length in characters and the restarts per user turn, read from the environment; the defaults stand in
+	 * units/workbench/thought-loop-guard.js. */
+	thoughtLoopMinUnitChars: number;
+	thoughtLoopMaxRestarts: number;
 	/** What the harness this process runs under says about its own tools (row 3.2 of agent-tool-surface-rework):
 	 * pi.getAllTools() and pi.getActiveTools(), narrowed to the three fields the counts need. The default answers
 	 * null, and a harness that says nothing is answered with a refusal rather than a number; activate() replaces this
@@ -421,6 +427,8 @@ export function defaultDeps(): Deps {
 		surfaceReadingTimeoutMs: envInt("WORKBENCH_SURFACE_READING_TIMEOUT_MS", DEFAULT_SURFACE_READING_TIMEOUT_MS),
 		installerCheckTimeoutMs: envInt("WORKBENCH_INSTALLER_CHECK_TIMEOUT_MS", DEFAULT_INSTALLER_CHECK_TIMEOUT_MS),
 		shellBoundSeconds: envInt("WORKBENCH_SHELL_BOUND_SECONDS", DEFAULT_SHELL_BOUND_SECONDS),
+		thoughtLoopMinUnitChars: envInt("WORKBENCH_THOUGHT_LOOP_MIN_UNIT", DEFAULT_MIN_UNIT_CHARS),
+		thoughtLoopMaxRestarts: envInt("WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS", DEFAULT_MAX_RESTARTS),
 		sessionToolInventory: () => null,
 		sessionMode: () => "",
 		setDeclaredTools: () => false,
@@ -6311,6 +6319,73 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// leaves one line, a pushing run leaves one line naming the row it handed, and an archive leaves no offer at all.
 			return { entries: [...((event && event.entries) || []), ...added], continue: true };
 		});
+		// Rows 1.1-2.1 of thought-loop-guard: the watch over the model's own generation. The detection stands in
+		// the pure module (units/workbench/thought-loop-guard.js); the wiring cuts the generation at detection,
+		// restarts it at the settle boundary with words saying the model looped, and bounds its own cuts per user
+		// turn. The reader's scope of 2026-12-09: text repetition only - tool calls stand outside the watch.
+		const loopGuard = createThoughtLoopGuard({ minUnitChars: deps.thoughtLoopMinUnitChars, maxRestarts: deps.thoughtLoopMaxRestarts });
+		let loopCut = false;
+		let loopSpent = false;
+		// SAFETY: a host used to read the extension alone answers no ui; the call site checks at runtime, and a host
+		// that offers none keeps the journal line as its only reading.
+		const loopNotifyReader = (ctx: any, text: string) => {
+			if (ctx && ctx.ui && typeof ctx.ui.notify === "function") {
+				try { ctx.ui.notify(text, "warning"); } catch { /* the notice was refused; the journal line stands */ }
+			}
+		};
+		pi.on("message_start", async (event: any) => {
+			if (event && event.message && event.message.role === "assistant") loopGuard.resetMessage();
+		});
+		pi.on("message_update", async (event: any, ctx: any) => {
+			if (!event || !event.message || event.message.role !== "assistant") return;
+			// The cut is already standing, or this turn's budget is spent: nothing is answered again.
+			if (loopCut || loopSpent) return;
+			const said = loopGuard.feedBlocks(event.message.content);
+			if (!said) return;
+			const state = loopGuard.state();
+			if (!loopGuard.canRestart()) {
+				loopSpent = true;
+				deps.log("thought-loop-guard: the model looped again with the restart budget spent (" + state.restarts + " of " + state.maxRestarts + "); no cut and no restart; the reader's word is asked");
+				loopNotifyReader(ctx, "the model looped again and the workbench restart budget is spent; the run stands and the reader's word is asked");
+				return;
+			}
+			// SAFETY: this file's host type does not declare abort on the event context, and an old pi answers none;
+			// the call site checks at runtime, and a host that offers none keeps the journal line.
+			if (ctx && typeof ctx.abort === "function") {
+				ctx.abort();
+				loopCut = true;
+				loopGuard.noteCut();
+				deps.log("thought-loop-cut: cut the generation at block " + said.blockIndex + " after " + said.chars + " repeated characters in " + said.copies + " copies; cut " + state.cuts + " of " + state.maxRestarts + " stands for this turn");
+			} else {
+				deps.log("thought-loop-guard: the model looped but the host offers no ctx.abort; the cut was not made and the generation stands");
+			}
+		});
+		pi.on("agent_settled", async (_event: any, _ctx: any) => {
+			if (!loopCut) return;
+			loopCut = false;
+			if (!loopGuard.canRestart()) return;
+			loopGuard.noteRestart();
+			const state = loopGuard.state();
+			const words = "Your generation was cut by the workbench thought-loop guard: the assistant message repeated the same thought contiguously and the run was stopped. The cut text stands in the transcript; do not repeat it. Carry the work on from where it stopped in a new way; if a step keeps failing, name the blocker instead of trying it again.";
+			// SAFETY: pi's host interface does not declare sendMessage yet (docs/extensions.md names it, and this
+			// file's own background delivery calls it through an any-typed host); the call site checks that it is a
+			// function before calling it, so the cast only describes what that check enforces.
+			const host = pi as unknown as { sendMessage?: (message: unknown, options: unknown) => void };
+			if (typeof host.sendMessage !== "function") {
+				deps.log("thought-loop-guard: this harness offers no sendMessage, so the restart words were not delivered");
+				return;
+			}
+			try {
+				host.sendMessage({ customType: "workbench-thought-loop-cut", content: words, display: true }, { triggerTurn: true, deliverAs: "followUp" });
+			} catch (err) {
+				deps.log("thought-loop-guard: the restart message could not be delivered: " + String(err));
+				return;
+			}
+			deps.log("thought-loop-restart: delivered the restart words after the cut (" + state.restarts + " of " + state.maxRestarts + ")");
+		});
+		// A new user turn and a new session clear the counter and the marks: the guard's budget stands per user turn.
+		pi.on("input", async () => { loopGuard.resetTurn(); loopCut = false; loopSpent = false; });
+		pi.on("session_start", async () => { loopGuard.resetTurn(); loopCut = false; loopSpent = false; });
 		pi.on("agent_settled", (event: any, ctx: any) => {
 			// The arrival line is written here too: agent_end reached, agent_before_settle not reached and
 			// agent_settled reached is the shape of a run pi ended as aborted, and it is only readable if all three

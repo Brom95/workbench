@@ -1,0 +1,70 @@
+// Row 1.1 of thought-loop-guard: the detection's answers. A trailing block that repeats one unit exactly, two or
+// more contiguous copies, answers loop; varied prose, code and lists answer nothing; a unit under the bound answers
+// nothing; a whitespace-only unit answers nothing; and a repeated tool call is not inspected, because the guard's
+// watch stands over the generated text only. Written red first: the module does not exist yet.
+//
+// Run: bun test --timeout 30000 units/workbench/thought-loop-guard.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { inspectThoughtTail, createThoughtLoopGuard } from "./thought-loop-guard.js";
+
+// A unit past the bound with no repeat inside it: the answer names it whole.
+const UNIT = "I will read the file now and then write the answer in one pass; I will not stop to say the same thing again, because the work stands exactly where it stood and the reader waits for the result.";
+
+test("a trailing block that repeats one unit exactly answers loop", () => {
+	const text = "The guard reads the message as it streams. " + UNIT + UNIT;
+	const said = inspectThoughtTail(text);
+	assert.equal(said.loop, true, "a trailing block repeating one unit exactly did not answer loop: " + JSON.stringify(said));
+	assert.equal(said.unit, UNIT, "the answer does not name the repeated unit whole: " + JSON.stringify(said));
+	assert.equal(said.copies, 2, "the answer does not count the contiguous copies: " + JSON.stringify(said));
+	assert.equal(said.chars, UNIT.length * 2, "the answer does not count the repeated characters: " + JSON.stringify(said));
+
+	const thrice = "The guard reads the message as it streams. " + UNIT + UNIT + UNIT;
+	const saidThree = inspectThoughtTail(thrice);
+	assert.equal(saidThree.loop, true, "three contiguous copies did not answer loop: " + JSON.stringify(saidThree));
+	assert.equal(saidThree.copies, 3, "three contiguous copies were not counted: " + JSON.stringify(saidThree));
+});
+
+test("varied prose, code and lists answer nothing", () => {
+	const varied = [
+		"First, the plan names the module and its bounds.",
+		"Then the tests are written against the shape they hold.",
+		"",
+		"function guard(text) {",
+		"	const tail = text.slice(-200);",
+		"	return inspect(tail);",
+		"}",
+		"",
+		"- the unit bound is a setting",
+		"- the copies are counted at the tail",
+		"- whitespace-only units stand out",
+		"The answer names the act and stays one line in the journal.",
+	].join("\n");
+	const said = inspectThoughtTail(varied);
+	assert.equal(said.loop, false, "varied text answered as a loop: " + JSON.stringify(said));
+});
+
+test("a unit under the bound answers nothing", () => {
+	const shortUnit = "the file is read again. ";
+	const prefix = "The work moves in small steps: the plan is read, the row is taken, the test is written, and the answer is measured before the row is closed. Each step stands on the one before it and none of them repeats itself exactly.";
+	const text = prefix + " " + shortUnit.repeat(4);
+	const said = inspectThoughtTail(text);
+	assert.equal(said.loop, false, "a unit under the bound answered as a loop: " + JSON.stringify(said));
+});
+
+test("a whitespace-only unit answers nothing", () => {
+	const wsUnit = "\n".repeat(200);
+	const text = "The answer stands here.\n" + wsUnit + wsUnit;
+	const said = inspectThoughtTail(text);
+	assert.equal(said.loop, false, "a whitespace-only unit past the bound answered as a loop: " + JSON.stringify(said));
+});
+
+test("a repeated tool call is not inspected", () => {
+	const guard = createThoughtLoopGuard({});
+	const blocks = [
+		{ type: "toolCall", id: "c1", name: "bash", arguments: { command: "git status" } },
+		{ type: "toolCall", id: "c2", name: "bash", arguments: { command: "git status" } },
+	];
+	const said = guard.feedBlocks(blocks);
+	assert.equal(said, null, "a repeated tool call was answered as a loop; the guard's watch stands over the generated text only: " + JSON.stringify(said));
+});
