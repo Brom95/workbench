@@ -27,7 +27,7 @@ function planted() {
 	writeFileSync(join(change, "work.json"), JSON.stringify({ change: CHANGE, tasks: {} }) + NL);
 	const tools = buildTools(makeDeps({ cwd: () => root, log: () => {} }), makeWorkState());
 	const named = (name) => { const tool = tools.filter((t) => t.name === name)[0]; assert(tool !== undefined, "no " + name + " tool was registered: " + tools.map((t) => t.name).join(", ")); return tool; };
-	return { change, close: named("openspec_close"), root, work: named("openspec_work") };
+	return { change, close: named("openspec"), root, work: named("openspec") };
 }
 
 function bodyOf(answer) {
@@ -36,7 +36,7 @@ function bodyOf(answer) {
 
 test("a row of a change with no reading beyond its checkout closes, and the answer names the gap (1.1)", async () => {
 	const f = planted();
-	const answer = await f.close.execute("close-1", { change: CHANGE, row: "1.1", evidence: EVIDENCE });
+	const answer = await f.close.execute("close-1", { action: "close", change: CHANGE, row: "1.1", evidence: EVIDENCE });
 	const body = bodyOf(answer);
 	assert(answer.details.refused !== true, "the close refused a row instead of naming the gap: " + body.slice(0, 400));
 	const tasks = readFileSync(join(f.change, "tasks.md"), "utf8");
@@ -50,7 +50,7 @@ test("a row of a change with no reading beyond its checkout closes, and the answ
 test("a change whose record carries a named reading is closed without a word about it (1.1)", async () => {
 	const f = planted();
 	await f.work.execute("note-1", { action: "note", change: CHANGE, row: "1.1", reason: "the explore reading beyond the checkout", notes: ["Read on 2026-11-30 through Yandex: how a model uses long contexts - https://arxiv.org/abs/2307.03172."] });
-	const answer = await f.close.execute("close-2", { change: CHANGE, row: "1.1", evidence: EVIDENCE });
+	const answer = await f.close.execute("close-2", { action: "close", change: CHANGE, row: "1.1", evidence: EVIDENCE });
 	const body = bodyOf(answer);
 	assert(answer.details.refused !== true, "the close refused: " + body.slice(0, 300));
 	assert(/no reading beyond/i.test(body) === false, "the answer still claims a missing reading: " + body.slice(0, 500));
@@ -63,12 +63,12 @@ test("a change whose record carries a named reading is closed without a word abo
 // checklist still carries under its row.
 test("a row closed without evidence is still refused, and the refusal names the row, the gap and the closer (1.2)", async () => {
 	const f = planted();
-	const answer = await f.close.execute("close-3", { change: CHANGE, row: "1.1", evidence: "" });
+	const answer = await f.close.execute("close-3", { action: "close", change: CHANGE, row: "1.1", evidence: "" });
 	const body = bodyOf(answer);
 	assert(answer.details.refused === true, "a tick without evidence was allowed: " + body.slice(0, 300));
 	assert(body.includes('refusing to tick "1.1"'), "the refusal does not name the row it refused: " + body.slice(0, 400));
 	assert(/no evidence/.test(body), "the refusal does not say what the call lacks: " + body.slice(0, 400));
-	assert(/openspec_close/.test(body), "the refusal does not name the closer to send: " + body.slice(0, 400));
+	assert(/openspec \{ action: "close"/.test(body), "the refusal does not name the closer to send: " + body.slice(0, 400));
 	assert(answer.details.row === "1.1", "the refusal answer does not carry the row number: " + JSON.stringify(answer.details).slice(0, 200));
 	assert(!/Verify/.test(body), "the refusal quotes a criterion: " + body.slice(0, 400));
 	const tasks = readFileSync(join(f.change, "tasks.md"), "utf8");

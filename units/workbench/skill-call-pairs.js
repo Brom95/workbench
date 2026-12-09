@@ -13,13 +13,7 @@
 // units/workbench/kernel-boundary.test.mjs keeps the kernel clear of the verbs of the tools this unit produced.
 export const SKILL_CALL_PAIRS = Object.freeze([
 	{ skill: "long-steps-go-to-the-background", calls: ["bg_start", "bg_status", "bg_take", "bg_stop"] },
-	{ skill: "openspec", calls: [] },
-	{ skill: "openspec-artifact-writing", calls: ["openspec_read", "openspec_write"] },
-	{ skill: "openspec-boundary-hand", calls: ["openspec_write"] },
-	{ skill: "openspec-exploration", calls: ["openspec_write", "openspec_work"] },
-	{ skill: "openspec-pipeline", calls: ["openspec_read", "openspec_close", "openspec_change", "openspec_project", "openspec_installed", "openspec_update"] },
-	{ skill: "openspec-row-evidence", calls: ["openspec_close"] },
-	{ skill: "openspec-work-record", calls: ["openspec_work", "openspec_read", "openspec_close", "next_session"] },
+	{ skill: "openspec-entry", calls: ["openspec"] },
 	{ skill: "place-the-instruction", calls: ["agent_rules"] },
 	{ skill: "review-agent-tools", calls: [] },
 	{ skill: "review-agent-tool-description", calls: [] },

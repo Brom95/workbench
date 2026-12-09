@@ -1,0 +1,53 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "rules/retired-rule-lines.md",
+        "rules/skill-and-tool-rules.md",
+        "~/.pi/agent/MACHINE_RULES.md"
+      ],
+      "notes": [
+        "The seven lines to retire: the six long catalog lines under '## The catalogue' in rules/skill-and-tool-rules.md, and the bridge-English line in the live ~/.pi/agent/MACHINE_RULES.md ('The bridge speaks English, and the code speaks English...'). Copy each byte-for-byte into rules/retired-rule-lines.md with a '> ' prefix. The installer's retired_rule_lines() reads '> '-prefixed lines; retire_rule_lines() removes them from the live text by exact match (grep -Fxv)."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "rules/skill-and-tool-rules.md",
+        "units/workbench/route-lines-name-the-duty.test.mjs"
+      ],
+      "notes": [
+        "Shorten the six catalog lines under '## The catalogue' to: situation, the one entry skill by full path, the act the run owes. Each line naming a SKILL.md must open with an imperative (open|read|apply|follow|weigh|...) - the route-lines-name-the-duty test enforces it. The header and '## The shape of the list' section stay; they never enter the live text."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "install-extension.sh",
+        "~/.pi/agent/MACHINE_RULES.md"
+      ],
+      "notes": [
+        "Back up the live ~/.pi/agent/MACHINE_RULES.md, then run install-extension.sh. It retires the seven named lines and appends the six short lines from the list. After: the live text holds the six short lines, the bridge line is gone, wc -c about 1200 (from 2760)."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-07",
+      "set_at": "2026-12-07T18:48:06Z",
+      "set_by": "the reader",
+      "reason": "workbench не имеет никакого отношения к мосту, в машинные правила попадает только то, что имеет отношение непосредственно к workbench, учитывай это уплотняя правила"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: workbench не имеет никакого отношения к мосту, в машинные правила попадает только то, что имеет отношение непосредственно к workbench, учитывай это уплотняя правила",
+      "at": "2026-12-07",
+      "set_at": "2026-12-07T18:48:06Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}

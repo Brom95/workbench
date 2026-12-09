@@ -40,7 +40,7 @@ function planted(options) {
 	const logs = [];
 	const tools = buildTools(makeDeps({ agentHome: () => agentHome, cwd: () => root, dataHome: () => dataHome, log: (line) => logs.push(String(line)) }), makeWorkState());
 	const named = (name) => { const tool = tools.filter((t) => t.name === name)[0]; assert(tool !== undefined, "no " + name + " tool was registered: " + tools.map((t) => t.name).join(", ")); return tool; };
-	return { agentHome, change, close: named("openspec_close"), logs, root, work: named("openspec_work") };
+	return { agentHome, change, close: named("openspec"), logs, root, work: named("openspec") };
 }
 
 function bodyOf(answer) {
@@ -66,7 +66,7 @@ test("a step no rule of the planted text governs is answered with nothing (2.1)"
 
 test("the close of a row carries the reminder of the step it is (2.1)", async () => {
 	const f = planted();
-	const answer = await f.close.execute("close-1", { change: CHANGE, row: "1.1", evidence: EVIDENCE });
+	const answer = await f.close.execute("close-1", { action: "close", change: CHANGE, row: "1.1", evidence: EVIDENCE });
 	const text = bodyOf(answer);
 	assert(text.indexOf(STEP_REMINDER_MARK) !== -1, "the close of a planning record carried no step reminder: " + text.slice(0, 600));
 	assert(/rule 1/.test(text), "the reminder does not name the rule that governs writing a planning record: " + text.slice(0, 700));
@@ -77,7 +77,7 @@ test("the close of a row carries the reminder of the step it is (2.1)", async ()
 test("a change that paid the research reading is reminded of the research rule no longer (2.1)", async () => {
 	const f = planted();
 	await f.work.execute("note-1", { action: "note", change: CHANGE, row: "1.1", reason: "the explore reading beyond the checkout", notes: ["Read on 2026-11-30 through Yandex: how a model uses long contexts - https://arxiv.org/abs/2307.03172."] });
-	const answer = await f.close.execute("close-2", { change: CHANGE, row: "1.1", evidence: EVIDENCE });
+	const answer = await f.close.execute("close-2", { action: "close", change: CHANGE, row: "1.1", evidence: EVIDENCE });
 	const text = bodyOf(answer);
 	assert(/rule 1/.test(text), "the planning rule reminder is gone: " + text.slice(0, 700));
 	assert(/rule 2/.test(text) === false, "the research rule is named for a change that already paid it: " + text.slice(0, 700));
@@ -85,7 +85,7 @@ test("a change that paid the research reading is reminded of the research rule n
 
 test("a rules text no step reaches leaves the close untouched (2.1)", async () => {
 	const f = planted({ rules: "- **A rule about the workstation at night.** The workstation is switched off when nobody works at it." + NL2 });
-	const answer = await f.close.execute("close-3", { change: CHANGE, row: "1.1", evidence: EVIDENCE });
+	const answer = await f.close.execute("close-3", { action: "close", change: CHANGE, row: "1.1", evidence: EVIDENCE });
 	const text = bodyOf(answer);
 	assert(text.indexOf(STEP_REMINDER_MARK) === -1, "a reminder was composed for a rule no action reaches: " + text.slice(0, 700));
 	const tasks = readFileSync(join(f.change, "tasks.md"), "utf8");
@@ -110,7 +110,7 @@ test("a close names every rule of its reminder group and drops nothing for lengt
 		many.push("- **Rule " + i + " of the planning record stands beside the row it governs and says what the step pays.** A row of the checklist enters the change through the recording tool that writes it.");
 	}
 	const f = planted({ rules: many.join(NL2) + NL2 });
-	const answer = await f.close.execute("every-rule-1", { change: CHANGE, row: "1.1", evidence: EVIDENCE });
+	const answer = await f.close.execute("every-rule-1", { action: "close", change: CHANGE, row: "1.1", evidence: EVIDENCE });
 	const line = reminderLineOf(bodyOf(answer));
 	const named = line.match(/\(rules ([0-9, ]+)\)/);
 	assert(named !== null && named[1].split(",").length === 12, "the reminder did not carry the twelve rules of its group: " + line.slice(0, 400));

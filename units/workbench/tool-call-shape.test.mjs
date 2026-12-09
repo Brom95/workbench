@@ -88,7 +88,7 @@ test("a store named under the other name the tool itself prints is taken (1.1)",
 	const stored = scratchRepo(mkdtempSync(join(tmpdir(), "shape-repo-")), "the-stored-change", { change: true });
 	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
 	scratchRepo(h.dir, "the-sessions-own-change", { change: true });
-	const answer = textOf(await tool(h, "openspec_read").execute("shape-1", { action: "changes", root: "pi-workbench" }));
+	const answer = textOf(await tool(h, "openspec").execute("shape-1", { action: "changes", root: "pi-workbench" }));
 	assert.ok(answer.indexOf("the-stored-change") !== -1, "the store named in root was not read: " + answer.slice(0, 400));
 	assert.ok(answer.indexOf("the-sessions-own-change") === -1, "the session directory was read instead of the store named in root: " + answer.slice(0, 400));
 	assert.ok(answer.indexOf("pi-workbench") !== -1, "the answer does not say which store it went to: " + answer.slice(0, 400));
@@ -97,7 +97,7 @@ test("a store named under the other name the tool itself prints is taken (1.1)",
 test("a name the machine does not register is refused with the names it knows (1.1)", async () => {
 	const stored = scratchRepo(mkdtempSync(join(tmpdir(), "shape-repo-")), "the-stored-change", { change: true });
 	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
-	const answer = textOf(await tool(h, "openspec_read").execute("shape-2", { action: "changes", root: "not-a-store" }));
+	const answer = textOf(await tool(h, "openspec").execute("shape-2", { action: "changes", root: "not-a-store" }));
 	assert.ok(/refused|no store named/.test(answer), "an unregistered name was not refused: " + answer.slice(0, 400));
 	assert.ok(answer.indexOf("pi-workbench") !== -1, "the refusal does not name the store it knows: " + answer.slice(0, 400));
 });
@@ -105,7 +105,7 @@ test("a name the machine does not register is refused with the names it knows (1
 test("an artifact write carrying its kind and content is taken without a named action (1.2)", async () => {
 	const h = host();
 	scratchRepo(h.dir, "the-shaped-change", { change: true });
-	const answer = textOf(await tool(h, "openspec_write").execute("shape-3", {
+	const answer = textOf(await tool(h, "openspec").execute("shape-3", {
 		change: "the-shaped-change", kind: "proposal", content: "## Why\n\nThe call was unambiguous.\n\n## What Changes\n\nIt is taken.\n",
 	}));
 	assert.ok(/proposal\.md/.test(answer) && !/refus/i.test(answer), "the artifact write without an action was not taken: " + answer.slice(0, 400));
@@ -116,7 +116,7 @@ test("an artifact write carrying its kind and content is taken without a named a
 test("a call that could mean two actions is refused, naming both (1.2)", async () => {
 	const h = host();
 	scratchRepo(h.dir, "the-ambiguous-change", { change: true });
-	const refused = await tool(h, "openspec_write").execute("shape-4", {
+	const refused = await tool(h, "openspec").execute("shape-4", {
 		change: "the-ambiguous-change", kind: "tasks", content: TASKS, title: "A row", verify: "a test names what fails",
 	});
 	const answer = textOf(refused);
@@ -127,7 +127,7 @@ test("a call that could mean two actions is refused, naming both (1.2)", async (
 test("a specs delta with no capability is refused with the capabilities the store holds (1.3)", async () => {
 	const h = host();
 	scratchRepo(h.dir, "the-delta-change", { change: true, capabilities: ["machine-script-execution", "run-behaviour-measure"] });
-	const answer = textOf(await tool(h, "openspec_write").execute("shape-5", {
+	const answer = textOf(await tool(h, "openspec").execute("shape-5", {
 		action: "artifact", change: "the-delta-change", kind: "specs", content: DELTA,
 	}));
 	assert.ok(/refus|missing/.test(answer), "the missing capability was not refused: " + answer.slice(0, 400));
@@ -137,6 +137,6 @@ test("a specs delta with no capability is refused with the capabilities the stor
 test("a note asked of a change that holds no rows is told it holds none (1.3)", async () => {
 	const h = host();
 	scratchRepo(h.dir, "the-empty-change", { change: true, rows: false });
-	const answer = textOf(await tool(h, "openspec_work").execute("shape-6", { action: "note", change: "the-empty-change", row: "1.1", notes: ["a sentence about the row"] }));
+	const answer = textOf(await tool(h, "openspec").execute("shape-6", { action: "note", change: "the-empty-change", row: "1.1", notes: ["a sentence about the row"] }));
 	assert.ok(/no rows/.test(answer), "the answer does not say the change holds no rows: " + answer.slice(0, 400));
 });

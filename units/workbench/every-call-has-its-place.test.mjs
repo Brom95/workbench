@@ -36,7 +36,7 @@ const calls = machineCalls();
 const reading = callCoverageReadingOf(calls, { shapeText: callShapePartOf(), pairs: skillCallTableOf(), bodyOf });
 
 test("the reading answers a place for every call a session of this machine can write (4.3)", () => {
-	assert(calls.length >= 20, "the reading weighed only " + calls.length + " calls: " + calls.join(", "));
+	assert(calls.length >= 16, "the reading weighed only " + calls.length + " calls: " + calls.join(", "));
 	assert(reading.readings.length === calls.length, "the reading answered " + reading.readings.length + " of the " + calls.length + " calls it was given");
 	console.log(reading.readings.map((one) => one.call + " -> " + one.places.map((place) => place.kind + ": " + place.detail).join(" | ")).join("\n"));
 	assert.deepEqual(reading.uncovered, [], "no place of this machine names the call: " + reading.uncovered.join(", "));

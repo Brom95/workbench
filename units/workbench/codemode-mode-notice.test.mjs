@@ -24,8 +24,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 // The path pi reports as the source of a tool this extension registers, and the path the counts reading filters on.
 const SRC = join(HERE, "index.ts");
 const TOOLS = [
-	"agent_files", "openspec_change", "openspec_installed", "openspec_update", "openspec_project",
-	"openspec_read", "openspec_close", "openspec_work", "openspec_write", "restart_host", "journal",
+	"agent_files", "openspec", "openspec", "openspec", "openspec",
+	"openspec", "openspec", "openspec", "openspec", "restart_host", "journal",
 ];
 
 function hostFixture(mode) {

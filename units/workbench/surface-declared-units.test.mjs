@@ -61,7 +61,7 @@ test("the counts read the declared package the composing extension stands in and
 		sessionToolInventory: () => ({
 			registered: [
 				{ name: "ask_user_question", exposure: "declared", source: join(m.bridgeUnit, "index.ts") },
-				{ name: "openspec_read", exposure: "deferred", source: join(m.workUnit, "index.ts") },
+				{ name: "openspec", exposure: "deferred", source: join(m.workUnit, "index.ts") },
 				{ name: "translation", exposure: "declared", source: join(m.translUnit, "index.ts") },
 			],
 			declared: ["ask_user_question", "translation"],
@@ -92,7 +92,7 @@ test("a declared npm package names no unit of this repository (3.1)", async () =
 		sessionToolInventory: () => ({
 			registered: [
 				{ name: "ask_user_question", exposure: "declared", source: join(m.bridgeUnit, "index.ts") },
-				{ name: "openspec_read", exposure: "deferred", source: join(m.workUnit, "index.ts") },
+				{ name: "openspec", exposure: "deferred", source: join(m.workUnit, "index.ts") },
 				{ name: "translation", exposure: "declared", source: join(m.translUnit, "index.ts") },
 				{ name: "ast_grep_search", exposure: "declared", source: join(lensDir, "index.ts") },
 			],

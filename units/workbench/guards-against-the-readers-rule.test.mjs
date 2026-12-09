@@ -22,8 +22,8 @@ function host(overrides) {
 		getSettings: () => ({ codemode: { mode: "only" } }),
 		getAllTools: () => [
 			{ name: "codemode", exposure: "model-only" },
-			{ name: "openspec_read", exposure: "deferred" },
-			{ name: "openspec_close", exposure: "deferred" },
+			{ name: "openspec", exposure: "deferred" },
+			{ name: "openspec", exposure: "deferred" },
 			{ name: "symbol_search", exposure: "codemode" },
 			{ name: "ast_grep_search", exposure: "codemode" },
 		],
@@ -53,7 +53,7 @@ test("an OpenSpec question asked in the shell runs, and its result carries the c
 	const f = host();
 	const run = await f.call({ toolName: "bash", toolCallId: "shell-1", toolInput: { command: "openspec validate --strict" }, input: { command: "openspec validate --strict" } });
 	assert(run.blocked === undefined, "the call was blocked instead of run: " + JSON.stringify(run.blocked));
-	assert(/openspec_[a-z_]+\(\{/.test(run.result), "the result carries no call to make instead: " + run.result);
+	assert(/openspec\(\{/.test(run.result), "the result carries no call to make instead: " + run.result);
 });
 
 test("a chained command stands with the question it was written beside - nothing is lost with the line", async () => {
@@ -81,7 +81,7 @@ test("a row ticked without evidence is refused, and the same call again is refus
 test("a writing tool whose text still carries the escape is refused, whatever it is repeated with", async () => {
 	const f = host();
 	const escape = "${" + "'$'" + "}";
-	const leaked = { toolName: "openspec_close", toolCallId: "mark-1", toolInput: { change: "demo-change", row: "1.1", evidence: "measured " + escape + " times" }, input: { change: "demo-change", row: "1.1", evidence: "measured " + escape + " times" } };
+	const leaked = { toolName: "openspec", toolCallId: "mark-1", toolInput: { action: "close", change: "demo-change", row: "1.1", evidence: "measured " + escape + " times" }, input: { action: "close", change: "demo-change", row: "1.1", evidence: "measured " + escape + " times" } };
 	const first = await f.call(leaked, null);
 	assert(first.blocked && first.blocked.block === true, "a close carrying the escape ran: " + JSON.stringify(first));
 	const again = await f.call({ ...leaked, toolCallId: "mark-2" }, null);

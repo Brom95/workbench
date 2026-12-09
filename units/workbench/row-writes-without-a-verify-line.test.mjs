@@ -27,7 +27,7 @@ function planted() {
 		assert(tool !== undefined, "no " + name + " tool was registered: " + built.map((t) => t.name).join(", "));
 		return tool;
 	};
-	return { root, dir, write: named("openspec_write") };
+	return { root, dir, write: named("openspec") };
 }
 
 function bodyOf(answer) {

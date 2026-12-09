@@ -56,7 +56,7 @@ test("the installer writes the extension into the agent home as a package and re
 		assert(existsSync(join(s.pkg, rel)), "the installed package holds no " + rel + ": " + ran.stdout);
 	}
 	assert(!existsSync(join(s.pkg, "rules", "machine-rules.md")), "the installed package ships a rules text of its own while the machine's rules stand in one file at the agent home: " + join(s.pkg, "rules", "machine-rules.md"));
-	assert(existsSync(join(s.pkg, "skills", "openspec-pipeline", "SKILL.md")), "the installed package holds none of the skills its manifest declares: " + ran.stdout);
+	assert(existsSync(join(s.pkg, "skills", "openspec-entry", "SKILL.md")), "the installed package holds none of the skills its manifest declares: " + ran.stdout);
 	const lines = readFileSync(s.record, "utf8").trim().split("\n");
 	assert(lines.length >= 7, "the record names too few of the files this installer wrote: " + lines.length);
 	assert(lines.every((l) => String(l.split("\t")[2] || "").startsWith(CHECKOUT)), "a record line names no source in this checkout: " + lines.join(" | "));
@@ -69,7 +69,7 @@ test("the installed copy loads and registers the tools this repository ships (3.
 	const mod = await import(join(s.pkg, "units", "workbench", "index.ts"));
 	const tools = mod.buildTools(mod.makeDeps(), mod.makeWorkState());
 	const names = tools.map((t) => t.name);
-	for (const want of ["openspec_read", "openspec_write", "openspec_close", "agent_files"]) {
+	for (const want of ["openspec", "openspec", "openspec", "agent_files"]) {
 		assert(names.includes(want), "the installed copy answers no " + want + "; it answers: " + names.join(", "));
 	}
 	// The installed copy reads the one rules file the machine owns. Nothing is shipped to seed it: the rules a machine
@@ -146,7 +146,7 @@ test("an empty directory a retired name leaves behind is removed, and a declared
 	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
 	assert(!existsSync(retiredSkill), "the empty directory a retired skill name leaves behind still stands: " + ran.stdout);
 	assert(!existsSync(join(s.pkg, "measure")), "the empty directory a retired measure name leaves behind still stands: " + ran.stdout);
-	assert(existsSync(join(s.pkg, "skills", "openspec-pipeline", "SKILL.md")), "a declared directory was taken with the empty one: " + ran.stdout);
+	assert(existsSync(join(s.pkg, "skills", "openspec-entry", "SKILL.md")), "a declared directory was taken with the empty one: " + ran.stdout);
 	rmSync(s.dir, { recursive: true, force: true });
 });
 
@@ -357,7 +357,7 @@ test("the installer takes the retired lines out of the machine rules text and le
 	const rulesFile = join(s.dir, "MACHINE_RULES.md");
 	const named = readFileSync(join(CHECKOUT, "rules", "skill-and-tool-rules.md"), "utf8").split("\n").filter((line) => /^- /.test(line));
 	const retired = readFileSync(join(CHECKOUT, "rules", "retired-rule-lines.md"), "utf8").split("\n").filter((line) => /^> /.test(line)).map((line) => line.slice(2));
-	assert.equal(retired.length, 11, "the checkout names " + retired.length + " retired lines where the eleven the file names its own text are asked for");
+	assert.equal(retired.length, 19, "the checkout names " + retired.length + " retired lines where the file names nineteen in its own text are asked for");
 	const header = "# The machine rules text";
 	const readerLine = "- **A line the reader wrote.** His own text, which no installer of this repository names.";
 	writeFileSync(rulesFile, [header, readerLine].concat(retired).concat([named[0]]).join("\n") + "\n");
@@ -374,5 +374,23 @@ test("the installer takes the retired lines out of the machine rules text and le
 	const check = runExt(["--check"], s);
 	const checkSaid = String(check.stdout || "") + String(check.stderr || "");
 	assert(/retired/.test(checkSaid), "--check accepted a live text holding a line the checkout retires: " + checkSaid);
+	rmSync(s.dir, { recursive: true, force: true });
+});
+
+// Row 2.2 of the-installer-retires-the-last-line-of-the-live-text: a retired line that stands as the last line of
+// the live text, so taking it out leaves the text empty. grep -Fxv answers 1 for an empty result, and the && chain
+// read that 1 as a failure and left the line standing - why one install once left a line for a second pass to
+// retire. The installer must take it out on the first pass.
+test("the installer retires a retired line that stands as the last line of the live text", () => {
+	const s = agentScratch();
+	const rulesFile = join(s.dir, "MACHINE_RULES.md");
+	const retired = readFileSync(join(CHECKOUT, "rules", "retired-rule-lines.md"), "utf8").split("\n").filter((line) => /^> /.test(line)).map((line) => line.slice(2));
+	const target = retired[retired.length - 1];
+	writeFileSync(rulesFile, target + "\n");
+	const ran = runExt([], s);
+	const said = String(ran.stdout || "") + String(ran.stderr || "");
+	assert.equal(ran.status, 0, "the install refused a live text holding one retired line: " + said);
+	const after = readFileSync(rulesFile, "utf8").split("\n");
+	assert(after.indexOf(target) === -1, "a retired line standing last in the live text was left standing: " + target.slice(0, 80));
 	rmSync(s.dir, { recursive: true, force: true });
 });

@@ -118,7 +118,7 @@ test("a change whose rows are all closed while its goal is active is handed the 
 		const got = await hand(root);
 		assert.equal(got.kind, "continue", "closed rows with an active goal are not an end: " + got.kind + " - " + got.say);
 		assert.equal(got.entry.customType, "openspec-work-archive-change", "the step handed is the archive, in the loop's own entry: " + JSON.stringify(got.entry && got.entry.customType));
-		assert.match(got.entry.content, /openspec_change { action: "archive", change: "mu-change", confirm: "mu-change" }/, "the hand carries the call that clears the goal: " + String(got.entry.content).slice(0, 500));
+		assert.match(got.entry.content, /openspec { action: "archive", change: "mu-change", confirm: "mu-change" }/, "the hand carries the call that clears the goal: " + String(got.entry.content).slice(0, 500));
 		assert.match(got.entry.content, /goal: active/, "and it says which goal the archive clears: " + String(got.entry.content).slice(0, 600));
 		assert.match(got.say, /every row of this change is closed/, "the line still names the state the checklist is in: " + got.say);
 	} finally {

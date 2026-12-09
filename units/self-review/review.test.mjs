@@ -16,7 +16,8 @@ const HERE = dirname(new URL(import.meta.url).pathname);
 
 function fixture() {
 	const dir = mkdtempSync(join(tmpdir(), "review-sessions-"));
-	const line = (text) => JSON.stringify({ type: "message", message: { role: "toolResult", content: [{ type: "text", text: text }] } }) + "\n";
+	// A failure is what a call reported: the record carries the error of the call, and the answer carries it too.
+	const line = (text) => JSON.stringify({ type: "message", message: { role: "toolResult", isError: true, content: [{ type: "text", text: text }], details: { calls: [{ name: "tool", error: text }] } } }) + "\n";
 	const prose = (text) => JSON.stringify({ type: "message", message: { role: "assistant", content: [{ type: "text", text: text }] } }) + "\n";
 	writeFileSync(join(dir, "a.jsonl"), [
 		line("Script error:\nSyntaxError: Unexpected token '\\'"),
@@ -44,7 +45,7 @@ function fixture() {
 // could not run holds only answers carrying the shape of a measurement that did not execute.
 function pathFixture() {
 	const dir = mkdtempSync(join(tmpdir(), "review-paths-"));
-	const line = (text) => JSON.stringify({ type: "message", message: { role: "toolResult", content: [{ type: "text", text: text }] } }) + "\n";
+	const line = (text) => JSON.stringify({ type: "message", message: { role: "toolResult", isError: true, content: [{ type: "text", text: text }], details: { calls: [{ name: "tool", error: text }] } } }) + "\n";
 	writeFileSync(join(dir, "a.jsonl"), [
 		line("ls: cannot access '/media/x/pibot': No such file or directory"),
 		line("ENOENT: no such file or directory, open '/media/x/index.ts'"),
@@ -85,6 +86,27 @@ test("the review groups the failures of the machine's session records by family 
 	assert(reading.calls > 0, "the review counts no script calls to measure the failures against");
 	assert.equal(reading.calls, 7, "the review counted " + reading.calls + " calls: a run's own prose about a failure is not a tool answer");
 	assert(FAMILIES.length >= 4, "the review carries too few families to group what it reads: " + FAMILIES.length);
+});
+
+// Row 3.1 of a-half-applied-edit-keeps-repeating, measured 2026-12-09 over the machine's own records: 33 of the 40
+// answers carrying the words of a half-applied edit in the window 2026-12-02..2026-12-09 were not failures at all -
+// a tool declaration quoting the edit tool's own description, or this review's own source read back by a script. The
+// count takes the error a call reported, and not the words an answer happens to carry.
+function quotedFixture() {
+	const dir = mkdtempSync(join(tmpdir(), "review-quoted-"));
+	const failed = (text) => JSON.stringify({ type: "message", message: { role: "toolResult", isError: true, content: [{ type: "text", text: text }], details: { calls: [{ name: "edit", error: text }] } } }) + "\n";
+	const answered = (text) => JSON.stringify({ type: "message", message: { role: "toolResult", content: [{ type: "text", text: text }] } }) + "\n";
+	writeFileSync(join(dir, "a.jsonl"), [
+		failed("Error: \u26a0\ufe0f PARTIAL APPLY - 1 edit committed; edits[1].oldText appears 2 times"),
+		answered("it does: Edit a single file using exact text replacement. Every edits[].oldText must match a unique, non-overlapping region of the original file."),
+		answered('{ family: "a half-applied edit", patterns: [/PARTIAL APPLY/, /appears \\d+ times/, /must match a unique/] }'),
+	].join(""));
+	return dir;
+}
+
+test("an answer that carries the words of a family without a failure is not counted (3.1)", () => {
+	const group = scanSessions(quotedFixture()).groups.find((g) => g.family === "a half-applied edit");
+	assert.equal(group ? group.count : 0, 1, "the count takes the words an answer carries and not the failure a call reported: " + JSON.stringify(group));
 });
 
 test("a family a change already covers is told as covered, naming that change (1.2)", () => {
@@ -128,7 +150,7 @@ const REVIEW_CLI = join(HERE, "review.mjs");
 
 function datedSession(dir, name, day, lines) {
 	const file = join(dir, name);
-	writeFileSync(file, lines.map((text) => JSON.stringify({ type: "message", message: { role: "toolResult", content: [{ type: "text", text: text }] } }) + "\n").join(""));
+	writeFileSync(file, lines.map((text) => JSON.stringify({ type: "message", message: { role: "toolResult", isError: true, content: [{ type: "text", text: text }], details: { calls: [{ name: "tool", error: text }] } } }) + "\n").join(""));
 	const stamp = new Date(day + "T12:00:00Z");
 	utimesSync(file, stamp, stamp);
 }

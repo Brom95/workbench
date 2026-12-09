@@ -79,7 +79,7 @@ function planted() {
 		assert(tool !== undefined, "no " + name + " tool was registered: " + tools.map((t) => t.name).join(", "));
 		return tool;
 	};
-	return { root, dir, write: named("openspec_write"), close: named("openspec_close"), read: named("openspec_read") };
+	return { root, dir, write: named("openspec"), close: named("openspec"), read: named("openspec") };
 }
 
 function bodyOf(answer) {
@@ -122,7 +122,7 @@ test("the owning tool adds a row and the checklist keeps its groups (1.1)", asyn
 
 test("the owning tool closes that row with its evidence and the checklist keeps its shape (1.1)", async () => {
 	const f = planted();
-	const answer = await f.close.execute("close-1", { change: CHANGE, project: f.root, row: "1.1", evidence: "Measured: the planted check printed 1 pass 0 fail." });
+	const answer = await f.close.execute("close-1", { action: "close", change: CHANGE, project: f.root, row: "1.1", evidence: "Measured: the planted check printed 1 pass 0 fail." });
 	assert(!refused(answer), "the close refused: " + bodyOf(answer).slice(0, 400));
 	const tasks = readFileSync(join(f.dir, "tasks.md"), "utf8");
 	assert(/- \[x\] 1\.1 A planted row waits for its work\./.test(tasks), "the row was not ticked: " + tasks.slice(0, 400));

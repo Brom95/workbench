@@ -193,16 +193,16 @@ repeat arrives. A run that has closed every row of its change is a caller that m
 
 ### Requirement: A shell run of a covered question meets the tool pointer first
 
-The system SHALL notice a shell run that puts an OpenSpec CLI verb the tools already answer at a command position, and
-on its first attempt SHALL NOT let it run: the answer returned instead names the tool and the exact call that asks the
-same question. A verb the tools do not answer SHALL never be blocked, and a repeated run of the same command SHALL go
-through with one journal line saying the pointer was read and the run was made anyway.
+The system SHALL notice a shell run that puts an OpenSpec CLI verb the tools already answer at a command position,
+and SHALL name the tool and the exact call that asks the same question beside the run that was made: the shell line
+runs as written and nothing is stopped with it. A verb the tools do not answer is not pointed at, and a repeated run
+of the same command goes through with one journal line saying the pointer was read and the run was made anyway.
 
 #### Scenario: validate asked of the shell
 
 - **WHEN** a shell run executes `openspec validate <change> --type change --strict`
-- **THEN** nothing spawns, and the answer carries `openspec_validate` with the change name and the strict knob
-  among its own arguments
+- **THEN** the run is made as written, and the answer beside it carries the openspec tool's validate action with
+  the change name and the strict knob among its arguments
 
 #### Scenario: The same run is repeated
 
@@ -1025,7 +1025,7 @@ no store, the answer SHALL name the stores it looked into rather than count rows
 
 ### Requirement: The close of a row names a reading the change does not hold and closes the row anyway
 
-openspec_close SHALL tick a row whose evidence satisfies its Verify line, whatever else the change holds, and when
+The openspec tool's close action SHALL tick a row whose evidence satisfies its Verify line, whatever else the change holds, and when
 the change's own writing names no reading taken from beyond its checkout its answer SHALL carry a sentence naming
 that gap, the files it read for one, and the calls that would pay it.
 
@@ -1046,8 +1046,8 @@ that gap, the files it read for one, and the calls that would pay it.
 
 ### Requirement: A refusal of an OpenSpec tool names what went wrong and stops there
 
-A refusal of a tool this repository registers for change work - `openspec_write`, `openspec_read`, `openspec_close`
-or `openspec_change` - SHALL name what was refused and what the call left out, and SHALL stop there. The reader's
+A refusal of the openspec tool this repository registers for change work SHALL name what was refused and what the
+call left out, and SHALL stop there. The reader's
 word of 2026-12-01 - «Мы отменяем надзор и измерения и советы» - withdraws the advice half: a refusal SHALL NOT
 carry a sentence about what the caller should do next, and SHALL NOT quote an accepted call for a later call to
 copy.

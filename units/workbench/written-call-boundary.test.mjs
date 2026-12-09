@@ -17,8 +17,8 @@ import { makeDeps, default as activate } from "./index.ts";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, "index.ts");
 const TOOLS = [
-	"agent_files", "openspec_change", "openspec_installed", "openspec_update", "openspec_project",
-	"openspec_read", "openspec_close", "openspec_work", "openspec_write", "restart_host", "journal",
+	"agent_files", "openspec", "openspec", "openspec", "openspec",
+	"openspec", "openspec", "openspec", "openspec", "restart_host", "journal",
 ];
 
 // pi's own four, the names a codemode script reaches without this repository registering anything.

@@ -68,7 +68,7 @@ test("an artifact write is refused while the change holds no approval of its exp
   // The gate his word closes, carried over from the pipeline change: the explore approval, not a second one.
   const root = fixture();
   try {
-    const write = ask(root, "openspec_write");
+    const write = ask(root, "openspec");
     const text = await write({ action: "artifact", kind: "proposal", change: CH, content: "# Proposal\n\n## Why\n\nA claim that stands on its own.\n" });
     assert.match(text, /holds no approval of its explore stage/);
     assert.equal(recordOf(root, CH), null, "the refused write left a work.json behind");
@@ -80,7 +80,7 @@ test("an artifact write is refused while the change holds no approval of its exp
 test("his approval of the explore stage arms the goal active under his hand and to the second", async () => {
   const root = fixture();
   try {
-    const work = ask(root, "openspec_work");
+    const work = ask(root, "openspec");
     const text = await work({ action: "approve", change: CH, stage: "explore", whose: "the reader", reason: "One word on the explore.", goalText: "Carry the change to its archive." });
     assert.match(text, /the goal was armed by this approval/);
     const record = recordOf(root, CH);
@@ -98,7 +98,7 @@ test("his approval of the explore stage arms the goal active under his hand and 
 test("an approval whose call carries no word of his is refused and writes nothing", async () => {
   const root = fixture();
   try {
-    const work = ask(root, "openspec_work");
+    const work = ask(root, "openspec");
     const text = await work({ action: "approve", change: CH, stage: "explore", goalText: "An approval the machine takes for itself." });
     assert.match(text, /whose: "the reader"/);
     assert.equal(recordOf(root, CH), null, "the refused approval left a work.json behind");
@@ -110,7 +110,7 @@ test("an approval whose call carries no word of his is refused and writes nothin
 test("the next row is offered on the strength of his explore approval", async () => {
   const root = fixture();
   try {
-    const work = ask(root, "openspec_work");
+    const work = ask(root, "openspec");
     await work({ action: "approve", change: CH, stage: "explore", whose: "the reader", reason: "One word on the explore.", goalText: "Carry the change to its archive." });
     const text = await work({ action: "next", change: CH });
     assert.match(text, /row 1\.1/);
@@ -124,7 +124,7 @@ test("the next row is offered on the strength of his explore approval", async ()
 test("an approval naming the stage his word no longer clears is refused and writes nothing", async () => {
   const root = fixture();
   try {
-    const work = ask(root, "openspec_work");
+    const work = ask(root, "openspec");
     const text = await work({ action: "approve", change: CH, stage: RETIRED_STAGE, whose: "the reader", reason: "The word he no longer gives.", goalText: "Carry the change to its archive." });
     assert.match(text, /explore/);
     const record = recordOf(root, CH);
@@ -137,7 +137,7 @@ test("an approval naming the stage his word no longer clears is refused and writ
 test("the state answer of a change approved at explore names that approval and no sentence about the retired stage", async () => {
   const root = fixture();
   try {
-    const work = ask(root, "openspec_work");
+    const work = ask(root, "openspec");
     await work({ action: "approve", change: CH, stage: "explore", whose: "the reader", reason: "One word on the explore.", goalText: "Carry the change to its archive." });
     const text = await work({ action: "state", change: CH });
     assert.match(text, /explore: approved by the reader/);
@@ -150,7 +150,7 @@ test("the state answer of a change approved at explore names that approval and n
 test("an approval that would arm a second goal in the same project is refused naming both changes", async () => {
   const root = fixture({ otherGoalArmed: true });
   try {
-    const work = ask(root, "openspec_work");
+    const work = ask(root, "openspec");
     const text = await work({ action: "approve", change: CH, stage: "explore", whose: "the reader", reason: "A second goal.", goalText: "Carry the change to its archive." });
     assert.match(text, new RegExp(CH));
     assert.match(text, new RegExp(OTHER));

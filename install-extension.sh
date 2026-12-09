@@ -127,13 +127,20 @@ retired_rule_lines() {
 # live machine rules text, every other line of that text keeping its bytes and its place. The reader's own rules
 # text is never opened here.
 retire_rule_lines() {
-  local removed=0 line tmp
+  local removed=0 line tmp rc
   while IFS= read -r line; do
     [[ -z "${line}" ]] && continue
     [[ -f "${MACHINE_RULES_FILE}" ]] || continue
     grep -Fxq -- "${line}" "${MACHINE_RULES_FILE}" || continue
     tmp="${MACHINE_RULES_FILE}.retire"
-    grep -Fxv -- "${line}" "${MACHINE_RULES_FILE}" > "${tmp}" && cat "${tmp}" > "${MACHINE_RULES_FILE}" && rm -f "${tmp}" || { rm -f "${tmp}"; continue; }
+    # grep -Fxv exits 1 when the inverted selection comes back empty - the retired line stood alone in the text
+    # and the removal left nothing behind, which is the line gone, not a failure. Only a real error (exit 2)
+    # leaves it standing. Row 2.2 of the-installer-retires-the-last-line-of-the-live-text.
+    rc=0
+    grep -Fxv -- "${line}" "${MACHINE_RULES_FILE}" > "${tmp}" || rc=$?
+    if [[ ${rc} -gt 1 ]]; then rm -f "${tmp}"; continue; fi
+    cat "${tmp}" > "${MACHINE_RULES_FILE}"
+    rm -f "${tmp}"
     removed=$((removed + 1))
     printf '          retired %s\n' "${line:0:110}"
   done < <(retired_rule_lines)

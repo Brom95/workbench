@@ -160,6 +160,11 @@ without naming its file.
 - **THEN** the install takes that line out, says how many lines it retired, and leaves every other line of the text
   standing with the bytes it had
 
+#### Scenario: A retired line standing last leaves the live text
+
+- **WHEN** the live machine rules text holds, as its last line, a line the checkout names as retired
+- **THEN** the install takes that line out, says how many lines it retired, and the text stands without that line while every other line keeps the bytes it had
+
 ### Requirement: The agent home holds the two rules texts the machine reads
 
 The workbench SHALL read its standing rules from two watched texts at the agent home - the reader's own text and the machine rules text that fills `<machine_rules>` - and SHALL fail its suite while a third file at the top level of that home presents itself as a rules text, naming that file and the paths it was written instead of.

@@ -3,7 +3,7 @@
 Each line below is a line a previous change wrote into the machine rules text and this checkout no longer
 carries. The `> ` prefix keeps it out of `named_rule_lines` in `install-extension.sh`, which reads only
 lines starting with `- `; the installer strips the prefix and removes the matching line from
-~/.pi/agent/MACHINE_RULES.md, byte for byte. Eleven lines stand here: the codemode script line and the tool
+~/.pi/agent/MACHINE_RULES.md, byte for byte. Nineteen lines stand here - the last the catalog line naming the old openspec entry skill, retired by openspec-procedure-lives-in-native-skills because the entry skill is openspec-entry and routes to the native stage skills: the codemode script line and the tool
 door line, retired by 2026-12-02-the-codemode-description-stands-in-the-rules-alone; the grown line about
 calling a tool, which 2026-12-02-one-finding-door-answers-a-wrong-or-missing-tool-call rewrote and
 2026-12-03-find-tool-three-results-ranked-by-declaration retired because it named one tool where the
@@ -11,7 +11,7 @@ finding answer now names up to three; and the line about calling a tool as it st
 text, retired by the-standing-prompt-carries-the-call-shape-when-codemode-stands because the shape of a
 call written from a script now stands in the standing text the machine composes; and the line routing an
 appeal to the reader to a shipped skill, retired by the-appeal-to-the-reader-leaves-the-shipped-package
-because how the reader is spoken to is his own rule and no machine text carries it.
+because how the reader is spoken to is his own rule and no machine text carries it. The six long catalog lines and the bridge-English line stand here too, retired by the-machine-rules-hold-only-what-binds-the-workbench: the catalog lines retold what each named skill's body already carries, and the bridge-English line does not bind the workbench.
 
 > - every tool call a run makes goes through a codemode script: the script is an async function body with no file system, no network, no Node API and no timer, 
 > - a tool the run was not shown is reached through the door in the same script, cheapest call first: `await tools.find_tool({ query })` answers exactly one too
@@ -28,3 +28,12 @@ because how the reader is spoken to is his own rule and no machine text carries 
 > - a review of a tool this repository adds to an agent's own session is worked through the skill at `~/.pi/agent/packages/pi-workbench/skills/review-agent-tools/SKILL.md`
 > - a finished run of this machine is analysed through the skill at `~/.pi/agent/packages/pi-workbench/skills/session-harness-analysis/SKILL.md`, and only on the reader's word: the kernel offers no analysis to a run that was not asked for, and what leaves the kernel automatically is a question to the reader and nothing else
 > - an instruction that has to be placed is weighed through the skill at `~/.pi/agent/packages/pi-workbench/skills/place-the-instruction/SKILL.md`, which names the home it chose with the fact the choice was read from
+
+> - **Writing code.** Open the entry skill working-with-code at `~/.pi/agent/packages/pi-workbench/skills/working-with-code/SKILL.md` and follow it: it states the order a run walks before it writes, what it must not cut for brevity, what it checks before it calls a step done, and which skill to open for the situation it is in - naming each by the full path of its file and opening none of them itself. This line names that one skill; the skills under it are named there.
+> - **A step that needs more time than one turn answers.** Open the entry skill long-steps-go-to-the-background at `~/.pi/agent/packages/pi-workbench/skills/long-steps-go-to-the-background/SKILL.md` and follow it: it carries how the run starts the step as a background run of its own session, then goes on with the other work it has, and reads the task's result when it lands. It does not sit polling, and it does not split the step into turns it waits for.
+> - **The order of an OpenSpec change's steps.** Read the entry skill openspec at `~/.pi/agent/packages/pi-workbench/skills/openspec/SKILL.md` before the change is worked: it names the stage-order skill and the artifact-shape skill and says which of them to read for which stage.
+> - **A review of a tool this repository adds.** Work the review through the entry skill review-agent-tools at `~/.pi/agent/packages/pi-workbench/skills/review-agent-tools/SKILL.md` and follow it: it reviews or writes the tool against what makes it easy for an agent to use.
+> - **A finished run of this machine.** Run the analysis through the entry skill session-harness-analysis at `~/.pi/agent/packages/pi-workbench/skills/session-harness-analysis/SKILL.md`, and only on the reader's word: the kernel offers no analysis to a run that was not asked for, and what leaves the kernel automatically is a question to the reader and nothing else.
+> - **The bridge speaks English, and the code speaks English.** Every sentence the reader is shown - the wording table, menu controls, notices about a run, journal lines a reader reads - is English, and so is the code that words it: source, tests, fixtures and the installer's own refusals. A reader who quotes the reader's own words keeps them in his language and says where they came from; a word a test invented is not a reader's word and moves with the code. The language of a chat with the reader is his Russian, and the run's answer to him is Russian too.
+> - **An instruction that has to be placed.** Weigh the placement through the entry skill place-the-instruction at `~/.pi/agent/packages/pi-workbench/skills/place-the-instruction/SKILL.md`, and follow its weighing: it names the home it chose with the fact the choice was read from, and says when the sentence belongs to a skill body instead of a rules text.
+> - **The order of an OpenSpec change's steps.** Read the entry skill openspec at `~/.pi/agent/packages/pi-workbench/skills/openspec/SKILL.md` before the change is worked.

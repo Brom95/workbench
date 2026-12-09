@@ -30,7 +30,7 @@ function toolOf(root, cliAnswer) {
 			return cliAnswer(argv, root, calls.length);
 		},
 	});
-	const tool = buildTools(deps, makeWorkState()).find((t) => t.name === "openspec_change");
+	const tool = buildTools(deps, makeWorkState()).find((t) => t.name === "openspec");
 	return { tool, calls };
 }
 

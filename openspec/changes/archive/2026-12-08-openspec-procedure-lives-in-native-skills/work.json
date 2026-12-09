@@ -1,0 +1,86 @@
+{
+  "goal": null,
+  "tasks": {
+    "Retire the procedural skills: pipeline, artifact-writing, row-evidence, work-record, exploration, boundary-hand.": {
+      "files": [],
+      "notes": [
+        "Hazard: `openspec update` placed symlinks to the native skills into the repo's skills/ directory (its own agent-skill targets). They were removed so the package ships only our skills and the skill guards read only our bodies; a future `openspec update` may recreate them, and the skill-bodies-name-their-calls guard would then ask for rows for the native names.",
+        "The rules catalog line for the OpenSpec entry now names openspec-entry; the old line stands retired in rules/retired-rule-lines.md (19 lines) and the installer took it out of the live MACHINE_RULES.md."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-08",
+      "set_at": "2026-12-08T08:51:24Z",
+      "set_by": "the reader",
+      "reason": "По максимуму использовать родные навыки openspec; из своего — только инструменты, что упрощают их исполнение, не заменяют и не блокируют; work.json работает автоматически, а не через навыки."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: По максимуму использовать родные навыки openspec; из своего — только инструменты, что упрощают их исполнение, не заменяют и не блокируют; work.json работает автоматически, а не через навыки.",
+      "at": "2026-12-08",
+      "set_at": "2026-12-08T08:51:24Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    },
+    {
+      "state": "paused",
+      "reason": "Row 1 closed (native family installed to .agents/skills/). But `openspec update` also clobbered the workbench's own entry skill: repo skills/openspec is now a symlink to the native router and our hand-written skills/openspec/SKILL.md is deleted (recoverable: git + /tmp/pw-openspec-entry.bak). Row 2 (rewrite entry skill as a thin route) is blocked on two things the change never settled: (1) WHERE our thin-route entry skill lives now that `openspec update` claims skills/openspec and the native router also carries the name 'openspec'; (2) FROM WHAT STABLE PATH the pi agent opens the native stage skills - they sit in the repo's .agents/skills/, which the agent does not load, and install-extension.sh copies files with `find -type f`, so it will not carry the symlinks `openspec update` made. Pausing for the reader to settle entry-skill placement and native-skill reach before I rewrite.",
+      "at": "2026-12-08",
+      "set_at": "2026-12-08T09:49:03Z",
+      "set_by": "agent",
+      "left_row": "",
+      "holder": "01a254ac-7d23-7632-9af9-625f40c6557a"
+    },
+    {
+      "state": "active",
+      "reason": "returned to active by the reader's word: the record held paused (Row 1 closed (native family installed to .agents/skills/). But `openspec update` also clobbered the workbench's own entry skill: repo skills/openspec is now a symlink to the native router and our hand-written skills/openspec/SKILL.md is deleted (recoverable: git + /tmp/pw-openspec-entry.bak). Row 2 (rewrite entry skill as a thin route) is blocked on two things the change never settled: (1) WHERE our thin-route entry skill lives now that `openspec update` claims skills/openspec and the native router also carries the name 'openspec'; (2) FROM WHAT STABLE PATH the pi agent opens the native stage skills - they sit in the repo's .agents/skills/, which the agent does not load, and install-extension.sh copies files with `find -type f`, so it will not carry the symlinks `openspec update` made. Pausing for the reader to settle entry-skill placement and native-skill reach before I rewrite.) set by agent",
+      "at": "2026-12-08",
+      "set_at": "2026-12-08T10:11:59Z",
+      "set_by": "agent",
+      "left_row": "",
+      "holder": "01a254ac-7d23-7632-9af9-625f40c6557a"
+    },
+    {
+      "state": "active",
+      "reason": "Rows 1-3 closed: native family installed, entry skill rewritten as a thin route (openspec-entry, openspec CLI declared as a package dependency), procedural skills retired with the suite green (725/0). Next rows: consolidate the ten openspec tools into one (action selects the role) - the design holds two open questions for the reader: whether the guard keeps block-first or becomes recommend-only, and whether the installation tools fold into the one tool or stay separate.",
+      "at": "2026-12-08",
+      "set_at": "2026-12-08T11:50:56Z",
+      "set_by": "agent",
+      "left_row": "",
+      "holder": "01a254ac-7d23-7632-9af9-625f40c6557a"
+    },
+    {
+      "state": "paused",
+      "reason": "Consolidation row is blocked on the reader's two design decisions (design.md Open questions): (1) does the guard keep block-first or become recommend-only - the Decisions section leans recommend-only ('a shell line runs as written'); (2) do the installation tools (openspec_installed, openspec_update, openspec_setup) fold into the one tool or stay separate. The index.ts registry still registers the separate tools while openspec-core.js was already moved to the one-tool model, leaving the two inconsistent; finishing the merge is a large refactor that needs the reader's word on these two before it is shaped.",
+      "at": "2026-12-08",
+      "set_at": "2026-12-08T12:40:17Z",
+      "set_by": "agent",
+      "left_row": "",
+      "holder": "01a254ac-7d23-7632-9af9-625f40c6557a"
+    },
+    {
+      "state": "active",
+      "reason": "returned to active by the reader's word: the record held paused (Consolidation row is blocked on the reader's two design decisions (design.md Open questions): (1) does the guard keep block-first or become recommend-only - the Decisions section leans recommend-only ('a shell line runs as written'); (2) do the installation tools (openspec_installed, openspec_update, openspec_setup) fold into the one tool or stay separate. The index.ts registry still registers the separate tools while openspec-core.js was already moved to the one-tool model, leaving the two inconsistent; finishing the merge is a large refactor that needs the reader's word on these two before it is shaped.) set by agent",
+      "at": "2026-12-08",
+      "set_at": "2026-12-08T12:42:50Z",
+      "set_by": "agent",
+      "left_row": "",
+      "holder": "01a254ac-7d23-7632-9af9-625f40c6557a"
+    },
+    {
+      "state": "active",
+      "reason": "reader settled the open design: the installation tools fold into the one tool (his word: into one), and the goal ties to the presence of unarchived changes rather than to our tools (noted for the work.json row). Proceeding with the consolidation of the openspec tools into one.",
+      "at": "2026-12-08",
+      "set_at": "2026-12-08T12:43:40Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a254ac-7d23-7632-9af9-625f40c6557a"
+    }
+  ]
+}

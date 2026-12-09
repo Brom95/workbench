@@ -1,8 +1,6 @@
-// openspec.ts - seven tools for a coding agent over the OpenSpec CLI: openspec_read (the reads),
-// openspec_close (a row and its evidence), openspec_change (open and archive), openspec_project
-// (stores, templates, and a root only behind a repeated path), openspec_installed and
-// openspec_update (the install itself: read it, plan the update in words), and
-// restart_host, which ends the one process answering this session and no other.
+// openspec.ts - the one openspec tool for a coding agent over the OpenSpec CLI: its action argument selects
+// the question - the reads, the writes, the row close, the work record, the change lifecycle and the install -
+// and restart_host, which ends the one process answering this session and no other.
 //
 // The action table, the row parser, the close rules and the version comparison live in
 // openspec-core.js, plain JavaScript under node --test. This file is glue only: the pi registration,
@@ -1014,7 +1012,7 @@ function rowListLines(core: any, summary: { rows: { id: string; title: string; d
 // not an archive question and answers null.
 function archiveAnswer(deps: Deps, core: any, root: string, action: string, args: Record<string, unknown>) {
 	const said = (msg: string, details: Record<string, unknown>) => ({
-		text: "openspec_read: " + msg,
+		text: "openspec: " + msg,
 		details: Object.assign({ refused: true }, details),
 		refused: true,
 	});
@@ -1176,7 +1174,7 @@ function changeParameters() {
 			change: { type: "string", description: "The change the call is about: for new the name to create (one kebab-case word), for archive the change to move." },
 			confirm: { type: "string", description: "For archive only: the change name repeated exactly. Without it nothing runs." },
 			schema: { type: "string", description: "Optional workflow schema for new; leave it out for the project's own default." },
-			description: { type: "string", description: "Optional one-line description stored with a new change." },
+			description: { type: "string", description: "Optional one-line description stored with a new change, and read back by the change's own answers." },
 			whose: { type: "string", description: "For new only: the hand the reader's word stands on - \"the reader\". A change opens only with his word on the explore findings, and the creation call carries it." },
 			reason: { type: "string", description: "For new only: his words on the explore findings, carried beside the creation and kept in the record beside the approval." },
 			// Row 1.2 of the-tool-surface-answers-its-own-failures: the fields are taken from beside the action or
@@ -1939,7 +1937,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 	// there, what it complains about, which of its entries name no row of the checklist.
 	const recordLines = (record: { present: boolean; problems: string[]; stages?: Record<string, { state: string; set_by: string; set_at: string; reason: string } | null> | null }, stale: string[]) => {
 		const out: string[] = [];
-		if (!record.present) out.push("record: no " + core.WORK_FILE + " for this change, so the checklist answers alone (attaching context to a row is openspec_work action=note)");
+		if (!record.present) out.push("record: no " + core.WORK_FILE + " for this change, so the checklist answers alone (attaching context to a row is openspec { action: \"note\" })");
 		// Row 1.3 of the-goal-follows-his-approval-and-the-archive: every answer that reads the record says which
 		// stages the reader has cleared, in the same words it uses for the goal and its reason.
 		if (record.stages) out.push(core.approvalLine(record.stages));
@@ -1958,7 +1956,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		countRun?: (n: number) => void,
 	): Promise<{ text: string; details: Record<string, unknown>; refused: boolean }> {
 		const refuse = (msg: string, details: Record<string, unknown>) => ({
-			text: "openspec_read: " + msg,
+			text: "openspec: " + msg,
 			details: Object.assign({ refused: true }, details),
 			refused: true,
 		});
@@ -1973,7 +1971,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				return refuse(built0.error || "unknown action " + JSON.stringify(action), { actions: Object.keys(core.ACTIONS) });
 			}
 			return refuse(
-				action + " writes to the project; openspec_read never writes. Ask it of " + (action === "init" ? "openspec_project" : "openspec_change") + ", which asks for the name to be repeated first. 0 commands ran.",
+				action + " writes to the project; a read of openspec never writes. Ask it as openspec with action " + JSON.stringify(action) + ", which asks for the name to be repeated first. 0 commands ran.",
 				{ cliRuns: 0, action: action },
 			);
 		}
@@ -2279,13 +2277,13 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			" " + core.toolNote("openspec_read"),
 		promptSnippet: "Ask an OpenSpec project: active changes with row counts, a change's open rows as the file holds them, status, validate, linked set.",
 		promptGuidelines: [
-			"For what is open across changes, or a change's open rows as the file holds them, call openspec_read (actions changes, rows) instead of grepping tasks.md files.",
+			"For what is open across changes, or a change's open rows as the file holds them, call openspec { action: \"changes\" } or { action: \"rows\" } instead of grepping tasks.md files.",
 			"A rows answer is the completion criterion: quote its open count in a report from the answer, not from memory.",
-			"When openspec_read says there is no OpenSpec root here, believe it: it checked the directory and created nothing. Name the path of the project you meant.",
-			"To open a change or archive one, use openspec_change, not the shell: it checks the name before anything runs.",
-			"The pipeline is propose (openspec_change new, then write proposal, spec delta, design, tasks), apply (work the rows, close each with openspec_close and its measured evidence), archive (openspec_change, the run's own step once every row is closed, with the change name repeated). Implementation belongs to the apply step, never to the propose step.",
+			"When the read says there is no OpenSpec root here, believe it: it checked the directory and created nothing. Name the path of the project you meant.",
+			"To open a change or archive one, use openspec { action: \"new\" } or { action: \"archive\" }, not the shell: it checks the name before anything runs.",
+			"The pipeline is propose (openspec { action: \"new\" }, then write proposal, spec delta, design, tasks), apply (work the rows, close each with openspec { action: \"close\" } and its measured evidence), archive (openspec { action: \"archive\" }, the run's own step once every row is closed, with the change name repeated). Implementation belongs to the apply step, never to the propose step.",
 			"Where an artifact's own guidance is wanted, ask for it: action=instructions with kind proposal|specs|design|tasks|apply and the change name. The CLI writes it, the tool passes it through; no skill restates it.",
-			"A store is an argument of the call - args.store or store at the top of the call - never a flag copied through prose. Which stores exist is openspec_project action=stores.",
+			"A store is an argument of the call - args.store or store at the top of the call - never a flag copied through prose. Which stores exist is openspec { action: \"stores\" }.",
 			"Finished work is readable: action=rows on a change under openspec/changes/archive/ counts the checklist that moved there, and action=changes with args.archived: true lists the archive; status, linked, validate and instructions about an archived change are refused naming that directory.",
 			"A call that carries both an action and a list answers the action first, then the list; the same question in both places runs once. A list over the cap is refused whole with the count it reached.",
 		],
@@ -2325,7 +2323,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				const named = askedList.length > 0
 					? " The list this call carries asks: " + askedList.join(", ") + "."
 					: "";
-				return textResult("openspec_read: " + stray.map((k) => JSON.stringify(k)).join(", ") + " stands at both levels of this call saying different things - pass it once, " + shape + "." + named + " No command ran.", { refused: true, stray: stray, cliRuns: 0, actions: askedList });
+				return textResult("openspec: " + stray.map((k) => JSON.stringify(k)).join(", ") + " stands at both levels of this call saying different things - pass it once, " + shape + "." + named + " No command ran.", { refused: true, stray: stray, cliRuns: 0, actions: askedList });
 			}
 			// Neither a question of its own nor a list: the refusal names both shapes the call could have taken,
 			// instead of reporting an unknown action the caller never wrote.
@@ -2350,7 +2348,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			}
 			const named = await rootNamed(deps, params);
 			const aboveRoots = named.reason !== "" && params.calls !== undefined;
-			if (named.reason !== "" && !aboveRoots) return textResult("openspec_read: " + named.reason, { refused: true, created: false, store: named.store });
+			if (named.reason !== "" && !aboveRoots) return textResult("openspec: " + named.reason, { refused: true, created: false, store: named.store });
 			const root = named.root;
 			if (params.calls !== undefined) {
 				if (!Array.isArray(params.calls)) {
@@ -2397,7 +2395,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 						refusedCount++;
 						answers.push({
 							label: "element " + (i + 1),
-							text: "openspec_read: " + elStray.map((k) => JSON.stringify(k)).join(", ") + " arrived at the top level of batch element " + (i + 1) + ""
+							text: "openspec: " + elStray.map((k) => JSON.stringify(k)).join(", ") + " arrived at the top level of batch element " + (i + 1) + ""
 								+ (elName !== "" ? " (the action it carries: " + JSON.stringify(elName) + "), " : ", ")
 								+ "an action's own arguments belong under args"
 								+ (elName !== "" ? ", as { action: " + JSON.stringify(elName) + ", args: { " + elStray[0] + ": ... } }" : "")
@@ -2417,7 +2415,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 						const elWhere = await rootNamed(deps, { args: elArgs });
 						if (elWhere.reason !== "") {
 							refusedCount++;
-							answers.push({ label: elLabel, text: "openspec_read: " + elWhere.reason + " No command ran for this element." });
+							answers.push({ label: elLabel, text: "openspec: " + elWhere.reason + " No command ran for this element." });
 							continue;
 						}
 						elRoot = elWhere.root;
@@ -2508,7 +2506,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 		},
 		async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal) {
 			const named = await rootNamed(deps, params);
-			if (named.reason !== "") return textResult("openspec_validate: " + named.reason, { refused: true, created: false, store: named.store });
+			if (named.reason !== "") return textResult("openspec: " + named.reason, { refused: true, created: false, store: named.store });
 			const args: Record<string, unknown> = {};
 			const item = params.item !== undefined ? params.item : params.change;
 			if (item !== undefined) args.item = item;
@@ -2516,7 +2514,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 			const one = await answerOne("validate", args, named.root, signal);
 			// The shared answer path prefixes its refusals with the read tool's name; through this door the
 			// refusal names this door, so a caller reading it is not sent back to a call it just made.
-			const said = one.refused ? one.text.replace(/^openspec_read: /, "openspec_validate: ") : one.text;
+			const said = one.refused ? one.text.replace(/^openspec_read: /, "openspec: ") : one.text;
 			return textResult(
 				said + (named.store !== "" ? "\nroot: " + named.root + " - named by store " + JSON.stringify(named.store) + "." : ""),
 				one.details,
@@ -2561,8 +2559,8 @@ function stepReminderLineOf(owed: { action: string; owes: string; rule: number }
 }
 
 const STEP_PAYS: Record<string, string> = {
-	"write-planning-record": "openspec_close with measured evidence, or openspec_write action \"row\" for a new row",
-	"research-step": "web_search or web_fetch naming the engine and the day, journal, agent_files, vcc_recall - recorded with openspec_work action \"note\"",
+	"write-planning-record": "openspec { action: \"close\" } with measured evidence, or openspec { action: \"row\" } for a new row",
+	"research-step": "web_search or web_fetch naming the engine and the day, journal, agent_files, vcc_recall - recorded with openspec { action: \"note\" }",
 	"edit-file": "read, read_symbol, read_enclosing",
 };
 
@@ -2582,7 +2580,7 @@ const STEP_PAYS: Record<string, string> = {
 		async execute(_id: string, params: Record<string, unknown>, _signal?: AbortSignal, _onUpdate?: unknown, ctx?: any) {
 			// The root the call names - a store, a sub-project, a path - the way the reading tools read it.
 			const where = await rootNamed(deps, params);
-			if (where.reason !== "") return textResult("openspec_close: " + where.reason, { refused: true, created: false });
+			if (where.reason !== "") return textResult("openspec: " + where.reason, { refused: true, created: false });
 			const change = String(params.change || "");
 			const file = tasksPath(deps, where.root, change);
 			const rel = relative(where.root, file);
@@ -2596,7 +2594,7 @@ const STEP_PAYS: Record<string, string> = {
 			const res = core.renderClose(text, params.row as string, params.evidence as string, { now: new Date(deps.now()).toISOString().slice(0, 10) });
 			// Row 1.2 of the-verify-line-leaves-the-checklist: a close refusal carries the row it refused and the
 			// file it did not touch - no criterion travels with it.
-			if (res.error) return textResult("openspec_close: " + res.error, { refused: true, row: String(params.row || ""), file: file });
+			if (res.error) return textResult("openspec: " + res.error, { refused: true, row: String(params.row || ""), file: file });
 			// What the refusal used to gate, now carried as a line instead (rules-are-kept-by-reminders-at-the-step,
 			// row 1.1; the reader's word of 2026-11-30: rules are established, tools are not restricted). The explore
 			// stage owes one reading taken from outside the checkout; a close that finds the change holds none ticks the
@@ -2723,7 +2721,7 @@ const STEP_PAYS: Record<string, string> = {
 				kind: { type: "string", description: "For action artifact: proposal | design | tasks | specs (specs is the delta under specs/<capability>/spec.md)." },
 				capability: { type: "string", description: "For a specs delta: the capability it is about - a directory name under openspec/specs/. A delta of ADDED requirements may open a capability the project does not hold yet; a MODIFIED or REMOVED delta aimed at an absent one is refused." },
 				heading: { type: "string", description: "For action requirement: the requirement the call replaces whole, named by the heading its delta carries (\"A planted requirement\"). The `content` is the whole block - the `### Requirement:` heading, its body and every `#### Scenario:` under it." },
-				content: { type: "string", description: "For action artifact: the whole text of the artifact, its sections included." },
+				content: { type: "string", description: "For action artifact: the whole text of the artifact, its sections included, in one call." },
 				title: { type: "string", description: "For action row: the row's own line of work in the shape that checklist already uses - a sentence naming what gets done, not a heading over one." },
 				verify: { type: "string", description: "For action row: the criterion that says the row is done - the test named and run, or the command with the number it prints, or the document read. A row enters a checklist carrying one." },
 				group: { type: "string", description: "For action row: which numbered group of the checklist takes the row, given by its number (\"2\"); leave it out and the row joins the last group the file holds." },
@@ -2749,10 +2747,10 @@ const STEP_PAYS: Record<string, string> = {
 			if (writeAction === "rule") return textResult("openspec_write: a standing rule is not OpenSpec work - the reader's word of 2026-11-30 - and this tool no longer writes one. agent_rules answers the write: agent_rules { action: \"write\", target: <machine | user | project>, rule: <one sentence> }, with the optional path naming the project when the call targets the project place and the working root holds several. Nothing was written here.", { refused: "rule write belongs to agent_rules", wrote: false, useTool: "agent_rules" });
 			// The root the call names - a store, a sub-project, a path - the way the reading tools read it.
 			const where = await rootNamed(deps, params);
-			if (where.reason !== "") return textResult("openspec_write: " + where.reason, { refused: true, created: false });
+			if (where.reason !== "") return textResult("openspec: " + where.reason, { refused: true, created: false });
 			const change = String(params.change || "");
 			const named = core.changeNameProblem(change);
-			if (named) return textResult("openspec_write: " + named, { refused: true, created: false });
+			if (named) return textResult("openspec: " + named, { refused: true, created: false });
 			const changeDir = join(changesDir(deps, where.root), change);
 			if (!deps.existsDir(changeDir)) {
 				return textResult(
@@ -2773,7 +2771,7 @@ const STEP_PAYS: Record<string, string> = {
 				const staged = core.parseWork(readRecord(deps, recordPath(deps, where.root, change)));
 				if (!core.stageApproved(staged.stages, "explore")) {
 					return textResult(
-						"openspec_write: " + change + " holds no approval of its explore stage, so its artifacts and its checklist are not written: " + core.approvalLine(staged.stages) + ". Nothing was written.",
+						"openspec: " + change + " holds no approval of its explore stage, so its artifacts and its checklist are not written: " + core.approvalLine(staged.stages) + ". Nothing was written.",
 						{ refused: true, created: false, waitsOn: "explore", change: change },
 					);
 				}
@@ -2842,12 +2840,12 @@ const STEP_PAYS: Record<string, string> = {
 			// want of a root, and units/workbench/change-tool-root.test.mjs showed an unregistered store id archiving
 			// in the session's own directory instead of refusing.
 			const where = await rootNamed(deps, params);
-			if (where.reason !== "") return textResult("openspec_change: " + where.reason, { refused: true, ran: false });
+			if (where.reason !== "") return textResult("openspec: " + where.reason, { refused: true, ran: false });
 			if (action === "new") {
 				const problem = core.changeNameProblem(name);
 				if (problem) {
 					const shape = name === "" ? ' Pass the name as { action: "new", change: "<kebab-name>" }, or the same field under args: { action: "new", args: { change: "<kebab-name>" } }.' : "";
-					return textResult("openspec_change: " + problem + ";" + shape + " Nothing was created.", { refused: true, created: false });
+					return textResult("openspec: " + problem + ";" + shape + " Nothing was created.", { refused: true, created: false });
 				}
 				if (name === "archive") return textResult('openspec_change: "archive" names the directory finished changes move into, so it is not a change name.', { refused: true, created: false });
 				// Rows 1.1-1.2 of the-change-opens-only-after-his-word-on-the-explore: the reader's word of 2026-12-05
@@ -2866,7 +2864,7 @@ const STEP_PAYS: Record<string, string> = {
 				const armed = goalStates(deps, where.root).filter((g) => g.state === "active" && g.change !== name);
 				if (armed.length) {
 					return textResult(
-						"openspec_change: " + name + " cannot be armed by his approval of the explore stage while " + armed.map((o) => o.change + (o.holder ? " (held by session " + o.holder + ")" : "")).join(" and ") + " already holds this project's active goal. One project carries one active goal. Put that one to rest first - openspec_work { action: \"goal\", change: " + JSON.stringify(armed[0].change) + ", state: \"paused\", reason: \"<why>\" } - and nothing was created.",
+						"openspec: " + name + " cannot be armed by his approval of the explore stage while " + armed.map((o) => o.change + (o.holder ? " (held by session " + o.holder + ")" : "")).join(" and ") + " already holds this project's active goal. One project carries one active goal. Put that one to rest first - openspec_work { action: \"goal\", change: " + JSON.stringify(armed[0].change) + ", state: \"paused\", reason: \"<why>\" } - and nothing was created.",
 						{ refused: true, created: false, activeGoal: armed[0].change, wouldArm: name },
 					);
 				}
@@ -2886,7 +2884,7 @@ const STEP_PAYS: Record<string, string> = {
 				// reading of the directory and the CLI would refuse it as unknown_store.
 				if (where.store !== "" && !where.subProject) asked.store = where.store;
 				const built = core.buildArgv("new", asked);
-				if (built.error) return textResult("openspec_change: " + built.error, { refused: true, created: false });
+				if (built.error) return textResult("openspec: " + built.error, { refused: true, created: false });
 				const answer = core.interpretRun(await deps.runCli(built.argv, deps.callTimeoutMs, signal, where.root));
 				if (!answer.ok) {
 					// The CLI's refusal of a name it could not claim is said in this tool's own words, the ones the
@@ -2894,7 +2892,7 @@ const STEP_PAYS: Record<string, string> = {
 					if (/already exists/i.test(String(answer.message || ""))) {
 						return textResult("openspec_change: change " + JSON.stringify(name) + " already exists at " + target + "; the CLI refused the claim and nothing was created.", { refused: true, created: false, path: target, argv: built.argv });
 					}
-					return textResult("openspec_change: " + answer.message, { refused: true, created: false, exit: (answer as any).exit ?? null, argv: built.argv });
+					return textResult("openspec: " + answer.message, { refused: true, created: false, exit: (answer as any).exit ?? null, argv: built.argv });
 				}
 				// The record the opening writes is born holding his approval: the same renderWork the work tool's approve
 				// walks, so the one word arrives in one act - approval recorded, goal armed under his hand (design decision
@@ -2943,9 +2941,9 @@ const STEP_PAYS: Record<string, string> = {
 					);
 				}
 				const built = core.buildArgv("archive", archiveAsked);
-				if (built.error) return textResult("openspec_change: " + built.error, { refused: true, moved: false });
+				if (built.error) return textResult("openspec: " + built.error, { refused: true, moved: false });
 				const answer = core.interpretRun(await deps.runCli(built.argv, deps.callTimeoutMs, signal, where.root));
-				if (!answer.ok) return textResult("openspec_change: " + answer.message, { refused: true, moved: false, exit: (answer as any).exit ?? null, argv: built.argv });
+				if (!answer.ok) return textResult("openspec: " + answer.message, { refused: true, moved: false, exit: (answer as any).exit ?? null, argv: built.argv });
 				// A delta no capability line promised (row 1.3): the archive still runs - a change that documents
 				// more than it promised is not punished - but the answer says which spec change arrived unpromised.
 				const unpromisedNote = promised.unpromised.length
@@ -3084,17 +3082,17 @@ const STEP_PAYS: Record<string, string> = {
 					);
 				}
 				const built = core.buildArgv("init", { project: target });
-				if (built.error) return textResult("openspec_project: " + built.error, { refused: true, created: false });
+				if (built.error) return textResult("openspec: " + built.error, { refused: true, created: false });
 				const answer = core.interpretRun(await deps.runCli(built.argv, deps.callTimeoutMs, signal));
-				if (!answer.ok) return textResult("openspec_project: " + answer.message, { refused: true, created: false, exit: (answer as any).exit ?? null, argv: built.argv });
+				if (!answer.ok) return textResult("openspec: " + answer.message, { refused: true, created: false, exit: (answer as any).exit ?? null, argv: built.argv });
 				return textResult(clip(answer.stdout, deps.maxAnswerChars), { created: true, root: target, agentFiles: "none", argv: built.argv });
 			}
 			const asked: Record<string, string> = {};
 			if (action === "templates" && params.schema) asked.schema = String(params.schema);
 			const built = core.buildArgv(action, asked);
-			if (built.error) return textResult("openspec_project: " + built.error, { refused: true, argv: null });
+			if (built.error) return textResult("openspec: " + built.error, { refused: true, argv: null });
 			const answer = core.interpretRun(await deps.runCli(built.argv, deps.callTimeoutMs, signal));
-			if (!answer.ok) return textResult("openspec_project: " + answer.message, { refused: true, exit: (answer as any).exit ?? null, argv: built.argv });
+			if (!answer.ok) return textResult("openspec: " + answer.message, { refused: true, exit: (answer as any).exit ?? null, argv: built.argv });
 			// The registry is one half of the stores answer. The OpenSpec roots standing under the directory this
 			// call works in are the other half (row 2.2 of an-extension-writes-its-own-openspec-change).
 			const storesHealth = action === "stores" ? missingStoreRootsLine(deps, String(answer.stdout || "")) : "";
@@ -3145,7 +3143,7 @@ const STEP_PAYS: Record<string, string> = {
 			const action = String(params.action || "");
 			// The root the call names - a store, a sub-project, a path - the way the reading tools read it.
 			const where = await rootNamed(deps, params);
-			if (where.reason !== "") return textResult("openspec_work: " + where.reason, { refused: true, ran: false });
+			if (where.reason !== "") return textResult("openspec: " + where.reason, { refused: true, ran: false });
 			const root = where.root;
 			const open = activeChanges(deps, root);
 			const goals = goalStates(deps, root);
@@ -3156,7 +3154,7 @@ const STEP_PAYS: Record<string, string> = {
 				const picked = core.chooseChange({ sessionChange: work.heldChange, activeChanges: open, goals: goals });
 				if (picked.change === "") {
 					return textResult(
-						"openspec_work: " + picked.source + ". Name the change the question is about: { action: " + JSON.stringify(action) + ", change: \"<change>\" }. " + (picked.open.length ? "Open here: " + picked.open.join(", ") + "." : "Nothing is open in " + root + "."),
+						"openspec: " + picked.source + ". Name the change the question is about: { action: " + JSON.stringify(action) + ", change: \"<change>\" }. " + (picked.open.length ? "Open here: " + picked.open.join(", ") + "." : "Nothing is open in " + root + "."),
 						{ refused: true, changes: picked.open, ran: false },
 					);
 				}
@@ -3190,7 +3188,7 @@ const STEP_PAYS: Record<string, string> = {
 				const staged = core.parseWork(recordText);
 				if (!core.stageApproved(staged.stages, core.CHANGE_STAGES[0])) {
 					return textResult(
-						"openspec_work: " + change + " holds no approval of its " + core.CHANGE_STAGES[0] + " stage, so no row of it is offered: " + core.approvalLine(staged.stages) + ". Nothing was offered and nothing was written.",
+						"openspec: " + change + " holds no approval of its " + core.CHANGE_STAGES[0] + " stage, so no row of it is offered: " + core.approvalLine(staged.stages) + ". Nothing was offered and nothing was written.",
 						{ refused: true, ran: false, waitsOn: core.CHANGE_STAGES[0], change: change, cliRuns: 0 },
 					);
 				}
@@ -3212,7 +3210,7 @@ const STEP_PAYS: Record<string, string> = {
 				} else if (n.noneActionable) {
 				lines.push("no row of the change is actionable: every open row is declared blocked. The reader's /status carries the change with the reason; ending the work is openspec_work action=goal.");
 				} else {
-					lines.push("every row of this change is closed - " + n.counts.done + " of " + n.counts.total + ". Take the archive yourself - openspec_change { action: \"archive\", change: " + JSON.stringify(change) + ", confirm: " + JSON.stringify(change) + " }: the run that closed every row of a change is the one that moves it.");
+					lines.push("every row of this change is closed - " + n.counts.done + " of " + n.counts.total + ". Take the archive yourself - openspec { action: \"archive\", change: " + JSON.stringify(change) + ", confirm: " + JSON.stringify(change) + " }: the run that closed every row of a change is the one that moves it.");
 				}
 				if (n.blocked.length) {
 					lines.push("blocked rows passed over: " + n.blocked.length);
@@ -3339,7 +3337,7 @@ const STEP_PAYS: Record<string, string> = {
 				const armed = goals.filter((g) => g.state === "active" && g.change !== change);
 				if (armed.length) {
 					return textResult(
-						"openspec_work: " + change + " cannot be armed by his approval of the " + core.CHANGE_STAGES[0] + " stage while " + armed.map((o) => o.change + (o.holder ? " (held by session " + o.holder + ")" : "")).join(" and ") + " already holds this project's active goal. One project carries one active goal. Put that one to rest first - openspec_work { action: \"goal\", change: " + JSON.stringify(armed[0].change) + ", state: \"paused\", reason: \"<why>\" } - and nothing was written for " + change + ".",
+						"openspec: " + change + " cannot be armed by his approval of the " + core.CHANGE_STAGES[0] + " stage while " + armed.map((o) => o.change + (o.holder ? " (held by session " + o.holder + ")" : "")).join(" and ") + " already holds this project's active goal. One project carries one active goal. Put that one to rest first - openspec_work { action: \"goal\", change: " + JSON.stringify(armed[0].change) + ", state: \"paused\", reason: \"<why>\" } - and nothing was written for " + change + ".",
 						{ refused: true, ran: false, activeGoal: armed[0].change, wouldArm: change },
 					);
 				}
@@ -3359,7 +3357,7 @@ const STEP_PAYS: Record<string, string> = {
 				const others = goals.filter((g) => g.state === "active" && g.change !== change);
 				if (others.length) {
 					return textResult(
-						"openspec_work: " + change + " cannot take an active goal: " + others.map((o) => o.change + (o.holder ? " (held by session " + o.holder + ")" : "")).join(" and ") + " already " + (others.length === 1 ? "holds" : "hold") + " this project's active goal. One project carries one active goal, or the machine pushing at the work cannot say which change it is pushing on. Put that one to rest first: openspec_work { action: \"goal\", change: " + JSON.stringify(others[0].change) + ", state: \"paused\", reason: \"<why>\" }. Nothing was written.",
+						"openspec: " + change + " cannot take an active goal: " + others.map((o) => o.change + (o.holder ? " (held by session " + o.holder + ")" : "")).join(" and ") + " already " + (others.length === 1 ? "holds" : "hold") + " this project's active goal. One project carries one active goal, or the machine pushing at the work cannot say which change it is pushing on. Put that one to rest first: openspec_work { action: \"goal\", change: " + JSON.stringify(others[0].change) + ", state: \"paused\", reason: \"<why>\" }. Nothing was written.",
 						{ refused: true, activeGoal: others[0].change, active: goals.filter((g) => g.state === "active").map((g) => g.change), ran: false },
 					);
 				}
@@ -3372,7 +3370,7 @@ const STEP_PAYS: Record<string, string> = {
 				if (awaitingHim.length && goalHand !== "the reader") {
 					const named = awaitingHim.map((g) => g.change + " holds " + g.state + ": " + JSON.stringify(g.reason) + (g.setBy ? " (set by " + g.setBy + ")" : "")).join("; ");
 					return textResult(
-						"openspec_work: " + change + " cannot take an active goal while " + named + " stands in this project. That rest names the reader's word, so lifting it is his act and not the machine's. Close what his word has already finished - openspec_change { action: \"archive\", change: " + JSON.stringify(awaitingHim[0].change) + ", confirm: " + JSON.stringify(awaitingHim[0].change) + " } - or carry his words into the record: openspec_work { action: \"goal\", change: " + JSON.stringify(awaitingHim[0].change) + ", state: \"active\", reason: \"<his words>\", whose: \"the reader\" }. Nothing was written.",
+						"openspec: " + change + " cannot take an active goal while " + named + " stands in this project. That rest names the reader's word, so lifting it is his act and not the machine's. Close what his word has already finished - openspec_change { action: \"archive\", change: " + JSON.stringify(awaitingHim[0].change) + ", confirm: " + JSON.stringify(awaitingHim[0].change) + " } - or carry his words into the record: openspec_work { action: \"goal\", change: " + JSON.stringify(awaitingHim[0].change) + ", state: \"active\", reason: \"<his words>\", whose: \"the reader\" }. Nothing was written.",
 						{ refused: true, ran: false, heldForReader: awaitingHim.map((g) => g.change), goals: goals.map((g) => g.change + ":" + g.state) },
 					);
 				}
@@ -3395,7 +3393,7 @@ const STEP_PAYS: Record<string, string> = {
 				goalHeld?: { id: string; reason: string; whose: string }[];
 				approved?: { stage: string; entry: { state: string; set_by: string; set_at: string; reason: string } | null; goalArmed: boolean };
 			};
-			if (written.error) return textResult("openspec_work: " + written.error + " Nothing was written.", { refused: true, ran: false });
+			if (written.error) return textResult("openspec: " + written.error + " Nothing was written.", { refused: true, ran: false });
 			deps.writeFile(file, written.text || "");
 			if (action === "goal" && String(params.state || "") !== "active") {
 				// Row 7.3: the session named where it stopped, so the settle boundary owes no mark for this run.
@@ -3663,7 +3661,93 @@ const STEP_PAYS: Record<string, string> = {
 		},
 		exposure: "deferred",
 	};
-	const tools = [openspecQuery, openspecValidate, openspecRowClose, openspecWrite, openspecWork, openspecChange, openspecInstallState, openspecInstallUpdate, openspecProject, agentFilesTool, pythonTool, findTool, agentRulesTool];
+	// openspec-procedure-lives-in-native-skills: the ten OpenSpec tools stand as one. The `action` argument selects
+	// the question and the role that answers it; the read actions never write, and the write actions carry the name
+	// they change, so the read-never-writes guarantee stands through the action names and this description. The role
+	// executors are unchanged - this tool dispatches to them - and the deferred namespace of the three install tools
+	// is retired with their registrations: one description rides the request where nine did.
+	const OPENSPEC_ROLES: Record<string, { execute: (...args: any[]) => Promise<any> }> = {
+		changes: openspecQuery, rows: openspecQuery, status: openspecQuery, linked: openspecQuery,
+		show: openspecQuery, spec: openspecQuery, list: openspecQuery, context: openspecQuery,
+		instructions: openspecQuery, schemas: openspecQuery, doctor: openspecQuery,
+		validate: openspecQuery,
+		close: openspecRowClose,
+		artifact: openspecWrite, row: openspecWrite, requirement: openspecWrite,
+		next: openspecWork, state: openspecWork, ready: openspecWork, note: openspecWork,
+		block: openspecWork, unblock: openspecWork, goal: openspecWork, approve: openspecWork,
+		new: openspecChange, archive: openspecChange,
+		stores: openspecProject, templates: openspecProject, init: openspecProject,
+		installed: openspecInstallState,
+		update: openspecInstallUpdate,
+	};
+	const openspecTool = {
+		name: "openspec",
+		label: "OpenSpec",
+		description:
+			"The one OpenSpec tool: `action` selects the question and the tool answers it with a bounded reading. " +
+			"Reads - never writing: changes (every active change, its open and closed rows and what it is about), rows (one change's open rows as the file holds them), status, linked (identity, artifacts, open rows, delta capabilities, validation and counts in one call), show and spec (a change or a spec, narrowed by requirements or requirement), list, context, instructions, schemas, doctor, validate (the verdict of one change or of the whole tree, strict by argument). Several reads travel in one call as a `calls` list - a list of questions without its own action is answered in full, in the order given. " +
+		"a change that lives in openspec/changes/archive/ is answered by the row question, and the answer names the archive. " +
+			"Writes - each carries the name it changes: artifact (a whole artifact: proposal, specs delta, design, tasks), row (a checklist row with its Verify line, files and notes), requirement (one requirement of a delta). " +
+			"The work record: close (tick one row with the measured evidence that satisfies its Verify line - the arguments are change, row, evidence, and the project when the work is not in the working directory), next, state, ready, note, block, unblock, goal and approve (one change's work, record and goal). " +
+			"The lifecycle: new (open a change) and archive (move it to the archive, confirm repeating its name). " +
+			"The install and the root: installed (the installed version and its state), update (plan the update in words; confirm with the exact target version runs it, and only on the reader's named word), stores, templates and init (a project made an OpenSpec root, confirm repeating its absolute path). " +
+			"Which stores exist is openspec { action: \"stores\" }; a store may sit inside args or at the top of the call (store or args.store), never a flag copied through prose, and the archive reading answers a change that stands in openspec/changes/archive/ by name. " +
+			"In the shell these are greps over openspec/ and the reads of tasks.md and specs/, openspec validate, openspec new, openspec archive, openspec store list, openspec templates and openspec init - the tool asks them with its own quoting and reads its own exit code. An argument arrives at the top of the call or under args, and a call carrying both an action and a calls list answers the action first. " +
+			"What it does not answer: any question outside the OpenSpec root the call reads. " +
+			core.toolNote("openspec"),
+		promptSnippet: "One OpenSpec tool: action selects the question - the reads, the writes, the row close, the work record, the change lifecycle and the install.",
+		promptGuidelines: [
+			"openspec action=ready is the question to ask before starting work on a change: it names the rows nobody can close.",
+			"Put in the close call's evidence what was measured - openspec { action: \"close\" } with the row number, the test named and its result.",
+			"Never pass confirm on your own judgement: openspec update replaces the binary a running agent may be using, and openspec archive moves a change only after every row is closed.",
+			"The pipeline is propose (openspec { action: \"new\" }, then write proposal, spec delta, design, tasks), apply (work the rows, close each with openspec { action: \"close\" } and its measured evidence), archive (openspec { action: \"archive\" }, the run's own step once every row is closed, with the change name repeated). Implementation belongs to the apply step, never to the propose step.",
+			"Where an artifact's own guidance is wanted, ask for it: action=instructions with kind proposal|specs|design|tasks|apply and the change name. The CLI writes it, the tool passes it through; no skill restates it.",
+			"A store is an argument of the call - args.store or store at the top of the call - never a flag copied through prose. Which stores exist is openspec { action: \"stores\" }.",
+			"A project without a root is initialized with openspec { action: \"init\" } and confirm equal to its absolute path, and only when the reader wants a root there. Never initialize on the side of another question.",
+			"An interruption is declared for two reasons only - a question nobody on this side can answer, or an explore-stage miss you compensate while working: openspec { action: \"goal\", state: \"interrupted\", reason } names the row it leaves open. A report of where the work stands is not a reason.",
+			"A call that carries both an action and a list answers the action first, then the list; the same question in both places runs once. A list over the cap is refused whole with the count it reached.",
+			"A change that stands in openspec/changes/archive/ is answered by the row question (action=rows) with the change name, and the answer names the archive directory - the active-change questions do not reach it.",
+		],
+		parameters: {
+			type: "object",
+			properties: Object.assign(
+				{},
+				...(([openspecValidate, openspecRowClose, openspecWrite, openspecWork, openspecChange, openspecInstallState, openspecInstallUpdate, openspecProject, openspecQuery] as any[]).map((t) => (t.parameters && t.parameters.properties) || {})),
+				{
+					action: {
+						type: "string",
+						enum: Object.keys(OPENSPEC_ROLES),
+						description: "The question this call asks: one of the read, write, record, lifecycle, install and root actions the description names, and the tool answers it with a bounded reading.",
+					},
+				},
+			),
+			required: [],
+		},
+		async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal, _onUpdate?: unknown, ctx?: any) {
+			let action = String((params && params.action) || "").trim();
+			let role = OPENSPEC_ROLES[action];
+			// A call carrying no action is read for the write shape its fields mean, the way openspec_write read
+			// them; the rule shape is openspec_write's to refuse, naming agent_rules.
+			if (!role && !action && params && !Array.isArray(params.calls)) {
+				const inferred = writeActionOf(params);
+				if (inferred !== "") {
+					action = inferred;
+					role = inferred === "rule" ? openspecWrite : OPENSPEC_ROLES[inferred];
+				}
+			}
+			if (!role && action === "rule") role = openspecWrite;
+			if (!role) {
+				const candidates = writeActionCandidates(params);
+				if (!action && candidates.length > 1) {
+					return textResult("openspec: the call named no action and what it carries could mean " + candidates.join(" or ") + "; name the action you meant. It takes \"artifact\" (kind, with content), \"row\" (title and verify, with files or notes) and \"requirement\" (capability, heading and content). No command ran.", { refused: true, cliRuns: 0, actions: Object.keys(OPENSPEC_ROLES) });
+				}
+				if (params && Array.isArray(params.calls)) return openspecQuery.execute(_id, params, signal);
+				return textResult("openspec: the call asks nothing this tool answers - give it action (one of " + Object.keys(OPENSPEC_ROLES).join(", ") + ") or a calls list of them" + (action === "" ? "." : ", not " + JSON.stringify(action) + ".") + " No command ran.", { refused: true, cliRuns: 0, actions: Object.keys(OPENSPEC_ROLES) });
+			}
+			return role.execute(_id, params, signal, _onUpdate, ctx);
+		},
+	};
+	const tools = [openspecTool, agentFilesTool, pythonTool, findTool, agentRulesTool];
 	if (mode !== "codemode-only") return tools;
 	return tools.map((tool: Record<string, unknown>) => ({ ...tool, exposure: "deferred" }));
 }
@@ -4214,11 +4298,11 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	{ work: "a file found by the name it is written with", tools: ["find"], replaces: "find and fd through the shell" },
 	{ work: "the contents of a directory, listed by name", tools: ["ls"], replaces: "ls over a path through the shell" },
 	{ work: "a command run in the working directory, and the shell work no narrower call answers - counting lines, moving a file, a pipeline of both", tools: ["bash"], replaces: "nothing in the shell - this is the call the shell work goes to when no narrower tool answers it" },
-	{ work: "what a change holds and where it stands", tools: ["openspec_read"], replaces: "grep over openspec/ and the reading of tasks.md and specs/" },
+	{ work: "what a change holds and where it stands, and the verdict that an OpenSpec change or the whole tree still validates", tools: ["openspec"], replaces: "grep over openspec/ and the reading of tasks.md and specs/, and openspec validate through the shell with its quoting and its exit code read by hand" },
 	// Row 3.1 of validate-stands-as-its-own-tool: the validate question is a kind of work of its own, because the route
 	// it replaces is a command the run measured reaching for - 4 of the 6 shell runs of tool-answered questions were
 	// `openspec validate` (session record 2026-11-09). The tool answers through the read tool's own glue.
-	{ work: "the verdict that an OpenSpec change or the whole tree still validates", tools: ["openspec_validate"], replaces: "openspec validate through the shell, with its quoting and its exit code read by hand" },
+
 	{ work: "which row is next, and the preflight before the first edit", tools: ["openspec_work"], replaces: "the openspec command line, and a guess read off tasks.md" },
 	{ work: "a change's artifacts, its checklist rows and their close", tools: ["openspec_write", "openspec_close", "openspec_change"], replaces: "editing proposal.md and tasks.md by hand, and git add of what they write" },
 	{ work: "the project root, its stores and the OpenSpec install", tools: ["openspec_project", "openspec_installed", "openspec_update"], replaces: "ls over openspec/ and the install files read by hand" },
@@ -5037,7 +5121,7 @@ export function codemodeModeNotice(deps: Deps, work: WorkState) {
 // the four that stood unused in that window are the ones a source-search run opens, and nothing at run start knows
 // which moment is coming.
 const SKILL_SELECTION_MARK = "Skills in play for this session:";
-const PIPELINE_SKILLS = ["openspec-pipeline", "openspec-artifact-writing"];
+const PIPELINE_SKILLS = ["openspec-entry"];
 
 
 // Row 3.3 of the-rule-the-readers-word-is-written-by-its-own-tool: the two live rules texts and the skills every
@@ -5168,7 +5252,7 @@ export function shellPointer(deps: Deps, pointers: Map<string, string>) {
 		const leak = core.shellLeak(command);
 		if (!leak) return undefined;
 		const advice =
-			"openspec " + leak.verb + " is a question the openspec tools answer. Make this call instead: " + leak.callText +
+			"openspec " + leak.verb + " is a question the openspec tool answers. Make this call instead: " + leak.callText +
 			" This shell line ran as it was written, with whatever stood chained to it; nothing was stopped with it.";
 		if (event && typeof event.toolCallId === "string" && event.toolCallId) {
 			if (pointers.size >= 256) pointers.clear();
@@ -5211,7 +5295,7 @@ export function shellPointer(deps: Deps, pointers: Map<string, string>) {
 export function markerGuard(deps: Deps) {
 	return async function onWriteCall(event: any): Promise<unknown> {
 		const name = String((event && event.toolName) || "");
-		if (name !== "openspec_write" && name !== "openspec_close") return undefined;
+		if (name !== "openspec") return undefined;
 		// The host hands a tool call's arguments in `input`; `args` is what the wiring fixtures of this repository
 		// send. Reading either keeps the guard from silently doing nothing when one of the two shapes changes.
 		const input = (event && (event.input || event.args)) || {};
@@ -5229,8 +5313,40 @@ export function markerGuard(deps: Deps) {
 // any part of it reaches the file. The harness applies the edits of one call in order and commits the ones that
 // match (measured 2026-11-30: a call of three edits committed one and refused the rest, leaving the file half
 // changed), so the check runs here, in front of the tool, and a failing anchor refuses the whole call.
-export function editCallWholeGuard(deps: Deps) {
+export function editCallWholeGuard(deps: Deps, hooks?: { on?: (name: string, handler: (event: any) => any) => void }) {
 	const EDIT_TOOLS = ["edit", "multiedit", "multi_edit", "str_replace", "search_replace"];
+	// Row 1.1 of a-half-applied-edit-keeps-repeating: the writing calls of one script over one file are settled in
+	// the order the script writes them. A call that arrives while an earlier writing call to the same file has not
+	// answered yet waits for that answer, bounded, and reads the file the calls before it left. Without it two calls
+	// of one script over one file are both checked against the same text, and the second lands on a file the first
+	// already changed (measured 2026-12-08: the first call landed, the second was refused by the writing tool).
+	const SETTLE_BOUND_MS = 5000;
+	const held = new Map<string, { done: Promise<void>; release: () => void }>();
+	const settleOf = (path: string, entry?: { done: Promise<void>; release: () => void }) => {
+		const standing = held.get(path);
+		if (!standing || (entry && standing !== entry)) return false;
+		held.delete(path);
+		standing.release();
+		return true;
+	};
+	if (hooks && typeof hooks.on === "function") {
+		// The answer of a writing call is what releases the file it holds: the next writing call of the same script
+		// waits for it, and the bound below releases a file whose call never answers.
+		hooks.on("tool_result", async (event: any) => {
+			const name = String((event && event.toolName) || "").toLowerCase();
+			if (EDIT_TOOLS.indexOf(name) === -1) return undefined;
+			const answerInput = (event && (event.input || event.args)) || {};
+			const answeredPath = String(answerInput.path || answerInput.file_path || answerInput.filePath || "");
+			if (answeredPath === "") return undefined;
+			settleOf(isAbsolute(answeredPath) ? answeredPath : resolve(deps.cwd(), answeredPath));
+			return undefined;
+		});
+	}
+	const boundRace = () =>
+		new Promise<void>((resolve) => {
+			const timer = setTimeout(resolve, SETTLE_BOUND_MS);
+			if (typeof timer.unref === "function") timer.unref();
+		});
 	return async function onEditCall(event: any): Promise<unknown> {
 		const name = String((event && event.toolName) || "").toLowerCase();
 		if (EDIT_TOOLS.indexOf(name) === -1) return undefined;
@@ -5242,6 +5358,15 @@ export function editCallWholeGuard(deps: Deps) {
 			? input.edits
 			: (input.oldText !== undefined ? [{ oldText: input.oldText, newText: input.newText }] : []);
 		if (edits.length === 0) return undefined;
+		// The order the script writes: this call waits for the answer of the writing call before it over the same
+		// file, so the anchors below are counted in the text that call left rather than in the text it is changing.
+		const standing = held.get(where);
+		let waitedMs = -1;
+		if (standing) {
+			const at = Date.now();
+			await Promise.race([standing.done, boundRace()]);
+			waitedMs = Date.now() - at;
+		}
 		let disk: string;
 		try {
 			disk = deps.readFile(where);
@@ -5250,14 +5375,21 @@ export function editCallWholeGuard(deps: Deps) {
 		}
 		const short = (text: string) => (text.length > 60 ? text.slice(0, 60) + "..." : text);
 		const failing: { kind: string; anchor: string; count: number }[] = [];
+		const counts: number[] = [];
 		for (const one of edits) {
 			const anchor = String((one && one.oldText) || "");
 			if (anchor === "") continue;
 			let count = 0;
 			for (let at = disk.indexOf(anchor); at !== -1; at = disk.indexOf(anchor, at + anchor.length)) count += 1;
+			counts.push(count);
 			if (count === 0) failing.push({ kind: "absent", anchor: anchor, count: 0 });
 			else if (count > 1) failing.push({ kind: "twice", anchor: anchor, count: count });
 		}
+		// Row 2.1 of a-half-applied-edit-keeps-repeating: a session record carries the arguments of a nested call cut
+		// short and carries nothing of the file as it stood at the moment of the call, so the shape of a failure that
+		// answers "not found" cannot be read out of the record. This line carries what the door saw: the counts it
+		// read, and the wait it paid for the writing call before this one over the same file.
+		const waited = waitedMs < 0 ? "" : "; waited " + waitedMs + " ms for the earlier writing call";
 		for (let i = 0; i < edits.length; i += 1) {
 			for (let j = i + 1; j < edits.length; j += 1) {
 				const a = String((edits[i] && edits[i].oldText) || "");
@@ -5266,7 +5398,24 @@ export function editCallWholeGuard(deps: Deps) {
 				if (a.includes(b) || b.includes(a)) failing.push({ kind: "overlap", anchor: a.length >= b.length ? b : a, count: 1 });
 			}
 		}
-		if (failing.length === 0) return undefined;
+		if (failing.length === 0) {
+			// The call is let through and holds its file until its own answer arrives, so the next writing call of
+			// this script is checked against the file it leaves. A call that never answers releases the file at the
+			// bound, and the next call is checked against the text as it stands.
+			let release: () => void = () => undefined;
+			const done = new Promise<void>((resolve) => {
+				release = () => resolve();
+			});
+			const mine = { done: done, release: release };
+			held.set(where, mine);
+			const timer = setTimeout(() => settleOf(where, mine), SETTLE_BOUND_MS);
+			if (typeof timer.unref === "function") timer.unref();
+			deps.log(
+				"edit-whole: " + name + " let through at " + where + "; " + edits.length + " anchor(s), counts " +
+				counts.slice(0, 8).join(",") + (edits.length > 8 ? " of " + edits.length : "") + waited
+			);
+			return undefined;
+		}
 		const first = failing[0];
 		const why = first.kind === "twice"
 			? "the anchor " + JSON.stringify(short(first.anchor)) + " matches " + first.count + " times in the file"
@@ -5276,7 +5425,10 @@ export function editCallWholeGuard(deps: Deps) {
 		const reason =
 			"edit call refused before the file changed, so nothing half-applied: " + why + ". All " + edits.length +
 			" replacements of this call stand or none do. Read " + where + " and give one anchor that stands once.";
-		deps.log("edit-whole: " + name + " refused at " + where + "; " + failing.length + " anchor problem(s), first " + first.kind);
+		deps.log(
+			"edit-whole: " + name + " refused at " + where + "; " + failing.length + " anchor problem(s), first " + first.kind +
+			"; counts " + counts.slice(0, 8).join(",") + (edits.length > 8 ? " of " + edits.length : "") + waited
+		);
 		return { block: true, reason: reason };
 	};
 }
@@ -5459,7 +5611,7 @@ async function writeArtifactAnswer(deps: Deps, root: string, change: string, par
 		{ kind: params.kind, capability: params.capability, content: params.content },
 		{ capabilities: caps, tasksText: tasksText },
 	) as unknown as { error?: string; file?: string; text?: string; kind?: string; newCapability?: boolean; counts?: { open: number; done: number; total: number } };
-	if (res.error) return textResult("openspec_write: " + res.error, { refused: true, created: false });
+	if (res.error) return textResult("openspec: " + res.error, { refused: true, created: false });
 	const rel = join("changes", change, String(res.file)).split("\\").join("/");
 	if (!core.isArtifactPath(rel)) {
 		return textResult("openspec_write: refusing to write " + rel + ": openspec_write writes only a change's proposal.md, design.md, tasks.md and specs/<capability>/spec.md - never a path outside one change directory.", { refused: true, created: false });
@@ -5522,7 +5674,7 @@ async function writeRequirementAnswer(deps: Deps, root: string, change: string, 
 	// SAFETY: specsDeltaFile answers with a refusal shape or with this whole shape, never a mix; the cast states which
 	// of the two the lines below read. TypeScript cannot see the either/or the pure module keeps.
 	const delta = core.specsDeltaFile({ capability: params.capability }, { capabilities: caps }) as unknown as { error?: string; file?: string };
-	if (delta.error) return textResult("openspec_write: " + delta.error, { refused: true, created: false });
+	if (delta.error) return textResult("openspec: " + delta.error, { refused: true, created: false });
 	const rel = join("changes", change, String(delta.file)).split("\\").join("/");
 	if (!core.isArtifactPath(rel)) {
 		return textResult("openspec_write: refusing to write " + rel + ": openspec_write writes only a change's proposal.md, design.md, tasks.md and specs/<capability>/spec.md - never a path outside one change directory.", { refused: true, created: false });
@@ -5532,13 +5684,13 @@ async function writeRequirementAnswer(deps: Deps, root: string, change: string, 
 	try { held = deps.readFile(file); } catch { held = null; }
 	if (held === null || held.trim() === "") {
 		return textResult(
-			"openspec_write: " + rel + " holds no delta to take a requirement replacement: " + (held === null ? "the change carries no file at that path" : "the file is empty") + ". A whole delta is written with { action: \"artifact\", kind: \"specs\", capability, content }. Nothing was written.",
+			"openspec: " + rel + " holds no delta to take a requirement replacement: " + (held === null ? "the change carries no file at that path" : "the file is empty") + ". A whole delta is written with { action: \"artifact\", kind: \"specs\", capability, content }. Nothing was written.",
 			{ refused: true, created: false, file: file });
 	}
 	// SAFETY: the pure writer answers with a refusal shape or with this whole shape, never a mix; the cast states which
 	// of the two the lines below read.
 	const res = core.renderRequirementReplacement(held, { heading: params.heading, content: params.content }) as unknown as { error?: string; text?: string; heading?: string; before?: string; after?: string; requirements?: number; scenarios?: number };
-	if (res.error) return textResult("openspec_write: " + res.error, { refused: true, created: false, file: file });
+	if (res.error) return textResult("openspec: " + res.error, { refused: true, created: false, file: file });
 	deps.writeFile(file, String(res.text));
 	deps.log("openspec-write: replaced one requirement of " + change + " in " + rel);
 	// Row 1.2: the delta is read back beside the text it carried, before the answer quotes what it now holds.
@@ -5566,7 +5718,7 @@ function freshChecklistFor(deps: Deps, root: string, change: string, params: Rec
 	});
 	if (!held) {
 		return {
-			refusal: "openspec_write: " + JSON.stringify(change) + " under " + changesDir(deps, root) + " holds nothing this project keeps as a change" +
+			refusal: "openspec: " + JSON.stringify(change) + " under " + changesDir(deps, root) + " holds nothing this project keeps as a change" +
 				" - no .openspec.yaml, no proposal.md, no README.md note, no " + core.WORK_FILE + ": a row joins the checklist of a change.",
 		};
 	}
@@ -5610,7 +5762,7 @@ async function writeRowAnswer(deps: Deps, root: string, change: string, params: 
 	const res = core.composeRowWrites(tasksText, readRecord(deps, recordFile), {
 		group: params.group, title: params.title, files: params.files, notes: params.notes,
 	}) as unknown as { error?: string; verify?: string; tasksText?: string; workText?: string; rowId?: string; title?: string; counts?: { open: number; done: number; total: number }; context?: { files: string[]; notes: string[] } };
-	if (res.error) return textResult("openspec_write: " + res.error, { refused: true, created: false });
+	if (res.error) return textResult("openspec: " + res.error, { refused: true, created: false });
 	deps.writeFile(file, String(res.tasksText));
 	deps.mkdir(dirname(recordFile));
 	deps.writeFile(recordFile, String(res.workText));
@@ -5749,11 +5901,11 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		const boundedCalls = new Map<string, number>();
 		const searchAdvised = new Set<string>();
 		const callAdvice = carryCallAdvice(deps, callPointers);
-		const guards = [shellPointer(deps, callPointers), rowTickGuard(deps), editCallWholeGuard(deps), markerGuard(deps), shellStepToolNotice(deps, callPointers, searchAdvised)];
+		const guards = [shellPointer(deps, callPointers), rowTickGuard(deps), editCallWholeGuard(deps, pi), markerGuard(deps), shellStepToolNotice(deps, callPointers, searchAdvised)];
 		pi.on("tool_call", async (event: any) => {
 			// Row 6.1 keeps one memory of its own: whether the run that just finished asked the OpenSpec tools
 			// anything. A run that did already holds the state of the work, so the next one is not handed it again.
-			if (event && typeof event.toolName === "string" && event.toolName.startsWith("openspec_")) work.sawToolCall = true;
+			if (event && typeof event.toolName === "string" && event.toolName.startsWith("openspec")) work.sawToolCall = true;
 			// Rows 1.1-1.3 of no-foreground-shell-step-runs-unbounded: the bound is written into the call in place
 			// before the guards read its command text (docs/extensions.md: tool_call.input is an in-place mutation
 			// later handlers see).
@@ -6129,7 +6281,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// leaves one line, a pushing run leaves one line naming the row it handed, and an archive leaves no offer at all.
 			return { entries: [...((event && event.entries) || []), ...added], continue: true };
 		});
-		pi.on("agent_settled", async (event: any, ctx: any) => {
+		pi.on("agent_settled", (event: any, ctx: any) => {
 			// The arrival line is written here too: agent_end reached, agent_before_settle not reached and
 			// agent_settled reached is the shape of a run pi ended as aborted, and it is only readable if all three
 			// events speak when they come.

@@ -67,7 +67,7 @@ function textOf(result) {
 
 test("a batch call refused at the top names the actions its list carries (1.1)", async () => {
 	const h = host({});
-	const answer = textOf(await tool(h, "openspec_read").execute("q1", {
+	const answer = textOf(await tool(h, "openspec").execute("q1", {
 		calls: [{ action: "changes", args: {} }, { action: "rows", args: { change: "one-change" } }],
 		store: "pi-workbench",
 	}));
@@ -78,7 +78,7 @@ test("a batch call refused at the top names the actions its list carries (1.1)",
 
 test("a batch element with its argument at the wrong level names that element's action (1.1)", async () => {
 	const h = host({});
-	const answer = textOf(await tool(h, "openspec_read").execute("q2", {
+	const answer = textOf(await tool(h, "openspec").execute("q2", {
 		calls: [{ action: "changes", store: "pi-workbench" }],
 	}));
 	assert.match(answer, /element 1/, "it says which element it refused: " + answer.slice(0, 500));
@@ -101,7 +101,7 @@ test("a whole-tree check that stopped names the item it stopped at (2.1)", async
 		failedToStart: null,
 	};
 	const h = host({ validateAll: stopped });
-	const answer = textOf(await tool(h, "openspec_read").execute("q3", { action: "validate", args: { strict: true } }));
+	const answer = textOf(await tool(h, "openspec").execute("q3", { action: "validate", args: { strict: true } }));
 	assert.match(answer, /a-queued-change/, "the answer names the item the CLI refused: " + answer.slice(0, 700));
 	assert.match(answer, /1 failed of 3|1 of 3 items failed/, "and gives the counts the CLI printed: " + answer.slice(0, 700));
 	assert.match(answer, /args: \{ item: "<change>" \}/, "and the question that checks one item: " + answer.slice(0, 700));

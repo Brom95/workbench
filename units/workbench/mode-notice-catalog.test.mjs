@@ -16,8 +16,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, "index.ts");
 const FOREIGN_DIR = join(tmpdir(), "pi-lens-fixture");
 const TOOLS = [
-	"agent_files", "openspec_change", "openspec_installed", "openspec_update", "openspec_project",
-	"openspec_read", "openspec_close", "openspec_work", "openspec_write", "python", "restart_host",
+	"agent_files", "openspec", "openspec", "openspec", "openspec",
+	"openspec", "openspec", "openspec", "openspec", "python", "restart_host",
 	"journal",
 ];
 

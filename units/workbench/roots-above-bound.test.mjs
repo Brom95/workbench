@@ -23,7 +23,7 @@ test("TestTheRootsAboveACallAreNamedWithinTheBound", () => {
   assert(answer.indexOf("root-0020") < 0, `nothing past the bound of ${ROOT_NAMING_BOUND} is named: ${answer.slice(0, 200)}`);
   assert(/2980/.test(answer), `the count of the rest is stated: ${answer.slice(-160)}`);
   assert(answer.length < 4000, `the refusal a call gets stays short: ${answer.length} characters`);
-  assert(/openspec_project/.test(answer), `the answer names the call that lists every root: ${answer.slice(-160)}`);
+  assert(/openspec .*stores|action stores/.test(answer), `the answer names the call that lists every root: ${answer.slice(-160)}`);
 });
 
 test("TestAFewRootsAreStillNamedInFull", () => {
@@ -85,7 +85,7 @@ test("TestTheNamedRootsStayInsideOneCapAndWhatFallsOutsideIsACountWithNoPath", (
   assert(capped.length <= 1200, "the line a greeting is built from stays inside its cap: " + capped.length + " characters");
   assert(/2980/.test(capped), "the count of what fell outside the cap is still stated: " + capped.slice(-300));
   assert(capped.indexOf("/srv/work") < 0, "a line shortened to its cap carries no path at all: " + capped.slice(0, 300));
-  assert(capped.indexOf("openspec_project") >= 0, "what fell outside is sent to the call that lists roots: " + capped.slice(-300));
+  assert(capped.indexOf("openspec") >= 0, "what fell outside is sent to the call that lists roots: " + capped.slice(-300));
 });
 
 test("TestEveryRootOfThePresentBoundIsNamedWithItsPathInsideTheCap", () => {

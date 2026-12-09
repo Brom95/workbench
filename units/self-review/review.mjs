@@ -42,7 +42,8 @@ const showFamily = flag("show-family");
 for (const group of reading.groups) {
 	const covered = coveredBy(group, stores);
 	const line = group.count > 1 ? "repeats" : "once";
-	console.log(`family: ${group.family} - ${group.count} times (${line}), ${windowLine}${covered ? `, covered by ${covered.change} (${covered.phrase} in ${covered.file})` : ""}`);
+	// The unit the count names: an error a call reported, and not the words an answer carried.
+	console.log(`family: ${group.family} - ${group.count} failures (${line}), counted from the error a call reported, ${windowLine}${covered ? `, covered by ${covered.change} (${covered.phrase} in ${covered.file})` : ""}`);
 	if (showFamily && showFamily === group.family) {
 		for (const sample of group.samples) console.log(`  matched: ${sample.replace(/\n/g, " | ")}`);
 	}

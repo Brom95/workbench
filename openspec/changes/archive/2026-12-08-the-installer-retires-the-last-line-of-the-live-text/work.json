@@ -1,0 +1,43 @@
+{
+  "goal": null,
+  "tasks": {
+    "2.1": {
+      "files": [
+        "installer.test.mjs",
+        "units/workbench/code-rules-stand-in-one-route.test.mjs"
+      ],
+      "notes": [
+        "The two guards each hold assert.equal(retired.length, 11). The 2026-12-07 rules compression added seven lines to rules/retired-rule-lines.md, taking it from 11 to 18. Re-cut both counts to 18 and the message text naming eleven with it."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "install-extension.sh",
+        "installer.test.mjs"
+      ],
+      "notes": [
+        "The defect: retire_rule_lines removes a line with grep -Fxv into a temp file then cats it over the live text, chained with &&. When the line is the last in the file, grep -Fxv selects no line, exits 1, the chain breaks, and the line is not removed - this is why the 2026-12-07 rules compression needed a second installer pass. The fix: capture the grep -Fxv exit code; treat 0 (lines written) and 1 (empty result, correct for -v) as success and rewrite the file; treat only 2 (error) as failure. Red first: a test that retires the last line of a live text fails on the current installer (the line stays), passes after the fix."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-08",
+      "set_at": "2026-12-08T03:18:33Z",
+      "set_by": "the reader",
+      "reason": "the reader's word «Хорошо, исправь это» arms this change. The explore found two things owed to the record: retire_rule_lines cannot remove the last line of the live text, because grep -Fxv exits 1 when the result is empty and breaks the && chain; and the rules compression left two guards counting eleven retired lines where rules/retired-rule-lines.md now names eighteen."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: the reader's word «Хорошо, исправь это» arms this change. The explore found two things owed to the record: retire_rule_lines cannot remove the last line of the live text, because grep -Fxv exits 1 when the result is empty and breaks the && chain; and the rules compression left two guards counting eleven retired lines where rules/retired-rule-lines.md now names eighteen.",
+      "at": "2026-12-08",
+      "set_at": "2026-12-08T03:18:33Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}

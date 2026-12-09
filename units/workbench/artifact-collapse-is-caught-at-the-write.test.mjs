@@ -93,7 +93,7 @@ async function planted(opts) {
 		await git(root, ["add", "-A"]);
 		await git(root, ["-c", "user.email=planted@example.com", "-c", "user.name=planted", "commit", "-q", "-m", "planted"]);
 	}
-	return { root, change, write: named("openspec_write"), tasks: TASKS, delta: DELTA, proposal: PROPOSAL };
+	return { root, change, write: named("openspec"), tasks: TASKS, delta: DELTA, proposal: PROPOSAL };
 }
 
 function bodyOf(answer) {

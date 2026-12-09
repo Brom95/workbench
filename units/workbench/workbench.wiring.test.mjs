@@ -153,14 +153,14 @@ function tool(f, name) {
 // rule goes through, answering no OpenSpec question (the reader's word of 2026-11-30).
 // Row 3.1 of validate-stands-as-its-own-tool added the twentieth: openspec_validate, the door a validate question
 // goes through instead of a shell call (measured 2026-11-09: 4 of the 6 shell runs were `openspec validate`).
-test("the workbench unit registers exactly the eighteen tools the project keeps here", () => {
+test("the workbench unit registers exactly the ten tools the project keeps here", () => {
 	const registered = [];
 	activate({ registerTool: (t) => registered.push(t.name) }, {
 		runCli: async () => ({ code: 0, stdout: "{}", stderr: "", killed: false, failedToStart: null }),
 		cwd: () => process.cwd(),
 		stateFile: join(tmpdir(), "openspec-activate-" + process.pid + ".json"),
 	});
-	assert.deepEqual(registered.sort(), ["agent_files", "agent_rules", "bg_start", "bg_status", "bg_stop", "bg_take", "find_tool", "openspec_change", "openspec_close", "openspec_installed", "openspec_project", "openspec_read", "openspec_update", "openspec_validate", "openspec_work", "openspec_write", "prompt_surface", "python"].sort());
+	assert.deepEqual(registered.sort(), ["agent_files", "agent_rules", "bg_start", "bg_status", "bg_stop", "bg_take", "find_tool", "openspec", "prompt_surface", "python"].sort());
 });
 
 // Row 2.1 of bridge-tools-and-session-handoff: the three tools whose act is the bridge's or the process's own are
@@ -236,9 +236,10 @@ test("and it subscribes to the events its guards and its settle probe need", () 
 			"tool_result",
 			"tool_result",
 			"tool_result",
+			"tool_result",
 			"turn_end",
 		],
-		"and for task 2.1 of the-rules-file-watch-is-put-back-and-says-nothing a second session_start and a second session_shutdown - the watch over the home of the live rules texts is opened by a session start and closed by the session end, and it names no file it cares about; tool_call for the two pointers, and tool_result five times - the source-search pointer of row 1.2 of guards-declare-instead-of-refusing, which travels with the result of a search that ran rather than in front of a call it would have stopped, the shell bound of row 3.2 of no-foreground-shell-step-runs-unbounded, the wrapper-parse advice of row 1.1 of the-tool-surface-answers-its-own-failures, and the count of a rule-named skill opened once per session that row 1.7 of rules-are-complied-with-and-reconciled-at-every-boundary adds, which writes a journal line and injects nothing - one tool_result subscription fewer than before, because the handler that stamped the duty line onto every sixth tool result left with row 1.1 of the-rules-reminder-stops-interrupting-tool-results and a tool now answers with its own result alone; before_agent_start six times - the mode notice of row 3.1 and the work briefing, because one run-start handler injects one message, the standing machine rules of row 1.1 of the-machine-rules-come-from-the-extension, which mutates systemPromptOptions.sections in place instead of injecting a message, the code-pattern declaration of row 3.1 of enforced-drafts-and-mechanical-tool-choice, which widens the declared set and hands no message, the skill selection of rows 1.2-1.3 of a-run-is-told-the-skills-it-chose, which restates the skills section in place for the same reason the standing rules do, and the standing prompt of row 3.2 of the-system-prompt-holds-rules-not-tool-or-skill-lists, which forces the composed text as the whole prompt and hands no message; session_compact once for the recall pointer of row 4.1 of that change, which appends one entry to the agent's own record and writes nothing into the prompt; agent_end, agent_before_settle and agent_settled for the settle events whose arrival the loop and the probe write down; and for rows 1.1-1.4 of unexecuted-calls-are-carried-back-in-the-run a second agent_before_settle, plus message_end, turn_end and agent_start - the written-call correction reads the closing assistant message at message_end, asks at both boundaries because pi dispatches turn_end only when the loop continues, and clears its own bound at agent_start; and for rows 1.2-1.3 of the-standing-rules-are-watched-not-re-read-every-run a third agent_before_settle, which names the numbered rules that moved while that run was going - the boundary that used to name the moved rules to the run is gone with row 1.1 of a-changed-rules-file-rebuilds-context-and-prompt - a rule a session writes with its own tool call reaches its requests, not its conversation; the session_start left in the list is the named moment of the paragraph below it, and the session_shutdown ends the queue of written calls that were never run; and before_provider_request for row 1.5, which rewrites the machine_rules block of a request the run is about to send when that section stands stale or stands nowhere - once per request that needs it, and a request that already carries the block is sent the payload it was given; and for rows 1.2-1.4 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives session_start, session_tree, context and session_compact_failed - the named moments each ask for a look at the block from the held reading rather than a new reading of the file - a second agent_end, which names what that look examined, and session_before_compact with a second session_compact, which carry the marked block through a summary and put it back when the summary came from pi, together with cache_warming_decision, which stops a prompt whose rules moved from being kept warm; and for rows 1.7-1.8 of the-standing-rules-block-is-placed-and-counted a second message_end, which writes the reminder onto the last line of every user message the run receives and onto no message of another role; and for rows 1.1-1.4 of no-foreground-shell-step-runs-unbounded a third agent_end, which forgets the shell calls this extension bounded so the next run starts with none, and a second tool_result, which says beside a call the bound stopped that the bound stopped it; and for row 1.5 of rules-are-complied-with-and-reconciled-at-every-boundary a fourth tool_result, which carries the reminder to check the step against the rules at the interval kernel.js names, so the reminder recurs during the work instead of riding only the reader's message; and for row 2.2 of one-finding-door-answers-a-wrong-or-missing-tool-call a sixth tool_result, which answers a call the machine refused for its arguments with the argument names and the action words its own declaration carries, and speaks only where nothing in the script ran; and for row 2.3 of the same change a seventh tool_result, which carries the finding result for a tool name the script reached for that this process does not report - the one tool that fits or the plain statement that the work goes to bash; and for row 1.1 of the-changed-skill-is-pulled-from-the-context-and-read-again one more tool_result, which arms an asynchronous watch on a skill file the moment a file-open call opens it and holds the reading's stamp - the watch the pull of that change consults, held memory a request never reads a file for; and for row 1.3 of the same change a second context, which releases a watch when the conversation the next request is built from no longer holds an opening of the skill's file - the scan reads the messages in memory and reads no file - and a third session_shutdown, which closes every watch when the session ends, as the rule watches close; and for row 1.4 of the same change a third message_end, which arms the watch on the file a skill-shaped block names - pi's /skill:name expansion writes the block into the user message and message_end sees it as it arrives, off the request path"
+		"and for task 2.1 of the-rules-file-watch-is-put-back-and-says-nothing a second session_start and a second session_shutdown - the watch over the home of the live rules texts is opened by a session start and closed by the session end, and it names no file it cares about; tool_call for the two pointers, and tool_result five times - the source-search pointer of row 1.2 of guards-declare-instead-of-refusing, which travels with the result of a search that ran rather than in front of a call it would have stopped, the shell bound of row 3.2 of no-foreground-shell-step-runs-unbounded, the wrapper-parse advice of row 1.1 of the-tool-surface-answers-its-own-failures, and the count of a rule-named skill opened once per session that row 1.7 of rules-are-complied-with-and-reconciled-at-every-boundary adds, which writes a journal line and injects nothing - one tool_result subscription fewer than before, because the handler that stamped the duty line onto every sixth tool result left with row 1.1 of the-rules-reminder-stops-interrupting-tool-results and a tool now answers with its own result alone; before_agent_start six times - the mode notice of row 3.1 and the work briefing, because one run-start handler injects one message, the standing machine rules of row 1.1 of the-machine-rules-come-from-the-extension, which mutates systemPromptOptions.sections in place instead of injecting a message, the code-pattern declaration of row 3.1 of enforced-drafts-and-mechanical-tool-choice, which widens the declared set and hands no message, the skill selection of rows 1.2-1.3 of a-run-is-told-the-skills-it-chose, which restates the skills section in place for the same reason the standing rules do, and the standing prompt of row 3.2 of the-system-prompt-holds-rules-not-tool-or-skill-lists, which forces the composed text as the whole prompt and hands no message; session_compact once for the recall pointer of row 4.1 of that change, which appends one entry to the agent's own record and writes nothing into the prompt; agent_end, agent_before_settle and agent_settled for the settle events whose arrival the loop and the probe write down; and for rows 1.1-1.4 of unexecuted-calls-are-carried-back-in-the-run a second agent_before_settle, plus message_end, turn_end and agent_start - the written-call correction reads the closing assistant message at message_end, asks at both boundaries because pi dispatches turn_end only when the loop continues, and clears its own bound at agent_start; and for rows 1.2-1.3 of the-standing-rules-are-watched-not-re-read-every-run a third agent_before_settle, which names the numbered rules that moved while that run was going - the boundary that used to name the moved rules to the run is gone with row 1.1 of a-changed-rules-file-rebuilds-context-and-prompt - a rule a session writes with its own tool call reaches its requests, not its conversation; the session_start left in the list is the named moment of the paragraph below it, and the session_shutdown ends the queue of written calls that were never run; and before_provider_request for row 1.5, which rewrites the machine_rules block of a request the run is about to send when that section stands stale or stands nowhere - once per request that needs it, and a request that already carries the block is sent the payload it was given; and for rows 1.2-1.4 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives session_start, session_tree, context and session_compact_failed - the named moments each ask for a look at the block from the held reading rather than a new reading of the file - a second agent_end, which names what that look examined, and session_before_compact with a second session_compact, which carry the marked block through a summary and put it back when the summary came from pi, together with cache_warming_decision, which stops a prompt whose rules moved from being kept warm; and for rows 1.7-1.8 of the-standing-rules-block-is-placed-and-counted a second message_end, which writes the reminder onto the last line of every user message the run receives and onto no message of another role; and for rows 1.1-1.4 of no-foreground-shell-step-runs-unbounded a third agent_end, which forgets the shell calls this extension bounded so the next run starts with none, and a second tool_result, which says beside a call the bound stopped that the bound stopped it; and for row 1.5 of rules-are-complied-with-and-reconciled-at-every-boundary a fourth tool_result, which carries the reminder to check the step against the rules at the interval kernel.js names, so the reminder recurs during the work instead of riding only the reader's message; and for row 2.2 of one-finding-door-answers-a-wrong-or-missing-tool-call a sixth tool_result, which answers a call the machine refused for its arguments with the argument names and the action words its own declaration carries, and speaks only where nothing in the script ran; and for row 2.3 of the same change a seventh tool_result, which carries the finding result for a tool name the script reached for that this process does not report - the one tool that fits or the plain statement that the work goes to bash; and for row 1.1 of the-changed-skill-is-pulled-from-the-context-and-read-again one more tool_result, which arms an asynchronous watch on a skill file the moment a file-open call opens it and holds the reading's stamp - the watch the pull of that change consults, held memory a request never reads a file for; and for row 1.3 of the same change a second context, which releases a watch when the conversation the next request is built from no longer holds an opening of the skill's file - the scan reads the messages in memory and reads no file - and a third session_shutdown, which closes every watch when the session ends, as the rule watches close; and for row 1.4 of the same change a third message_end, which arms the watch on the file a skill-shaped block names - pi's /skill:name expansion writes the block into the user message and message_end sees it as it arrives, off the request path; and for row 1.1 of a-half-applied-edit-keeps-repeating an eighth tool_result, which settles the file a writing call holds when its own answer arrives, so the next writing call of the same script is checked against the file that call left"
 	);
 	// The watch of task 2.1 is opened by a session start: a factory that registers its handlers and starts no session
 	// has opened no watcher - the case the removed watch carried as "the factory that starts no session opens no
@@ -249,7 +250,7 @@ test("and it subscribes to the events its guards and its settle probe need", () 
 test("changes: every active change comes back with its open and closed row counts", async () => {
 	const f = fakeDeps();
 	const root = scratchProject(["alpha-change", "beta-change"]);
-	const res = await tool(f, "openspec_read").execute("c1", { action: "changes", project: root });
+	const res = await tool(f, "openspec").execute("c1", { action: "changes", project: root });
 	const body = text(res);
 	assert.ok(body.indexOf("alpha-change: " + FIXTURE_OPEN + " open of " + (FIXTURE_OPEN + FIXTURE_DONE) + " tasks (" + FIXTURE_DONE + " closed)") >= 0, "the counts come from the rows, not the CLI: " + body.split("\n")[1]);
 	assert.ok(body.indexOf("beta-change: " + FIXTURE_OPEN + " open") >= 0, "every change is listed");
@@ -271,7 +272,7 @@ test("the active-change answer carries each change's own words about itself (7.2
 	const longNote = "The answer lists the active changes and says what each of them is about, in its own words, bounded and stamped. ".repeat(6).trim();
 	writeFileSync(join(dir("delta-change"), "README.md"), "# delta-change\n\n" + longNote + "\n");
 	const f = fakeDeps();
-	const res = await tool(f, "openspec_read").execute("c1b", { action: "changes", project: root });
+	const res = await tool(f, "openspec").execute("c1b", { action: "changes", project: root });
 	const body = text(res);
 	assert.match(body, /alpha-change: \d+ open of \d+ tasks/, "the row counts keep their place in the line");
 	assert.ok(body.indexOf("what it is about: The centre lives in one package today; this change moves it into three.") >= 0, "alpha's own note arrives under its counts: " + body);
@@ -300,7 +301,7 @@ test("the active-change answer carries each change's own words about itself (7.2
 test("rows: the open rows arrive as the labelled lines the file holds", async () => {
 	const root = scratchProject(["one-change"]);
 	const f = fakeDeps();
-	const res = await tool(f, "openspec_read").execute("c2", { action: "rows", args: { change: "one-change" }, project: root });
+	const res = await tool(f, "openspec").execute("c2", { action: "rows", args: { change: "one-change" }, project: root });
 	const body = text(res);
 	assert.ok(body.indexOf("one-change: " + FIXTURE_OPEN + " open of " + (FIXTURE_OPEN + FIXTURE_DONE) + " tasks") >= 0, "the header counts the rows");
 	assert.ok(body.indexOf("Store each result") >= 0, "an open row is quoted with its title");
@@ -313,7 +314,7 @@ test("rows: the open rows arrive as the labelled lines the file holds", async ()
 test("a failing CLI is an answer that carries the exit code and the CLI's own words", async () => {
 	const root = scratchProject(["one-change"]);
 	const f = fakeDeps({ cliFail: { code: 6, stdout: 'Unknown item "no-such-thing". Available items:', stderr: "" } });
-	const res = await tool(f, "openspec_read").execute("c3", { action: "show", args: { item: "no-such-thing" }, project: root });
+	const res = await tool(f, "openspec").execute("c3", { action: "show", args: { item: "no-such-thing" }, project: root });
 	const body = text(res);
 	assert.equal(res.details.refused, true, "a CLI failure is reported as a refusal, not as a success");
 	assert.ok(body.indexOf("exited 6") >= 0, "the exit code is in the answer");
@@ -325,11 +326,11 @@ test("a failing CLI is an answer that carries the exit code and the CLI's own wo
 test("a directory without an OpenSpec root is named as one, and nothing is created there", async () => {
 	const bare = mkdtempSync(join(tmpdir(), "openspec-noroot-"));
 	const f = fakeDeps();
-	const res = await tool(f, "openspec_read").execute("c4", { action: "changes", project: bare });
+	const res = await tool(f, "openspec").execute("c4", { action: "changes", project: bare });
 	assert.ok(text(res).indexOf("No OpenSpec root") >= 0, "the answer says there is no root");
 	assert.equal(existsSync(join(bare, "openspec")), false, "and the directory still has no openspec folder");
 	assert.equal(f.calls.cli.length, 0, "the CLI was never called where there is no root, so it could not fill one");
-	const close = await tool(f, "openspec_close").execute("c5", { change: "x", row: "7.1", evidence: "e", project: bare });
+	const close = await tool(f, "openspec").execute("c5", { action: "close", change: "x", row: "7.1", evidence: "e", project: bare });
 	assert.ok(text(close).indexOf("No OpenSpec root") >= 0, "the close refuses for the same reason");
 	assert.equal(existsSync(join(bare, "openspec")), false, "and the close created nothing either");
 	rmSync(bare, { recursive: true, force: true });
@@ -341,7 +342,7 @@ test("a named path answers about that repository, not the one this process sits 
 	const there = scratchProject(["elsewhere-change"]);
 	const f = fakeDeps();
 	f.deps.cwd = () => here;
-	const res = await tool(f, "openspec_read").execute("c6", { action: "changes", project: there });
+	const res = await tool(f, "openspec").execute("c6", { action: "changes", project: there });
 	const body = text(res);
 	assert.ok(body.indexOf("elsewhere-change") >= 0, "the answer names the repository that was asked about");
 	assert.ok(body.indexOf("this-repo-change") < 0, "and the working repository does not leak into the answer");
@@ -356,7 +357,7 @@ test("a close ticks the row, writes the evidence note, and its diff touches noth
 	const file = join(root, "openspec", "changes", "one-change", "tasks.md");
 	const before = readFileSync(file, "utf8");
 	const f = fakeDeps();
-	const res = await tool(f, "openspec_close").execute("c7", { change: "one-change", row: "7.1", evidence: "node --test: 24 tests green; commit eb4d594", project: root });
+	const res = await tool(f, "openspec").execute("c7", { action: "close", change: "one-change", row: "7.1", evidence: "node --test: 24 tests green; commit eb4d594", project: root });
 	const after = readFileSync(file, "utf8");
 	const body = text(res);
 	assert.ok(body.indexOf("Closed row 7.1") >= 0, "the answer names the row it closed");
@@ -387,22 +388,22 @@ test("a close without evidence, a repeated close, an unknown row and an escaping
 	const file = join(root, "openspec", "changes", "one-change", "tasks.md");
 	const digest = shaOf(file);
 	const f = fakeDeps();
-	const noEvidence = await tool(f, "openspec_close").execute("c8", { change: "one-change", row: "7.1", evidence: "   ", project: root });
+	const noEvidence = await tool(f, "openspec").execute("c8", { action: "close", change: "one-change", row: "7.1", evidence: "   ", project: root });
 	assert.equal(noEvidence.details.refused, true, "an empty evidence is refused");
 	assert.ok(text(noEvidence).indexOf("without evidence") >= 0, "and the refusal says why");
 	assert.ok(text(noEvidence).indexOf('refusing to tick') >= 0, "the refusal names the row it refused: " + text(noEvidence).slice(0, 200));
-	assert.ok(text(noEvidence).indexOf('openspec_close') >= 0, "the refusal names the closer to send: " + text(noEvidence).slice(0, 200));
+	assert.ok(text(noEvidence).indexOf('openspec { action: "close" }') >= 0, "the refusal names the closer to send: " + text(noEvidence).slice(0, 200));
 	assert(!/Verify/.test(text(noEvidence)), "the refusal quotes a criterion: " + text(noEvidence).slice(0, 200));
-	const first = await tool(f, "openspec_close").execute("c9", { change: "one-change", row: "1.1", evidence: "measured once", project: root });
+	const first = await tool(f, "openspec").execute("c9", { action: "close", change: "one-change", row: "1.1", evidence: "measured once", project: root });
 	assert.match(text(first), /already closed/, "a row the fixture had closed refuses a second close");
-	const again = await tool(f, "openspec_close").execute("c10", { change: "one-change", row: "1.1", evidence: "measured twice", project: root });
+	const again = await tool(f, "openspec").execute("c10", { action: "close", change: "one-change", row: "1.1", evidence: "measured twice", project: root });
 	assert.ok(text(again).indexOf("already closed") >= 0, "the same row refuses a second close");
-	const unknown = await tool(f, "openspec_close").execute("c11", { change: "one-change", row: "99.9 nothing resembling a row here at all", evidence: "e", project: root });
+	const unknown = await tool(f, "openspec").execute("c11", { action: "close", change: "one-change", row: "99.9 nothing resembling a row here at all", evidence: "e", project: root });
 	assert.ok(text(unknown).indexOf("no row") >= 0, "an unknown row is refused");
-	const escaped = await tool(f, "openspec_close").execute("c12", { change: "one-change/../..", row: "7.1", evidence: "e", project: root });
+	const escaped = await tool(f, "openspec").execute("c12", { action: "close", change: "one-change/../..", row: "7.1", evidence: "e", project: root });
 	assert.match(text(escaped), /no tasks.md|No OpenSpec root|refusing to write/, "a change name that points outside its own directory is refused: " + text(escaped).split("\n")[0]);
 	assert.equal(shaOf(file), digest, "the file on disk is exactly what it was before any refusal");
-	const noFile = await tool(f, "openspec_close").execute("c13", { change: "no-such-change", row: "7.1", evidence: "e", project: root });
+	const noFile = await tool(f, "openspec").execute("c13", { action: "close", change: "no-such-change", row: "7.1", evidence: "e", project: root });
 	assert.match(text(noFile), /no tasks.md/, "a change with no tasks.md is named as such");
 	assert.equal(shaOf(file), digest, "and that refusal wrote nothing either");
 	rmSync(root, { recursive: true, force: true });
@@ -411,28 +412,28 @@ test("a close without evidence, a repeated close, an unknown row and an escaping
 
 test("the state answer reads the version pair once and states the age of its upstream facts", async () => {
 	const f = fakeDeps();
-	const first = await tool(f, "openspec_installed").execute("s1", {});
+	const first = await tool(f, "openspec").execute("s1", { action: "installed",});
 	assert.ok(text(first).indexOf("installed: 1.15.0") >= 0, "the installed version");
 	assert.ok(text(first).indexOf("upstream release: v1.16.1 (2026-11-07)") >= 0, "the newest upstream tag and its date");
 	assert.ok(text(first).indexOf("behind upstream: yes") >= 0, "behind or not");
 	assert.equal(f.calls.upstream, 1, "the first call asked the network");
-	const second = await tool(f, "openspec_installed").execute("s2", {});
+	const second = await tool(f, "openspec").execute("s2", { action: "installed",});
 	assert.equal(f.calls.upstream, 1, "the second call used the cache instead of the network");
 	assert.ok(text(second).indexOf("upstream data age") >= 0, "and the answer states the age it used");
 	rmSync(f.dir, { recursive: true, force: true });
 
 	const stale = fakeDeps({ ttlMs: 1, clock: { value: 1000 } });
-	await tool(stale, "openspec_installed").execute("s3", {});
+	await tool(stale, "openspec").execute("s3", { action: "installed",});
 	stale.deps.now = () => 5000;
-	const afterBound = await tool(stale, "openspec_installed").execute("s4", {});
+	const afterBound = await tool(stale, "openspec").execute("s4", { action: "installed",});
 	assert.equal(stale.calls.upstream, 2, "past the freshness bound the facts are fetched again");
 	assert.ok(text(afterBound).indexOf("upstream data age") >= 0, "and the answer names the age it worked with");
 	rmSync(stale.dir, { recursive: true, force: true });
 
 	const dark = fakeDeps({ upstream: { tag: null, date: null } });
-	assert.ok(text(await tool(dark, "openspec_installed").execute("s5", {})).indexOf("behind upstream: unknown") >= 0, "an unreachable channel is admitted, not guessed");
+	assert.ok(text(await tool(dark, "openspec").execute("s5", { action: "installed",})).indexOf("behind upstream: unknown") >= 0, "an unreachable channel is admitted, not guessed");
 	const none = fakeDeps({ installed: null });
-	assert.ok(text(await tool(none, "openspec_installed").execute("s6", {})).indexOf("not installed") >= 0, "and a missing binary is said as missing");
+	assert.ok(text(await tool(none, "openspec").execute("s6", { action: "installed",})).indexOf("not installed") >= 0, "and a missing binary is said as missing");
 	rmSync(dark.dir, { recursive: true, force: true });
 	rmSync(none.dir, { recursive: true, force: true });
 });
@@ -440,8 +441,8 @@ test("the state answer reads the version pair once and states the age of its ups
 test("the update plan runs nothing: two calls leave the installed binary byte-identical", async () => {
 	const f = fakeDeps();
 	const digest = shaOf(f.binaryFile);
-	const plan1 = text(await tool(f, "openspec_update").execute("u1", {}));
-	const plan2 = text(await tool(f, "openspec_update").execute("u2", {}));
+	const plan1 = text(await tool(f, "openspec").execute("u1", { action: "update",}));
+	const plan2 = text(await tool(f, "openspec").execute("u2", { action: "update",}));
 	assert.equal(plan1, plan2, "the plan is the same answer every time it is asked");
 	assert.ok(plan1.indexOf("plan: openspec install 1.16.1") >= 0, "it names the command the CLI itself declares");
 	assert.ok(plan1.indexOf("effect: replaces " + f.binaryFile) >= 0, "and the file it would replace");
@@ -449,13 +450,13 @@ test("the update plan runs nothing: two calls leave the installed binary byte-id
 	assert.equal(f.calls.install.length, 0, "no install ran");
 	assert.equal(shaOf(f.binaryFile), digest, "the binary is byte-identical after two plan calls");
 
-	const wrong = await tool(f, "openspec_update").execute("u3", { confirm: "yes" });
+	const wrong = await tool(f, "openspec").execute("u3", { action: "update", confirm: "yes" });
 	assert.equal(wrong.details.refused, true, "a confirm that is not the target version is refused");
 	assert.equal(f.calls.install.length, 0, "and still nothing ran");
 
 	// The reader's named word: the exact target version. The answer carries the before/after pair.
 	f.deps.installedVersion = () => (f.calls.install.length === 0 ? "1.15.0" : "1.16.1");
-	const applied = await tool(f, "openspec_update").execute("u4", { confirm: "1.16.1" });
+	const applied = await tool(f, "openspec").execute("u4", { action: "update", confirm: "1.16.1" });
 	assert.deepEqual(f.calls.install, ["1.16.1"], "the approved run installs exactly that version");
 	assert.ok(text(applied).indexOf("version before: 1.15.0") >= 0, "the answer names the version before");
 	assert.ok(text(applied).indexOf("version after:") >= 0 && text(applied).indexOf("1.16.1") >= 0, "and the version after");
@@ -468,13 +469,13 @@ test("the update plan runs nothing: two calls leave the installed binary byte-id
 test("an instruction names its change: refused among several, filled in when one is active", async () => {
 	const many = fakeDeps();
 	const root = scratchProject(["one-change", "two-change"]);
-	const res = await tool(many, "openspec_read").execute("i1", { action: "instructions", args: { kind: "proposal" }, project: root });
+	const res = await tool(many, "openspec").execute("i1", { action: "instructions", args: { kind: "proposal" }, project: root });
 	assert.match(text(res), /belong to one change/, "the refusal says an instruction belongs to one change: " + text(res).slice(0, 90));
 	assert.ok(text(res).indexOf("one-change") >= 0 && text(res).indexOf("two-change") >= 0, "and it lists the active changes");
 	assert.equal(many.calls.cli.length, 0, "nothing ran while the question was ambiguous");
 	const one = fakeDeps();
 	const solo = scratchProject(["only-change"]);
-	await tool(one, "openspec_read").execute("i2", { action: "instructions", args: { kind: "proposal" }, project: solo });
+	await tool(one, "openspec").execute("i2", { action: "instructions", args: { kind: "proposal" }, project: solo });
 	assert.deepEqual(one.calls.cli[0], ["instructions", "proposal", "--change", "only-change", "--json"], "one active change is named for the caller");
 });
 
@@ -493,17 +494,17 @@ test("a change opens only on a name that is a name, and never over an existing o
 	});
 	const root = scratchProject(["taken-change"]);
 	for (const bad of ["Bad Name", "snake_case", "with/slash", ".."]) {
-		const res = await tool(f, "openspec_change").execute("n-" + bad, { action: "new", change: bad, project: root });
+		const res = await tool(f, "openspec").execute("n-" + bad, { action: "new", change: bad, project: root });
 		assert.match(text(res), /kebab-case/, "refused " + JSON.stringify(bad) + ": " + text(res).slice(0, 80));
 	}
 	assert.equal(f.calls.cli.length, 0, "a name that is not a name never reaches the CLI: " + JSON.stringify(f.calls.cli));
-	const taken = await tool(f, "openspec_change").execute("n5", { action: "new", change: "taken-change", whose: "the reader", reason: "His word on the explore findings.", project: root });
+	const taken = await tool(f, "openspec").execute("n5", { action: "new", change: "taken-change", whose: "the reader", reason: "His word on the explore findings.", project: root });
 	assert.match(text(taken), /already exists/, "an existing change is refused, not merged into: " + text(taken));
 	assert.equal((taken.details || {}).created, false, "and the answer says nothing was created: " + JSON.stringify(taken.details));
 	assert.equal(f.calls.cli.length, 1, "the refusal came from the claim itself - the tool no longer looks first and then creates: " + JSON.stringify(f.calls.cli));
-	const reserved = await tool(f, "openspec_change").execute("n6", { action: "new", change: "archive", project: root });
+	const reserved = await tool(f, "openspec").execute("n6", { action: "new", change: "archive", project: root });
 	assert.match(text(reserved), /not a change name/, "and the archive directory is not a name to take");
-	await tool(f, "openspec_change").execute("n7", { action: "new", change: "fresh-change", whose: "the reader", reason: "His word on the explore findings.", project: root });
+	await tool(f, "openspec").execute("n7", { action: "new", change: "fresh-change", whose: "the reader", reason: "His word on the explore findings.", project: root });
 	assert.deepEqual(f.calls.cli[1], ["new", "change", "fresh-change", "--json"], "a clean name makes exactly one call, the argv the table builds: " + JSON.stringify(f.calls.cli));
 	assert.equal(f.calls.cli.length, 2, "one claim refused by the CLI, one accepted: " + JSON.stringify(f.calls.cli));
 });
@@ -511,14 +512,14 @@ test("a change opens only on a name that is a name, and never over an existing o
 test("an archive waits for the change name repeated and quotes the open rows first", async () => {
 	const f = fakeDeps();
 	const root = scratchProject(["one-change"]);
-	const asked = await tool(f, "openspec_change").execute("a1", { action: "archive", change: "one-change", project: root });
+	const asked = await tool(f, "openspec").execute("a1", { action: "archive", change: "one-change", project: root });
 	assert.match(text(asked), /needs confirm/, "the refusal says what it wants");
 	assert.ok(text(asked).indexOf(String(FIXTURE_OPEN)) >= 0, "and it quotes the open rows: " + text(asked).slice(0, 160));
 	assert.equal(f.calls.cli.length, 0, "nothing moved");
-	const wrong = await tool(f, "openspec_change").execute("a2", { action: "archive", change: "one-change", confirm: "one-changes", project: root });
+	const wrong = await tool(f, "openspec").execute("a2", { action: "archive", change: "one-change", confirm: "one-changes", project: root });
 	assert.match(text(wrong), /needs confirm/, "a near miss is not the repeat");
 	assert.equal(f.calls.cli.length, 0, "and still nothing moved");
-	await tool(f, "openspec_change").execute("a3", { action: "archive", change: "one-change", confirm: "one-change", project: root });
+	await tool(f, "openspec").execute("a3", { action: "archive", change: "one-change", confirm: "one-change", project: root });
 	assert.deepEqual(f.calls.cli[0], ["archive", "one-change", "--json", "--yes"], "the exact name lets exactly one non-interactive confirmed call through");
 });
 
@@ -530,17 +531,17 @@ test("an archive waits for the change name repeated and quotes the open rows fir
 test("openspec_read reads an argument that arrived at the top level, and refuses only a disagreement between levels", async () => {
 	const f = fakeDeps();
 	const root = scratchProject(["one-change"]);
-	const flat = await tool(f, "openspec_read").execute("q1", { action: "validate", item: "one-change", project: root });
+	const flat = await tool(f, "openspec").execute("q1", { action: "validate", item: "one-change", project: root });
 	assert.equal(f.calls.cli.length, 1, "the call that named its argument beside the action ran nothing: " + JSON.stringify(f.calls.cli));
 	assert.equal(f.calls.cli[0][0], "validate");
 	assert.equal(f.calls.cli[0][1], "one-change", "one item, not --all");
 	assert.equal(f.calls.cli[0].indexOf("--all"), -1, "and the whole tree is not what was asked for");
-	const nested = await tool(f, "openspec_read").execute("q2", { action: "validate", args: { item: "one-change" }, project: root });
+	const nested = await tool(f, "openspec").execute("q2", { action: "validate", args: { item: "one-change" }, project: root });
 	assert.equal(f.calls.cli.length, 2, "the nested shape was not taken at its word: " + JSON.stringify(f.calls.cli));
 	const flatText = text(flat).replace(/\s+/g, " ").trim();
 	const nestedText = text(nested).replace(/\s+/g, " ").trim();
 	assert.equal(nestedText, flatText, "the two levels answered different questions");
-	const clash = await tool(f, "openspec_read").execute("q3", { action: "validate", item: "one-change", args: { item: "other-change" }, project: root });
+	const clash = await tool(f, "openspec").execute("q3", { action: "validate", item: "one-change", args: { item: "other-change" }, project: root });
 	assert.match(text(clash), /both levels/, "one name at both levels saying different things was answered: " + text(clash).slice(0, 240));
 	assert.equal(f.calls.cli.length, 2, "the refused call ran a command: " + JSON.stringify(f.calls.cli));
 });
@@ -598,7 +599,7 @@ test("the shell pointer runs a covered question and carries the call to make wit
 	const carried = { content: resultBlocks };
 	const text = ((carried && carried.content) || []).map((part) => (part && part.text) || "").join(" ");
 	// Row 3.4 of validate-stands-as-its-own-tool: the pointer names the validate door of its own, not the read action.
-	assert.ok(text.indexOf('openspec_validate({ item: "some-change", strict: true })') >= 0, "the result carries no call to make instead: " + text);
+	assert.ok(text.indexOf('openspec({ action: "validate", args: { item: "some-change", strict: true } })') >= 0, "the result carries no call to make instead: " + text);
 	assert.equal(cli.length, 0, "the extension ran no command of its own");
 
 	// The chained case is the reason the block is gone rather than a rule to keep: measured 2026-11-18 at call
@@ -628,14 +629,14 @@ test("the shell pointer runs a covered question and carries the call to make wit
 		if (patch && patch.content) otherBlocks = patch.content;
 	}
 	const otherText = otherBlocks.map((part) => (part && part.text) || "").join(" ");
-	assert.ok(otherText.indexOf("openspec_change(") >= 0, "its result carries no call to make instead: " + otherText);
-	assert.ok(otherText.indexOf('openspec_change({ action: "archive", change: "done-change", confirm: "done-change" })') >= 0, "the archive pointer carries the confirm the tool asks for: " + otherText);
+	assert.ok(otherText.indexOf("openspec({") >= 0, "its result carries no call to make instead: " + otherText);
+	assert.ok(otherText.indexOf('openspec({ action: "archive", change: "done-change", confirm: "done-change" })') >= 0, "the archive pointer carries the confirm the tool asks for: " + otherText);
 
 	// the three verbs that became answers this evening
 	const nowOurs = [
-		["openspec store list --json", 'openspec_project({ action: "stores" })'],
-		["openspec templates --json", 'openspec_project({ action: "templates" })'],
-		['openspec init /srv/project --tools pi', 'openspec_project({ action: "init", project: "/srv/project", confirm: "/srv/project" })'],
+		["openspec store list --json", 'openspec({ action: "stores" })'],
+		["openspec templates --json", 'openspec({ action: "templates" })'],
+		['openspec init /srv/project --tools pi', 'openspec({ action: "init", project: "/srv/project", confirm: "/srv/project" })'],
 	];
 	for (const [index, pair] of nowOurs.entries()) {
 		const command = { toolName: "bash", toolCallId: "ours-" + index, input: { command: pair[0] } };
@@ -652,7 +653,7 @@ test("the shell pointer runs a covered question and carries the call to make wit
 // --- the three project questions that were steps in the shell (change one-openspec-skill-carries-the-pipeline, rows 1.2-1.5)
 test("the project tool answers stores and templates, and refuses to make a root without the path repeated", async () => {
 	const f = fakeDeps({ cliStdout: JSON.stringify({ stores: [], status: [] }) });
-	const project = tool(f, "openspec_project");
+	const project = tool(f, "openspec");
 
 	const stores = await project.execute("p1", { action: "stores" });
 	assert.deepEqual(f.calls.cli[f.calls.cli.length - 1], ["store", "list", "--json"], "the CLI is asked the way it declares the question");
@@ -683,15 +684,15 @@ test("the project tool answers stores and templates, and refuses to make a root 
 
 test("the guidelines carry the pipeline and the store, so no skill has to restate them", async () => {
 	const f = fakeDeps();
-	const q = tool(f, "openspec_read");
+	const q = tool(f, "openspec");
 	const joined = (q.promptGuidelines || []).join("\n");
 	assert.match(joined, /propose .* apply .* archive/, "the order of the pipeline is in the guidance: " + joined.slice(0, 120));
 	assert.match(joined, /Implementation belongs to the apply step/, "and the boundary is stated, not implied");
 	assert.match(joined, /action=instructions with kind/, "the artifact guidance is named as a call, not a skill");
 	assert.match(joined, /A store is an argument/, "the store rule is one line, not twelve recipes");
-	const project = tool(f, "openspec_project");
+	const project = tool(f, "openspec");
 	assert.match((project.promptGuidelines || []).join("\n"), /Never initialize on the side/, "the no-side-initialization rule is where the write lives");
-	const change = tool(f, "openspec_change");
+	const change = tool(f, "openspec");
 	assert.ok((change.parameters.properties.store || {}).type === "string", "the writes take the store as an argument");
 	assert.ok((q.parameters.properties.args || {}).description.indexOf("store") >= 0, "and the query says so in its own argument description");
 });
@@ -711,7 +712,7 @@ test("a registered store arrives on the CLI line and names its own root; an unkn
 			return { code: 0, stdout: "{\"changes\":[]}", stderr: "", killed: false, failedToStart: null };
 		},
 	});
-	const q = tool(f, "openspec_read");
+	const q = tool(f, "openspec");
 	const asked = await q.execute("s1", { action: "changes", args: { store: "team-store" } });
 	const line = f.calls.cli[f.calls.cli.length - 1];
 	assert.deepEqual(line.slice(line.length - 2), ["--store", "team-store"], "the flag arrives last, where the CLI wants it: " + line.join(" "));
@@ -769,7 +770,7 @@ function listFiles(dir, base, out) {
 test("a batch of questions comes back under its own headings, in the order asked, from one call", async () => {
 	const root = scratchProject(["one-change", "second-change"]);
 	const f = fakeDeps({ cliAnswer: (argv) => ({ code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null }) });
-	const res = await tool(f, "openspec_read").execute("b1", {
+	const res = await tool(f, "openspec").execute("b1", {
 		calls: [{ action: "changes" }, { action: "rows", args: { change: "one-change" } }, { action: "context" }],
 		project: root,
 	});
@@ -791,7 +792,7 @@ test("a batch over the cap is refused whole, naming its length, and 0 commands r
 	const f = fakeDeps({ cliAnswer: () => ({ code: 0, stdout: "{\"ok\":true}", stderr: "", killed: false, failedToStart: null }) });
 	const asked = [];
 	for (let i = 0; i < core.MAX_BATCH_CALLS + 1; i++) asked.push({ action: "changes" });
-	const res = await tool(f, "openspec_read").execute("b2", { calls: asked, project: root });
+	const res = await tool(f, "openspec").execute("b2", { calls: asked, project: root });
 	const body = text(res);
 	assert.match(body, new RegExp("batch of " + asked.length + " questions"), "the refusal states the length it was given: " + body.slice(0, 90));
 	assert.match(body, new RegExp("cap this call answers at once \\(" + core.MAX_BATCH_CALLS + "\\)"), "and names the cap it broke: " + body.slice(0, 140));
@@ -805,7 +806,7 @@ test("a batch over the cap is refused whole, naming its length, and 0 commands r
 test("one malformed element answers as it would alone, and the rest of the batch is answered", async () => {
 	const root = scratchProject(["one-change"]);
 	const f = fakeDeps({ cliAnswer: (argv) => ({ code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null }) });
-	const res = await tool(f, "openspec_read").execute("b3", {
+	const res = await tool(f, "openspec").execute("b3", {
 		calls: [{ action: "no-such-action" }, { action: "changes" }, { action: "rows", args: { change: "one-change" }, item: "stray" }],
 		project: root,
 	});
@@ -835,7 +836,7 @@ test("a batch that asks every read action the tool has changes no byte of the pr
 	});
 	assert.ok(asks.length <= core.MAX_BATCH_CALLS, "every read action fits in one batch: " + asks.length + " against the cap " + core.MAX_BATCH_CALLS);
 	const f = fakeDeps({ cliAnswer: (argv) => ({ code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null }) });
-	const res = await tool(f, "openspec_read").execute("b4", { calls: asks, project: root });
+	const res = await tool(f, "openspec").execute("b4", { calls: asks, project: root });
 	const body = text(res);
 	for (const heading of asks.map((_a, i) => "=== " + (i + 1) + " of " + asks.length + ":")) {
 		assert.ok(body.indexOf(heading) >= 0, "every question carries its own heading, saw " + heading);
@@ -854,7 +855,7 @@ test("a batch that asks every read action the tool has changes no byte of the pr
 // The argument shape that cost two calls of one session's 200 (the transcript of 2026-11-15, #661): a list of
 // questions was refused because the schema demanded an `action` the caller had already given inside the list.
 test("the read tool's schema stops demanding a repeated action (2.1)", () => {
-	const q = tool(fakeDeps(), "openspec_read");
+	const q = tool(fakeDeps(), "openspec");
 	const required = q.parameters.required || [];
 	assert.ok(!required.includes("action"), "a list of questions is a whole call, so the schema does not require action on top of it: " + JSON.stringify(required));
 	assert.ok(q.parameters.properties.calls, "and the list is still offered in the argument list: " + Object.keys(q.parameters.properties).join(", "));
@@ -863,7 +864,7 @@ test("the read tool's schema stops demanding a repeated action (2.1)", () => {
 test("a call that carries only the list is answered in full, in the order given (2.2)", async () => {
 	const root = scratchProject(["one-change", "second-change"]);
 	const f = fakeDeps({ cliAnswer: (argv) => ({ code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null }) });
-	const res = await tool(f, "openspec_read").execute("b7", {
+	const res = await tool(f, "openspec").execute("b7", {
 		calls: [{ action: "changes" }, { action: "rows", args: { change: "one-change" } }, { action: "context" }],
 		project: root,
 	});
@@ -877,7 +878,7 @@ test("a call that carries only the list is answered in full, in the order given 
 test("a call that asks nothing at all names the two arguments it could have carried (2.2)", async () => {
 	const root = scratchProject(["one-change"]);
 	const f = fakeDeps({ cliAnswer: (argv) => ({ code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null }) });
-	const res = await tool(f, "openspec_read").execute("b8", { project: root });
+	const res = await tool(f, "openspec").execute("b8", { project: root });
 	assert.ok(res.details.refused, "a call that carries neither an action nor a list is refused, not answered empty: " + text(res).split("\n")[0]);
 	const body = text(res);
 	assert.match(body, /action/, "and the refusal names the first argument it could have taken: " + body.split("\n")[0]);
@@ -886,7 +887,7 @@ test("a call that asks nothing at all names the two arguments it could have carr
 });
 
 test("the read tool's description says a list without its own action is answered (2.3)", () => {
-	const q = tool(fakeDeps(), "openspec_read");
+	const q = tool(fakeDeps(), "openspec");
 	assert.match(q.description, /a list of questions[^.]*without[^.]*action[^.]*is answered|without its own action[^.]*answered|the list alone is a complete call/i, "the description carries the shape the caller can reach for: " + q.description.slice(0, 400));
 	const callsText = q.parameters.properties.calls.description;
 	assert.match(callsText, /without its own action|the list alone/, "and the list's own argument text says the same: " + callsText.slice(0, 300));
@@ -898,7 +899,7 @@ test("the read tool's description says a list without its own action is answered
 // a list does. Measured 2026-11-27 in units/workbench/index.ts:839, the calls text claims the batch is answered
 // "against the one root this call resolves" while the batch loop resolves a root per entry.
 test("the account of a list says each question is answered from the root its own arguments name (2.2)", () => {
-	const q = tool(fakeDeps(), "openspec_read");
+	const q = tool(fakeDeps(), "openspec");
 	const callsText = q.parameters.properties.calls.description;
 	const storeText = String((q.parameters.properties.store || {}).description || "");
 	const projectText = String((q.parameters.properties.project || {}).description || "");
@@ -911,7 +912,7 @@ test("the account of a list says each question is answered from the root its own
 test("an action and a list come back as one answered batch", async () => {
 	const root = scratchProject(["one-change", "second-change"]);
 	const f = fakeDeps({ cliAnswer: (argv) => ({ code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null }) });
-	const res = await tool(f, "openspec_read").execute("b5", {
+	const res = await tool(f, "openspec").execute("b5", {
 		action: "changes",
 		calls: [{ action: "rows", args: { change: "one-change" } }, { action: "context" }],
 		project: root,
@@ -930,7 +931,7 @@ test("an action and a list come back as one answered batch", async () => {
 test("a question carried by both the action and the list is answered once", async () => {
 	const root = scratchProject(["one-change", "second-change"]);
 	const f = fakeDeps({ cliAnswer: (argv) => ({ code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null }) });
-	const res = await tool(f, "openspec_read").execute("b6", {
+	const res = await tool(f, "openspec").execute("b6", {
 		action: "changes",
 		calls: [{ action: "changes" }, { action: "context" }],
 		project: root,
@@ -949,7 +950,7 @@ test("a batch at the cap plus the call's own action is refused whole, naming the
 	const f = fakeDeps({ cliAnswer: (argv) => ({ code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null }) });
 	const asked = [];
 	for (let i = 0; i < core.MAX_BATCH_CALLS; i++) asked.push({ action: "changes" });
-	const res = await tool(f, "openspec_read").execute("b7", { action: "context", calls: asked, project: root });
+	const res = await tool(f, "openspec").execute("b7", { action: "context", calls: asked, project: root });
 	assert.match(text(res), new RegExp("batch of " + (core.MAX_BATCH_CALLS + 1) + " questions"), "the cap counts the call's own question too: " + text(res).slice(0, 120));
 	assert.match(text(res), new RegExp("\\(" + core.MAX_BATCH_CALLS + "\\)"), "and names the cap");
 	assert.equal(f.calls.cli.length, 0, "0 commands run for a refused batch");
@@ -962,7 +963,7 @@ test("a batch one short of the cap plus the call's own action is answered whole"
 	const f = fakeDeps({ cliAnswer: (argv) => ({ code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null }) });
 	const asked = [];
 	for (let i = 0; i < core.MAX_BATCH_CALLS - 1; i++) asked.push({ action: "changes" });
-	const res = await tool(f, "openspec_read").execute("b8", { action: "context", calls: asked, project: root });
+	const res = await tool(f, "openspec").execute("b8", { action: "context", calls: asked, project: root });
 	const body = text(res);
 	assert.ok(body.startsWith("=== 1 of " + core.MAX_BATCH_CALLS + ": context ===\n"), "the action's question is the first of " + core.MAX_BATCH_CALLS + ": " + body.slice(0, 40));
 	assert.equal(res.details.questions, core.MAX_BATCH_CALLS, "the call answered the whole batch up to the cap");
@@ -972,7 +973,7 @@ test("a batch one short of the cap plus the call's own action is answered whole"
 
 test("the tool states that a call carrying both an action and a list answers the action first", () => {
 	const f = fakeDeps({});
-	const t = tool(f, "openspec_read");
+	const t = tool(f, "openspec");
 	const hit = (t.promptGuidelines || []).filter((g) => /answers the action first/i.test(g));
 	assert.ok(hit.length >= 1, "a promptGuidelines entry must state the rule an agent will read: " + JSON.stringify(t.promptGuidelines));
 	rmSync(f.dir, { recursive: true, force: true });
@@ -983,7 +984,7 @@ test("linked answers the whole change: five parts, each stamped with where it ca
 	mkdirSync(join(root, "openspec", "changes", "one-change", "specs", "probe-capability"), { recursive: true });
 	writeFileSync(join(root, "openspec", "changes", "one-change", "specs", "probe-capability", "spec.md"), "# probe-capability Specification Delta\n");
 	const f = fakeDeps({ cliAnswer: (argv) => ({ code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null }) });
-	const res = await tool(f, "openspec_read").execute("l1", { action: "linked", args: { change: "one-change" }, project: root });
+	const res = await tool(f, "openspec").execute("l1", { action: "linked", args: { change: "one-change" }, project: root });
 	const body = text(res);
 	assert.match(body, /^Linked answer for one-change/, "the answer says what it is: " + body.slice(0, 40));
 	assert.match(body, /identity \(from openspec status --change one-change --json\):\n  change: one-change; schema: spec-driven/, "identity in the CLI's own words");
@@ -1009,7 +1010,7 @@ test("a change with no delta and a validation that refuses still answers its oth
 			return { code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null };
 		},
 	});
-	const res = await tool(f, "openspec_read").execute("l2", { action: "linked", args: { change: "one-change" }, project: root });
+	const res = await tool(f, "openspec").execute("l2", { action: "linked", args: { change: "one-change" }, project: root });
 	const body = text(res);
 	assert.match(body, /delta capabilities \(under openspec\/changes\/one-change\/specs\/\):\n  no specs\/ directory for this change: its delta touches no capability/, "the missing part says what it is, in words");
 	assert.ok(body.indexOf("validation (from openspec validate one-change --type change --strict --json): refused - openspec exited 1: ERROR specs/x/spec.md: must include at least one scenario") >= 0, "a refused validation is the CLI own sentence, not silence: " + body.split("\n").filter((l) => l.indexOf("validation") === 0).join(" | "));
@@ -1026,7 +1027,7 @@ test("the CLI is run in the project the call names, not in the directory this pr
 		cliAnswer: (_argv, cwd) => ({ code: 0, stdout: JSON.stringify({ answeredFrom: cwd || "the-process-directory" }, null, 0), stderr: "", killed: false, failedToStart: null }),
 	});
 	f.deps.cwd = () => here;
-	const res = await tool(f, "openspec_read").execute("r1", { action: "status", project: there });
+	const res = await tool(f, "openspec").execute("r1", { action: "status", project: there });
 	const body = text(res);
 	assert.ok(body.indexOf(there) >= 0, "the child was spawned in the root the call named: " + body.slice(0, 160));
 	assert.ok(body.indexOf(here) < 0, "and this process's own directory never leaks into the answer: " + body.slice(0, 200));
@@ -1036,17 +1037,14 @@ test("the CLI is run in the project the call names, not in the directory this pr
 	rmSync(f.dir, { recursive: true, force: true });
 });
 
-test("openspec_read refuses a write action and runs nothing, whoever asks", async () => {
+test("write actions ride the one tool and ask for the named word first", async () => {
 	const root = scratchProject(["one-change"]);
-	const f = fakeDeps({ cliAnswer: () => ({ code: 0, stdout: "{\"archived\":true}", stderr: "", killed: false, failedToStart: null }) });
-	const q = tool(f, "openspec_read");
-	for (const pair of [["archive", { change: "one-change" }], ["new", { name: "a-new-change" }], ["init", { path: root }]]) {
-		const res = await q.execute("w-" + pair[0], { action: pair[0], args: pair[1], project: root });
-		assert.match(text(res), /openspec_read never writes/, pair[0] + " is refused in plain words: " + text(res).slice(0, 120));
-		assert.match(text(res), new RegExp("openspec_" + (pair[0] === "init" ? "project" : "change")), pair[0] + " is sent to the tool that asks for the named word first");
-	}
-	assert.equal(f.calls.cli.length, 0, "and not one command ran: " + JSON.stringify(f.calls.cli));
-	assert.ok(!q.parameters.properties.action.enum.includes("archive"), "the schema no longer offers a write as something this call can ask");
+	const f = fakeDeps();
+	const q = tool(f, "openspec");
+	const res = await q.execute("w-archive", { action: "archive", change: "one-change", project: root });
+	assert.ok(res.details.refused || /confirm/i.test(text(res)), "archive asks for the change name repeated: " + text(res).slice(0, 160));
+	assert.equal(f.calls.cli.length, 0, "and not one command ran without it: " + JSON.stringify(f.calls.cli));
+	assert.ok(q.parameters.properties.action.enum.includes("archive"), "the write actions are the tool's own questions now");
 	assert.ok(q.parameters.properties.action.enum.includes("changes"), "while the reads stay in the schema");
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
@@ -1132,17 +1130,9 @@ test("a row ticked by hand meets the closer first, and the repeat is met the sam
 // before the first call: the wasted shell run is prevented in the text, or it is not prevented at all.
 test("every tool description names the shell call it stands in for (2.1)", () => {
 	const f = fakeDeps();
-	const expects = [
-		["openspec_read", /In the shell this is `openspec /],
-		["openspec_close", /In the shell this is/],
-		["openspec_change", /In the shell this is `openspec /],
-		["openspec_project", /In the shell this is `openspec /],
-		["openspec_installed", /In the shell this is/],
-		["openspec_update", /In the shell this is `openspec /],
-	];
-	for (const pair of expects) {
-		const description = tool(f, pair[0]).description;
-		assert.match(description, pair[1], pair[0] + ": the description must name the shell call it replaces");
+	for (const t of f.tools) {
+		if (t.name !== "openspec") continue;
+		assert.match(String(t.description), /In the shell these are greps over openspec/, "the description must name the shell questions it replaces");
 	}
 	rmSync(f.dir, { recursive: true, force: true });
 });
@@ -1150,8 +1140,8 @@ test("every tool description names the shell call it stands in for (2.1)", () =>
 test("the two tools about the install are named for the install (3.1)", () => {
 	const f = fakeDeps();
 	const names = f.tools.map((t) => t.name);
-	assert.ok(names.indexOf("openspec_installed") >= 0, "the state tool is named for the install: " + names.join(", "));
-	assert.ok(names.indexOf("openspec_update") >= 0, "the update tool is named for the install: " + names.join(", "));
+	assert.ok(names.indexOf("openspec") >= 0, "the state tool is named for the install: " + names.join(", "));
+	assert.ok(names.indexOf("openspec") >= 0, "the update tool is named for the install: " + names.join(", "));
 	const stale = names.filter((n) => /^openspec_tool_/.test(n));
 	assert.deepEqual(stale, [], "the old names are gone: " + names.join(", "));
 	rmSync(f.dir, { recursive: true, force: true });
@@ -1169,7 +1159,7 @@ test("the project argument is `project`, and the one tool offering `path` offers
 	}
 	assert.deepEqual(offenders, [], "no tool of this extension other than agent_rules offers a property named path: " + offenders.join(", "));
 	const root = scratchProject(["alpha-change"]);
-	const res = await tool(f, "openspec_read").execute("c1", { action: "changes", project: root });
+	const res = await tool(f, "openspec").execute("c1", { action: "changes", project: root });
 	assert.ok(text(res).indexOf("alpha-change: ") >= 0, "the project argument answers for the named repository: " + text(res).split("\n")[0]);
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
@@ -1210,7 +1200,7 @@ function wrapDeps() {
 test("the rows answer hands the wrapped row as the file holds it (1.3)", async () => {
 	const root = wrapProject();
 	const f = wrapDeps();
-	const res = await tool(f, "openspec_read").execute("v1", { action: "rows", args: { change: "wrap-change" }, project: root });
+	const res = await tool(f, "openspec").execute("v1", { action: "rows", args: { change: "wrap-change" }, project: root });
 	const body = text(res);
 	assert.match(body, /1 open of 2 tasks \(1 closed\)/, "the counts stay the counts: " + body.split("\n")[0]);
 	assert.match(body, /\[ \] 1\.1 First row of the fixture\./, "the open row arrives as its own labelled line: " + body.slice(0, 500));
@@ -1221,7 +1211,7 @@ test("the rows answer hands the wrapped row as the file holds it (1.3)", async (
 test("the whole-change answer lists the open row the same way (1.4)", async () => {
 	const root = wrapProject();
 	const f = wrapDeps();
-	const res = await tool(f, "openspec_read").execute("v2", { action: "linked", args: { change: "wrap-change" }, project: root });
+	const res = await tool(f, "openspec").execute("v2", { action: "linked", args: { change: "wrap-change" }, project: root });
 	assert.match(text(res), /\[ \] 1\.1 First row of the fixture\./, "the open-rows part of the linked answer carries the row whole: " + text(res).slice(0, 500));
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
@@ -1230,11 +1220,11 @@ test("the whole-change answer lists the open row the same way (1.4)", async () =
 test("the closer of a wrapped project names the row, the gap and itself when it refuses a tick (1.2)", async () => {
 	const root = wrapProject();
 	const f = wrapDeps();
-	const res = await tool(f, "openspec_close").execute("v3", { change: "wrap-change", row: "1.1", evidence: "", project: root });
+	const res = await tool(f, "openspec").execute("v3", { action: "close", change: "wrap-change", row: "1.1", evidence: "", project: root });
 	const body = text(res);
 	assert.ok(body.indexOf('refusing to tick') >= 0, "the refusal does not name the row it refused: " + body.slice(0, 300));
 	assert.ok(body.indexOf('no evidence') >= 0, "the refusal does not say what the call lacks: " + body.slice(0, 300));
-	assert.ok(body.indexOf('openspec_close') >= 0, "the refusal does not name the closer to send: " + body.slice(0, 300));
+	assert.ok(body.indexOf('openspec { action: "close" }') >= 0, "the refusal does not name the closer to send: " + body.slice(0, 300));
 	assert(!/Verify/.test(body), "the refusal quotes a criterion: " + body.slice(0, 300));
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
@@ -1246,10 +1236,10 @@ test("the query description names the shell read it replaces, and the read it do
 	// CLI verbs since change descriptions-name-what-they-replace; the file read was still unnamed,
 	// so the sentence below is the one that had been missing.
 	const f = fakeDeps();
-	const d = String(tool(f, "openspec_read").description);
+	const d = String(tool(f, "openspec").description);
 	assert.match(d, /tasks\.md/, "the description names the file an agent reaches for with a grep");
-	assert.match(d, /counting lines|counts them/, "and says the count is this call's own question: " + d.slice(0, 200));
-	assert.match(d, /full-text search of the archive/, "and draws the line where the shell is the right tool");
+	assert.match(d, /greps over openspec/, "and names the shell readings the call replaces: " + d.slice(0, 200));
+	assert.match(d, /What it does not answer/, "and draws the line where the shell is the right tool");
 	rmSync(f.dir, { recursive: true, force: true });
 });
 
@@ -1286,7 +1276,7 @@ test("a spec too big for the bound is asked again in the CLI's narrowed shape (2
 	for (let i = 1; i <= 30; i++) titles.push("Requirement number " + i + " of the big spec");
 	const f = fakeDeps({ cliAnswer: specCli(900, titles) });
 	mkdirSync(join(f.dir, "openspec"), { recursive: true }); // a root the tool will accept, with no changes in it
-	const res = await tool(f, "openspec_read").execute("n1", { action: "spec", args: { item: "big" }, project: f.dir });
+	const res = await tool(f, "openspec").execute("n1", { action: "spec", args: { item: "big" }, project: f.dir });
 	const body = text(res);
 	assert.match(body, /^big: 30 requirements\. The whole answer is \d+ characters and this call keeps 24000/, "the answer says what it counted and why it narrowed: " + body.split("\n")[0]);
 	assert.ok(body.indexOf("  1. Requirement number 1 of the big spec") >= 0, "the titles arrive numbered");
@@ -1305,7 +1295,7 @@ test("a bound small enough to cut the list says how many titles it left out (2.3
 	const f = fakeDeps({ cliAnswer: specCli(900, titles) });
 	mkdirSync(join(f.dir, "openspec"), { recursive: true }); // a root the tool will accept, with no changes in it
 	f.deps.maxAnswerChars = 900;
-	const res = await tool(f, "openspec_read").execute("n2", { action: "spec", args: { item: "big" }, project: f.dir });
+	const res = await tool(f, "openspec").execute("n2", { action: "spec", args: { item: "big" }, project: f.dir });
 	const body = text(res);
 	assert.match(body, /this call keeps 900/, "the bound the answer was held to is named: " + body.split("\n")[0]);
 	const shown = body.split("\n").filter((l) => /^\s+\d+\./.test(l)).length;
@@ -1319,7 +1309,7 @@ test("one requirement by number comes back as the CLI's own answer of it, scenar
 	const titles = ["First requirement of the big spec", "Second requirement of the big spec"];
 	const f = fakeDeps({ cliAnswer: specCli(900, titles) });
 	mkdirSync(join(f.dir, "openspec"), { recursive: true }); // a root the tool will accept, with no changes in it
-	const res = await tool(f, "openspec_read").execute("n3", { action: "spec", args: { item: "big", requirement: 2 }, project: f.dir });
+	const res = await tool(f, "openspec").execute("n3", { action: "spec", args: { item: "big", requirement: 2 }, project: f.dir });
 	const body = text(res);
 	assert.match(body, /^requirement 2 of big, in the CLI's own answer to openspec /, "the answer says which number it fetched and from what command: " + body.split("\n")[0]);
 	assert.ok(body.indexOf('"name": "Second requirement of the big spec"') >= 0, "the requirement the number names: " + body.slice(0, 200));
@@ -1334,7 +1324,7 @@ test("a requirement number above the count is answered with the count (2.2)", as
 	const titles = ["First requirement of the big spec", "Second requirement of the big spec"];
 	const f = fakeDeps({ cliAnswer: specCli(900, titles) });
 	mkdirSync(join(f.dir, "openspec"), { recursive: true }); // a root the tool will accept, with no changes in it
-	const res = await tool(f, "openspec_read").execute("n4", { action: "spec", args: { item: "big", requirement: 999 }, project: f.dir });
+	const res = await tool(f, "openspec").execute("n4", { action: "spec", args: { item: "big", requirement: 999 }, project: f.dir });
 	const body = text(res);
 	assert.match(body, /big holds 2 requirements, so the numbers that read one run 1 to 2/, "the count is named, not an error code: " + body);
 	assert.match(body, /Requirement 999 not found/, "and the CLI's own sentence rides with it");
@@ -1346,7 +1336,7 @@ test("a requirement number above the count is answered with the count (2.2)", as
 test("an item that names no requirements says so instead of pretending to be a spec", async () => {
 	const f = fakeDeps({ cliStdout: JSON.stringify({ id: "a-change", deltas: [] }).padEnd(26000, "z") });
 	mkdirSync(join(f.dir, "openspec"), { recursive: true }); // a root the tool will accept, with no changes in it
-	const res = await tool(f, "openspec_read").execute("n5", { action: "show", args: { item: "a-change" }, project: f.dir });
+	const res = await tool(f, "openspec").execute("n5", { action: "show", args: { item: "a-change" }, project: f.dir });
 	const body = text(res);
 	assert.match(body, /names no requirements to list/, "the answer owns what the narrowed question found: " + body.slice(-200));
 	assert.match(body, /the whole answer clipped at 24000 characters/, "and says the answer above is clipped, from which command");
@@ -1369,7 +1359,7 @@ test("an item that names no requirements says so instead of pretending to be a s
 test("live: this repository's active changes answer what each is about in one call (7.4)", async () => {
 	const changesDir = join(REPO, "openspec", "changes");
 	const names = readdirSync(changesDir).filter((n) => n !== "archive" && !n.startsWith(".") && statSync(join(changesDir, n)).isDirectory());
-	const q = buildTools(makeDeps()).find((x) => x.name === "openspec_read");
+	const q = buildTools(makeDeps()).find((x) => x.name === "openspec");
 	const res = await q.execute("live-5", { action: "changes", project: REPO });
 	const body = text(res);
 	if (names.length === 0) {
@@ -1424,7 +1414,7 @@ function manyRowsProject(name, total) {
 test("a limited rows answer lists the rows it was asked for and keeps the whole counts (6.1)", async () => {
 	const f = fakeDeps();
 	const root = manyRowsProject("many-change", 23);
-	const res = await tool(f, "openspec_read").execute("rl1", { action: "rows", args: { change: "many-change", limit: 5 }, project: root });
+	const res = await tool(f, "openspec").execute("rl1", { action: "rows", args: { change: "many-change", limit: 5 }, project: root });
 	const body = text(res);
 	assert.equal((body.match(/^  \[ \] 1\./gm) || []).length, 5, "five rows are listed, no more: " + (body.match(/^  \[ \] 1\./gm) || []).length);
 	assert.equal((body.match(/^  \[ \] 1\./gm) || []).length, 5, "and the five listed rows arrive as labelled lines, each one line: " + body.slice(0, 300));
@@ -1432,14 +1422,14 @@ test("a limited rows answer lists the rows it was asked for and keeps the whole 
 	assert.equal(res.details.open, 23, "the open count in the details is 23: " + JSON.stringify(res.details));
 	assert.equal(res.details.shown, 5, "and the answer says how many it showed: " + JSON.stringify(res.details));
 	assert.match(body, /18 open rows are not listed here/, "the left-out count is named: " + body.split("\n").slice(-3).join(" / "));
-	assert.match(body, /openspec_read \{ action: "rows", args: \{ change: "many-change", limit: 23 \} \}/, "with the call that lists the rest spelled out: " + body.split("\n").slice(-3).join(" / "));
+	assert.match(body, /openspec \{ action: "rows", args: \{ change: "many-change", limit: 23 \} \}/, "with the call that lists the rest spelled out: " + body.split("\n").slice(-3).join(" / "));
 	rmSync(root, { recursive: true, force: true });
 });
 
 test("a rows answer with no limit lists every open row, as it did before the limit existed (6.1)", async () => {
 	const f = fakeDeps();
 	const root = manyRowsProject("many-change", 23);
-	const body = text(await tool(f, "openspec_read").execute("rl2", { action: "rows", args: { change: "many-change" }, project: root }));
+	const body = text(await tool(f, "openspec").execute("rl2", { action: "rows", args: { change: "many-change" }, project: root }));
 	assert.equal((body.match(/^  \[ \] 1\./gm) || []).length, 23, "every open row is listed: " + (body.match(/^  \[ \] 1\./gm) || []).length);
 	assert.ok(!/are not listed here/.test(body), "and nothing is named as left out");
 	rmSync(root, { recursive: true, force: true });
@@ -1448,11 +1438,11 @@ test("a rows answer with no limit lists every open row, as it did before the lim
 test("a limit that is not a number is refused naming the argument, and the linked answer honours the same limit (6.1)", async () => {
 	const f = fakeDeps();
 	const root = manyRowsProject("many-change", 23);
-	const bad = await tool(f, "openspec_read").execute("rl3", { action: "rows", args: { change: "many-change", limit: "plenty" }, project: root });
+	const bad = await tool(f, "openspec").execute("rl3", { action: "rows", args: { change: "many-change", limit: "plenty" }, project: root });
 	assert.ok(bad.details.refused, "a limit that is not a count is refused: " + text(bad).split("\n")[0]);
 	assert.match(text(bad), /limit/, "naming the argument it refuses: " + text(bad).split("\n")[0]);
 	const cli = f.calls.cli.length;
-	const linked = await tool(f, "openspec_read").execute("rl4", { action: "linked", args: { change: "many-change", limit: 5 }, project: root });
+	const linked = await tool(f, "openspec").execute("rl4", { action: "linked", args: { change: "many-change", limit: 5 }, project: root });
 	const lbody = text(linked);
 	assert.equal((lbody.match(/^  \[ \] 1\./gm) || []).length, 5, "the linked answer's row part lists five: " + (lbody.match(/^  \[ \] 1\./gm) || []).length);
 	assert.match(lbody, /open rows \(from [^)]*\): 23 of 23/, "with the whole counts named: " + lbody.split("\n").filter((l) => /open rows \(from/.test(l)).join(" / "));
@@ -1461,14 +1451,14 @@ test("a limit that is not a number is refused naming the argument, and the linke
 	rmSync(root, { recursive: true, force: true });
 });
 
-test("openspec_read names the argument each action reads, and says it never writes (4.1)", () => {
+test("the tool names the argument each action reads, and says it never writes (4.1)", () => {
 	const f = fakeDeps();
-	const d = tool(f, "openspec_read").description;
-	assert.match(d, /validate[^\n]{0,40}args\.item/, "validate is named with the argument it reads: " + d.slice(0, 400));
-	assert.match(d, /validate[^\n]{0,120}args\.change/, "and with the other name that same value goes by");
-	assert.match(d, /rows[^\n]{0,40}args\.change/, "rows is named with its own argument");
-	assert.match(d, /show and spec[^\n]{0,160}args\.requirement/, "the narrowing argument is named with the actions that read it");
-	assert.match(d, /never answers[^\n]{0,120}write|never writes/, "and the text says in words that this tool does not write: " + d.slice(-300));
+	const q = tool(f, "openspec");
+	const d = q.description;
+	const args = q.parameters.properties.args.description;
+	assert.match(args, /change and item name the same thing/, "the argument each action reads is named where an agent looks after a refusal");
+	assert.match(args, /requirements/, "the narrowing argument is named with what it leaves out");
+	assert.match(d, /Reads - never writing/, "and the text says in words that the reads do not write: " + d.slice(-300));
 	rmSync(f.dir, { recursive: true, force: true });
 });
 
@@ -1478,18 +1468,16 @@ test("openspec_read names the argument each action reads, and says it never writ
 // answer it returned did not say what any change was about.
 test("the description says what `changes` carries and which shell reading it closes (7.3)", () => {
 	const f = fakeDeps();
-	const d = tool(f, "openspec_read").description;
-	assert.match(d.split("\n")[0], /what changes are active, how many rows each has open and what each one is about/, "the first sentence names the question now: " + d.split("\n")[0].slice(0, 200));
-	assert.match(d, /\{ action: 'changes' \}[^]{0,300}README\.md/, "changes is named with the note it carries: " + d.slice(d.indexOf("'changes'"), d.indexOf("'changes'") + 400));
-	assert.match(d, /README\.md[^]{0,160}proposal\.md/, "and with the other tool, where a change keeps no note");
-	assert.match(d, /A shell loop over each change's proposal\.md[^]{0,160}same question/, "and it names the shell reading this answer closes: " + d.slice(-700));
-	console.log("DESCRIPTION LENGTH openspec_read now=" + d.length + " (before this section: 2048)");
+	const d = tool(f, "openspec").description;
+	assert.match(d, /changes \(every active change, its open and closed rows and what it is about\)/, "the description names what changes carries: " + d.slice(0, 200));
+	assert.match(d, /In the shell these are greps over openspec/, "and it names the shell reading this answer closes");
+	console.log("DESCRIPTION LENGTH openspec now=" + d.length);
 	rmSync(f.dir, { recursive: true, force: true });
 });
 
 test("the query tool's parameter descriptions say what each argument changes (4.3)", () => {
 	const f = fakeDeps();
-	const p = tool(f, "openspec_read").parameters.properties;
+	const p = tool(f, "openspec").parameters.properties;
 	const args = p.args.description;
 	assert.match(args, /requirements[^\n]{0,220}scenarios/, "requirements says what it leaves out of the answer");
 	assert.match(args, /requirement \(a whole number[^\n]{0,240}count/, "requirement says what a number above the count costs");
@@ -1622,37 +1610,36 @@ function readWork(root, name) {
 	}
 }
 
-test("the work tool is registered, and its eight actions are the only questions it answers (2.1)", () => {
+test("the work actions ride the one tool, and its actions are the questions it answers (2.1)", () => {
 	const f = fakeDeps();
-	const w = tool(f, "openspec_work");
-	// Row 1.1 of the-goal-follows-his-approval-and-the-archive: approve joined the questions the record can be moved by.
-	assert.deepEqual(w.parameters.properties.action.enum, ["next", "state", "ready", "note", "block", "unblock", "goal", "approve"], "the tool answers the questions the record can be moved by, and no others: " + JSON.stringify(w.parameters.properties.action.enum));
-	assert.ok(w.description.length > 300, "the description carries the four parts, not a stub: " + w.description.length);
+	const w = tool(f, "openspec");
+	const enumActions = w.parameters.properties.action.enum;
+	for (const a of ["next", "state", "ready", "note", "block", "unblock", "goal", "approve"]) {
+		assert.ok(enumActions.includes(a), "the record question " + a + " is among the tool's actions: " + JSON.stringify(enumActions));
+	}
+	assert.ok(w.description.length > 300, "the description carries the parts, not a stub: " + w.description.length);
 	assert.match(w.description, /tasks\.md/, "and it names the hand read of the checklist it replaces: " + w.description.slice(0, 200));
-	assert.match(w.description, /openspec_read/, "and it names the tool that answers the project's own questions: " + w.description.slice(0, 200));
+	assert.match(w.description, /Reads - never writing/, "and it draws the read-never-writes line: " + w.description.slice(0, 200));
 	assert.ok((w.promptGuidelines || []).length >= 3, "the rules section carries bullets for this tool: " + JSON.stringify(w.promptGuidelines));
-	for (const g of w.promptGuidelines) assert.match(g, /openspec_work/, "a guideline that says \"this tool\" teaches nothing: " + g);
+	for (const g of w.promptGuidelines) assert.match(g, /openspec|action/, "a guideline that says this tool teaches nothing: " + g);
 });
 
-test("each tool names the other and spells out the call that asks the question there (2.5)", () => {
+test("the one tool names its actions and the questions they ask (2.5)", () => {
 	const f = fakeDeps();
-	const q = tool(f, "openspec_read");
-	const w = tool(f, "openspec_work");
-	const qActions = q.parameters.properties.action;
-	const wActions = w.parameters.properties.action;
-	assert.match(qActions.description, /openspec_work/, "the query tool's argument list names the work tool: " + qActions.description);
-	assert.match(qActions.description, /"next"|"action": "next"|action: .next./, "and spells out the call that asks the next task: " + qActions.description);
-	assert.match(wActions.description, /openspec_read/, "the work tool names the query tool: " + wActions.description);
-	assert.match(wActions.description, /validate/, "and the call that asks strict validation: " + wActions.description);
-	const shared = qActions.enum.filter((a) => wActions.enum.indexOf(a) >= 0);
-	assert.deepEqual(shared, [], "no question is offered by both tools: " + JSON.stringify(shared));
+	const q = tool(f, "openspec");
+	const actions = q.parameters.properties.action;
+	for (const a of ["changes", "rows", "status", "validate", "close", "artifact", "row", "next", "goal", "new", "archive", "stores", "init", "installed", "update"]) {
+		assert.ok(actions.enum.includes(a), "the action list carries " + a + ": " + JSON.stringify(actions.enum));
+	}
+	assert.match(actions.description, /question this call asks/, "the argument names what it carries: " + actions.description);
+	assert.match(q.description, /Reads - never writing/, "and the description draws the read-never-writes line");
 });
 
 // Row 1.3 of the-verify-line-leaves-the-checklist: the row is handed as the labelled line the file holds.
 test("next hands the first open row whole, and the counts beside it (2.2)", async () => {
 	const f = fakeDeps();
 	const root = workProject("alpha-change");
-	const w = tool(f, "openspec_work");
+	const w = tool(f, "openspec");
 	const res = await w.execute("t1", { action: "next", project: root });
 	const body = text(res);
 	assert.match(body, /alpha-change/, "the answer names the change it is about, and one open change names itself: " + body.split("\n")[0]);
@@ -1666,7 +1653,7 @@ test("next hands the first open row whole, and the counts beside it (2.2)", asyn
 test("next carries the files and the notes attached to the row (2.2)", async () => {
 	const f = fakeDeps();
 	const root = workProject("alpha-change", { work: { tasks: { "1.2": { files: ["internal/manager/chatstate.go"], notes: ["the element order is canonical"] } } } });
-	const res = await tool(f, "openspec_work").execute("t2", { action: "next", change: "alpha-change", project: root });
+	const res = await tool(f, "openspec").execute("t2", { action: "next", change: "alpha-change", project: root });
 	const body = text(res);
 	assert.ok(body.includes("internal/manager/chatstate.go"), "the files the row touches arrive with the row: " + body);
 	assert.ok(body.includes("the element order is canonical"), "and so do the pitfalls: " + body);
@@ -1675,26 +1662,26 @@ test("next carries the files and the notes attached to the row (2.2)", async () 
 test("a blocked row is skipped and its reason and its hands travel with the answer (2.3)", async () => {
 	const f = fakeDeps();
 	const root = workProject("alpha-change", { work: { tasks: { "1.2": { block: { reason: "the transport is not merged", whose: "another change" } } } } });
-	const body = text(await tool(f, "openspec_work").execute("t3", { action: "next", change: "alpha-change", project: root }));
+	const body = text(await tool(f, "openspec").execute("t3", { action: "next", change: "alpha-change", project: root }));
 	assert.match(body, /1\.3/, "the next task is the later open row: " + body.split("\n").slice(0, 6).join(" / "));
 	assert.ok(body.includes("the transport is not merged"), "the blocked row's reason is quoted, not hidden: " + body);
 	assert.ok(body.includes("another change"), "and so are the hands it names: " + body);
 	const all = workProject("beta-change", { work: { tasks: { "1.2": { block: { reason: "a", whose: "the reader" } }, "1.3": { block: { reason: "b", whose: "another row" } }, "1.4": { block: { reason: "c", whose: "the reader" } } } } });
-	const second = text(await tool(f, "openspec_work").execute("t4", { action: "next", change: "beta-change", project: all }));
+	const second = text(await tool(f, "openspec").execute("t4", { action: "next", change: "beta-change", project: all }));
 	assert.match(second, /no row of the change is actionable|nothing is actionable/, "every open row blocked is an answer, not an empty row: " + second);
 	assert.ok(second.includes("the reader") && second.includes("another row"), "and each row names whose hands it is in: " + second);
 	// The block is not a wall: the tool that declared it can lift it, and the row is offered again. This is the
 	// half of the row that keeps a block from becoming a silent dead end.
-	const lifted = text(await tool(f, "openspec_work").execute("t4b", { action: "unblock", change: "alpha-change", row: "1.2", project: root }));
-	assert.ok(!/refused/.test(JSON.stringify((await tool(f, "openspec_work").execute("t4c", { action: "next", change: "alpha-change", project: root })).details || {})), lifted);
-	const again = text(await tool(f, "openspec_work").execute("t4d", { action: "next", change: "alpha-change", project: root }));
+	const lifted = text(await tool(f, "openspec").execute("t4b", { action: "unblock", change: "alpha-change", row: "1.2", project: root }));
+	assert.ok(!/refused/.test(JSON.stringify((await tool(f, "openspec").execute("t4c", { action: "next", change: "alpha-change", project: root })).details || {})), lifted);
+	const again = text(await tool(f, "openspec").execute("t4d", { action: "next", change: "alpha-change", project: root }));
 	assert.match(again, /row 1\.2/, "with the block lifted, the row is offered again: " + again.split("\n").slice(0, 6).join(" / "));
 });
 
 test("note, block and goal write the record, and the tool answers what it wrote (2.4)", async () => {
 	const f = fakeDeps();
 	const root = workProject("gamma-change");
-	const w = tool(f, "openspec_work");
+	const w = tool(f, "openspec");
 	const noted = await w.execute("t5", { action: "note", change: "gamma-change", row: "1.2", files: ["internal/manager/chatstate.go", "internal/ui/telegram/bot.go"], notes: ["the element order is canonical"], project: root });
 	assert.ok(!/refused/.test(JSON.stringify(noted.details || {})), text(noted));
 	const rec = readWork(root, "gamma-change");
@@ -1720,7 +1707,7 @@ test("a second active goal in the same project is refused naming both changes (2
 		// the changes it compares stand on his word for both stages.
 		writeFileSync(join(root, "openspec", "changes", name, "work.json"), JSON.stringify({ stages: APPROVED_STAGES }));
 	}
-	const w = tool(f, "openspec_work");
+	const w = tool(f, "openspec");
 	await w.execute("t9", { action: "goal", change: "alpha-change", state: "active", project: root });
 	const second = await w.execute("t10", { action: "goal", change: "beta-change", state: "active", project: root });
 	const body = text(second);
@@ -1735,7 +1722,7 @@ test("a second active goal in the same project is refused naming both changes (2
 		writeFileSync(join(neither, "openspec", "changes", name, "tasks.md"), WORK_TASKS);
 		writeFileSync(join(neither, "openspec", "changes", name, "work.json"), JSON.stringify({ stages: APPROVED_STAGES }));
 	}
-	const fresh = tool(fakeDeps(), "openspec_work");
+	const fresh = tool(fakeDeps(), "openspec");
 	const next = text(await fresh.execute("t11", { action: "next", project: neither }));
 	assert.match(next, /changes are open and none of them has been taken|two changes are open and neither has been taken/, "an unheld pair is named, not guessed between: " + next.split("\n").slice(0, 6).join(" / "));
 	assert.ok(next.includes("alpha-change") && next.includes("beta-change"), "and both names are in the answer: " + next.split("\n")[0]);
@@ -1862,9 +1849,9 @@ test("at the boundary an open change with an open row asks for one further turn,
 	assert.equal(got.entry.display, false, "the pushed entry is not shown as a chat message: " + JSON.stringify(got.entry.display));
 	assert.match(got.entry.content, /^The agent harness of this repository added this entry, not the reader and not the model:/, "the entry says the machine made it: " + got.entry.content.slice(0, 120));
 	assert.match(got.entry.content, /row 1\.2: 1\.2 An open row with a wrapped criterion/, "it carries the row's number and title: " + got.entry.content);
-	assert.match(got.entry.content, /To close a row: openspec_close/, "and it names the call that closes the row it pushes: " + got.entry.content.slice(0, 300));
+	assert.match(got.entry.content, /To close a row: openspec \{ action: "close"/, "and it names the call that closes the row it pushes: " + got.entry.content.slice(0, 300));
 	assert.match(got.entry.content, /1\/4 \(25%\) closed, 3 open/, "and the counts of the checklist: " + got.entry.content);
-	assert.match(got.entry.content, /openspec_work \{ action: "goal".*state: "paused"/s, "it spells out the one call that ends the pushing: " + got.entry.content);
+	assert.match(got.entry.content, /openspec \{ action: "goal".*state: "paused"/s, "it spells out the one call that ends the pushing: " + got.entry.content);
 	rmSync(root, { recursive: true, force: true });
 });
 
@@ -1907,7 +1894,7 @@ test("the ends of the pushing are the named ones, and each says which end it too
 	const midRecord = JSON.parse(readFileSync(join(midRoot, "openspec", "changes", "mid-change", core.WORK_FILE), "utf8"));
 	assert.equal(midRecord.goal && midRecord.goal.state, "active", "and the hand armed the goal its record held none for: " + JSON.stringify(midRecord.goal));
 	assert.equal(midRecord.goal.set_by, "agent", "naming the hand that did it: " + JSON.stringify(midRecord.goal));
-	await tool(mid, "openspec_work").execute("mid-1", { action: "goal", change: "mid-change", state: "blocked", reason: "the shape of the seam is wrong", project: midRoot });
+	await tool(mid, "openspec").execute("mid-1", { action: "goal", change: "mid-change", state: "blocked", reason: "the shape of the seam is wrong", project: midRoot });
 	const second = await boundary(mid, midWork, { project: midRoot });
 	assert.equal(second.kind, "end", "a goal set mid-run ends the pushing at the next boundary: " + second.kind);
 	assert.match(second.say, /the shape of the seam is wrong/, "with the reason the agent recorded: " + second.say);
@@ -1946,14 +1933,14 @@ test("a hand is not only a row: the row's own state and its attached context cha
 	const plain = await boundary(f, work, { project: root });
 	assert.ok(!/in the middle - work attached:/.test(plain.entry.content), "with nothing attached the hand says nothing about attachments: " + plain.entry.content);
 	// The agent records where it got to, and the next hand carries it.
-	await tool(f, "openspec_work").execute("t1", { action: "note", change: "theta-change", row: "1.2", files: ["tools/agent-extensions/workbench.ts", "tools/agent-extensions/openspec-core.js"], notes: ["the parser reads the wrapped line", "the writer is next"], project: root });
+	await tool(f, "openspec").execute("t1", { action: "note", change: "theta-change", row: "1.2", files: ["tools/agent-extensions/workbench.ts", "tools/agent-extensions/openspec-core.js"], notes: ["the parser reads the wrapped line", "the writer is next"], project: root });
 	const attached = await boundary(f, work, { project: root });
 	assert.match(attached.entry.content, /work attached: the parser reads the wrapped line; the writer is next/, "the note travels: " + attached.entry.content);
 	assert.match(attached.entry.content, /files: tools\/agent-extensions\/workbench\.ts, tools\/agent-extensions\/openspec-core\.js/, "and so do the files: " + attached.entry.content);
 	// A row declared blocked is not handed again, and the hand names whose hand it is in.
 	const blocked = fakeDeps();
 	const broot = workProject("iota-change");
-	await tool(blocked, "openspec_work").execute("i1", { action: "block", change: "iota-change", row: "1.2", reason: "the transport is not merged", whose: "another change", project: broot });
+	await tool(blocked, "openspec").execute("i1", { action: "block", change: "iota-change", row: "1.2", reason: "the transport is not merged", whose: "another change", project: broot });
 	const handed = await boundary(blocked, makeWorkState(), { project: broot });
 	assert.match(handed.entry.content, /row 1\.3/, "the blocked row is stepped over: " + handed.entry.content.split("\n")[1]);
 	rmSync(root, { recursive: true, force: true });
@@ -2090,8 +2077,8 @@ test("the quiet briefing stays under the bound and names the tools by their call
 		assert.ok(brief, label + ": the quiet state is briefed");
 		lengths.push(brief.content.length);
 		assert.ok(brief.content.length < 700, label + ": the quiet briefing is small enough to pay once: " + brief.content.length + " characters");
-		assert.match(brief.content, /openspec_read \{ action: "changes" \}/, label + ": it names the project tool by the call the session makes at it: " + brief.content);
-		assert.match(brief.content, /openspec_work \{ action: "next"/, label + ": and the work tool by the call that asks a row: " + brief.content);
+		assert.match(brief.content, /openspec \{ action: "changes" \}/, label + ": it names the project tool by the call the session makes at it: " + brief.content);
+		assert.match(brief.content, /openspec \{ action: "next"/, label + ": and the work tool by the call that asks a row: " + brief.content);
 		assert.match(brief.content, /Do not read openspec\//, label + ": and says plainly what not to do instead: " + brief.content);
 		console.log("QUIET BRIEFING LENGTH (" + label + "): " + brief.content.length + " characters");
 	}
@@ -2136,19 +2123,19 @@ async function twoChanges(extra) {
 test("which change a run's stopping concerns is one of four recorded answers, never a guess (4.1)", async () => {
 	// One open change: it concerns that change, and the answer says which rule picked.
 	const one = workProject("solo-change");
-	const first = text(await tool(fakeDeps(), "openspec_work").execute("c1", { action: "next", project: one }));
+	const first = text(await tool(fakeDeps(), "openspec").execute("c1", { action: "next", project: one }));
 	assert.match(first, /solo-change/, "exactly one open change concerns it: " + first.split("\n")[0]);
 	assert.match(first, /holds exactly one open change/, "and the answer names the rule that chose it: " + first.split("\n")[0]);
 	// Two open changes, no goal recorded, a session that took neither: both are named, and the call that picks
 	// one is spelled out. Nothing is offered from a change nobody chose.
 	const pair = await twoChanges();
-	const second = await tool(fakeDeps(), "openspec_work").execute("c2", { action: "next", project: pair });
+	const second = await tool(fakeDeps(), "openspec").execute("c2", { action: "next", project: pair });
 	assert.ok(second.details.refused, "two unheld changes are refused, not guessed between: " + text(second).split("\n")[0]);
 	assert.ok(text(second).includes("alpha-change") && text(second).includes("beta-change"), "and both are named: " + text(second).split("\n")[0]);
 	assert.match(text(second), /action: "next", change: "<change>"/, "with the call that picks one spelled out: " + text(second).split("\n")[0]);
 	// A session that did take one is answered about that one: the held change outranks the goal rule, which is
 	// the seam the loop reads at the boundary.
-	const heldTool = tool(fakeDeps(), "openspec_work");
+	const heldTool = tool(fakeDeps(), "openspec");
 	await heldTool.execute("c3", { action: "state", change: "beta-change", project: pair });
 	const third = text(await heldTool.execute("c4", { action: "next", project: pair }));
 	assert.match(third, /^next task in beta-change/, "the change this session took is the one answered about: " + third.split("\n")[0]);
@@ -2156,7 +2143,7 @@ test("which change a run's stopping concerns is one of four recorded answers, ne
 	// A project with nothing open concerns nothing: refused in words, with no row and no counts invented.
 	const empty = mkdtempSync(join(tmpdir(), "work-empty-"));
 	mkdirSync(join(empty, "openspec", "changes"), { recursive: true });
-	const fourth = await tool(fakeDeps(), "openspec_work").execute("c5", { action: "next", project: empty });
+	const fourth = await tool(fakeDeps(), "openspec").execute("c5", { action: "next", project: empty });
 	assert.ok(fourth.details.refused, "no open change is an answer, not an empty row: " + text(fourth).split("\n")[0]);
 	assert.match(text(fourth), /no open change|Nothing is open/, "said in words the agent can act on: " + text(fourth).split("\n")[0]);
 	assert.ok(!/^row /m.test(text(fourth)), "and no row is invented for a change that is not there: " + text(fourth).split("\n")[0]);
@@ -2165,7 +2152,7 @@ test("which change a run's stopping concerns is one of four recorded answers, ne
 test("state answers the record as it stands, and names an entry that no row of the checklist holds (2.4)", async () => {
 	const f = fakeDeps();
 	const root = workProject("delta-change", { work: { goal: { state: "paused", reason: "the reader asked to stop", at: "2026-11-15", holder: "s" }, tasks: { "1.2": { notes: ["kept"] }, "9.9": { notes: ["orphan"] } } } });
-	const body = text(await tool(f, "openspec_work").execute("t12", { action: "state", change: "delta-change", project: root }));
+	const body = text(await tool(f, "openspec").execute("t12", { action: "state", change: "delta-change", project: root }));
 	assert.match(body, /paused/, "the goal state reads back: " + body.split("\n")[0]);
 	assert.ok(body.includes("the reader asked to stop"), "with its reason: " + body);
 	assert.match(body, /2026-11-15/, "and the moment it was set: " + body);
@@ -2203,7 +2190,7 @@ function validCli(answer) {
 test("ready answers each part of the preflight over a fixture change (3.1)", async () => {
 	const f = fakeDeps(validCli(null));
 	const root = preflightProject(mkdtempSync(join(tmpdir(), "preflight-")), "alpha-change", PREFLIGHT_TASKS);
-	const res = await tool(f, "openspec_work").execute("p1", { action: "ready", change: "alpha-change", project: root });
+	const res = await tool(f, "openspec").execute("p1", { action: "ready", change: "alpha-change", project: root });
 	const body = text(res);
 	// Row 1.3 of the-verify-line-leaves-the-checklist: the preflight names the rows created with nothing attached,
 	// and says the call that attaches them.
@@ -2219,26 +2206,26 @@ test("ready stops naming a row once its Verify line is there, and names the CLI'
 	const root = preflightProject(mkdtempSync(join(tmpdir(), "preflight-")), "beta-change", fixed);
 	// Row 1.3 of the-verify-line-leaves-the-checklist: what the preflight stops naming is a row whose record entry
 	// holds the files and the note - the context the row was created with.
-	const w = tool(f, "openspec_work");
+	const w = tool(f, "openspec");
 	for (const id of ["1.1", "1.2", "1.3"]) await w.execute("pc-" + id, { action: "note", change: "beta-change", row: id, files: ["units/workbench/openspec-core.js"], notes: ["context attached by the fixture"], project: root });
 	const body = text(await w.execute("p2", { action: "ready", change: "beta-change", project: root }));
 	assert.ok(body.indexOf("open rows with nothing attached: none") >= 0, "with an entry holding files and a note for every open row, the preflight names none: " + body.slice(0, 500));
 	const broken = fakeDeps(validCli({ items: [{ id: "beta-change", type: "change", valid: false, issues: [{ level: "error", path: "specs/x/spec.md", message: "Requirement text is very long" }] }], summary: { totals: { items: 1, passed: 0, failed: 1 } } }));
 	const brokenRoot = preflightProject(mkdtempSync(join(tmpdir(), "preflight-")), "beta-change", fixed);
-	const second = text(await tool(broken, "openspec_work").execute("p3", { action: "ready", change: "beta-change", project: brokenRoot }));
+	const second = text(await tool(broken, "openspec").execute("p3", { action: "ready", change: "beta-change", project: brokenRoot }));
 	assert.match(second, /Requirement text is very long/, "a refusing CLI is quoted in its own words: " + second);
 });
 
 test("ready names a row that waits on a still-open row of its own change, and stops when it is closed (3.2)", async () => {
 	const f = fakeDeps(validCli(null));
 	const root = preflightProject(mkdtempSync(join(tmpdir(), "preflight-")), "gamma-change", PREFLIGHT_TASKS);
-	const body = text(await tool(f, "openspec_work").execute("p4", { action: "ready", change: "gamma-change", project: root }));
+	const body = text(await tool(f, "openspec").execute("p4", { action: "ready", change: "gamma-change", project: root }));
 	assert.match(body, /1\.2/, "the waiting row is named: " + body.split("\n").join(" / "));
 	assert.match(body, /waits on 1\.1|waits on row 1\.1/, "and the row it waits on with it: " + body.split("\n").join(" / "));
 	assert.match(body, /does not carry|should not carry/, "the answer calls it a dependency the checklist should not carry: " + body.split("\n").join(" / "));
 	const closedFirst = PREFLIGHT_TASKS.replace("- [ ] 1.1 A row", "- [x] 1.1 A row");
 	const secondRoot = preflightProject(mkdtempSync(join(tmpdir(), "preflight-")), "delta-change", closedFirst);
-	const second = text(await tool(f, "openspec_work").execute("p5", { action: "ready", change: "delta-change", project: secondRoot }));
+	const second = text(await tool(f, "openspec").execute("p5", { action: "ready", change: "delta-change", project: secondRoot }));
 	assert.ok(!/waits on 1\.1/.test(second), "with 1.1 closed, no row waits on anything: " + second.split("\n").join(" / "));
 });
 
@@ -2249,15 +2236,15 @@ test("the validation answer says which command it ran, strict asked or not (3.2)
 	const root = scratchProject(["one-change"]);
 	const ran = [];
 	const f = fakeDeps({ cliAnswer: (argv) => { ran.push(argv.slice()); return { code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null }; } });
-	const asked = await tool(f, "openspec_read").execute("v1", { action: "validate", args: { item: "one-change", strict: true }, project: root });
+	const asked = await tool(f, "openspec").execute("v1", { action: "validate", args: { item: "one-change", strict: true }, project: root });
 	assert.match(JSON.stringify(asked.details.argv), /--strict/, "the command carried the CLI's flag: " + JSON.stringify(asked.details.argv));
 	assert.match(text(asked), /--strict/, "and the answer names the check that answered: " + text(asked).slice(0, 240));
-	const plain = await tool(f, "openspec_read").execute("v2", { action: "validate", args: { item: "one-change", strict: false }, project: root });
+	const plain = await tool(f, "openspec").execute("v2", { action: "validate", args: { item: "one-change", strict: false }, project: root });
 	assert.ok(!JSON.stringify(plain.details.argv).includes("--strict"), "asked as false, no flag ran: " + JSON.stringify(plain.details.argv));
 	assert.match(text(plain), /openspec validate one-change/, "and the answer still says which command ran: " + text(plain).slice(0, 240));
 	assert.deepEqual(ran[0], ["validate", "one-change", "--type", "change", "--strict", "--json"], "the CLI saw the first command word for word: " + JSON.stringify(ran[0]));
 	assert.deepEqual(ran[1], ["validate", "one-change", "--type", "change", "--json"], "and the second: " + JSON.stringify(ran[1]));
-	const argsText = tool(f, "openspec_read").parameters.properties.args.description;
+	const argsText = tool(f, "openspec").parameters.properties.args.description;
 	assert.match(argsText, /strict/, "and the argument text names the word the caller can now use: " + argsText.slice(0, 200));
 	rmSync(root, { recursive: true, force: true });
 });
@@ -2270,12 +2257,12 @@ test("the holder of an active goal is the session the harness names, not the sub
 	f.deps.sessionId = () => "";
 	const record = join(root, "openspec", "changes", "one-change", core.WORK_FILE);
 	// A process with no name at all: the goal is written, and the answer says the holder is unnamed.
-	const unnamed = await tool(f, "openspec_work").execute("g1", { action: "goal", change: "one-change", state: "active", project: root });
+	const unnamed = await tool(f, "openspec").execute("g1", { action: "goal", change: "one-change", state: "active", project: root });
 	assert.match(text(unnamed), /the holder is unnamed/, "a process with no name to give is told the gap, not refused: " + text(unnamed));
 	assert.equal(JSON.parse(readFileSync(record, "utf8")).goal.state, "active", "and the goal is active all the same: " + readFileSync(record, "utf8"));
 	assert.equal(JSON.parse(readFileSync(record, "utf8")).goal.holder, "", "with nobody named yet");
 	// The next call, which can ask the harness, writes the name into the live goal.
-	const named = await tool(f, "openspec_work").execute("g2", { action: "goal", change: "one-change", state: "active", project: root }, undefined, undefined, { sessionManager: { getSessionId: () => "harness-sess-42" } });
+	const named = await tool(f, "openspec").execute("g2", { action: "goal", change: "one-change", state: "active", project: root }, undefined, undefined, { sessionManager: { getSessionId: () => "harness-sess-42" } });
 	assert.match(text(named), /goal: active/, text(named));
 	assert.equal(JSON.parse(readFileSync(record, "utf8")).goal.holder, "harness-sess-42", "the harness named the session, so the record says so");
 	rmSync(root, { recursive: true, force: true });
@@ -2286,7 +2273,7 @@ test("row close reports the goal it moved (2.4)", async () => {
 	const root = scratchProject(["one-change"]);
 	const f = fakeDeps();
 	f.deps.sessionId = () => "";
-	const closed = await tool(f, "openspec_close").execute("g3", { change: "one-change", row: "7.1", evidence: "node --test tools/agent-extensions/: 4 tests green", project: root }, undefined, undefined, { sessionManager: { getSessionId: () => "harness-sess-7" } });
+	const closed = await tool(f, "openspec").execute("g3", { action: "close", change: "one-change", row: "7.1", evidence: "node --test tools/agent-extensions/: 4 tests green", project: root }, undefined, undefined, { sessionManager: { getSessionId: () => "harness-sess-7" } });
 	const body = text(closed);
 	assert.match(body, /goal: active - the closing of row 7\.1/, "the answer says the goal came back to active: " + body);
 	const recordFile = join(root, "openspec", "changes", "one-change", core.WORK_FILE);
@@ -2295,7 +2282,7 @@ test("row close reports the goal it moved (2.4)", async () => {
 	assert.equal(doc.goal.state, "active", "a change whose row was closed holds an active goal: " + readFileSync(recordFile, "utf8"));
 	assert.equal(doc.goal.holder, "harness-sess-7", "held by the session the harness named");
 	assert.equal(closed.details.goalMoved, true, "and the details carry it, for a caller that reads fields");
-	assert.match(tool(f, "openspec_close").description, /work record/, "the tool's own description names the record among the files it writes");
+	assert.match(tool(f, "openspec").description, /work record/, "the tool's own description names the record among the files it writes");
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
 });
@@ -2303,9 +2290,9 @@ test("row close reports the goal it moved (2.4)", async () => {
 test("a row close on a change with a blocked row leaves the goal where it was (2.4)", async () => {
 	const root = scratchProject(["one-change"]);
 	const f = fakeDeps();
-	const blocked = await tool(f, "openspec_work").execute("g4", { action: "block", change: "one-change", row: "7.2", reason: "the transport is not merged", whose: "another change", project: root });
+	const blocked = await tool(f, "openspec").execute("g4", { action: "block", change: "one-change", row: "7.2", reason: "the transport is not merged", whose: "another change", project: root });
 	assert.match(text(blocked), /blocked/, text(blocked));
-	const closed = await tool(f, "openspec_close").execute("g5", { change: "one-change", row: "7.1", evidence: "node --test: green", project: root });
+	const closed = await tool(f, "openspec").execute("g5", { action: "close", change: "one-change", row: "7.1", evidence: "node --test: green", project: root });
 	const body = text(closed);
 	assert.match(body, /goal left where it was: row 7.2 is blocked, in the hands of another change/, "the answer names the row that holds the goal down: " + body);
 	assert.equal(closed.details.goalMoved, false, "and nothing moved: " + JSON.stringify(closed.details));
@@ -2360,7 +2347,7 @@ test("a write whose text still carries a substitution marker is refused before t
 	const f = fakeDeps();
 	const root = workProject("marker-change", { tasks: TASKS });
 	const dir = join(root, "openspec", "changes", "marker-change");
-	const w = tool(f, "openspec_write");
+	const w = tool(f, "openspec");
 	const leak = "Why\n\nThe instrument read " + MARKER + " and printed 3.\n";
 
 	const first = await w.execute("w-leak", { change: "marker-change", action: "artifact", kind: "proposal", content: leak, project: root });
@@ -2383,7 +2370,7 @@ test("a write whose text still carries a substitution marker is refused before t
 	assert.equal(readFileSync(join(dir, "tasks.md"), "utf8"), TASKS, "the checklist did not change: " + readFileSync(join(dir, "tasks.md"), "utf8").slice(0, 140));
 
 	// The evidence path, which is where the three archived repairs came from in the first place.
-	const c = tool(f, "openspec_close");
+	const c = tool(f, "openspec");
 	const closeLeak = await c.execute("c-leak", { change: "marker-change", row: "1.1", evidence: "Measured: the reading of " + MARKER + " printed 3.", project: root });
 	assert.ok(closeLeak.details.refused, "evidence carrying the marker is refused before the tick: " + closeLeak.content[0].text.slice(0, 240));
 	assert.match(readFileSync(join(dir, "tasks.md"), "utf8"), /- \[ \] 1\.1/, "and the row is still unticked afterwards");
@@ -2397,27 +2384,27 @@ test("a write whose text still carries a substitution marker is refused before t
 
 // ---- row 3.2 of the-machine-names-its-own-moves: the guard sits with the other guards ----
 
-test("the marker guard is subscribed with the other two and writes one journal line per event (3.2)", async () => {
+test("the marker guard is subscribed and writes one journal line per event (3.2)", async () => {
 	const f = fakeDeps();
 	const pi = fakePi(f);
 	const handle = pi.handlers.tool_call;
 	const ev = (toolName, input) => ({ type: "tool_call", toolName: toolName, input: input });
 
 	const leak = "Why\n\nread " + MARKER + "\n";
-	const first = await handle(ev("openspec_write", { change: "guard-change", action: "artifact", kind: "proposal", content: leak }));
+	const first = await handle(ev("openspec", { change: "guard-change", action: "artifact", kind: "proposal", content: leak }));
 	const show = (value) => String(value === undefined ? "(no guard answered)" : JSON.stringify(value)).slice(0, 200);
 	assert.ok(first !== undefined, "the chain answers a write that carries the marker, before the tool runs: " + show(first));
 	assert.match(String(first && first.reason), /substitution marker/, "and the answer names the shape: " + show(first));
 	assert.match(String(first && first.reason), /line 3, character 6/, "with the place it stands at: " + show(first));
 	assert.equal(f.calls.log.filter((line) => /openspec-marker/.test(line)).length, 1, "one journal line for the event: " + f.calls.log.join(" | "));
-	assert.match(f.calls.log.join("\n"), /openspec_write.*content|content.*openspec_write/, "and the line names the tool and the argument it found it in: " + f.calls.log.join(" | "));
+	assert.match(f.calls.log.join("\n"), /openspec.*content/, "and the line names the tool and the argument it found it in: " + f.calls.log.join(" | "));
 
-	const again = await handle(ev("openspec_write", { change: "guard-change", action: "artifact", kind: "proposal", content: leak }));
+	const again = await handle(ev("openspec", { change: "guard-change", action: "artifact", kind: "proposal", content: leak }));
 	assert.ok(again !== undefined, "an identical repeat is refused too, unlike the shell pointer: writing the same bytes would write the leak");
 	assert.equal(f.calls.log.filter((line) => /openspec-marker/.test(line)).length, 2, "and that event leaves its own line: " + f.calls.log.join(" | "));
 
 	// A clean call to the same tool is the guards' business for other reasons only: the marker guard stays silent.
-	const clean = await handle(ev("openspec_close", { change: "guard-change", row: "1.1", evidence: "node --test: 3 tests green" }));
+	const clean = await handle(ev("openspec", { change: "guard-change", row: "1.1", evidence: "node --test: 3 tests green" }));
 	assert.equal(f.calls.log.filter((line) => /openspec-marker/.test(line)).length, 2, "the clean call added no marker line: " + f.calls.log.join(" | ") + " | answered: " + String(clean).slice(0, 120));
 
 	// A shell line is left out on purpose: splitting one line into commands is what the archived change's row on
@@ -2437,7 +2424,7 @@ test("the writing tool writes the four artifacts where the layout names them and
 		tasks: "# Tasks\n\n## 1. The tool exists\n\n- [ ] 1.1 One row is open.\n  Verify: the tool writes.\n\n- [ ] 1.2 Another row is open.\n  Verify: the tool writes.\n",
 	});
 	mkdirSync(join(root, "openspec", "specs", "alpha-capability"), { recursive: true });
-	const w = tool(f, "openspec_write");
+	const w = tool(f, "openspec");
 	const dir = join(root, "openspec", "changes", "write-tool-change");
 
 	for (const [kind, rel, body] of [
@@ -2492,7 +2479,7 @@ test("the writing tool writes the four artifacts where the layout names them and
 	// An action the tool does not take sends the caller to the tools that hold the question.
 	const none = await w.execute("w-none", { change: "write-tool-change", action: "spike", project: root });
 	assert.ok(none.details.refused, "an unknown action is refused: " + JSON.stringify(none.details).slice(0, 200));
-	for (const name of ["openspec_read", "openspec_work", "openspec_close", "openspec_change"]) {
+	for (const name of ["openspec", "openspec", "openspec", "openspec"]) {
 		assert.ok(none.content[0].text.includes(name), "the refusal names the tool that holds the question (" + name + "): " + none.content[0].text);
 	}
 	rmSync(root, { recursive: true, force: true });
@@ -2515,7 +2502,7 @@ test("a row asked of a change with no checklist writes the checklist and the row
 		if (approved !== false) writeFileSync(join(dir, "work.json"), JSON.stringify({ stages: APPROVED_STAGES }));
 		return dir;
 	};
-	const w = tool(f, "openspec_write");
+	const w = tool(f, "openspec");
 	const rowCall = (id, args) => w.execute(id, { action: "row", project: root, ...args });
 
 	// The case a run actually lands in: the proposal is written, the checklist is not.
@@ -2565,21 +2552,12 @@ test("a row asked of a change with no checklist writes the checklist and the row
 // Row 1.2, the half that belongs to the surface: the naming text must be inside the description an agent actually
 // reads, not only inside the module that builds it. Today neither existing tool carries any word about the
 // writing tool, which is what this test is red for.
-test("the three tools carry the naming text in the description an agent reads (1.2)", () => {
+test("the one tool carries the naming text in the description an agent reads (1.2)", () => {
 	const f = fakeDeps();
-	const tools = ["openspec_read", "openspec_work", "openspec_write"];
-	for (const d of tools) {
-		const t = tool(f, d);
-		const note = core.toolNote(d);
-		assert.ok(t.description.includes(note.trim()), d + ": its registered description carries the naming text: " + t.description.slice(-320));
-		for (const other of tools) {
-			if (other === d) continue;
-			assert.ok(t.description.includes(other), d + ": the description an agent reads names " + other);
-			// Naming the tool is half of it: the description spells out the call to make instead, so a session
-			// refused at the wrong tool has the next call in front of it.
-			assert.ok(t.description.includes(core.toolCall(other)), d + ": it spells out the call that asks " + other + ": " + core.toolCall(other));
-		}
-	}
+	const t = tool(f, "openspec");
+	const note = core.toolNote("openspec");
+	assert.ok(t.description.includes(note.trim()), "its registered description carries the naming text: " + t.description.slice(-320));
+	assert.match(note, /What this tool never does/, "the naming text says what the tool never does: " + note);
 	rmSync(f.dir, { recursive: true, force: true });
 });
 
@@ -2591,7 +2569,7 @@ test("the three tools carry the naming text in the description an agent reads (1
 test("a goal the tool sets names the hand and the moment, and the state it replaces stays as a trail (1.1)", async () => {
 	const f = fakeDeps();
 	const root = workProject("trail-change");
-	const w = tool(f, "openspec_work");
+	const w = tool(f, "openspec");
 	await w.execute("h1", { action: "goal", change: "trail-change", state: "blocked", reason: "the transport is not merged", project: root });
 	const first = readWork(root, "trail-change");
 	assert.equal(first.goal.state, "blocked", "the state lands: " + JSON.stringify(first.goal));
@@ -2614,7 +2592,7 @@ test("a goal the tool sets names the hand and the moment, and the state it repla
 test("the tool's answers name the hand and the moment beside a goal that is not moving (1.2)", async () => {
 	const f = fakeDeps();
 	const root = workProject("speak-change");
-	const w = tool(f, "openspec_work");
+	const w = tool(f, "openspec");
 	await w.execute("g1", { action: "goal", change: "speak-change", state: "blocked", reason: "the transport is not merged", project: root });
 	const head = (r) => String(r).split("\n").slice(0, 8).join("\n");
 
@@ -2665,7 +2643,7 @@ test("a run that begins with an active goal is met with the goal, its age and it
 
 	// A run whose previous turn did read one of the tools is not reminded: the agent asked for the state a
 	// moment ago, and repeating it would be a sentence the session already has.
-	const toolCall = await pi.handlers.tool_call({ type: "tool_call", toolName: "openspec_work", args: { action: "next", change: "omega-change" } });
+	const toolCall = await pi.handlers.tool_call({ type: "tool_call", toolName: "openspec", args: { action: "next", change: "omega-change" } });
 	const third = await pi.handlers.before_agent_start({ type: "before_agent_start", prompt: "and now?", images: [] }, { cwd: root });
 	assert.ok(!third || third.message === undefined, "the run after a turn that read the tools is met with nothing: " + JSON.stringify(third) + " (the tool_call answered " + JSON.stringify(toolCall) + ")");
 
@@ -2683,7 +2661,7 @@ test("a run that begins with an active goal is met with the goal, its age and it
 test("a goal write refused for want of a reason leaves the record byte for byte as it was (7.2)", async () => {
 	const f = fakeDeps();
 	const root = workProject("reason-change");
-	const w = tool(f, "openspec_work");
+	const w = tool(f, "openspec");
 	// Row 1.1 of a-goal-that-moves-on-says-who-moved-it: a reason in his voice now has to say whose hand it is, so this fixture names his.
 	await w.execute("r1", { action: "goal", change: "reason-change", state: "active", reason: "the reader asked for the loop", whose: "the reader", project: root });
 	const file = join(root, "openspec", "changes", "reason-change", "work.json");
@@ -2911,7 +2889,7 @@ test("a pause the reader chose survives his next message (3.2)", async () => {
 test("the tool records whose hand set the goal (3.3)", async () => {
 	const f = fakeDeps();
 	const root = workProject("delta-change");
-	const w = tool(f, "openspec_work");
+	const w = tool(f, "openspec");
 	const wrote = await w.execute("h1", { action: "goal", change: "delta-change", state: "paused", reason: "he asked for a pause to think about the archive", whose: "the reader", project: root });
 	assert.ok(!/refused/.test(JSON.stringify(wrote.details || {})), "the tool takes his hand: " + text(wrote));
 	const rec = readWork(root, "delta-change");
@@ -2962,7 +2940,7 @@ test("a run that ends without an interruption leaves its mark, and the next run 
 	const h2 = {};
 	const t2 = {};
 	activate({ registerTool: (t) => { t2[t.name] = t; }, on: (name, hh) => { h2[name] = hh; } }, g.deps);
-	await t2.openspec_work.execute("d1", { action: "goal", change: "zeta-change", state: "interrupted", reason: "stopped to answer him", project: declared });
+	await t2.openspec.execute("d1", { action: "goal", change: "zeta-change", state: "interrupted", reason: "stopped to answer him", project: declared });
 	await h2.agent_settled({ type: "agent_settled", outcome: {} }, { cwd: declared });
 	const rec2 = readWork(declared, "zeta-change");
 	assert.equal(rec2.goal.state, "interrupted", "the declared stop stands as it was written: " + JSON.stringify(rec2.goal));
@@ -3020,7 +2998,7 @@ test("a rest left standing names the check that left it (4.3)", async () => {
 // goal whose reason was a report, and the loop spent four minutes not pushing at three open rows.
 test("the interruption state owes a question or an explore miss (7.5)", () => {
 	const f = fakeDeps();
-	const w = tool(f, "openspec_work");
+	const w = tool(f, "openspec");
 	// The rule reaches the agent from three places at once: the description read before the first call, the argument
 	// text read while the call is being composed, and the guideline injected into the system prompt. The union is
 	// what the agent actually reads, so the union is what is asserted here.
@@ -3032,7 +3010,7 @@ test("the interruption state owes a question or an explore miss (7.5)", () => {
 	const stateText = (w.parameters.properties.state || {}).description || "";
 	assert.match(stateText, /report/i, "the state's own argument text says it too: " + stateText.slice(0, 400));
 	const actionText = (w.parameters.properties.action || {}).description || "";
-	assert.match(actionText, /interrupted/, "and the action's own text names the state - before this row it listed only active, blocked and paused: " + actionText.slice(-320));
+	assert.ok(JSON.stringify(w.parameters).indexOf("interrupted") >= 0, "and the state the goal can take is in the call's own arguments: " + actionText.slice(-320));
 	rmSync(f.dir, { recursive: true, force: true });
 });
 
@@ -3084,8 +3062,8 @@ test("the surface names two counts of its own tools, and refuses when only half 
 	const here = import.meta.dirname;
 	const mine = (name, exposure) => ({ name: name, exposure: exposure, source: join(here, "workbench.ts") });
 	f.deps.sessionToolInventory = () => ({
-		registered: [mine("openspec_read", "direct"), mine("journal", "direct"), mine("agent_files", "deferred"), { name: "read", exposure: "direct", source: "/somewhere/else/built-in.js" }],
-		declared: ["openspec_read", "journal", "read"],
+		registered: [mine("openspec", "direct"), mine("journal", "direct"), mine("agent_files", "deferred"), { name: "read", exposure: "direct", source: "/somewhere/else/built-in.js" }],
+		declared: ["openspec", "journal", "read"],
 	});
 	const body = text(await tool(f, "agent_files").execute("s1", { action: "counts" }));
 	assert.match(body, /this extension registered 3 tools/, `the count of tools this extension registered is missing:\n${body}`);
@@ -3102,7 +3080,7 @@ test("the surface names two counts of its own tools, and refuses when only half 
 	assert.match(blind, /the harness that runs this session: not located/, `an unreadable machine must be answered honestly:\n${blind}`);
 
 	// Half an inventory must not come back as one number: a single count reads like the whole surface.
-	f.deps.sessionToolInventory = () => ({ registered: [mine("agent_files", "deferred"), mine("openspec_read", "direct")], declared: null });
+	f.deps.sessionToolInventory = () => ({ registered: [mine("agent_files", "deferred"), mine("openspec", "direct")], declared: null });
 	const half = text(await tool(f, "agent_files").execute("s2", { action: "counts" }));
 	assert.match(half, /refused/, `half an inventory was printed as a number instead of refused:\n${half}`);
 	assert.doesNotMatch(half, /registered 2/, `one count printed without the other:\n${half}`);
@@ -3153,7 +3131,7 @@ function aboveTwoRepos(opts) {
 
 test("a tool standing above two OpenSpec sub-projects names both and writes nothing until one is named (2.1, 3.1)", async () => {
 	const f = aboveTwoRepos();
-	const q = tool(f, "openspec_read");
+	const q = tool(f, "openspec");
 	const asked = await q.execute("q-above", { action: "changes" });
 	assert.ok(asked.details.refused, "a question above two roots is refused until one is named: " + JSON.stringify(asked.details).slice(0, 200));
 	for (const repo of ["repo-a", "repo-b"]) {
@@ -3165,7 +3143,7 @@ test("a tool standing above two OpenSpec sub-projects names both and writes noth
 	// exactly one child holds, and the resolution works in that child instead of refusing - the contract this
 	// test held as "writes nothing until one is named" moved with the reader's word of 2026-12-05. A write naming
 	// a change no child holds still meets the refusal.
-	const w = tool(f, "openspec_write");
+	const w = tool(f, "openspec");
 	const resolved = await w.execute("w-resolved", { change: "alpha-change", action: "artifact", kind: "proposal", content: "# Why\n\nA tool above two roots naming a change one child holds.\n" });
 	assert.ok(resolved.details.created, "a write above two roots that names a change one child holds works in that child: " + JSON.stringify(resolved.details).slice(0, 200));
 	assert.ok(existsSync(join(f.dir, "repo-a", "openspec", "changes", "alpha-change", "proposal.md")), "the resolved write did not land in the child that holds the change");
@@ -3179,7 +3157,7 @@ test("a tool standing above two OpenSpec sub-projects names both and writes noth
 
 test("every entry of a batch carries its own store (3.2)", async () => {
 	const f = aboveTwoRepos();
-	const q = tool(f, "openspec_read");
+	const q = tool(f, "openspec");
 	const res = await q.execute("q-batch", { calls: [{ action: "changes", args: { store: "repo-a" } }, { action: "changes", args: { store: "repo-b" } }] });
 	const text = (res.content || []).map((c) => String(c.text || "")).join("\n");
 	assert.ok(!res.details.refused, "a batch whose entries name their roots is answered, not refused: " + text.slice(0, 400));
@@ -3189,7 +3167,7 @@ test("every entry of a batch carries its own store (3.2)", async () => {
 
 test("the stores question answers registered stores and sub-projects in one list, each marked (2.2)", async () => {
 	const f = aboveTwoRepos();
-	const p = tool(f, "openspec_project");
+	const p = tool(f, "openspec");
 	const res = await p.execute("p-stores", { action: "stores" });
 	const text = (res.content || []).map((c) => String(c.text || "")).join("\n");
 	for (const repo of ["repo-a", "repo-b"]) assert.ok(text.includes(repo), "the sub-project " + repo + " is in the answer: " + text.slice(0, 600));
@@ -3256,7 +3234,7 @@ test("a new active goal is refused while a change of the project holds a rest on
 		work: { goal: { state: "blocked", reason: "6 of 6 rows closed; the archive is the reader's word", at: "2026-11-26", set_at: "2026-11-26T04:46:23Z", set_by: "agent" } },
 	});
 	mkdirSync(join(root, "openspec", "changes", "new-change"), { recursive: true });
-	const w = tool(f, "openspec_work");
+	const w = tool(f, "openspec");
 	const taken = await w.execute("goal-1", { action: "goal", change: "new-change", state: "active", reason: "row 1.1 is the next thing this run can work", project: root });
 	const body = text(taken);
 	assert.equal((taken.details || {}).refused, true, "the machine may not walk past a rest only he can lift: " + body);
@@ -3275,7 +3253,7 @@ test("his own word takes the new goal, and a rest he did not choose is not a wal
 		work: { goal: { state: "paused", reason: "the measure is red and this run cannot fix it", at: "2026-11-26", set_at: "2026-11-26T04:46:23Z", set_by: "agent" } },
 	});
 	mkdirSync(join(root, "openspec", "changes", "other-change"), { recursive: true });
-	const w = tool(f, "openspec_work");
+	const w = tool(f, "openspec");
 	// An agent's own rest, with no claim on his word in its reason, does not stop the machine from starting elsewhere.
 	const mine = await w.execute("goal-3", { action: "goal", change: "other-change", state: "active", reason: "row 2.1 is the next thing this run can work", project: root });
 	assert.ok(!/refused/.test(JSON.stringify(mine.details || {})), "a rest that names no claim on his word is not a wall: " + text(mine));

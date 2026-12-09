@@ -72,7 +72,7 @@ test("a store named by a directory path is refused before the door touches anyth
 	const h = host([{ id: "pi-workbench", root: stored }]);
 	const before = readdirSync(join(stored, "openspec", "changes")).length;
 
-	const answer = textOf(await tool(h, "openspec_change").execute("p1", { action: "new", change: "a-change-named-through-a-path", store: stored }));
+	const answer = textOf(await tool(h, "openspec").execute("p1", { action: "new", change: "a-change-named-through-a-path", store: stored }));
 
 	assert.match(answer, /no store named/, "a path in the store argument is refused: " + answer.slice(0, 400));
 	assert.match(answer, /pi-workbench/, "the refusal names the stores the machine registers: " + answer.slice(0, 400));
@@ -84,11 +84,11 @@ test("a change that stands in no store is answered by the stores looked into, no
 	const stored = scratchRepo(mkdtempSync(join(tmpdir(), "store-path-repo-")), "the-registered-stores-change");
 	const h = host([{ id: "pi-workbench", root: stored }]);
 
-	const answer = textOf(await tool(h, "openspec_read").execute("p2", { action: "rows", args: { change: "a-change-that-stands-nowhere", store: "pi-workbench" } }));
+	const answer = textOf(await tool(h, "openspec").execute("p2", { action: "rows", args: { change: "a-change-that-stands-nowhere", store: "pi-workbench" } }));
 
 	assert.ok(/pi-workbench/.test(answer), "the answer names the store it looked into: " + answer.slice(0, 400));
 	assert.ok(!/\d+ rows complete|\d+ rows? remaining/i.test(answer), "no row counts are printed for a change that is not there: " + answer.slice(0, 400));
 
-	const standing = textOf(await tool(h, "openspec_read").execute("p3", { action: "rows", args: { change: "the-registered-stores-change", store: "pi-workbench" } }));
+	const standing = textOf(await tool(h, "openspec").execute("p3", { action: "rows", args: { change: "the-registered-stores-change", store: "pi-workbench" } }));
 	assert.ok(standing.includes(stored), "the answer about a change that does stand names the store whose files it read: " + standing.slice(0, 400));
 });

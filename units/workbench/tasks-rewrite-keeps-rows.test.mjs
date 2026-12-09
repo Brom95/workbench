@@ -63,7 +63,7 @@ function writeTool() {
 		stateFile: join(dir, "state.json"),
 		runCli: async () => ({ code: 0, stdout: "{\"ok\":true}", stderr: "", killed: false, failedToStart: null }),
 	});
-	const w = buildTools(deps).find((t) => t.name === "openspec_write");
+	const w = buildTools(deps).find((t) => t.name === "openspec");
 	assert.ok(w, "the writing tool is built");
 	return { tool: w, answer: (res) => (res.content || []).map((c) => String(c.text || "")).join("\n") };
 }

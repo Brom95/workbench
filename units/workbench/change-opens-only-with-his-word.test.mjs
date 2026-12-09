@@ -73,7 +73,7 @@ function textOf(result) {
 test("a creation asked with no word of the reader is refused and creates nothing", async () => {
 	const h = host();
 	try {
-		const answer = textOf(await tool(h, "openspec_change").execute("c1", { action: "new", change: CH }));
+		const answer = textOf(await tool(h, "openspec").execute("c1", { action: "new", change: CH }));
 		assert.match(answer, /explore/, "the refusal names the stage whose word is missing: " + answer);
 		assert.match(answer, /whose/, "the refusal names the arguments that carry his word: " + answer);
 		assert.equal(existsSync(join(h.dir, "openspec", "changes", CH)), false, "the refused creation created the change directory");
@@ -85,7 +85,7 @@ test("a creation asked with no word of the reader is refused and creates nothing
 test("the creation call carries his word: the change opens with its record born holding the explore approval and the goal armed under his hand", async () => {
 	const h = host();
 	try {
-		const answer = textOf(await tool(h, "openspec_change").execute("c2", {
+		const answer = textOf(await tool(h, "openspec").execute("c2", {
 			action: "new", change: CH, whose: "the reader", reason: "One word on the explore.", goalText: "Carry the change to its archive.",
 		}));
 		const recordPath = join(h.dir, "openspec", "changes", CH, "work.json");

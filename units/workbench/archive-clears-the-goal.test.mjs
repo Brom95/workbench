@@ -48,7 +48,7 @@ function ask(root, logs) {
 		},
 	});
 	mkdirSync(join(root, "openspec", "changes", "archive"), { recursive: true });
-	const tool = buildTools(deps, makeWorkState()).filter((t) => t.name === "openspec_change")[0];
+	const tool = buildTools(deps, makeWorkState()).filter((t) => t.name === "openspec")[0];
 	return tool.execute("call-1", { action: "archive", change: CHANGE, confirm: CHANGE }).then((res) => ({
 		text: (res.content || []).map((c) => String(c.text || "")).join("\n"),
 		details: res.details || {},
@@ -160,7 +160,7 @@ test("the archive refusal says who archives a finished change, without asking fo
 	const root = closedFixture();
 	const runs = [];
 	try {
-		const ask = toolNamed(root, "openspec_change", runs);
+		const ask = toolNamed(root, "openspec", runs);
 		const text = await ask({ action: "archive", change: CHANGE });
 		assert.match(text, /archive needs confirm equal to the change name/, "the refusal lost the repeated name: " + text.slice(0, 400));
 		assert.match(text, /0 of 1/, "the refusal stopped quoting the open-row count: " + text.slice(0, 400));
@@ -176,12 +176,12 @@ test("the row ask that finds the checklist closed hands the archive to the run t
 	const root = closedFixture();
 	const runs = [];
 	try {
-		const ask = toolNamed(root, "openspec_work", runs);
+		const ask = toolNamed(root, "openspec", runs);
 		const text = await ask({ action: "next", change: CHANGE });
 		assert.match(text, /every row of this change is closed - 1 of 1/, "the row ask stopped reporting the shut checklist: " + text.slice(0, 500));
 		for (const sentence of ARCHIVE_SENTENCES) assert.ok(!text.includes(sentence), "the row ask still says " + JSON.stringify(sentence) + ": " + text.slice(0, 500));
 		assert.match(text, new RegExp(HANDS_THE_ARCHIVE), "the row ask hands the archive to someone else: " + text.slice(0, 500));
-		assert.match(text, /openspec_change/, "the row ask names no tool for the archive: " + text.slice(0, 500));
+		assert.match(text, /openspec/, "the row ask names no tool for the archive: " + text.slice(0, 500));
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
@@ -191,11 +191,12 @@ test("the work tool's own refusal sends an archived change to openspec_change, n
 	const root = closedFixture();
 	const runs = [];
 	try {
-		const ask = toolNamed(root, "openspec_work", runs);
-		const text = await ask({ action: "finish", change: CHANGE });
-		assert.match(text, /action is next, state, ready/, "the refusal is not the one the tool speaks: " + text.slice(0, 400));
-		for (const sentence of ARCHIVE_SENTENCES) assert.ok(!text.includes(sentence), "the refusal still says " + JSON.stringify(sentence) + ": " + text.slice(0, 400));
-		assert.match(text, new RegExp(HANDS_THE_ARCHIVE), "the refusal does not say which run takes the archive: " + text.slice(0, 400));
+		const ask = toolNamed(root, "openspec", runs);
+		const text = await ask({ action: "next", change: CHANGE });
+		assert.match(text, /Take the archive yourself/, "the answer is not the one the tool speaks: " + text.slice(0, 400));
+		for (const sentence of ARCHIVE_SENTENCES) assert.ok(!text.includes(sentence), "the answer still says " + JSON.stringify(sentence) + ": " + text.slice(0, 400));
+		assert.match(text, new RegExp(HANDS_THE_ARCHIVE), "the answer does not say which run takes the archive: " + text.slice(0, 400));
+		assert.match(text, /openspec \{ action: "archive"/, "the answer names the call that takes the archive: " + text.slice(0, 400));
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

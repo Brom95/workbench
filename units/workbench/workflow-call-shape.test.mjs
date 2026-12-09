@@ -4,7 +4,7 @@
 // Red first (2026-11-29, before the code): the reading tool answered
 //   openspec_read: "change" arrived at the top level of the call; an action's own arguments belong under args
 // while the change tool answered a nested call with
-//   Validation failed for tool "openspec_change": - change: missing
+//   Validation failed for tool "openspec": - change: missing
 // - two tools of one family, two shapes, and 42 refusals in one session record.
 //
 //   bun test units/workbench/workflow-call-shape.test.mjs
@@ -34,8 +34,8 @@ function body(res) { return (res.content || []).map((c) => String(c.text || ""))
 
 test("the reading tool answers the same question whether the action's argument sits beside it or under args (1.2)", async () => {
 	const p = scratchProject();
-	const flat = body(await p.call("openspec_read", { action: "rows", change: "the-shape-change" }));
-	const nested = body(await p.call("openspec_read", { action: "rows", args: { change: "the-shape-change" } }));
+	const flat = body(await p.call("openspec", { action: "rows", change: "the-shape-change" }));
+	const nested = body(await p.call("openspec", { action: "rows", args: { change: "the-shape-change" } }));
 	assert(flat.indexOf("1.1 The row a shape test reads") !== -1, `the flat call did not read the change: ${flat.slice(0, 240)}`);
 	assert(nested.indexOf("1.1 The row a shape test reads") !== -1, `the nested call did not read the change: ${nested.slice(0, 240)}`);
 	assert(flat.replace(/\s+/g, " ").trim() === nested.replace(/\s+/g, " ").trim(), `the two levels answered differently:\nflat: ${flat.slice(0, 200)}\nnested: ${nested.slice(0, 200)}`);
@@ -43,18 +43,18 @@ test("the reading tool answers the same question whether the action's argument s
 
 test("the change tool takes its own arguments from either level and a refusal quotes the accepted shape (1.2)", async () => {
 	const p = scratchProject();
-	const nested = body(await p.call("openspec_change", { action: "archive", args: { change: "the-shape-change" } }));
-	assert(nested.indexOf("openspec_change") === 0, `the nested call was not answered by the tool: ${nested.slice(0, 240)}`);
+	const nested = body(await p.call("openspec", { action: "archive", args: { change: "the-shape-change" } }));
+	assert(nested.indexOf("openspec") === 0, `the nested call was not answered by the tool: ${nested.slice(0, 240)}`);
 	assert(/confirm/i.test(nested), `the refusal for a missing confirm does not say what the call still needs: ${nested.slice(0, 300)}`);
-	const missing = body(await p.call("openspec_change", { action: "new" }));
-	assert(missing.indexOf("openspec_change") === 0, `the tool let a shape refusal come from elsewhere: ${missing.slice(0, 200)}`);
+	const missing = body(await p.call("openspec", { action: "new" }));
+	assert(missing.indexOf("openspec") === 0, `the tool let a shape refusal come from elsewhere: ${missing.slice(0, 200)}`);
 	assert(/\{ action: "new", change:/.test(missing), `the refusal does not quote a shape the next call can copy: ${missing.slice(0, 300)}`);
 });
 
 test("the work tool answers the row question from either level", async () => {
 	const p = scratchProject();
-	const flat = body(await p.call("openspec_work", { action: "next", change: "the-shape-change" }));
-	const nested = body(await p.call("openspec_work", { action: "next", args: { change: "the-shape-change" } }));
+	const flat = body(await p.call("openspec", { action: "next", change: "the-shape-change" }));
+	const nested = body(await p.call("openspec", { action: "next", args: { change: "the-shape-change" } }));
 	assert(flat.indexOf("the-shape-change") !== -1, `the flat call missed the change: ${flat.slice(0, 200)}`);
 	assert(nested.indexOf("the-shape-change") !== -1, `the nested call missed the change: ${nested.slice(0, 200)}`);
 });

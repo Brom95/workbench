@@ -1,0 +1,55 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/edit-call-whole.test.mjs"
+      ],
+      "notes": [
+        "editCallWholeGuard counts every anchor against the file as it stands when its call arrives, so two calls of one script over one file are both checked against the same text. The concurrent pair was reproduced through this session's own door on 2026-12-08: the first call landed, the second was refused.",
+        "The installed copy at /home/brom/.pi/agent/packages/pi-workbench is byte-identical to the checkout today (sha256 530db491 on both). A change to the door is not live until the installer runs and the copy is read back at the same sha."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/self-review/review-core.js"
+      ],
+      "notes": [
+        "A record carries the arguments of a nested call and not the file as it stood at the moment of the call, so the five failures answering 'not found' cannot be attributed from the records alone (counted over the error of every nested call, 2026-12-08).",
+        "Four shapes were probed through this session's own door and none reproduced those five: an anchor matching twice, the same anchor through a relative path, two overlapping anchors in one call, and a near-duplicate under a whitespace-insensitive match."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/self-review/review-core.js",
+        "units/self-review/review.test.mjs"
+      ],
+      "notes": [
+        "One failure is written up to three times in one record - the answer text, the call's own error and the nested-call list - so a line count overstates the family: 27 lines against 6 failures in the window 2026-12-02..2026-12-08.",
+        "The fixture of the review test carries the family's own phrases, so a change to the counting moves the fixture with it; the same trap is recorded in commit 26cd60e, where the guard words named phrases no spec delta carried."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-09",
+      "set_at": "2026-12-09T02:48:59Z",
+      "set_by": "the reader",
+      "reason": "его слово продолжить работу над чейнджем: «Почему ты не работаешь?» (ответ на вопрос о направлении чейнджа, 2026-12-08)"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: его слово продолжить работу над чейнджем: «Почему ты не работаешь?» (ответ на вопрос о направлении чейнджа, 2026-12-08)",
+      "at": "2026-12-09",
+      "set_at": "2026-12-09T02:48:59Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a2570d-25ea-74ac-b719-33a771930a5a"
+    }
+  ]
+}

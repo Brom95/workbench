@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { skillSelectionSection, makeDeps } from "./index.ts";
 
-const SKILLS = "<skills>\n<skill><name>openspec-pipeline</name><description>p</description></skill>\n<skill><name>openspec-artifact-writing</name><description>p</description></skill>\n<skill><name>pi-lens-ast-grep</name><description>p</description></skill>\n</skills>";
+const SKILLS = "<skills>\n<skill><name>review-agent-tools</name><description>p</description></skill>\n<skill><name>working-with-code</name><description>p</description></skill>\n<skill><name>pi-lens-ast-grep</name><description>p</description></skill>\n</skills>";
 
 function rootWithAChange() {
 	const dir = mkdtempSync(join(tmpdir(), "skill-selection-"));
@@ -39,7 +39,7 @@ test("a project holding an active change names the skills that carry it, in the 
 		await section(event, { cwd: root });
 		const text = event.systemPromptOptions.sections.skills;
 		assert.ok(text.startsWith(SKILLS), "the skills the session was handed are no longer the ones it reads: " + text.slice(0, 120));
-		assert.match(text, /Skills in play for this session: openspec-pipeline and openspec-artifact-writing/, "the carrying skills are not named: " + text.slice(-260));
+		assert.match(text, /Skills in play for this session: openspec-entry/, "the carrying skill is not named: " + text.slice(-260));
 		assert.match(text, /demo-change/, "and the answer does not name the change that makes them carry it: " + text.slice(-260));
 		assert.match(text, /stands for the moment/, "and the rest of the list is not named as what it is: " + text.slice(-260));
 		assert.ok(!/in play[^\n]*pi-lens-ast-grep/.test(text), "a skill that carries nothing of this project was named as carrying it: " + text.slice(-260));
@@ -57,7 +57,7 @@ test("a session standing in no OpenSpec root is told that plainly, and keeps its
 		const text = event.systemPromptOptions.sections.skills;
 		assert.ok(text.startsWith(SKILLS), "the list was cut instead of explained: " + text.slice(0, 120));
 		assert.match(text, /Skills in play for this session: none/, "the answer invents work for skills that carry none: " + text.slice(-260));
-		assert.ok(!text.includes("openspec-pipeline and openspec-artifact-writing"), "the pipeline skills were named for a project with no change: " + text.slice(-260));
+		assert.ok(!text.includes("openspec-entry"), "the entry skill was named for a project with no change: " + text.slice(-260));
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

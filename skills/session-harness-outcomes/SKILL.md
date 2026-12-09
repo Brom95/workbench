@@ -39,7 +39,7 @@ measuring. What an analysis writes on its own is one thing: a proposal per findi
 that counted it, its count - carrying no task rows, opened in the store whose code the mistake lives in.
 Everything bigger is named and recommended, not worked: opening a change with task rows, working those rows and
 writing rules text wait for the reader's named word - and once he has given that word to a change's explore, its rows
-and its archive are the change's own work, said in `skills/openspec-pipeline/SKILL.md`.
+and its archive are the change's own work, said in `skills/openspec-entry/SKILL.md`.
 
 - A single sighting: nothing is written, and that is a complete result.
 - A shape that repeats inside one run, or the same reason in three or more sessions: the proposal, with the

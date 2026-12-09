@@ -47,7 +47,7 @@ const names = fixture.map((t) => t.name);
 // One tool's printed fragment: the text of a catalog line from its name to the next tool name it shares the
 // line with. A tool named in no catalog line prints nothing and is reported as absent.
 // A name is found where it stands as a name of its own - not inside a longer one: "write" must not match
-// inside "openspec_write", which is how this guard first reported a tool that no line names at all.
+// inside "openspec", which is how this guard first reported a tool that no line names at all.
 // Row 2.1 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the shape a line prints names its
 // arguments inside braces, and there an action word can read as another tool's name - find_tool's own line names
 // "action: find | surface | offer | place" beside the call named `find`. A name that stands inside a brace region
@@ -140,8 +140,8 @@ test("every tool named in the catalog carries a shape or a stated reason (2.3)",
 });
 
 test("the catalog composes the shape the declaration carries for the two names the row names (2.2)", () => {
-	const writeLine = printedFragment("openspec_write") || "";
-	const declared = ours.find((t) => t.name === "openspec_write");
+	const writeLine = printedFragment("openspec") || "";
+	const declared = ours.find((t) => t.name === "openspec");
 	for (const arg of printedArgs(writeLine)) {
 		assert(declared.args.indexOf(arg) >= 0, `openspec_write line names ${arg}, which its declaration does not carry: ${writeLine.trim()}`);
 	}
@@ -177,7 +177,7 @@ test("the harness's search calls carry a catalog group and a stated shape (2.1)"
 // Row 1.3 of one-finding-door-answers-a-wrong-or-missing-tool-call: foreign_tools is no longer among the plain
 // names - the reading of what other extensions register answers under find_tool's action words.
 test("the unit registers its tools under the plain names (1.2)", () => {
-	const expected = ["openspec_read", "openspec_validate", "openspec_close", "openspec_write", "openspec_work", "openspec_change", "openspec_installed", "openspec_update", "openspec_project", "agent_files", "agent_rules", "python", "find_tool"];
+	const expected = ["openspec", "agent_files", "agent_rules", "python", "find_tool"];
 	assert.deepEqual(ours.map((t) => t.name).slice().sort(), expected.slice().sort(), "the unit registers: " + ours.map((t) => t.name).join(", "));
 });
 

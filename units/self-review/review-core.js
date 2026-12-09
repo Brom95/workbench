@@ -42,9 +42,10 @@ function sessionFiles(dir) {
 	return out;
 }
 
-// The text a tool handed back, or null when the record line is something else (a user message, a thinking entry,
-// a model change).
-function toolAnswer(line) {
+// What a record line reports: the text a tool handed back, and the text the record carries as a failure - the errors
+// of the calls a script ran, a call's own error, or the whole answer when the call ran outside a script and failed.
+// A record that is not a tool answer yields null.
+function readingOf(line) {
 	let entry;
 	try {
 		entry = JSON.parse(line);
@@ -53,8 +54,21 @@ function toolAnswer(line) {
 	}
 	if (!entry || entry.type !== "message" || !entry.message || entry.message.role !== "toolResult") return null;
 	const parts = Array.isArray(entry.message.content) ? entry.message.content : [];
-	return parts.map((p) => (typeof p === "string" ? p : String(p && p.text || ""))).join("\n");
+	const answer = parts.map((p) => (typeof p === "string" ? p : String(p && p.text || ""))).join("\n");
+	const det = entry.message.details && typeof entry.message.details === "object" ? entry.message.details : {};
+	const nested = Array.isArray(det.calls) ? det.calls : [];
+	const fromCalls = nested.map((c) => String((c && c.error) || "")).filter((t) => t !== "");
+	let failure = "";
+	if (fromCalls.length > 0) failure = fromCalls.join("\n");
+	else if (String(det.error || "") !== "") failure = String(det.error || "");
+	else if (entry.message.isError === true) failure = answer;
+	return { answer: answer, failure: failure };
 }
+
+// Row 3.1 of a-half-applied-edit-keeps-repeating, measured 2026-12-09 over the machine's own records: 33 of the 40
+// answers carrying the words of a half-applied edit in the window 2026-12-02..2026-12-09 were not failures at all -
+// a tool declaration quoting the edit tool's own description, or this review's own source read back by a script. A
+// family is therefore counted from the error a call reported, and not from the words an answer happens to carry.
 
 function recordDay(file) {
 	return statSync(file).mtime.toISOString().slice(0, 10);
@@ -81,11 +95,13 @@ export function scanSessions(dir, opts) {
 			if (line.trim() === "") continue;
 			// Only what a tool answered is measured. An assistant message that quotes a failure is a run talking
 			// about a mistake, not the mistake happening, and counting prose would inflate every family.
-			const answer = toolAnswer(line);
-			if (answer === null) continue;
+			const reading = readingOf(line);
+			if (reading === null) continue;
 			calls++;
-			// One answer is one fact about a run: it is counted in the first family whose shape it carries, so an
-			// answer about quoting is not also counted as a measure that could not run.
+			const answer = reading.failure;
+			if (answer === "") continue;
+			// One failure is one fact about a run: it is counted in the first family whose shape it carries, so a failure
+			// about quoting is not also counted as a measure that could not run.
 			const hit = FAMILIES.find((f) => f.patterns.some((p) => p.test(answer)));
 			if (hit) {
 				const group = groups.get(hit.family);

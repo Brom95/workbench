@@ -101,7 +101,7 @@ test("the boundary a session reaches on its own carries no skill body (1.6)", as
 	const f = host({ cwd: root });
 	skill(f.agentHome, "planted-boundary-skill", ["run-ending", "change-archived"]);
 	await f.fire("session_start", { reason: "startup" }, { cwd: root });
-	await f.fire("tool_call", { toolName: "openspec_read", toolCallId: "call-1", input: { action: "changes" } }, { cwd: root });
+	await f.fire("tool_call", { toolName: "openspec", toolCallId: "call-1", input: { action: "changes" } }, { cwd: root });
 	const handed = await f.fire("agent_before_settle", {}, { cwd: root });
 	const kinds = handed.map((entry) => (entry && entry.customType) || "");
 	assert(f.logs.some((line) => /openspec-settle: agent_before_settle reached/.test(line)), "the settle boundary was never reached, so this case proves nothing about it: " + f.logs.slice(-6).join(" | "));

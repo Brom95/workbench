@@ -132,7 +132,7 @@ test("a close without evidence is refused, names the row and the closer, and wri
 	assert.ok(res.error, "an empty evidence is refused");
 	assert.match(res.error, /without evidence/, "and the refusal says why");
 	assert.ok(res.error.indexOf(target.id) >= 0, "the refusal does not name the row it refused: " + res.error);
-	assert.ok(res.error.indexOf('openspec_close') >= 0, "the refusal does not name the closer to send: " + res.error);
+	assert.ok(res.error.indexOf('openspec { action: "close"') >= 0, "the refusal does not name the closer to send: " + res.error);
 	assert(!/Verify/.test(res.error), "the refusal quotes a criterion: " + res.error);
 	assert.equal(sha(s.file), before, "the file on disk is byte-identical after a refused close");
 	assert.deepEqual(fs.readdirSync(s.dir), ["tasks.md"], "a refusal leaves nothing else behind");
@@ -316,26 +316,24 @@ test("a change opens and archives through the table, and a bad name never reache
 // the-openspec-skills-call-the-tools-not-the-shell, row 1.1). Nothing here runs a process.
 test("a shell run of a covered question names the call that asks the same thing", () => {
 	const covered = [
-		// Row 3.4 of validate-stands-as-its-own-tool: the validate question now has a door of its own, so the pointer
-		// names that door and the call shape it asks for - no action, because openspec_validate takes none.
-		["openspec validate some-change --type change --strict --json", "validate", "openspec_validate", null, { item: "some-change", strict: true }, 'openspec_validate({ item: "some-change", strict: true })'],
-		["cd <workspace>/pibot && openspec validate other-change --strict", "validate", "openspec_validate", null, { item: "other-change", strict: true }, 'openspec_validate({ item: "other-change", strict: true })'],
-		["cd /repo && openspec status --change one-change --json", "status", "openspec_read", "status", { change: "one-change" }, 'openspec_read({ action: "status", args: { change: "one-change" } })'],
-		["openspec status --all --json", "status", "openspec_read", "status", {}, 'openspec_read({ action: "status" })'],
-		["openspec list --json", "list", "openspec_read", "list", {}, 'openspec_read({ action: "list" })'],
-		["openspec list --specs --json", "list", "openspec_read", "list", { specs: true }, 'openspec_read({ action: "list", args: { specs: true } })'],
-		["openspec show some-change --json", "show", "openspec_read", "show", { item: "some-change" }, 'openspec_read({ action: "show", args: { item: "some-change" } })'],
-		["openspec spec show telegram-bridge --json", "spec show", "openspec_read", "spec", { item: "telegram-bridge" }, 'openspec_read({ action: "spec", args: { item: "telegram-bridge" } })'],
-		["openspec context --json", "context", "openspec_read", "context", {}, 'openspec_read({ action: "context" })'],
-		["openspec instructions apply --change some-change --json", "instructions", "openspec_read", "instructions", { kind: "apply", change: "some-change" }, 'openspec_read({ action: "instructions", args: { kind: "apply", change: "some-change" } })'],
-		["openspec schemas --json", "schemas", "openspec_read", "schemas", {}, 'openspec_read({ action: "schemas" })'],
-		["openspec doctor --json", "doctor", "openspec_read", "doctor", {}, 'openspec_read({ action: "doctor" })'],
-		["openspec archive done-change --json --yes", "archive", "openspec_change", "archive", { change: "done-change" }, 'openspec_change({ action: "archive", change: "done-change", confirm: "done-change" })'],
-		["openspec new change fresh-change --json", "new change", "openspec_change", "new", { change: "fresh-change" }, 'openspec_change({ action: "new", change: "fresh-change" })'],
-		["echo ready && openspec validate x-change --json | head -3", "validate", "openspec_validate", null, { item: "x-change" }, 'openspec_validate({ item: "x-change" })'],
-		["openspec validate --all --json", "validate", "openspec_validate", null, {}, 'openspec_validate({})'],
-		["sudo openspec doctor --json", "doctor", "openspec_read", "doctor", {}, 'openspec_read({ action: "doctor" })'],
-		["PILOT=1 openspec doctor --json", "doctor", "openspec_read", "doctor", {}, 'openspec_read({ action: "doctor" })'],
+		["openspec validate some-change --type change --strict --json", "validate", "openspec", "validate", { item: "some-change", strict: true }, 'openspec({ action: "validate", args: { item: "some-change", strict: true } })'],
+		["cd <workspace>/pibot && openspec validate other-change --strict", "validate", "openspec", "validate", { item: "other-change", strict: true }, 'openspec({ action: "validate", args: { item: "other-change", strict: true } })'],
+		["cd /repo && openspec status --change one-change --json", "status", "openspec", "status", { change: "one-change" }, 'openspec({ action: "status", args: { change: "one-change" } })'],
+		["openspec status --all --json", "status", "openspec", "status", {}, 'openspec({ action: "status" })'],
+		["openspec list --json", "list", "openspec", "list", {}, 'openspec({ action: "list" })'],
+		["openspec list --specs --json", "list", "openspec", "list", { specs: true }, 'openspec({ action: "list", args: { specs: true } })'],
+		["openspec show some-change --json", "show", "openspec", "show", { item: "some-change" }, 'openspec({ action: "show", args: { item: "some-change" } })'],
+		["openspec spec show telegram-bridge --json", "spec show", "openspec", "spec", { item: "telegram-bridge" }, 'openspec({ action: "spec", args: { item: "telegram-bridge" } })'],
+		["openspec context --json", "context", "openspec", "context", {}, 'openspec({ action: "context" })'],
+		["openspec instructions apply --change some-change --json", "instructions", "openspec", "instructions", { kind: "apply", change: "some-change" }, 'openspec({ action: "instructions", args: { kind: "apply", change: "some-change" } })'],
+		["openspec schemas --json", "schemas", "openspec", "schemas", {}, 'openspec({ action: "schemas" })'],
+		["openspec doctor --json", "doctor", "openspec", "doctor", {}, 'openspec({ action: "doctor" })'],
+		["openspec archive done-change --json --yes", "archive", "openspec", "archive", { change: "done-change" }, 'openspec({ action: "archive", change: "done-change", confirm: "done-change" })'],
+		["openspec new change fresh-change --json", "new change", "openspec", "new", { change: "fresh-change" }, 'openspec({ action: "new", args: { change: "fresh-change" } })'],
+		["echo ready && openspec validate x-change --json | head -3", "validate", "openspec", "validate", { item: "x-change" }, 'openspec({ action: "validate", args: { item: "x-change" } })'],
+		["openspec validate --all --json", "validate", "openspec", "validate", {}, 'openspec({ action: "validate" })'],
+		["sudo openspec doctor --json", "doctor", "openspec", "doctor", {}, 'openspec({ action: "doctor" })'],
+		["PILOT=1 openspec doctor --json", "doctor", "openspec", "doctor", {}, 'openspec({ action: "doctor" })'],
 	];
 	for (const row of covered) {
 		const got = core.shellLeak(row[0]);
@@ -442,9 +440,9 @@ test("the project questions build the argv the CLI declares, and init never conf
 
 test("the pointer covers the three verbs that became answers", () => {
 	const covered = [
-		["openspec store list --json", "store list", "openspec_project", "stores"],
-		["cd /srv/p && openspec templates --json --schema spec-driven", "templates", "openspec_project", "templates"],
-		["openspec init /srv/project --tools pi", "init", "openspec_project", "init"],
+		["openspec store list --json", "store list", "openspec", "stores"],
+		["cd /srv/p && openspec templates --json --schema spec-driven", "templates", "openspec", "templates"],
+		["openspec init /srv/project --tools pi", "init", "openspec", "init"],
 	];
 	for (const row of covered) {
 		const got = core.shellLeak(row[0]);
@@ -932,7 +930,7 @@ test("the handed entry carries the row whole, its context, the counts, and the o
 	assert.match(entry, /files: a\.ts, b\.ts/, "and the files attached to it: " + entry);
 	assert.match(entry, /3\/8 \(38%\) closed, 5 open/, "the counts of the checklist: " + entry);
 	assert.match(entry, /1\.4 the transport is not merged \(another change\)/, "and a row stepped over, with whose hand it is in: " + entry);
-	assert.match(entry, /openspec_work \{ action: "goal", change: "alpha-change", state: "paused", reason: "<why>" \}/, "one call that ends the pushing, spelled out: " + entry);
+	assert.match(entry, /openspec \{ action: "goal", change: "alpha-change", state: "paused", reason: "<why>" \}/, "one call that ends the pushing, spelled out: " + entry);
 	assert.equal(core.pushHand({ ...HAND, note: "", files: [], blocked: [], goal: null }).includes("work attached:"), false, "a fact the record does not hold is not invented");
 });
 
@@ -942,7 +940,7 @@ test("when the change is not settled the entry hands the choice up instead of pi
 	assert.match(entry, /ask the reader which change this session works/, "and what to do about it, plainly: " + entry);
 	assert.match(entry, /alpha-change/, "both changes named: " + entry);
 	assert.match(entry, /beta-change/, "both changes named: " + entry);
-	assert.match(entry, /openspec_work \{ action: "next", change: "<one of them>" \}/, "with the call that records the choice: " + entry);
+	assert.match(entry, /openspec \{ action: "next", change: "<one of them>" \}/, "with the call that records the choice: " + entry);
 	assert.equal(/row [0-9]/.test(entry), false, "and no row of a change it did not choose: " + entry);
 });
 
@@ -999,7 +997,7 @@ test("a limited row listing cuts the list and keeps the counts whole (6.1)", () 
 
 test("the sentence that names what was left out spells out the call that lists the rest (6.1)", () => {
 	const said = core.rowListOmission({ change: "my-change", open: 23, shown: 5 });
-	assert.equal(said, "18 open rows are not listed here - openspec_read { action: \"rows\", args: { change: \"my-change\", limit: 23 } } lists them all, and openspec_work { action: \"next\" } hands them one at a time", said);
+	assert.equal(said, "18 open rows are not listed here - openspec { action: \"rows\", args: { change: \"my-change\", limit: 23 } } lists them all, and openspec { action: \"next\" } hands them one at a time", said);
 	assert.equal(core.rowListOmission({ change: "my-change", open: 5, shown: 5 }), "", "nothing left out, nothing to say");
 });
 
@@ -1370,19 +1368,12 @@ test("the writing tool's path guard takes the four artifacts of a change and not
 // The naming text is data in this module, not prose in the registration: that is what lets it be checked without
 // loading pi, and what keeps one question from being offered at two tools. workbench.ts appends it to the
 // description of each tool, and the wiring test proves the text reaches the registered surface.
-test("the writing tool, the work tool and the project tool each name the other two and the call to ask there (1.2)", () => {
+test("the one tool's naming text says what it never does, and no question is offered twice (1.2)", () => {
 	assert.equal(typeof core.toolNote, "function", "the core owns the naming text: core.toolNote");
-	const tools = ["openspec_read", "openspec_work", "openspec_write"];
-	for (const d of tools) {
-		const note = core.toolNote(d);
-		assert.ok(typeof note === "string" && note.length > 200, d + ": the naming text is a sentence, got " + JSON.stringify(note).slice(0, 120));
-		for (const other of tools) {
-			if (other === d) continue;
-			assert.ok(note.includes(other), d + ": its own naming text must name " + other + ": " + note);
-		}
-		assert.match(note, /openspec_(query|work|write|row_close|change) \{/, d + ": it spells out the call that asks the question it cannot answer: " + note);
-	}
-	assert.deepEqual(core.toolCrossProblems(), [], "no question is offered at two tools, and every tool names the tools that can answer it: " + JSON.stringify(core.toolCrossProblems()));
+	const note = core.toolNote("openspec");
+	assert.ok(typeof note === "string" && note.length > 0, "the naming text is a sentence, got " + JSON.stringify(note).slice(0, 120));
+	assert.match(note, /What this tool never does/, "it says what the tool never does: " + note);
+	assert.deepEqual(core.toolCrossProblems(), [], "no question is offered at two actions: " + JSON.stringify(core.toolCrossProblems()));
 });
 
 // Row 1.1 of work-resumes-on-the-readers-word: the record's goal entry carries the hand that set the state and the
@@ -1482,8 +1473,8 @@ test("the reminder names the age of the goal and quotes both calls that rest and
 	};
 	const said = core.briefingText(facts);
 	assert.match(said, /3 hours/, "the reminder says how long the goal has stood: " + said);
-	assert.match(said, /openspec_work \{ action: "goal", change: "alpha-change", state: "paused", reason:/, "it names the call that rests the work: " + said);
-	assert.match(said, /openspec_work \{ action: "goal", change: "alpha-change", state: "active"/, "and the call that takes it back: " + said);
+	assert.match(said, /openspec \{ action: "goal", change: "alpha-change", state: "paused", reason:/, "it names the call that rests the work: " + said);
+	assert.match(said, /openspec \{ action: "goal", change: "alpha-change", state: "active"/, "and the call that takes it back: " + said);
 	// The first-run briefing says the same two things: the way out belongs to the goal state, not to the form of
 	// the sentence that hands it.
 	const first = core.briefingText(Object.assign({}, facts, { metBefore: false }));

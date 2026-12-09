@@ -79,7 +79,7 @@ function recorder(root, runs) {
 async function askReady(root) {
 	const runs = [];
 	const deps = makeDeps({ cwd: () => root, log: () => undefined, runCli: recorder(root, runs) });
-	const tool = buildTools(deps, makeWorkState()).filter((t) => t.name === "openspec_work")[0];
+	const tool = buildTools(deps, makeWorkState()).filter((t) => t.name === "openspec")[0];
 	const answer = await tool.execute("call-1", { action: "ready", change: CHANGE });
 	return String(answer.content[0].text);
 }
@@ -108,7 +108,7 @@ test("the archive answer names the capability spec it left with a placeholder Pu
 	const root = fixture({ promisedDelta: true, removedDelta: true, retireDeclared: true, newcomerDelta: true });
 	const runs = [];
 	const deps = makeDeps({ cwd: () => root, log: () => undefined, runCli: recorder(root, runs) });
-	const tool = buildTools(deps, makeWorkState()).filter((t) => t.name === "openspec_change")[0];
+	const tool = buildTools(deps, makeWorkState()).filter((t) => t.name === "openspec")[0];
 	const answer = await tool.execute("call-2", { action: "archive", change: CHANGE, confirm: CHANGE });
 	const text = String(answer.content[0].text);
 	assert(text.indexOf(NEWCOMER) >= 0, "the archive answered with the CLI's JSON and never named the spec it left with a placeholder: " + text.slice(0, 400));

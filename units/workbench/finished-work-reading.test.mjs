@@ -92,7 +92,7 @@ function textOf(result) {
 
 test("the row question counts an archived change from the file that moved, running no command", async () => {
 	const h = host();
-	const answer = textOf(await tool(h, "openspec_read").execute("f1", { action: "rows", args: { change: FINISHED_NAME } }));
+	const answer = textOf(await tool(h, "openspec").execute("f1", { action: "rows", args: { change: FINISHED_NAME } }));
 	assert.ok(answer.includes("0 open of 11 tasks (11 closed)"), "the archived checklist was not counted: " + answer.slice(0, 400));
 	assert.ok(answer.includes(join(h.root, "openspec", "changes", "archive", FINISHED_NAME, "tasks.md")), "the answer does not name the file it counted: " + answer.slice(0, 400));
 	assert.equal(h.calls.cli.length, 0, "a command ran for a change the command-line program does not answer: " + JSON.stringify(h.calls.cli));
@@ -101,21 +101,21 @@ test("the row question counts an archived change from the file that moved, runni
 
 test("the bare name of an archived change reaches the dated directory it moved into", async () => {
 	const h = host();
-	const answer = textOf(await tool(h, "openspec_read").execute("f2", { action: "rows", args: { change: FINISHED_BARE } }));
+	const answer = textOf(await tool(h, "openspec").execute("f2", { action: "rows", args: { change: FINISHED_BARE } }));
 	assert.ok(answer.includes(FINISHED_NAME), "the dated directory is not named: " + answer.slice(0, 400));
 	assert.ok(answer.includes("0 open of 11 tasks (11 closed)"), "the bare name did not reach the checklist: " + answer.slice(0, 400));
 });
 
 test("a bare name reaching two archived directories is answered with both, never with a guess", async () => {
 	const h = host(["2026-11-20-the-ambiguous-change", "2026-11-21-the-ambiguous-change"]);
-	const answer = textOf(await tool(h, "openspec_read").execute("f3", { action: "rows", args: { change: "the-ambiguous-change" } }));
+	const answer = textOf(await tool(h, "openspec").execute("f3", { action: "rows", args: { change: "the-ambiguous-change" } }));
 	assert.match(answer, /2026-11-20-the-ambiguous-change/, "the first candidate is not named: " + answer.slice(0, 400));
 	assert.match(answer, /2026-11-21-the-ambiguous-change/, "the second candidate is not named: " + answer.slice(0, 400));
 });
 
 test("the active-change question asked with the archived flag lists the archive with its states", async () => {
 	const h = host();
-	const answer = textOf(await tool(h, "openspec_read").execute("f4", { action: "changes", args: { archived: true } }));
+	const answer = textOf(await tool(h, "openspec").execute("f4", { action: "changes", args: { archived: true } }));
 	assert.ok(answer.includes(FINISHED_NAME) && answer.includes("2026-11-26-a-change-left-open") && answer.includes("2026-11-25-a-move-with-no-checklist"), "an archived change is missing from the list: " + answer.slice(0, 600));
 	assert.match(answer, /finished work/, "a change with every row closed is not marked finished: " + answer.slice(0, 600));
 	assert.match(answer, /2 open of 3/, "the archive that left rows open does not name its open count: " + answer.slice(0, 600));
@@ -131,20 +131,20 @@ test("a per-artifact question about an archived change names the directory and t
 			: action === "instructions"
 				? { change: FINISHED_NAME, kind: "tasks" }
 				: { change: FINISHED_NAME };
-		const answer = textOf(await tool(h, "openspec_read").execute("f5-" + action, { action: action, args: args }));
-		assert.match(answer, /openspec_read:/, action + " did not refuse: " + answer.slice(0, 300));
+		const answer = textOf(await tool(h, "openspec").execute("f5-" + action, { action: action, args: args }));
+		assert.match(answer, /openspec:/, action + " did not refuse: " + answer.slice(0, 300));
 		assert.ok(answer.includes(join(h.root, "openspec", "changes", "archive", FINISHED_NAME)), action + " does not name the archived directory: " + answer.slice(0, 300));
-		assert.doesNotMatch(answer, /openspec_read \{ action/, action + " refusal names a call to make instead of stopping at what it found: " + answer.slice(0, 300));
+		assert.doesNotMatch(answer, /openspec \{ action/, action + " refusal names a call to make instead of stopping at what it found: " + answer.slice(0, 300));
 	}
 	assert.equal(h.calls.cli.length, 0, "a refused per-artifact question ran a command: " + JSON.stringify(h.calls.cli));
 });
 
 test("the tool's own description names the archive reading and the store at either level", () => {
 	const h = host();
-	const description = tool(h, "openspec_read").description;
+	const description = tool(h, "openspec").description;
 	assert.ok(description.includes("a change that lives in openspec/changes/archive/ is answered by the row question"), "the description does not name the archived reading: " + description.slice(0, 400));
 	assert.ok(description.includes("a store may sit inside args or at the top of the call"), "the description does not name the accepted store level: " + description.slice(0, 400));
-	const lines = tool(h, "openspec_read").promptGuidelines || [];
+	const lines = tool(h, "openspec").promptGuidelines || [];
 	assert.ok(lines.some((l) => l.includes("openspec/changes/archive")), "no guideline points at the archive reading: " + lines.join(" | ").slice(0, 400));
 });
 
@@ -160,7 +160,7 @@ test("the archived list bounds what it lists and keeps its counts whole (2.4)", 
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(join(dir, "tasks.md"), "# Tasks\n\n## 1. Work\n\n- [x] 1.1 A closed row\n  Verify: a test.\n\n- [ ] 1.2 A row whose title runs on so a cut lands inside it " + i + "\n  Verify: " + long + ".\n");
 	}
-	const answer = textOf(await tool(h, "openspec_read").execute("f6", { action: "changes", args: { archived: true } }));
+	const answer = textOf(await tool(h, "openspec").execute("f6", { action: "changes", args: { archived: true } }));
 	assert.ok(!answer.includes("the answer is cut at"), "the answer stopped mid-document: " + answer.slice(-240));
 	assert.match(answer, /40 archived changes/, "the whole counts are missing: " + answer.slice(0, 300));
 	assert.match(answer, /left out/, "the omissions are not named: " + answer.slice(-300));

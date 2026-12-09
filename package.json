@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
+  "dependencies": {
+    "@fission-ai/openspec": "^2.3.0"
+  },
   "description": "An overlay over pi that changes how the agent works inside it: the rules stand as a catalogue of situations routing the run to the entry skill that carries the procedure, and the package supplies what pi defers - the OpenSpec pipeline tools, the guards over a run's written work, background steps, and the post-run analysis. It names no bridge of a particular project.",
   "keywords": ["pi-package"],
   "pi": {

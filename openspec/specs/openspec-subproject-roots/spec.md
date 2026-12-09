@@ -81,11 +81,11 @@ Every OpenSpec tool of this extension SHALL take the OpenSpec root its call work
 - **WHEN** a call names a store the machine does not register
 - **THEN** the call is refused and the answer lists the store ids it does know
 
-### Requirement: The tools that write take the root argument the tools that read take
+### Requirement: The openspec tool takes the root argument for every action
 
-openspec_write, openspec_close, openspec_work and openspec_change SHALL take the same root argument
-openspec_read takes - a registered store id, the name of a sub-project that holds an `openspec/`, or a repository
-path - and SHALL run their command in that root rather than in the session's own directory. Every entry of a batch
+The openspec tool SHALL take the root argument - a registered store id, the name of a sub-project that holds an
+`openspec/`, or a repository path - for every action, whether it reads or writes, and SHALL run the command in that
+root rather than in the session's own directory. Every entry of a batch
 question SHALL carry its own.
 
 #### Scenario: A batch entry carries its own store

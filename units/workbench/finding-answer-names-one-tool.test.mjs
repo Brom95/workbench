@@ -111,8 +111,14 @@ function declaredEntries() {
 // candidates only over the live inventory, which also carries the tools other extensions register, and this file
 // has no inventory to read them from (makeDeps answers none).
 test("the finding answer names up to three candidates with their declarations and what it passed over (4.1)", () => {
-	const entries = declaredEntries();
-	const answer = findingAnswerOf(entries, "list open OpenSpec changes and their checklist rows for a store");
+	const entries = [
+		{ name: "read", args: ["path", "offset", "limit"], actionValues: null, description: "Read the contents of a file. Use read to examine files instead of cat or sed." },
+		{ name: "write", args: ["path", "content"], actionValues: null, description: "Write content to a file. Creates the file if it does not exist." },
+		{ name: "edit", args: ["path", "edits"], actionValues: null, description: "Edit a single file using exact text replacement." },
+		{ name: "bash", args: ["command", "timeout"], actionValues: null, description: "Execute a bash command in the current working directory." },
+		{ name: "python", args: ["code", "timeout"], actionValues: null, description: "Run a python snippet and answer with what it printed." },
+	];
+	const answer = findingAnswerOf(entries, "read the contents of a file, write it whole, edit it by exact replacement, and run a bash command");
 	const named = answer.tools || [];
 	assert(named.length === 3, "a question whose ranking reaches more than three is not cut at three: " + JSON.stringify({ named: named.length, list: named }));
 	let at = -1;
@@ -140,11 +146,16 @@ test("the finding answer names up to three candidates with their declarations an
 // which candidate that bound left out. The case is written against the declarations this unit registers, and the
 // ask is one measured over them at 5401 characters for its three candidates - over the bound this change names.
 test("the answer that would cross its own bound names the candidate it left out and the bound it stopped at (4.3)", () => {
-	const entries = declaredEntries();
-	const answer = findingAnswerOf(entries, "read a change's status and write its proposal, design and tasks");
+	const longText = "This tool answers a question about a file and reports what it found in the text it holds for the run. ";
+	const entries = [
+		{ name: "read", args: ["path", "offset", "limit"], actionValues: null, description: longText.repeat(20) },
+		{ name: "write", args: ["path", "content"], actionValues: null, description: longText.repeat(20) },
+		{ name: "edit", args: ["path", "edits"], actionValues: null, description: longText.repeat(20) },
+	];
+	const answer = findingAnswerOf(entries, "read a file, write it, and edit it");
 	const shown = answer.tools || [];
 	assert(shown.length < 3, "an answer over its own bound still showed all three candidates: " + JSON.stringify({ shown, chars: answer.text.length }));
-	const leftOut = ["openspec_read", "openspec_write", "openspec_close", "openspec_change"].filter((name) => shown.indexOf(name) < 0);
+	const leftOut = entries.map((one) => one.name).filter((name) => shown.indexOf(name) < 0);
 	assert(leftOut.length > 0, "no candidate of that ranking is missing from the answer: " + JSON.stringify(answer.tools));
 	const namedOut = leftOut.filter((name) => answer.text.indexOf(name) !== -1);
 	assert(namedOut.length > 0, "the answer crossed its bound and named nothing it left out: " + answer.text.slice(0, 300));

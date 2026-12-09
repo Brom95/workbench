@@ -457,7 +457,7 @@ function renderClose(text, ref, evidence, opts) {
 			error:
 				// Row 1.2 of the-verify-line-leaves-the-checklist: the row, what it lacks, and the closer that takes it.
 				"refusing to tick \"" + row.id + "\" without evidence: the row is open and this call brings no evidence to write under it." +
-				" The call to send: openspec_close with this row number and `evidence` beside it.",
+				" The call to send: openspec { action: \"close\" } with this row number and `evidence` beside it.",
 		};
 	}
 	const note = noteFor(text, row);
@@ -564,24 +564,24 @@ function rowPieces(title, verify, files, notes) {
 
 /** Which argument of a writing tool carries the shape, read the way the tools themselves read it. The guard in the
  *  extension, the tool's own refusal and the tests all ask this one table, so the three cannot name different
- *  arguments: `openspec_write` carries an artifact's content, or a row's title, Verify line, files and notes;
- *  `openspec_close` carries the evidence. A shell line is not read here at all - the extension's markerGuard
- *  says why.
+ *  arguments: `openspec` carries an artifact's content (action artifact or requirement), a row's title, Verify
+ *  line, files and notes (action row), or the evidence (action close). A shell line is not read here at all -
+ *  the extension's markerGuard says why.
  */
 function markerInParams(toolName, params) {
 	const name = String(toolName || "");
 	const p = params || {};
 	let hit = null;
-	if (name === "openspec_write") {
+	if (name === "openspec") {
 		if (String(p.action || "") === "row") {
 			hit = firstMarker(rowPieces(p.title, p.verify, p.files, p.notes));
+		} else if (String(p.action || "") === "close") {
+			const where = substitutionMarker(String(p.evidence == null ? "" : p.evidence));
+			hit = where ? { piece: "evidence", where: where } : null;
 		} else {
 			const where = substitutionMarker(typeof p.content === "string" ? p.content : "");
 			hit = where ? { piece: "content", where: where } : null;
 		}
-	} else if (name === "openspec_close") {
-		const where = substitutionMarker(String(p.evidence == null ? "" : p.evidence));
-		hit = where ? { piece: "evidence", where: where } : null;
 	}
 	if (!hit) return null;
 	return { piece: hit.piece, where: hit.where, text: markerRefusal(hit.piece === "content" ? "artifact content" : hit.piece + " of " + name, hit.where) };
@@ -608,7 +608,7 @@ function renderAddRow(text, spec, _opts) {
 		return {
 			error:
 			"refusing to add \"" + title +
-			"\": a task row is created with the context found while exploring it - carry the files the row touches in `files`, or what the next session needs to know in `notes`, or both. The call to send: openspec_write with action \"row\", this title, and `files` or `notes` beside it.",
+			"\": a task row is created with the context found while exploring it - carry the files the row touches in `files`, or what the next session needs to know in `notes`, or both. The call to send: openspec with action \"row\", this title, and `files` or `notes` beside it.",
 			missing: ["files", "notes"],
 		};
 	}
@@ -796,7 +796,7 @@ function renderArtifactWrite(args, facts) {
 	const kind = String((args && args.kind) || "").trim();
 	if (ARTIFACT_KINDS.indexOf(kind) === -1) {
 		return {
-			error: "openspec_write knows no artifact kind " + (kind ? JSON.stringify(kind) : "(none was given)") +
+			error: "openspec knows no artifact kind " + (kind ? JSON.stringify(kind) : "(none was given)") +
 				". It writes these kinds, each to the file the project's layout names: " + ARTIFACT_KINDS.join(", ") +
 				" (`specs` is the delta under specs/<capability>/spec.md).",
 		};
@@ -958,42 +958,42 @@ function artifactCollapseOf(kind, beforeText, afterText) {
 	return { lost: lost };
 }
 
-// ---------- the three tools name each other (row 1.2 of artifacts-are-written-through-the-tool) ----------
+// ---------- the one tool names its questions (row 1.2 of artifacts-are-written-through-the-tool) ----------
 
-// One table of which question belongs to which tool. The text every tool carries is generated from it, so a
-// question cannot be offered at two tools, and the sentence an agent reads is the sentence this module can check
-// without loading pi. workbench.ts appends toolNote(tool) to the registered description of each tool.
-const THREE_TOOLS = ["openspec_read", "openspec_work", "openspec_write"];
+// One table of which question belongs to which action. The text the tool carries is generated from it, so a
+// question cannot be offered at two actions, and the sentence an agent reads is the sentence this module can
+// check without loading pi. workbench.ts appends toolNote(tool) to the registered description.
+const THREE_TOOLS = ["openspec"];
 
-// The doors that record a planning document: the verbs this machine gives a run for writing a change, as opposed
+// The door that records a planning document: the tool this machine gives a run for writing a change, as opposed
 // to a plain write or an edit aimed straight at a file under openspec/. The compliance reading answers the rule
 // about written planning text by counting the second beside the first; the module that counts them stands apart
-// from these verbs and is guarded from naming one, so the names are held here and handed to it.
-const PLANNING_RECORD_TOOLS = ["openspec_read", "openspec_work", "openspec_write", "openspec_close", "openspec_change"];
+// from the tool and is guarded from naming it, so the name is held here and handed to it.
+const PLANNING_RECORD_TOOLS = ["openspec"];
 
 // Adjacent entries sharing a tool render as one clause, so the sentence stays readable.
 const TOOL_QUESTIONS = [
-	{ q: "what the project asks its CLI - changes and their counts, a change's open rows, status, instructions, a spec, doctor, and strict validation", tool: "openspec_read" },
-	{ q: "the guidance an artifact kind keeps - what to write and in which sections", tool: "openspec_read" },
-	{ q: "where the work stands - the next row to work with its context and its blockers, and the goal with the session that holds it", tool: "openspec_work" },
-	{ q: "writing an artifact whole, and a checklist row with the context it was created with", tool: "openspec_write" },
-	{ q: "closing a row with the evidence of what was measured", tool: "openspec_close" },
-	{ q: "opening a change, and archiving one the reader has named", tool: "openspec_change" },
+	{ q: "what the project asks its CLI - changes and their counts, a change's open rows, status, instructions, a spec, doctor, and strict validation", tool: "openspec" },
+	{ q: "the guidance an artifact kind keeps - what to write and in which sections", tool: "openspec" },
+	{ q: "where the work stands - the next row to work with its context and its blockers, and the goal with the session that holds it", tool: "openspec" },
+	{ q: "writing an artifact whole, and a checklist row with the context it was created with", tool: "openspec" },
+	{ q: "closing a row with the evidence of what was measured", tool: "openspec" },
+	{ q: "opening a change, and archiving one the reader has named", tool: "openspec" },
 ];
 
 // The call an agent makes instead, spelled out where the agent is reading.
 const TOOL_CALLS = {
-	openspec_read: "openspec_read { action: \"changes\" }",
-	openspec_work: "openspec_work { action: \"next\", change: \"<change>\" }",
-	openspec_write: "openspec_write { action: \"artifact\" | \"row\" | \"requirement\", change }",
-	openspec_close: "openspec_close { change, row, evidence }",
-	openspec_change: "openspec_change { action: \"new\" | \"archive\", change }",
+	openspec: "openspec { action: \"changes\" | \"rows\" | \"next\" | \"artifact\" | \"row\" | \"requirement\" | \"close\" | \"new\" | \"archive\" }",
 };
 
 function toolCall(tool) { return TOOL_CALLS[tool] || ""; }
 
 // What this tool never does, and where each of those questions is asked instead.
 function toolNote(tool) {
+	// With one tool there is nothing to name beside it: the note says what the tool never does.
+	if ((THREE_TOOLS || []).length <= 1) {
+		return "What this tool never does: write on a read action - the reads answer with a bounded reading, and the write actions carry the name they change.";
+	}
 	const parts = [];
 	let lastTool = "";
 	for (const x of TOOL_QUESTIONS) {
@@ -1005,8 +1005,8 @@ function toolNote(tool) {
 	return "What this tool never does: " + parts.join("; ") + ".";
 }
 
-// The check the requirement asks for: every one of the three tools names the other two, and no question is
-// offered at two tools. An empty answer is what the test asserts.
+// The check the requirement asks for: no question is offered at two actions, and with one tool the cross
+// naming holds by construction. An empty answer is what the test asserts.
 function toolCrossProblems() {
 	const problems = [];
 	const seen = {};
@@ -1461,7 +1461,7 @@ function renderWork(current, op, rows) {
 		// A run that settled without naming a stop leaves this mark, and the goal it was working stays active. The
 		// prose itself is never refused - the harness cannot censor an answer - only the pretence that the work came
 		// to rest by itself.
-		if (!doc.goal) return { error: 'the record holds no goal to mark: openspec_work { action: "goal", change: "' + (o.change || "<change>") + '", state: "...", reason: "..." } names the state first. Nothing was written.' };
+		if (!doc.goal) return { error: 'the record holds no goal to mark: openspec { action: "goal", change: "' + (o.change || "<change>") + '", state: "...", reason: "..." } names the state first. Nothing was written.' };
 		doc.goal.unfinished_at = goalStamp(o);
 		doc.goal.unfinished_row = String(o.leftRow || "").trim();
 		goalMarked = { at: doc.goal.unfinished_at, row: doc.goal.unfinished_row };
@@ -1665,11 +1665,11 @@ function rowListOmission(facts) {
 	if (open - shown <= 0) return "";
 	return (
 		open - shown +
-		" open rows are not listed here - openspec_read { action: \"rows\", args: { change: " +
+		" open rows are not listed here - openspec { action: \"rows\", args: { change: " +
 		JSON.stringify(String(f.change || "")) +
 		", limit: " +
 		open +
-		" } } lists them all, and openspec_work { action: \"next\" } hands them one at a time"
+		" } } lists them all, and openspec { action: \"next\" } hands them one at a time"
 	);
 }
 
@@ -1758,8 +1758,8 @@ function pushHand(facts) {
 	// handed a row of a change that lives in one of them, and the hand is unusable unless it names the root the
 	// call has to pass.
 	if (String(f.store || "") !== "") lines.push("The change lives in the OpenSpec root " + String(f.root || "") + " - name it in every call about it: store: " + JSON.stringify(String(f.store)) + ".");
-	lines.push("To close a row: openspec_close { change: " + JSON.stringify(String(f.change || "")) + ", row: " + JSON.stringify(String(next.id || "")) + ", evidence: \"<the measurement this Verify line asks for>\" }.");
-	lines.push("To end this pushing while rows stay open: openspec_work { action: \"goal\", change: " + JSON.stringify(String(f.change || "")) + ", state: \"paused\", reason: \"<why>\" } - the reason is what the reader and the next session read. Every further turn brings the same row back; no count of turns ends it.");
+	lines.push("To close a row: openspec { action: \"close\", change: " + JSON.stringify(String(f.change || "")) + ", row: " + JSON.stringify(String(next.id || "")) + ", evidence: \"<the measurement this Verify line asks for>\" }.");
+	lines.push("To end this pushing while rows stay open: openspec { action: \"goal\", change: " + JSON.stringify(String(f.change || "")) + ", state: \"paused\", reason: \"<why>\" } - the reason is what the reader and the next session read. Every further turn brings the same row back; no count of turns ends it.");
 	return lines.join("\n");
 }
 
@@ -1773,15 +1773,16 @@ function pushArchiveHand(facts) {
 	const lines = [VOICE];
 	lines.push("Every row of " + String(f.change || "") + " is closed: " + Number(counts.done || 0) + "/" + Number(counts.total || 0) + " closed, " + Number(counts.open || 0) + " open. The change still stands in openspec/changes, so the work is not at its end.");
 	if (f.goal && f.goal.state) lines.push(goalLine(f.goal));
-	lines.push("The step that clears that goal is the archive, and it is the run's own step: openspec_change { action: \"archive\", change: " + JSON.stringify(String(f.change || "")) + ", confirm: " + JSON.stringify(String(f.change || "")) + " }. It moves the directory into openspec/changes/archive/, syncs the specs its delta promises, and clears the goal the record holds.");
+	lines.push("The step that clears that goal is the archive, and it is the run's own step: openspec { action: \"archive\", change: " + JSON.stringify(String(f.change || "")) + ", confirm: " + JSON.stringify(String(f.change || "")) + " }. It moves the directory into openspec/changes/archive/, syncs the specs its delta promises, and clears the goal the record holds.");
 	if (String(f.store || "") !== "") lines.push("The change lives in the OpenSpec root " + String(f.root || "") + " - name it in the call: store: " + JSON.stringify(String(f.store)) + ".");
-	lines.push("To end this pushing without archiving: openspec_work { action: \"goal\", change: " + JSON.stringify(String(f.change || "")) + ", state: \"paused\", reason: \"<why the change stands unarchived>\" } - the reason is what the reader and the next session read.");
+	lines.push("To end this pushing without archiving: openspec { action: \"goal\", change: " + JSON.stringify(String(f.change || "")) + ", state: \"paused\", reason: \"<why the change stands unarchived>\" } - the reason is what the reader and the next session read.");
 	return lines.join("\n");
 }
 
 // Rows 2.3-2.4 of the-machine-arms-the-goal-and-the-goal-carries-the-run: the artifacts a change owes, in the
 // order the standing pipeline states them - the proposal, the specs delta, the design, the checklist. The order
-// is already standing text (skills/openspec-pipeline/SKILL.md), so a hand that names what is owed next is one
+// is already standing text (the native stage skills, routed from skills/openspec-entry/SKILL.md), so a hand
+// that names what is owed next is one
 // comparison against the change directory, not a question put to the model.
 const OWED_ARTIFACTS = [
 	{ kind: "proposal", label: "the proposal", file: "proposal.md" },
@@ -1805,12 +1806,12 @@ function owedArtifactOf(held) {
 function owedWriteCall(change, owed) {
 	const name = JSON.stringify(String(change || ""));
 	if (owed && owed.kind === "specs") {
-		return 'openspec_write { action: "artifact", change: ' + name + ', kind: "specs", capability: "<the capability it is about>", content: "<the whole delta>" }';
+		return 'openspec { action: "artifact", change: ' + name + ', kind: "specs", capability: "<the capability it is about>", content: "<the whole delta>" }';
 	}
 	if (owed && owed.kind === "tasks") {
-		return 'openspec_write { action: "row", change: ' + name + ', title: "<the row>", verify: "<how it is shown done>", files: ["<file the row touches>"], notes: ["<what the next session would otherwise rediscover>"] }';
+		return 'openspec { action: "row", change: ' + name + ', title: "<the row>", verify: "<how it is shown done>", files: ["<file the row touches>"], notes: ["<what the next session would otherwise rediscover>"] }';
 	}
-	return 'openspec_write { action: "artifact", change: ' + name + ', kind: ' + JSON.stringify(String((owed && owed.kind) || "")) + ', content: "<the whole artifact>" }';
+	return 'openspec { action: "artifact", change: ' + name + ', kind: ' + JSON.stringify(String((owed && owed.kind) || "")) + ', content: "<the whole artifact>" }';
 }
 
 // The hand the boundary makes for a change whose goal is active and whose checklist holds no row (row 2.3). Like
@@ -1824,9 +1825,9 @@ function pushOwedArtifact(facts) {
 		+ (Number(counts.total || 0) > 0 ? " (" + Number(counts.done || 0) + "/" + Number(counts.total || 0) + " closed)" : "") + ".");
 	lines.push("What it owes first is " + String(owed.label || "the artifact it owes") + ", at " + String(owed.file || "") + " under its directory.");
 	if (f.goal && f.goal.state) lines.push(goalLine(f.goal));
-	lines.push("Write it in one call: " + owedWriteCall(f.change, owed) + ". Ask the shape it keeps first with openspec_read { action: \"instructions\", args: { kind: " + JSON.stringify(String(owed.kind || "")) + " }, change: " + JSON.stringify(String(f.change || "")) + " }.");
+	lines.push("Write it in one call: " + owedWriteCall(f.change, owed) + ". Ask the shape it keeps first with openspec { action: \"instructions\", args: { kind: " + JSON.stringify(String(owed.kind || "")) + " }, change: " + JSON.stringify(String(f.change || "")) + " }.");
 	lines.push("The order the pipeline states - proposal, the specs delta, design, the checklist - is where this hand stops: at the first one missing.");
-	lines.push("To end this pushing without writing it: openspec_work { action: \"goal\", change: " + JSON.stringify(String(f.change || "")) + ", state: \"paused\", reason: \"<why the change stands unwritten>\" } - the reason is what the reader and the next session read.");
+	lines.push("To end this pushing without writing it: openspec { action: \"goal\", change: " + JSON.stringify(String(f.change || "")) + ", state: \"paused\", reason: \"<why the change stands unwritten>\" } - the reason is what the reader and the next session read.");
 	return lines.join("\n");
 }
 
@@ -1837,7 +1838,7 @@ function pushChoose(facts) {
 	const open = (Array.isArray(f.open) ? f.open : []).map(String).filter(Boolean);
 	const lines = [VOICE];
 	lines.push(String(f.source || "the change this run works in is not settled") + ". The loop will not guess which one a run is working on.");
-	lines.push("ask the reader which change this session works, then record the answer with openspec_work { action: \"next\", change: \"<one of them>\" } - from that turn on the loop knows which change a run concerns.");
+	lines.push("ask the reader which change this session works, then record the answer with openspec { action: \"next\", change: \"<one of them>\" } - from that turn on the loop knows which change a run concerns.");
 	lines.push("the open changes: " + open.join(", "));
 	return lines.join("\n");
 }
@@ -1924,9 +1925,9 @@ function briefingText(facts) {
 	lines.push.apply(lines, unfinishedRowsLines(f.unfinished, f.openRows));
 	if (goal && String(goal.state || "") === "active") {
 		const named = JSON.stringify(String(f.change || ""));
-		lines.push("To rest this work: openspec_work { action: \"goal\", change: " + named + ", state: \"paused\", reason: \"<why it rests>\" }. To take it back up: openspec_work { action: \"goal\", change: " + named + ", state: \"active\", reason: \"<why it is carried on>\" }.");
+		lines.push("To rest this work: openspec { action: \"goal\", change: " + named + ", state: \"paused\", reason: \"<why it rests>\" }. To take it back up: openspec { action: \"goal\", change: " + named + ", state: \"active\", reason: \"<why it is carried on>\" }.");
 	}
-	lines.push("Asks openspec_work { action: \"next\", change: " + JSON.stringify(String(f.change || "")) + " } for the row with its context, and { action: \"state\", change: ... } for the record of what is attached to it.");
+	lines.push("Asks openspec { action: \"next\", change: " + JSON.stringify(String(f.change || "")) + " } for the row with its context, and { action: \"state\", change: ... } for the record of what is attached to it.");
 	return lines.join("\n");
 }
 
@@ -1957,13 +1958,13 @@ function rootEntryPhrase(root, withPath) {
 
 // The naming every greeting line and every refusal of an unnamed root is built from: at most ROOT_NAMING_BOUND
 // roots are named, each carrying the path of the directory it stands in, and what falls outside the bound is
-// stated as a number sent to openspec_project { action: "stores" }. A naming that will not fit its cap drops the
+// stated as a number sent to openspec { action: "stores" }. A naming that will not fit its cap drops the
 // paths first and then the names - never one root shown half-named.
 function rootsNamingLine(roots, options) {
 	const list = Array.isArray(roots) ? roots : [];
 	const o = options || {};
 	const cap = Number(o.maxChars) > 0 ? Number(o.maxChars) : ROOT_NAMING_CAP;
-	const tail = (n) => n > 0 ? " and " + n + " more, listed by openspec_project with action stores" : "";
+	const tail = (n) => n > 0 ? " and " + n + " more, listed by openspec with action stores" : "";
 	const bounded = list.slice(0, ROOT_NAMING_BOUND);
 	const leftover = list.length - bounded.length;
 	const withPaths = bounded.map((r) => rootEntryPhrase(r, true)).join("; ") + tail(leftover);
@@ -1989,7 +1990,7 @@ function rootsAboveBriefingText(facts) {
 	const lines = [VOICE];
 	lines.push("This session stands in " + String(f.dir || "") + ", which holds no openspec/ of its own: it stands above " + num(roots.length) + " OpenSpec roots - above all of them, inside none of them.");
 	lines.push("  " + rootsNamingLine(roots));
-	lines.push('Name the root to work in with the store argument of any openspec tool: openspec_read { action: "changes", args: { store: "<name>" } }, openspec_write { action: "artifact", ..., store: "<name>" }. A tool will not pick one for a run that did not name one.');
+	lines.push('Name the root to work in with the store argument of any openspec tool: openspec { action: "changes", args: { store: "<name>" } }, openspec { action: "artifact", ..., store: "<name>" }. A tool will not pick one for a run that did not name one.');
 	return lines.join("\n");
 }
 
@@ -2013,7 +2014,7 @@ function quietBriefingText(facts) {
 	} else {
 		lines.push("the archive holds no change either: this project keeps no finished work yet.");
 	}
-	lines.push("Do not read openspec/ with ls, cat or grep. Asks openspec_read { action: \"changes\" } for what is open, { action: \"list\", args: { specs: true } } for the specs, and openspec_work { action: \"next\", change: \"<name>\" } once a change is open.");
+	lines.push("Do not read openspec/ with ls, cat or grep. Asks openspec { action: \"changes\" } for what is open, { action: \"list\", args: { specs: true } } for the specs, and openspec { action: \"next\", change: \"<name>\" } once a change is open.");
 	return lines.join("\n");
 }
 
@@ -2358,22 +2359,21 @@ function changeNameProblem(name) {
 // answers. What the tools do not own stays the shell's: init, update, install, store, view, config,
 // workset, templates, completion, feedback, help, version - and bare "new", covered only as "new change".
 const LEAK_COVERED = {
-	status: { tool: "openspec_read", action: "status", positional: "change" },
-	list: { tool: "openspec_read", action: "list", flagsInto: { specs: "flag", changes: "flag", sort: "value" } },
-	show: { tool: "openspec_read", action: "show", positional: "item" },
-	context: { tool: "openspec_read", action: "context" },
-	instructions: { tool: "openspec_read", action: "instructions", positional: "kind" },
-	schemas: { tool: "openspec_read", action: "schemas" },
-	doctor: { tool: "openspec_read", action: "doctor" },
-	// Row 3.4 of validate-stands-as-its-own-tool: the validate question has a door of its own (openspec_validate),
-	// and the pointer names that door. It takes no action parameter, so no action stands here; strict rides the
-	// args because the shell line asked it - a named change validates strictly by default, the whole tree does not.
-	validate: { tool: "openspec_validate", positional: "item", flagsInto: { strict: "flag" } },
-	archive: { tool: "openspec_change", action: "archive", positional: "change" },
+	status: { tool: "openspec", action: "status", positional: "change" },
+	list: { tool: "openspec", action: "list", flagsInto: { specs: "flag", changes: "flag", sort: "value" } },
+	show: { tool: "openspec", action: "show", positional: "item" },
+	context: { tool: "openspec", action: "context" },
+	instructions: { tool: "openspec", action: "instructions", positional: "kind" },
+	schemas: { tool: "openspec", action: "schemas" },
+	doctor: { tool: "openspec", action: "doctor" },
+	// The validate question rides the one tool: action "validate" carries it. strict rides the args because the
+	// shell line asked it - a named change validates strictly by default, the whole tree does not.
+	validate: { tool: "openspec", action: "validate", positional: "item", flagsInto: { strict: "flag" } },
+	archive: { tool: "openspec", action: "archive", positional: "change" },
 	// Covered since the same evening they became tool answers (the change that retired the generated skills
 	// could not say "no step is left in the shell" while these three verbs were the escape hatch).
-	templates: { tool: "openspec_project", action: "templates" },
-	init: { tool: "openspec_project", action: "init" },
+	templates: { tool: "openspec", action: "templates" },
+	init: { tool: "openspec", action: "init" },
 };
 const LEAK_WRAPPERS = { sudo: 1, command: 1, env: 1, time: 1, npx: 1, bunx: 1, pnpx: 1 };
 const LEAK_SPLIT = /&&|\|\||[;|\n]|\$\(/;
@@ -2408,11 +2408,11 @@ function splitCommandSegment(seg) {
 	return out;
 }
 
-/** The call to make instead, written the way the tool's own declaration asks for it. A tool that takes no action
- * (openspec_validate) gets no action part: its call shape carries its parameters and nothing else. */
+/** The call to make instead, written the way the tool's own declaration asks for it: action first, then the
+ * arguments flat - the one tool reads an argument at the top of the call or under args. */
 function leakCallText(toolName, action, args) {
 	const parts = action ? ['action: "' + action + '"'] : [];
-	if (toolName === "openspec_change") {
+	if (action === "archive") {
 		if (args.change !== undefined) parts.push('change: "' + args.change + '"');
 		if (action === "archive") parts.push('confirm: "' + (args.change || "<change name>") + '"');
 	} else if (!action) {
@@ -2467,21 +2467,21 @@ function shellLeak(command) {
 		if (seg.verb === "new") {
 			if (seg.positional[0] !== "change" || !seg.positional[1]) continue;
 			const a1 = { change: seg.positional[1] };
-			return { verb: "new change", tool: "openspec_change", action: "new", args: a1, callText: leakCallText("openspec_change", "new", a1), segment: segments[s].trim() };
+			return { verb: "new change", tool: "openspec", action: "new", args: a1, callText: leakCallText("openspec", "new", a1), segment: segments[s].trim() };
 		}
 		if (seg.verb === "spec") {
 			if (seg.positional[0] !== "show") continue;
 			const a2 = {};
 			if (seg.positional[1]) a2.item = seg.positional[1];
-			return { verb: "spec show", tool: "openspec_read", action: "spec", args: a2, callText: leakCallText("openspec_read", "spec", a2), segment: segments[s].trim() };
+			return { verb: "spec show", tool: "openspec", action: "spec", args: a2, callText: leakCallText("openspec", "spec", a2), segment: segments[s].trim() };
 		}
 		if (seg.verb === "store") {
 			if (seg.positional[0] !== "list") continue;
-			return { verb: "store list", tool: "openspec_project", action: "stores", args: {}, callText: leakCallText("openspec_project", "stores", {}), segment: segments[s].trim() };
+			return { verb: "store list", tool: "openspec", action: "stores", args: {}, callText: leakCallText("openspec", "stores", {}), segment: segments[s].trim() };
 		}
 		if (seg.verb === "init") {
 			const a3 = { project: seg.positional[0] || "." };
-			return { verb: "init", tool: "openspec_project", action: "init", args: a3, callText: 'openspec_project({ action: "init", project: "' + a3.project + '", confirm: "' + a3.project + '" })', segment: segments[s].trim() };
+			return { verb: "init", tool: "openspec", action: "init", args: a3, callText: 'openspec({ action: "init", project: "' + a3.project + '", confirm: "' + a3.project + '" })', segment: segments[s].trim() };
 		}
 		const cover = LEAK_COVERED[seg.verb];
 		if (!cover) continue;

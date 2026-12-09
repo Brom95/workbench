@@ -17,7 +17,7 @@ function scratch() { return mkdtempSync(join(tmpdir(), "write-refuses-rule-")); 
 
 function writeTool(root) {
 	const tools = buildTools(makeDeps({ cwd: () => root }), makeWorkState());
-	const found = tools.filter((t) => String(t.name) === "openspec_write")[0];
+	const found = tools.filter((t) => String(t.name) === "openspec")[0];
 	assert(found !== undefined, "the machine registered no openspec_write: " + tools.map((t) => String(t.name)).join(", "));
 	return found;
 }

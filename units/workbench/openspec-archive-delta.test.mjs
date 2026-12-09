@@ -57,7 +57,7 @@ async function ask(root, out) {
 			return Promise.resolve({ code: 0, stdout: JSON.stringify({ archive: { change: CHANGE, archivedAs: "2026-11-19-" + CHANGE, specsUpdated: false } }), stderr: "", killed: false });
 		},
 	});
-	const tool = buildTools(deps, makeWorkState()).filter((t) => t.name === "openspec_change")[0];
+	const tool = buildTools(deps, makeWorkState()).filter((t) => t.name === "openspec")[0];
 	const answer = await tool.execute("call-1", { action: "archive", change: CHANGE, confirm: CHANGE });
 	return { text: answer.content[0].text, details: answer.details };
 }

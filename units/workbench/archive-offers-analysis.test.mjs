@@ -81,7 +81,7 @@ function session(root, logs) {
 }
 
 function changeTool(run) {
-	const tool = run.tools.filter((t) => t.name === "openspec_change")[0];
+	const tool = run.tools.filter((t) => t.name === "openspec")[0];
 	assert(tool !== undefined, "the extension registered no openspec_change tool: " + run.tools.map((t) => t.name).join(", "));
 	return tool;
 }

@@ -56,7 +56,7 @@ test("a change with an active goal and a checklist holding no row is handed the 
 		const got = await hand(root, work);
 		assert.equal(got.kind, "continue", "an empty checklist under an active goal is not an end: " + got.kind + " - " + got.say);
 		assert.equal(got.entry && got.entry.customType, "openspec-work-owed-artifact", "the hand names the owed artifact in the loop's own entry: " + JSON.stringify(got.entry && got.entry.customType));
-		assert.match(String(got.entry.content), /openspec_write \{ action: "artifact", change: "owe-change", kind: "proposal"/, "the hand carries the call that writes the artifact it names: " + String(got.entry && got.entry.content).slice(0, 600));
+		assert.match(String(got.entry.content), /openspec \{ action: "artifact", change: "owe-change", kind: "proposal"/, "the hand carries the call that writes the artifact it names: " + String(got.entry && got.entry.content).slice(0, 600));
 		assert.match(String(got.entry.content), /proposal\.md/, "and it names the file the artifact lives in: " + String(got.entry && got.entry.content).slice(0, 600));
 		const again = await hand(root, work);
 		assert.equal(again.kind, "end", "the owed artifact is handed once per change per session: " + again.kind + " - " + again.say);
@@ -97,7 +97,7 @@ test("the change that holds no tasks.md is handed the checklist it owes (2.4)", 
 		assert.equal(got.kind, "continue", "the state that used to answer \"holds no tasks.md\" is a handed turn: " + got.kind + " - " + got.say);
 		assert.equal(got.entry && got.entry.customType, "openspec-work-owed-artifact", "the hand names what the change owes: " + JSON.stringify(got.entry && got.entry.customType));
 		assert.match(String(got.entry.content), /tasks\.md/, "naming the checklist itself: " + String(got.entry && got.entry.content).slice(0, 600));
-		assert.match(String(got.entry.content), /openspec_write \{ action: "row"/, "and the call that writes a row of it: " + String(got.entry && got.entry.content).slice(0, 600));
+		assert.match(String(got.entry.content), /openspec \{ action: "row"/, "and the call that writes a row of it: " + String(got.entry && got.entry.content).slice(0, 600));
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

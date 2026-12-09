@@ -65,42 +65,42 @@ function assertStopsAtTheRefusal(text, label) {
 
 test("a refused checklist rewrite names the rows it would drop and stops there (2.2)", async () => {
 	const { root } = planted();
-	const text = await ask(root, "openspec_write", { action: "artifact", kind: "tasks", change: CH, content: ONE_ROW_LOSS });
+	const text = await ask(root, "openspec", { action: "artifact", kind: "tasks", change: CH, content: ONE_ROW_LOSS });
 	assert(/would drop 1 row/.test(text), "the refusal did not name the row it would drop: " + text.slice(0, 400));
 	assertStopsAtTheRefusal(text, "the checklist-rewrite refusal");
 });
 
 test("an unknown artifact kind is named without a pointer to the guidance call (2.2)", async () => {
 	const { root } = planted();
-	const text = await ask(root, "openspec_write", { action: "artifact", kind: "tasks-two", change: CH, content: TWO_ROWS });
+	const text = await ask(root, "openspec", { action: "artifact", kind: "tasks-two", change: CH, content: TWO_ROWS });
 	assert(/knows no artifact kind/.test(text), "the refusal did not name the kind: " + text.slice(0, 400));
 	assertStopsAtTheRefusal(text, "the unknown-kind refusal");
 });
 
 test("an empty artifact content is named without sending the caller to read a shape first (2.2)", async () => {
 	const { root } = planted();
-	const text = await ask(root, "openspec_write", { action: "artifact", kind: "proposal", change: CH, content: "" });
+	const text = await ask(root, "openspec", { action: "artifact", kind: "proposal", change: CH, content: "" });
 	assert(/came empty/.test(text), "the refusal did not name the empty argument: " + text.slice(0, 400));
 	assertStopsAtTheRefusal(text, "the empty-content refusal");
 });
 
 test("a write asked without his word of explore names the stage and stops there (2.2)", async () => {
 	const { root } = planted({ record: { stages: {} } });
-	const text = await ask(root, "openspec_write", { action: "artifact", kind: "proposal", change: CH, content: "# Proposal" + NL + NL + "## Why" + NL + NL + "Rewritten." + NL });
+	const text = await ask(root, "openspec", { action: "artifact", kind: "proposal", change: CH, content: "# Proposal" + NL + NL + "## Why" + NL + NL + "Rewritten." + NL });
 	assert(/explore/.test(text), "the refusal did not name the stage whose word is missing: " + text.slice(0, 400));
 	assertStopsAtTheRefusal(text, "the missing-approval refusal");
 });
 
 test("a store named as a directory is refused without a pointer to the store list (2.2)", async () => {
 	const { root } = planted();
-	const text = await ask(root, "openspec_read", { action: "changes", args: { store: root } });
+	const text = await ask(root, "openspec", { action: "changes", args: { store: root } });
 	assert(/the stores it knows/.test(text), "the refusal did not list the stores it knows: " + text.slice(0, 400));
 	assertStopsAtTheRefusal(text, "the store-path refusal");
 });
 
 test("a question asked of an archived change names the archive and stops there (2.2)", async () => {
 	const { root } = planted({ archived: true });
-	const text = await ask(root, "openspec_read", { action: "instructions", args: { change: "planted-archive", kind: "proposal" } });
+	const text = await ask(root, "openspec", { action: "instructions", args: { change: "planted-archive", kind: "proposal" } });
 	assert(/lives in the archive/.test(text), "the refusal did not name the archive: " + text.slice(0, 400));
 	assertStopsAtTheRefusal(text, "the archived-change refusal");
 });

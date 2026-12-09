@@ -54,8 +54,8 @@ test("a script that ran and faulted, and one that worked, are left alone", async
 // Row 2.1 of one-finding-door-answers-a-wrong-or-missing-tool-call: a script answer that carries a tool call the
 // machine refused for its arguments comes back with the call shape the process declares. Red first (2026-12-02,
 // before any answer text exists), over two refusals measured live in this session the same day:
-//   Validation failed for tool "openspec_change":  - change: missing   (Received arguments: { "action": "new" })
-//   Validation failed for tool "openspec_work":    - action: missing   (Received arguments: { "change": "some-change" })
+//   Validation failed for tool "openspec":  - change: missing   (Received arguments: { "action": "new" })
+//   Validation failed for tool "openspec":    - action: missing   (Received arguments: { "change": "some-change" })
 // Each reached the run naming the one argument it refused and nothing else: not the other arguments the tool
 // takes, not the action words its declaration carries. The tool set and every shape named below are read from the
 // checkout's own declarations, not copied by hand.
@@ -89,11 +89,11 @@ function acceptedShape(inventory, name) {
 
 test("a call refused for a missing argument comes back with the arguments the tool accepts (2.1)", async () => {
 	const f = refusingHarness();
-	const out = await f.advice(resultOf('Script error:\nError: Validation failed for tool "openspec_change":\n  - change: missing\n\nReceived arguments:\n{\n  "action": "new"\n}', true));
+	const out = await f.advice(resultOf('Script error:\nError: Validation failed for tool "openspec":\n  - change: missing\n\nReceived arguments:\n{\n  "action": "new"\n}', true));
 	assert(out && Array.isArray(out.content), "the refusal came back exactly as broken as it arrived: " + JSON.stringify(out));
 	const added = String(out.content[out.content.length - 1].text || "");
 	assert(added.indexOf("workbench:") === 0, "the added line is not marked as the workbench speaking: " + added);
-	const row = acceptedShape(f.inventory, "openspec_change");
+	const row = acceptedShape(f.inventory, "openspec");
 	for (const arg of row.args) {
 		assert(added.indexOf(arg) !== -1, "the added line leaves out the accepted argument " + arg + ": " + added);
 	}
@@ -104,10 +104,10 @@ test("a call refused for a missing argument comes back with the arguments the to
 
 test("a call refused for its action word comes back with the action words the tool declares (2.1)", async () => {
 	const f = refusingHarness();
-	const out = await f.advice(resultOf('Script error:\nError: Validation failed for tool "openspec_work":\n  - action: missing\n\nReceived arguments:\n{\n  "change": "some-change"\n}', true));
+	const out = await f.advice(resultOf('Script error:\nError: Validation failed for tool "openspec":\n  - action: missing\n\nReceived arguments:\n{\n  "change": "some-change"\n}', true));
 	assert(out && Array.isArray(out.content), "the refusal came back exactly as broken as it arrived: " + JSON.stringify(out));
 	const added = String(out.content[out.content.length - 1].text || "");
-	const row = acceptedShape(f.inventory, "openspec_work");
+	const row = acceptedShape(f.inventory, "openspec");
 	for (const word of row.actionValues || []) {
 		assert(added.indexOf(word) !== -1, "the added line names none of the action words " + JSON.stringify(row.actionValues) + " the declaration carries: " + added);
 	}
@@ -157,7 +157,7 @@ test("a script that reaches for a name the process does not report is answered w
 // caught a refusal or a missing name and printed it in an answer that completed.
 const REFUSAL_BESIDE_WORK = 'Script error:\nError: Validation failed for tool "find_tool":\n  - query: missing\n\nReceived arguments:\n{\n  "action": "surfase"\n}\n\nTool calls made before the failure (they are not undone): bash (ok), find_tool (error)';
 const MISSING_NAME_BESIDE_WORK = 'Script error:\nTypeError: tools.list_files does not exist. ALL_TOOLS lists every tool; searchTools(query) finds tools by topic. Check for a member with "list_files" in tools.\n    at <anonymous> (codemode.js:4:17)\n\nTool calls made before the failure (they are not undone): bash (ok)';
-const REFUSAL_QUOTED_IN_LIVING_ANSWER = 'Script completed\nWall time 1.1 seconds\nOutput:\n\nREFUSED => Validation failed for tool "openspec_change":\n  - change: missing\n\nReceived arguments:\n{}\n';
+const REFUSAL_QUOTED_IN_LIVING_ANSWER = 'Script completed\nWall time 1.1 seconds\nOutput:\n\nREFUSED => Validation failed for tool "openspec":\n  - change: missing\n\nReceived arguments:\n{}\n';
 const MISSING_NAME_QUOTED_IN_LIVING_ANSWER = 'Script completed\nWall time 0.6 seconds\nOutput:\n\nBOGUS NAME => tools.list_files does not exist. ALL_TOOLS lists every tool; searchTools(query) finds tools by topic. Check for a member with "list_files" in tools.\n';
 
 test("a refusal beside work that ran, and one quoted in a living answer, gain no line (2.4)", async () => {

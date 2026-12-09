@@ -83,7 +83,7 @@ test("an archive asked through a store runs in that store's repository (1.1)", a
 	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
 	scratchChange(h.dir, "the-sessions-own-change");
 
-	const answer = textOf(await tool(h, "openspec_change").execute("c1", {
+	const answer = textOf(await tool(h, "openspec").execute("c1", {
 		action: "archive", change: "the-stored-change", confirm: "the-stored-change", store: "pi-workbench",
 	}));
 
@@ -99,7 +99,7 @@ test("a change opened through a store runs its command in that store's repositor
 	mkdirSync(join(stored, "openspec", "changes"), { recursive: true });
 	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
 
-	const answer = textOf(await tool(h, "openspec_change").execute("c2", {
+	const answer = textOf(await tool(h, "openspec").execute("c2", {
 		action: "new", change: "a-change-named-by-store", store: "pi-workbench", description: "opened through a store id",
 		whose: "the reader", reason: "One word on the explore.",
 	}));
@@ -116,7 +116,7 @@ test("a store the machine does not register is refused with the ids it knows (1.
 	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
 	scratchChange(h.dir, "the-sessions-own-change");
 
-	const answer = textOf(await tool(h, "openspec_change").execute("c3", {
+	const answer = textOf(await tool(h, "openspec").execute("c3", {
 		action: "archive", change: "the-sessions-own-change", confirm: "the-sessions-own-change", store: "no-such-store",
 	}));
 
@@ -145,14 +145,14 @@ test("a call above two roots that names a change one child holds works in that c
 	writeFileSync(join(h.dir, "alpha", "openspec", "changes", "the-held-change", "tasks.md"), "- [x] 1.1 a closed row\n");
 	writeFileSync(join(h.dir, "alpha", "openspec", "changes", "the-held-change", "proposal.md"), NO_CAPABILITIES);
 
-	const answer = textOf(await tool(h, "openspec_read").execute("c1", { action: "rows", change: "the-held-change" }));
+	const answer = textOf(await tool(h, "openspec").execute("c1", { action: "rows", change: "the-held-change" }));
 
 	assert.ok(answer.indexOf(REFUSAL_MARK) === -1, `the call was refused above the roots although exactly one holds the change it names: ${answer.slice(0, 400)}`);
 });
 
 test("a change no child holds leaves the refusal standing (1.1)", async () => {
 	const h = hostAboveTwoRoots();
-	const answer = textOf(await tool(h, "openspec_read").execute("c2", { action: "rows", change: "no-such-change" }));
+	const answer = textOf(await tool(h, "openspec").execute("c2", { action: "rows", change: "no-such-change" }));
 	assert.ok(answer.indexOf(REFUSAL_MARK) !== -1, `the refusal went away for a change no root holds: ${answer.slice(0, 400)}`);
 });
 
@@ -162,6 +162,6 @@ test("a change two children both hold leaves the refusal standing (1.1)", async 
 	mkdirSync(join(h.dir, "beta", "openspec", "changes", "the-twin-change"), { recursive: true });
 	writeFileSync(join(h.dir, "alpha", "openspec", "changes", "the-twin-change", "tasks.md"), "- [x] 1.1 a closed row\n");
 	writeFileSync(join(h.dir, "beta", "openspec", "changes", "the-twin-change", "tasks.md"), "- [x] 1.1 a closed row\n");
-	const answer = textOf(await tool(h, "openspec_read").execute("c3", { action: "rows", change: "the-twin-change" }));
+	const answer = textOf(await tool(h, "openspec").execute("c3", { action: "rows", change: "the-twin-change" }));
 	assert.ok(answer.indexOf(REFUSAL_MARK) !== -1, `the machine picked between two roots that both hold the change: ${answer.slice(0, 400)}`);
 });
