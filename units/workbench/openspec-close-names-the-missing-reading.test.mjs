@@ -24,7 +24,7 @@ function planted() {
 	writeFileSync(join(root, "openspec", "projects.json"), JSON.stringify({ defaultStore: "root", stores: { root: { path: "." } } }, null, 2) + NL);
 	writeFileSync(join(change, "tasks.md"), TASKS);
 	writeFileSync(join(change, "proposal.md"), "# Proposal: The planted change" + NL + NL + "## Why" + NL + NL + "A reason read off the checkout alone." + NL + NL + "## What Changes" + NL + NL + "- One planted row is worked." + NL + NL + "## Capabilities" + NL + NL + "### New Capabilities" + NL + NL + "- none." + NL + NL + "### Modified Capabilities" + NL + NL + "- planning-tools: a planted requirement is added." + NL + NL + "## Impact" + NL + NL + "- The planted files." + NL);
-	writeFileSync(join(change, "work.json"), JSON.stringify({ change: CHANGE, tasks: {} }) + NL);
+	writeFileSync(join(change, "work.json"), JSON.stringify({ change: CHANGE, tasks: {}, stages: { explore: { state: "approved", at: "2026-12-09", set_at: "2026-12-09T09:00:00Z", set_by: "the reader", reason: "the reader's word, recorded by the tool" } } }) + NL);
 	const tools = buildTools(makeDeps({ cwd: () => root, log: () => {} }), makeWorkState());
 	const named = (name) => { const tool = tools.filter((t) => t.name === name)[0]; assert(tool !== undefined, "no " + name + " tool was registered: " + tools.map((t) => t.name).join(", ")); return tool; };
 	return { change, close: named("openspec"), root, work: named("openspec") };

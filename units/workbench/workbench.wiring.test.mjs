@@ -36,6 +36,9 @@ function scratchProject(changes) {
 	for (const name of changes) {
 		mkdirSync(join(root, "openspec", "changes", name), { recursive: true });
 		writeFileSync(join(root, "openspec", "changes", name, "tasks.md"), FIXTURE_TEXT);
+		// Row 1.1-1.2 of the-goal-starts-only-after-confirmation-of-the-change: a change stands on the reader's word
+		// for its explore stage, so the fixture plants that approval and a close of its row is carried.
+		writeFileSync(join(root, "openspec", "changes", name, "work.json"), JSON.stringify({ stages: APPROVED_STAGES }));
 	}
 	return root;
 }
@@ -1954,6 +1957,8 @@ test("two open changes with nothing held are handed up to the session, not guess
 	mkdirSync(join(root, "openspec", "changes", "beta-change"), { recursive: true });
 	writeFileSync(join(root, "openspec", "changes", "alpha-change", "tasks.md"), WORK_TASKS);
 	writeFileSync(join(root, "openspec", "changes", "beta-change", "tasks.md"), WORK_TASKS);
+	writeFileSync(join(root, "openspec", "changes", "alpha-change", "work.json"), JSON.stringify({ stages: APPROVED_STAGES }));
+	writeFileSync(join(root, "openspec", "changes", "beta-change", "work.json"), JSON.stringify({ stages: APPROVED_STAGES }));
 	const work = makeWorkState();
 	const got = await boundary(f, work, { project: root });
 	assert.equal(got.kind, "continue", "the boundary still asks for a turn, so the session can ask the reader: " + got.kind + " - " + (got.say || ""));
@@ -2811,7 +2816,7 @@ test("the boundary line says which rule named the change it hands a row for (5.2
 	const twoRoot = workProject("quiet-change", { tasks: WORK_TASKS });
 	mkdirSync(join(twoRoot, "openspec", "changes", "carried-change"), { recursive: true });
 	writeFileSync(join(twoRoot, "openspec", "changes", "carried-change", "tasks.md"), WORK_TASKS);
-	writeFileSync(join(twoRoot, "openspec", "changes", "carried-change", "work.json"), JSON.stringify({ goal: { state: "active", reason: "the reader asked for the loop", at: "2026-11-17" } }));
+	writeFileSync(join(twoRoot, "openspec", "changes", "carried-change", "work.json"), JSON.stringify({ goal: { state: "active", reason: "the reader asked for the loop", at: "2026-11-17" }, stages: APPROVED_STAGES }));
 	const h2 = {};
 	activate({ registerTool: () => undefined, on: (name, hh) => { h2[name] = hh; } }, two.deps);
 	await h2.agent_before_settle({ type: "agent_before_settle", entries: [], continue: false, outcome: {}, context: { contextMessages: [], canContinue: true } }, { cwd: twoRoot });

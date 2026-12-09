@@ -23,7 +23,7 @@ function plantChange(root, name) {
 	mkdirSync(join(change, "specs", CAP), { recursive: true });
 	writeFileSync(join(change, "proposal.md"), "# Proposal\n\n## Why\n\nA reason that stands on its own.\n\n## What Changes\n\n- One requirement is added to " + CAP + ".\n\n## Capabilities\n\n### Modified Capabilities\n\n- " + CAP + ": a requirement is added.\n\n## Impact\n\n- The tools.\n");
 	writeFileSync(join(change, "tasks.md"), "# Tasks\n\n- [x] 1. The one row, closed.\n  Verify: it was measured, and the line says so.\n");
-	writeFileSync(join(change, "work.json"), JSON.stringify({ change: name, rows: [] }));
+	writeFileSync(join(change, "work.json"), JSON.stringify({ change: name, rows: [], stages: { explore: { state: "approved", at: "2026-11-30", set_at: "2026-11-30T09:00:00Z", set_by: "the reader", reason: "his word on the explore" } } }));
 	writeFileSync(join(change, "specs", CAP, "spec.md"), "## MODIFIED Requirements\n\n### Requirement: A rule that stands\n\nThe rule, restated as a delta.\n");
 	return change;
 }

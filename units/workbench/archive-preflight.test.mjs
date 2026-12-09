@@ -43,7 +43,7 @@ function fixture(options) {
 		"## Impact", "", "- The tools.", "",
 	].join("\n"));
 	writeFileSync(join(change, "tasks.md"), "# Tasks\n\n## 1. Work\n\n- [x] 1.1 the one row\n  Verify: it was measured, and the line says so.\n");
-	writeFileSync(join(change, "work.json"), JSON.stringify({ change: CHANGE, goal: { state: "active", reason: "carried on" }, rows: [] }));
+	writeFileSync(join(change, "work.json"), JSON.stringify({ change: CHANGE, goal: { state: "active", reason: "carried on" }, rows: [], stages: { explore: { state: "approved", at: "2026-11-27", set_at: "2026-11-27T09:00:00Z", set_by: "the reader", reason: "his word on the explore" } } }));
 	if (options.promisedDelta) {
 		mkdirSync(join(change, "specs", KEPT), { recursive: true });
 		writeFileSync(join(change, "specs", KEPT, "spec.md"), "## ADDED Requirements\n\n### Requirement: A new rule\n\nThe new rule, written as a delta.\n");

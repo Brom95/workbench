@@ -30,7 +30,9 @@ function fixture(goal) {
 	mkdirSync(dir, { recursive: true });
 	writeFileSync(join(dir, "proposal.md"), PROPOSAL);
 	writeFileSync(join(dir, "tasks.md"), TASKS);
-	if (goal) writeFileSync(join(dir, "work.json"), JSON.stringify({ goal: goal, tasks: { "1.1": { files: ["units/workbench/index.ts"], notes: [] } } }, null, 2) + "\n");
+	const record = { stages: { explore: { state: "approved", at: "2026-11-30", set_at: "2026-11-30T09:00:00Z", set_by: "the reader", reason: "his word on the explore" } } };
+	if (goal) { record.goal = goal; record.tasks = { "1.1": { files: ["units/workbench/index.ts"], notes: [] } }; }
+	writeFileSync(join(dir, "work.json"), JSON.stringify(record, null, 2) + "\n");
 	return root;
 }
 
@@ -202,15 +204,14 @@ test("the work tool's own refusal sends an archived change to openspec_change, n
 	}
 });
 
-test("a change that holds no work record is moved as it stands, and no record is written for it", async () => {
+test("a change that holds his approval but no goal is moved as it stands, and no goal is cleared", async () => {
 	const logs = [];
 	const root = fixture(null);
 	const answer = await ask(root, logs);
 	const moved = join(root, "openspec", "changes", "archive", ARCHIVED);
-	const invented = join(moved, "work.json");
-	const inventedText = existsSync(invented) ? readFileSync(invented, "utf8") : "";
 	assert.ok(existsSync(moved), "the fixture's archive moved nothing: " + answer.text.slice(0, 200));
-	assert.ok(!existsSync(invented), "a work record was invented for a change that held none: " + inventedText.slice(0, 200));
+	const record = readMoved(root);
+	assert.ok(record && !record.goal, "the moved record holds a goal it should not: " + JSON.stringify(record && record.goal));
 	assert.match(answer.text, /no goal to clear/, "the answer does not say the change held no goal: " + answer.text.slice(0, 400));
 	assert.ok(!logs.some((l) => /cleared the goal/.test(l)), "the log claims a clearing that never happened: " + logs.join(" | "));
 });

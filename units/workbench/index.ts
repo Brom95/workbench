@@ -1341,6 +1341,14 @@ export function boundaryContinue(deps: Deps, work: WorkState) {
 			tasksMissing = true;
 		}
 		const recordText = readRecord(deps, recordFile);
+		// Row 2.1-2.2 of the-goal-starts-only-after-confirmation-of-the-change: the reader's word of 2026-12-09
+		// («Цель стартует только после подтверждения изменения») holds the push behind his confirmation. A change whose
+		// record holds no approval of its explore stage is not pushed: the end names the change and the missing
+		// confirmation, and no row of it is handed and no goal armed on it.
+		const recorded = core.parseWork(recordText);
+		if (!core.stageApproved(recorded.stages, core.CHANGE_STAGES[0])) {
+			return { kind: "end", entry: null, say: change + ": the pushing ends - its record holds no approval of its " + core.CHANGE_STAGES[0] + " stage, so the work plan reaches the reader and his confirmation is required before the work continues (openspec_work { action: \"approve\", change: " + JSON.stringify(change) + ", stage: \"explore\", whose: \"the reader\", reason: \"<his words>\" })" + rootNote(target) };
+		}
 		const n = core.nextTask(tasksText, recordText);
 		let goal = n.record.goal;
 		if (goal && (goal.state === "blocked" || goal.state === "paused" || goal.state === "interrupted")) {
@@ -2591,6 +2599,17 @@ const STEP_PAYS: Record<string, string> = {
 			} catch {
 				return textResult("openspec_close: no tasks.md for change " + JSON.stringify(change) + " at " + file, { refused: true, file: file });
 			}
+			// Row 1.1-1.2 of the-goal-starts-only-after-confirmation-of-the-change: the reader's word of 2026-12-09
+			// («Цель стартует только после подтверждения изменения») holds the close of a row behind his confirmation.
+			// A change whose record holds no approval of its explore stage is not closed: the refusal names explore and
+			// the call that carries his word, and nothing is written.
+			const staged = core.parseWork(readRecord(deps, recordPath(deps, where.root, change)));
+			if (!core.stageApproved(staged.stages, core.CHANGE_STAGES[0])) {
+				return textResult(
+					"openspec_close: " + change + " holds no approval of its " + core.CHANGE_STAGES[0] + " stage, so its rows are not closed: " + core.approvalLine(staged.stages) + ". The work plan reaches the reader and his confirmation is required before the work continues - openspec_work { action: \"approve\", change: " + JSON.stringify(change) + ", stage: \"explore\", whose: \"the reader\", reason: \"<his words>\" }. Nothing was written.",
+				{ refused: true, created: false, waitsOn: core.CHANGE_STAGES[0], change: change },
+				);
+			}
 			const res = core.renderClose(text, params.row as string, params.evidence as string, { now: new Date(deps.now()).toISOString().slice(0, 10) });
 			// Row 1.2 of the-verify-line-leaves-the-checklist: a close refusal carries the row it refused and the
 			// file it did not touch - no criterion travels with it.
@@ -2913,6 +2932,17 @@ const STEP_PAYS: Record<string, string> = {
 				);
 			}
 			if (action === "archive") {
+				// Row 2.1-2.2 of the-goal-starts-only-after-confirmation-of-the-change: the reader's word of 2026-12-09
+				// («Цель стартует только после подтверждения изменения») holds the archive behind his confirmation. A change
+				// whose record holds no approval of its explore stage is not moved: the refusal names explore and the call
+				// that carries his word, and nothing runs and nothing moved.
+				const staged = core.parseWork(readRecord(deps, recordPath(deps, where.root, name)));
+				if (!core.stageApproved(staged.stages, core.CHANGE_STAGES[0])) {
+					return textResult(
+						"openspec_change: " + name + " holds no approval of its " + core.CHANGE_STAGES[0] + " stage, so it is not archived: " + core.approvalLine(staged.stages) + ". The work plan reaches the reader and his confirmation is required before the work continues - openspec_work { action: \"approve\", change: " + JSON.stringify(name) + ", stage: \"explore\", whose: \"the reader\", reason: \"<his words>\" }. Nothing was moved.",
+					{ refused: true, moved: false, ran: false, waitsOn: core.CHANGE_STAGES[0], change: name },
+					);
+				}
 				const s = rowSummary(deps, tasksPath(deps, where.root, name));
 				if (String(params.confirm || "") !== name || name === "") {
 					return textResult(

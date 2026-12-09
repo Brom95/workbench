@@ -21,6 +21,7 @@ function scratchChange(root, name) {
 	mkdirSync(join(root, "openspec", "changes", name), { recursive: true });
 	writeFileSync(join(root, "openspec", "changes", name, "tasks.md"), CLOSED);
 	writeFileSync(join(root, "openspec", "changes", name, "proposal.md"), NO_CAPABILITIES);
+	writeFileSync(join(root, "openspec", "changes", name, "work.json"), JSON.stringify({ stages: { explore: { state: "approved", at: "2026-11-26", set_at: "2026-11-26T09:00:00Z", set_by: "the reader", reason: "his word on the explore" } } }));
 	writeFileSync(join(root, "openspec", "changes", name, "README.md"), `# ${name}\n\na stored change\n`);
 	return root;
 }
