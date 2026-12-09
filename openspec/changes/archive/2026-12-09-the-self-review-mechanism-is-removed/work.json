@@ -1,0 +1,24 @@
+{
+  "goal": null,
+  "tasks": {},
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-09",
+      "set_at": "2026-12-09T03:27:57Z",
+      "set_by": "the reader",
+      "reason": "«self review в таком виде нам тут не нужен, можно убрать» (2026-12-09), и его тап «Всё» на вопрос о том, что именно убрать: юнит, спека возможности, скиллы session-harness-* и строка MACHINE_RULES"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: «self review в таком виде нам тут не нужен, можно убрать» (2026-12-09), и его тап «Всё» на вопрос о том, что именно убрать: юнит, спека возможности, скиллы session-harness-* и строка MACHINE_RULES",
+      "at": "2026-12-09",
+      "set_at": "2026-12-09T03:27:57Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}

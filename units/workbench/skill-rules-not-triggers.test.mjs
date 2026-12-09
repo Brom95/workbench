@@ -108,7 +108,7 @@ test("the boundary a session reaches on its own carries no skill body (1.6)", as
 	assert(kinds.indexOf("self-analysis-boundary") === -1, "the boundary carried a skill body whole into the session: " + JSON.stringify(kinds) + " | logs: " + f.logs.filter((line) => /carry|self-analysis/.test(line)).slice(-4).join(" | "));
 });
 test("no shipped skill declares a trigger any more (1.6)", () => {
-	const names = ["long-steps-go-to-the-background", "session-harness-analysis"];
+	const names = ["long-steps-go-to-the-background", "working-with-code"];
 	for (const name of names) {
 		const text = readFileSync(join(SOURCE_ROOT, "skills", name, "SKILL.md"), "utf8");
 		assert(/^\s*triggers\s*:/m.test(text) === false, "the shipped skill " + name + " still declares a triggers line in its frontmatter");

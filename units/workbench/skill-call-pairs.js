@@ -18,9 +18,6 @@ export const SKILL_CALL_PAIRS = Object.freeze([
 	{ skill: "review-agent-tools", calls: [] },
 	{ skill: "review-agent-tool-description", calls: [] },
 	{ skill: "review-agent-tool-measurement", calls: ["agent_files", "restart_host"] },
-	{ skill: "session-harness-analysis", calls: [] },
-	{ skill: "session-harness-outcomes", calls: ["agent_rules"] },
-	{ skill: "session-harness-reading", calls: [] },
 	{ skill: "working-with-code", calls: [] },
 ]);
 

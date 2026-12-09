@@ -21,9 +21,7 @@ This package is what fills that deferral.
 - **The pipeline skills.** `working-with-code` is the entry router - the order a run walks before it writes, what
   it must not cut for brevity, and the table that names which skill to open for which situation. Beside it: the
   openspec stage skills, `long-steps-go-to-the-background` (a step that outlives one turn runs as a background
-  session of its own, read when it lands, never polled), `review-agent-tools`, `place-the-instruction`, and
-  `session-harness-analysis` - the reading of the machine's own records over a finished run, offered only on the
-  reader's word.
+  session of its own, read when it lands, never polled), `review-agent-tools` and `place-the-instruction`.
 - **The rules lifecycle.** The catalogue lines are ensured in the machine's rules text at the agent home
   (`MACHINE_RULES.md`); one live text, compiled to one file, carried through compaction and re-sent on events, and
   watched - a line an install no longer ships is retired by name, and a line that names a skill without the file a
@@ -72,7 +70,7 @@ there is no root here and names the paths it checked, and creates nothing.
 units/workbench/index.ts          the extension pi loads (the manifest names it; nothing else loads twice)
 units/workbench/*.js              the verb tables and support the entry point imports
 units/workbench/*.test.mjs        the suite, run with: bun test --timeout 30000
-units/gates/, units/self-review/  development-only arms and review; the manifest does not declare them
+units/gates/                     the development-only arms; the manifest does not declare them
 skills/                           the pipeline skills the package carries
 rules/                            the catalogue the installer writes, and the lines it retires
 openspec/                         this repository's own OpenSpec root

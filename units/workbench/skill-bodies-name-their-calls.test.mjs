@@ -32,7 +32,7 @@ function writableNames() {
 
 test("the table carries a row for every skill the machine holds and for no skill it does not hold (4.1)", () => {
 	assert(Array.isArray(SKILL_CALL_PAIRS) && SKILL_CALL_PAIRS.length > 0, "the machine carries no named skill-call table");
-	assert(listed.length >= 10, "the skill reading read " + listed.length + " skills from " + join(ROOT, "skills"));
+	assert(listed.length >= 6, "the skill reading read " + listed.length + " skills from " + join(ROOT, "skills"));
 	const held = new Set(listed.map((skill) => skill.name));
 	const rowNames = rows.map((row) => row.skill);
 	const withoutRow = [...held].filter((name) => rowNames.indexOf(name) === -1);

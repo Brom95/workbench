@@ -18,7 +18,7 @@ const listed = skillsListedFor(source, [join(ROOT, "skills")]);
 const routes = skillRoutesOf(readFileSync(join(ROOT, "rules", "skill-and-tool-rules.md"), "utf8"), listed).map((route) => ({ skill: route.skill, file: route.file, situation: routeSituationOf(route.line) }));
 
 test("the machine reads each skill's own description and the route line that reaches it (3.1)", () => {
-	assert(listed.length >= 10, "the reading read " + listed.length + " skills from " + join(ROOT, "skills") + " - it is not reading the machine's own skills");
+	assert(listed.length >= 6, "the reading read " + listed.length + " skills from " + join(ROOT, "skills") + " - it is not reading the machine's own skills");
 	const withDescription = listed.filter((entry) => typeof entry.description === "string" && entry.description.trim() !== "");
 	assert(withDescription.length === listed.length, "the skill reading carries no description for: " + listed.filter((entry) => !entry.description).map((entry) => entry.name).join(", "));
 	assert(routes.length >= 5, "the route reading reached " + routes.length + " lines from the machine's own rule list");

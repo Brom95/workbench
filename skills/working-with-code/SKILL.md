@@ -69,7 +69,7 @@ This file routes and opens nothing itself. Each line names the file the run open
 | A step in front of the run needs more time than one turn answers | `~/.pi/agent/packages/pi-workbench/skills/long-steps-go-to-the-background/SKILL.md` |
 | A report or a question goes to the reader while the work is in progress | `~/.pi/agent/RULES.md`, the reader's own rules text |
 | The code being written is a tool this repository adds to the agent's own session | `~/.pi/agent/packages/pi-workbench/skills/review-agent-tools/SKILL.md` |
-| The reader asked what a finished run of this machine cost, or what would make it faster and less defect-prone | `~/.pi/agent/packages/pi-workbench/skills/session-harness-analysis/SKILL.md` |
+| An instruction has to be placed - a rule the reader asked for, a behaviour of the machine, or a step of a procedure | `~/.pi/agent/packages/pi-workbench/skills/place-the-instruction/SKILL.md` |
 | A question is answered by a tool of this machine | the tool itself, asked through that tool rather than through the shell |
 
 A route for a project's own conventions is that project's instruction file, at the root the work stands in; this

@@ -6,14 +6,14 @@ import { ruleHomeReadingOf } from "./openspec-core.js";
 
 const SKILLS = [
 	{ name: "appeal-to-the-reader", file: "/machine/packages/pi-workbench/skills/appeal-to-the-reader/SKILL.md" },
-	{ name: "session-harness-analysis", file: "/machine/packages/pi-workbench/skills/session-harness-analysis/SKILL.md" },
+	{ name: "openspec-entry", file: "/machine/packages/pi-workbench/skills/openspec-entry/SKILL.md" },
 ];
 
 test("a rule for a situation an entry skill carries chooses the skill and names its path (3.1)", () => {
-	const said = ruleHomeReadingOf("A finished run of this machine is analysed through the skill session-harness-analysis", "", SKILLS);
+	const said = ruleHomeReadingOf("The order of an OpenSpec change's steps is read through the skill openspec-entry", "", SKILLS);
 	assert.equal(said.home, "skill", "the answer chose " + said.home);
-	assert.equal(said.path, "/machine/packages/pi-workbench/skills/session-harness-analysis/SKILL.md", "the answer names " + said.path);
-	assert.equal(said.sentence, "A finished run of this machine is analysed through the skill session-harness-analysis", "the answer carries no sentence the skill body would carry: " + said.sentence);
+	assert.equal(said.path, "/machine/packages/pi-workbench/skills/openspec-entry/SKILL.md", "the answer names " + said.path);
+	assert.equal(said.sentence, "The order of an OpenSpec change's steps is read through the skill openspec-entry", "the answer carries no sentence the skill body would carry: " + said.sentence);
 });
 
 test("a rule about one repository chooses that file and names the call that named it (3.1)", () => {

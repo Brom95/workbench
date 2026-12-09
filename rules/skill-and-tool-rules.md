@@ -36,5 +36,4 @@ agent cannot answer on its own - are his to write and are named nowhere here.
 - **A step that needs more time than one turn answers.** Open the entry skill long-steps-go-to-the-background at `~/.pi/agent/packages/pi-workbench/skills/long-steps-go-to-the-background/SKILL.md` and follow it.
 - **The order of an OpenSpec change's steps.** Read the entry skill openspec-entry at `~/.pi/agent/packages/pi-workbench/skills/openspec-entry/SKILL.md` before the change is worked.
 - **A review of a tool this repository adds.** Work the review through the entry skill review-agent-tools at `~/.pi/agent/packages/pi-workbench/skills/review-agent-tools/SKILL.md` and follow it.
-- **A finished run of this machine.** Run the analysis through the entry skill session-harness-analysis at `~/.pi/agent/packages/pi-workbench/skills/session-harness-analysis/SKILL.md`, and only on the reader's word.
 - **An instruction that has to be placed.** Weigh the placement through the entry skill place-the-instruction at `~/.pi/agent/packages/pi-workbench/skills/place-the-instruction/SKILL.md` and follow its weighing.

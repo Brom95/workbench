@@ -357,7 +357,7 @@ test("the installer takes the retired lines out of the machine rules text and le
 	const rulesFile = join(s.dir, "MACHINE_RULES.md");
 	const named = readFileSync(join(CHECKOUT, "rules", "skill-and-tool-rules.md"), "utf8").split("\n").filter((line) => /^- /.test(line));
 	const retired = readFileSync(join(CHECKOUT, "rules", "retired-rule-lines.md"), "utf8").split("\n").filter((line) => /^> /.test(line)).map((line) => line.slice(2));
-	assert.equal(retired.length, 19, "the checkout names " + retired.length + " retired lines where the file names nineteen in its own text are asked for");
+	assert.equal(retired.length, 20, "the checkout names " + retired.length + " retired lines where the file names twenty in its own text are asked for");
 	const header = "# The machine rules text";
 	const readerLine = "- **A line the reader wrote.** His own text, which no installer of this repository names.";
 	writeFileSync(rulesFile, [header, readerLine].concat(retired).concat([named[0]]).join("\n") + "\n");
