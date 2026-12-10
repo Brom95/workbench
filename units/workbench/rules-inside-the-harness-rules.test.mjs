@@ -61,10 +61,10 @@ test("the standing block stands inside the rules section the harness renders (1.
 	const sections = { preamble: "You are a coding assistant.", rules: HARNESS_GUIDANCE, skills: "- a-skill: does a thing" };
 	await f.fire("before_agent_start", { systemPromptOptions: { sections, contextFiles: [] } });
 	const rules = String(sections.rules || "");
-	assert(rules.indexOf(HARNESS_GUIDANCE) !== -1, "the harness's own guidance was pushed out of its section: " + rules.slice(0, 200));
-	assert(rules.indexOf(RULES_MARK_OPEN) !== -1 && rules.indexOf(RULES_MARK_CLOSE) !== -1, "the standing text does not stand inside the rules section the harness renders: " + Object.keys(sections).join(", "));
+	assert(rules.includes(HARNESS_GUIDANCE), "the harness's own guidance was pushed out of its section: " + rules.slice(0, 200));
+	assert(rules.includes(RULES_MARK_OPEN) && rules.includes(RULES_MARK_CLOSE), "the standing text does not stand inside the rules section the harness renders: " + Object.keys(sections).join(", "));
 	assert(!(sections.machine_rules && String(sections.machine_rules).trim() !== ""), "the standing text is still carried as a section of its own at the end: " + Object.keys(sections).join(", "));
-	assert(f.logs.some((line) => line.indexOf("rules section") !== -1 || line.indexOf("machine-rules-section") !== -1), "the journal says nothing about where the block was put: " + f.logs.join(" | ").slice(0, 300));
+	assert(f.logs.some((line) => line.includes("rules section") || line.includes("machine-rules-section")), "the journal says nothing about where the block was put: " + f.logs.join(" | ").slice(0, 300));
 });
 
 test("the request guard rewrites the block where it now stands, beside the harness guidance (1.6)", async () => {
@@ -78,7 +78,7 @@ test("the request guard rewrites the block where it now stands, beside the harne
 	const out = await f.fire("before_provider_request", { payload: { system: rendered, messages: [{ role: "user", content: "step" }] } });
 	const withSystem = out.map((one) => (one && (one.system || (one.payload && one.payload.system))) || "").filter((one) => typeof one === "string" && one !== "");
 	const system = withSystem.length ? String(withSystem[0]) : rendered;
-	assert(system.indexOf(HARNESS_GUIDANCE) !== -1, "the rewrite dropped the harness's own guidance: " + system.slice(0, 200));
-	assert(system.indexOf("Rule 1 moved") !== -1, "the rewrite did not reach the block where it stands inside the rules section: " + system.slice(0, 240));
-	assert(system.indexOf(RULES_MARK_OPEN) !== -1, "the rewritten text left no marked block in the rules section: " + system.slice(0, 200));
+	assert(system.includes(HARNESS_GUIDANCE), "the rewrite dropped the harness's own guidance: " + system.slice(0, 200));
+	assert(system.includes("Rule 1 moved"), "the rewrite did not reach the block where it stands inside the rules section: " + system.slice(0, 240));
+	assert(system.includes(RULES_MARK_OPEN), "the rewritten text left no marked block in the rules section: " + system.slice(0, 200));
 });

@@ -84,13 +84,13 @@ test("the whole block is re-sent when the rules text moved", async () => {
 	const f = await hostReady();
 	const out = await f.fire("before_provider_request", { payload: requestPayload(STALE) });
 	const system = systemOf(carried(out) || {});
-	assert(system.indexOf(RULES_MARK_OPEN) !== -1 && system.indexOf(STALE) === -1, "the request did not carry the standing block: " + system.slice(0, 160));
+	assert(system.includes(RULES_MARK_OPEN) && !system.includes(STALE), "the request did not carry the standing block: " + system.slice(0, 160));
 	const before = f.reads();
 	writeFileSync(f.live, rulesText("moved"));
 	utimesSync(f.live, 1577923200, 1577923200);
 	const out2 = await f.fire("before_provider_request", { payload: requestPayload(STALE) });
 	const system2 = systemOf(carried(out2) || {});
-	assert(system2.indexOf("Rule 1 moved") !== -1, "the moved rules never reached the request: " + system2.slice(0, 200));
+	assert(system2.includes("Rule 1 moved"), "the moved rules never reached the request: " + system2.slice(0, 200));
 	assert(f.reads() > before, "the moved text was sent without being read again: reads stayed at " + String(f.reads()));
 });
 
@@ -101,11 +101,11 @@ test("the whole block is re-sent when the run's history was compacted (1.5)", as
 	await f.fire("session_compact", { reason: "manual", tokensBefore: 90000, compactionEntry: { type: "compaction", summary: "a summary pi wrote, with no rules in it" } }, { cwd: SOURCE_ROOT, pi: f.pi });
 	const sent = f.sent();
 	assert(sent.length > 0, "the compaction left the run holding nothing and no block was sent back: " + f.logs.join(" | ").slice(0, 300));
-	assert(String(sent[0].content || "").indexOf(RULES_MARK_OPEN) !== -1, "what came back after the compaction was not the whole standing block: " + JSON.stringify(sent[0]).slice(0, 200));
+	assert(String(sent[0].content || "").includes(RULES_MARK_OPEN), "what came back after the compaction was not the whole standing block: " + JSON.stringify(sent[0]).slice(0, 200));
 	const fired = await f.fire("before_provider_request", { payload: requestPayload(STALE) });
 	const system = systemOf(carried(fired) || {});
-	assert(system.indexOf(RULES_MARK_OPEN) !== -1 && system.indexOf(STALE) === -1, "the request after the compaction went out without the standing block: " + system.slice(0, 200));
-	const lines = f.logs.filter((line) => line.indexOf("rules carry") !== -1);
+	assert(system.includes(RULES_MARK_OPEN) && !system.includes(STALE), "the request after the compaction went out without the standing block: " + system.slice(0, 200));
+	const lines = f.logs.filter((line) => line.includes("rules carry"));
 	assert(lines.length > 0, "nothing in the journal says a compaction retired the held rules text: " + f.logs.join(" | ").slice(0, 300));
 });
 

@@ -18,7 +18,10 @@ function host(overrides) {
 	const outside = mkdtempSync(join(tmpdir(), "guards-rule-"));
 	const pi = {
 		registerTool: () => undefined,
-		on: (name, handler) => { (handlers[name] = handlers[name] || []).push(handler); },
+		on: (name, handler) => {
+			if (!handlers[name]) handlers[name] = [];
+			handlers[name].push(handler);
+		},
 		getSettings: () => ({ codemode: { mode: "only" } }),
 		getAllTools: () => [
 			{ name: "codemode", exposure: "model-only" },
@@ -32,34 +35,34 @@ function host(overrides) {
 	};
 	// A test run is not a run of the machine, and the journal it would write is the operator's own file:
 	// this host journals into the scratch directory it already made.
-	activate(pi, makeDeps({ cwd: () => outside, agentHome: () => outside, ...(overrides || {}) }));
+	activate(pi, makeDeps({ cwd: () => outside, agentHome: () => outside, ...(overrides) }));
 	return { handlers, logs, outside, call: callThroughHandlers.bind(null, handlers) };
 }
 
 async function callThroughHandlers(handlers, event, content) {
-	for (const handler of handlers["tool_call"] || []) {
-		const answer = await handler(event, { cwd: (event.input && event.input.cwd) || process.cwd() });
-		if (answer !== undefined) return { blocked: answer, result: null };
+	for (const handler of handlers.tool_call || []) {
+		const answer = await handler(event, { cwd: (event.input?.cwd) || process.cwd() });
+		if (answer !== undefined) { return { blocked: answer, result: null }; }
 	}
 	let carried = content || [{ type: "text", text: "the shell answered" }];
-	for (const handler of handlers["tool_result"] || []) {
+	for (const handler of handlers.tool_result || []) {
 		const patch = await handler({ ...event, content: carried, isError: false }, {});
-		if (patch && patch.content) carried = patch.content;
+		if (patch?.content) { carried = patch.content; }
 	}
-	return { blocked: undefined, result: carried.map((p) => (p && p.text) || "").join(" ") };
+	return { blocked: undefined, result: carried.map((p) => (p?.text) || "").join(" ") };
 }
 
 test("an OpenSpec question asked in the shell runs, and its result carries the call that answers it", async () => {
 	const f = host();
 	const run = await f.call({ toolName: "bash", toolCallId: "shell-1", toolInput: { command: "openspec validate --strict" }, input: { command: "openspec validate --strict" } });
-	assert(run.blocked === undefined, "the call was blocked instead of run: " + JSON.stringify(run.blocked));
-	assert(/openspec\(\{/.test(run.result), "the result carries no call to make instead: " + run.result);
+	assert(run.blocked === undefined, `the call was blocked instead of run: ${JSON.stringify(run.blocked)}`);
+	assert(/openspec\(\{/.test(run.result), `the result carries no call to make instead: ${run.result}`);
 });
 
 test("a chained command stands with the question it was written beside - nothing is lost with the line", async () => {
 	const f = host();
 	const run = await f.call({ toolName: "bash", toolCallId: "shell-2", toolInput: { command: "openspec validate --strict && git commit -q -F /tmp/msg.txt" }, input: { command: "openspec validate --strict && git commit -q -F /tmp/msg.txt" } });
-	assert(run.blocked === undefined, "the whole line was stopped, the chained command with it: " + JSON.stringify(run.blocked));
+	assert(run.blocked === undefined, `the whole line was stopped, the chained command with it: ${JSON.stringify(run.blocked)}`);
 });
 
 test("a row ticked without evidence is refused, and the same call again is refused the same way", async () => {
@@ -72,18 +75,18 @@ test("a row ticked without evidence is refused, and the same call again is refus
 	const f = host({ readFile: (p) => (String(p) === path ? tasks : ""), writeFile: () => undefined });
 	const event = { toolName: "edit", toolCallId: "tick-1", input: { path, edits: [{ oldText: "- [ ] 1.1 The row.", newText: "- [x] 1.1 The row." }] } };
 	const first = await f.call(event, null);
-	assert(first.blocked && first.blocked.block === true, "a row was ticked by hand with no evidence under it and nothing refused it: " + JSON.stringify(first));
-	assert(/Verify|evidence/.test(String(first.blocked.reason)), "the refusal does not say what the row owes: " + first.blocked.reason);
+	assert(first.blocked && first.blocked.block === true, `a row was ticked by hand with no evidence under it and nothing refused it: ${JSON.stringify(first)}`);
+	assert(/Verify|evidence/.test(String(first.blocked.reason)), `the refusal does not say what the row owes: ${first.blocked.reason}`);
 	const again = await f.call({ ...event, toolCallId: "tick-2" }, null);
-	assert(again.blocked && again.blocked.block === true, "the same hand tick ran on the second attempt, which is the byte-exact retry the reader called wrong: " + JSON.stringify(again));
+	assert(again.blocked && again.blocked.block === true, `the same hand tick ran on the second attempt, which is the byte-exact retry the reader called wrong: ${JSON.stringify(again)}`);
 });
 
 test("a writing tool whose text still carries the escape is refused, whatever it is repeated with", async () => {
 	const f = host();
-	const escape = "${" + "'$'" + "}";
-	const leaked = { toolName: "openspec", toolCallId: "mark-1", toolInput: { action: "close", change: "demo-change", row: "1.1", evidence: "measured " + escape + " times" }, input: { action: "close", change: "demo-change", row: "1.1", evidence: "measured " + escape + " times" } };
+	const escapeMark = "${" + "'$'" + "}";
+	const leaked = { toolName: "openspec", toolCallId: "mark-1", toolInput: { action: "close", change: "demo-change", row: "1.1", evidence: `measured ${escapeMark} times` }, input: { action: "close", change: "demo-change", row: "1.1", evidence: `measured ${escapeMark} times` } };
 	const first = await f.call(leaked, null);
-	assert(first.blocked && first.blocked.block === true, "a close carrying the escape ran: " + JSON.stringify(first));
+	assert(first.blocked && first.blocked.block === true, `a close carrying the escape ran: ${JSON.stringify(first)}`);
 	const again = await f.call({ ...leaked, toolCallId: "mark-2" }, null);
-	assert(again.blocked && again.blocked.block === true, "the same leak was let through on a repeat: " + JSON.stringify(again));
+	assert(again.blocked && again.blocked.block === true, `the same leak was let through on a repeat: ${JSON.stringify(again)}`);
 });

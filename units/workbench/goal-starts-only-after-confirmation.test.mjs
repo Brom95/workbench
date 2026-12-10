@@ -48,7 +48,7 @@ test("a close on a change whose record holds no approval is refused and writes n
 		assert.match(body, /explore/, "the refusal names the stage whose word is missing: " + body.slice(0, 300));
 		assert.match(body, /whose/, "the refusal names the call that carries his word: " + body.slice(0, 300));
 		const tasks = readFileSync(join(f.change, "tasks.md"), "utf8");
-		assert(tasks.indexOf("- [x] 1.1") === -1, "the refused close ticked the row: " + tasks.slice(0, 300));
+		assert(!tasks.includes("- [x] 1.1"), "the refused close ticked the row: " + tasks.slice(0, 300));
 		const record = JSON.parse(readFileSync(join(f.change, "work.json"), "utf8"));
 		assert(!record.goal, "the refused close armed a goal: " + JSON.stringify(record));
 	} finally {
@@ -63,7 +63,7 @@ test("the same close on a change carrying his approval ticks the row and is not 
 		const body = bodyOf(answer);
 		assert.notEqual(answer.details.refused, true, "the close refused a change carrying his word: " + body.slice(0, 300));
 		const tasks = readFileSync(join(f.change, "tasks.md"), "utf8");
-		assert(tasks.indexOf("- [x] 1.1") !== -1, "the row was not ticked: " + tasks.slice(0, 300));
+		assert(tasks.includes("- [x] 1.1"), "the row was not ticked: " + tasks.slice(0, 300));
 	} finally {
 		rmSync(f.root, { recursive: true, force: true });
 	}

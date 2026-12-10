@@ -126,7 +126,7 @@ test("the owning tool closes that row with its evidence and the checklist keeps 
 	assert(!refused(answer), "the close refused: " + bodyOf(answer).slice(0, 400));
 	const tasks = readFileSync(join(f.dir, "tasks.md"), "utf8");
 	assert(/- \[x\] 1\.1 A planted row waits for its work\./.test(tasks), "the row was not ticked: " + tasks.slice(0, 400));
-	assert(tasks.indexOf("Measured: the planted check printed 1 pass 0 fail.") !== -1, "the evidence was not written under the row: " + tasks.slice(0, 400));
+	assert(tasks.includes("Measured: the planted check printed 1 pass 0 fail."), "the evidence was not written under the row: " + tasks.slice(0, 400));
 	// Row 2.1 of the-verify-line-leaves-the-checklist: the closed row carries its evidence and nothing else.
 	assert(!/Verify:/.test(tasks), "a Verify line stands in the checklist the closer wrote: " + tasks.slice(0, 400));
 	await assertStrictlyReadable(f, "strict-after-close", "a row was closed");
@@ -140,10 +140,10 @@ test("the owning tool replaces one requirement whole and the delta keeps its hea
 	});
 	assert(!refused(answer), "the owning tool refuses to replace one requirement whole: " + bodyOf(answer).slice(0, 600));
 	const delta = deltaOf(f);
-	assert(delta.indexOf("### Requirement: A planted requirement") !== -1, "the replaced requirement lost its heading: " + delta.slice(0, 500));
+	assert(delta.includes("### Requirement: A planted requirement"), "the replaced requirement lost its heading: " + delta.slice(0, 500));
 	assert(/second form/.test(delta) && !/first form/.test(delta), "the requirement body was not replaced whole: " + delta.slice(0, 500));
-	assert(delta.indexOf("## ADDED Requirements") !== -1, "the delta lost the section heading it carried: " + delta.slice(0, 500));
-	assert(delta.indexOf("### Requirement: Another planted requirement") !== -1 && /#### Scenario: The other case/.test(delta), "a requirement this call did not name was damaged: " + delta.slice(0, 500));
+	assert(delta.includes("## ADDED Requirements"), "the delta lost the section heading it carried: " + delta.slice(0, 500));
+	assert(delta.includes("### Requirement: Another planted requirement") && /#### Scenario: The other case/.test(delta), "a requirement this call did not name was damaged: " + delta.slice(0, 500));
 	assert((delta.match(/^#### Scenario: /gm) || []).length === 2, "the delta no longer carries one scenario for each requirement: " + delta.slice(0, 500));
 	await assertStrictlyReadable(f, "strict-after-requirement", "a requirement was replaced");
 });

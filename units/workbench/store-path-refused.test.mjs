@@ -25,7 +25,7 @@ function host(stores) {
 		binary: "openspec",
 		runCli: async (argv) => {
 			calls.push(argv.slice());
-			if (argv.join(" ").indexOf("store list --json") !== -1) return { code: 0, stdout: JSON.stringify({ stores: stores, status: [] }), stderr: "", killed: false, failedToStart: null };
+			if (argv.join(" ").includes("store list --json")) return { code: 0, stdout: JSON.stringify({ stores: stores, status: [] }), stderr: "", killed: false, failedToStart: null };
 			return { code: 0, stdout: '{"ok":true}', stderr: "", killed: false, failedToStart: null };
 		},
 		runProgram: async () => ({ code: 0, stdout: "", stderr: "", killed: false, failedToStart: null }),

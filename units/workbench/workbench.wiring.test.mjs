@@ -260,9 +260,9 @@ test("changes: every active change comes back with its open and closed row count
 	const root = scratchProject(["alpha-change", "beta-change"]);
 	const res = await tool(f, "openspec").execute("c1", { action: "changes", project: root });
 	const body = text(res);
-	assert.ok(body.indexOf("alpha-change: " + FIXTURE_OPEN + " open of " + (FIXTURE_OPEN + FIXTURE_DONE) + " tasks (" + FIXTURE_DONE + " closed)") >= 0, "the counts come from the rows, not the CLI: " + body.split("\n")[1]);
-	assert.ok(body.indexOf("beta-change: " + FIXTURE_OPEN + " open") >= 0, "every change is listed");
-	assert.ok(body.indexOf("open rows across active changes: " + 2 * FIXTURE_OPEN) >= 0, "and the total across changes is counted in the same call");
+	assert.ok(body.includes("alpha-change: " + FIXTURE_OPEN + " open of " + (FIXTURE_OPEN + FIXTURE_DONE) + " tasks (" + FIXTURE_DONE + " closed)"), "the counts come from the rows, not the CLI: " + body.split("\n")[1]);
+	assert.ok(body.includes("beta-change: " + FIXTURE_OPEN + " open"), "every change is listed");
+	assert.ok(body.includes("open rows across active changes: " + 2 * FIXTURE_OPEN), "and the total across changes is counted in the same call");
 	assert.equal(res.details.openRows, 2 * FIXTURE_OPEN, "the total is in the details too");
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
@@ -283,11 +283,11 @@ test("the active-change answer carries each change's own words about itself (7.2
 	const res = await tool(f, "openspec").execute("c1b", { action: "changes", project: root });
 	const body = text(res);
 	assert.match(body, /alpha-change: \d+ open of \d+ tasks/, "the row counts keep their place in the line");
-	assert.ok(body.indexOf("what it is about: The centre lives in one package today; this change moves it into three.") >= 0, "alpha's own note arrives under its counts: " + body);
-	assert.ok(body.indexOf("what it is about: A change made by hand keeps no note, so its proposal is the only place its purpose is written down at all.") >= 0, "gamma, which has no README.md at all, is answered from the opening of its proposal: " + body);
+	assert.ok(body.includes("what it is about: The centre lives in one package today; this change moves it into three."), "alpha's own note arrives under its counts: " + body);
+	assert.ok(body.includes("what it is about: A change made by hand keeps no note, so its proposal is the only place its purpose is written down at all."), "gamma, which has no README.md at all, is answered from the opening of its proposal: " + body);
 	assert.match(body, /written down at all\. - words from proposal\.md, the plan as it was written/, "and the answer says in words that those words came from the proposal, not from a note: " + body);
 	assert.match(body, /what it is about: this change keeps no words about itself - no note in its README\.md, no opening paragraph under ## Why in its proposal\.md/, "beta, whose README holds only its title and which has no proposal at all, is answered in words rather than as a blank: " + body);
-	const cutLine = body.split("\n").find((l) => l.indexOf("what it is about: The answer lists the active changes") >= 0);
+	const cutLine = body.split("\n").find((l) => l.includes("what it is about: The answer lists the active changes"));
 	assert.ok(cutLine, "delta's long note is kept as far as the bound, not dropped whole: " + body);
 	const bound = /\(kept to (\d+) of (\d+) characters; (\d+) left out\)/.exec(cutLine);
 	assert.ok(bound, "and the line counts what the bound cost: " + cutLine);
@@ -311,9 +311,9 @@ test("rows: the open rows arrive as the labelled lines the file holds", async ()
 	const f = fakeDeps();
 	const res = await tool(f, "openspec").execute("c2", { action: "rows", args: { change: "one-change" }, project: root });
 	const body = text(res);
-	assert.ok(body.indexOf("one-change: " + FIXTURE_OPEN + " open of " + (FIXTURE_OPEN + FIXTURE_DONE) + " tasks") >= 0, "the header counts the rows");
-	assert.ok(body.indexOf("Store each result") >= 0, "an open row is quoted with its title");
-	assert.ok(body.indexOf("  [ ] ") >= 0, "a listed row is its own labelled line: " + body.slice(0, 240));
+	assert.ok(body.includes("one-change: " + FIXTURE_OPEN + " open of " + (FIXTURE_OPEN + FIXTURE_DONE) + " tasks"), "the header counts the rows");
+	assert.ok(body.includes("Store each result"), "an open row is quoted with its title");
+	assert.ok(body.includes("  [ ] "), "a listed row is its own labelled line: " + body.slice(0, 240));
 	assert.equal(res.details.open, FIXTURE_OPEN, "the wrapper and grep agree about this file");
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
@@ -325,8 +325,8 @@ test("a failing CLI is an answer that carries the exit code and the CLI's own wo
 	const res = await tool(f, "openspec").execute("c3", { action: "show", args: { item: "no-such-thing" }, project: root });
 	const body = text(res);
 	assert.equal(res.details.refused, true, "a CLI failure is reported as a refusal, not as a success");
-	assert.ok(body.indexOf("exited 6") >= 0, "the exit code is in the answer");
-	assert.ok(body.indexOf("Unknown item") >= 0, "and so is the CLI's own message");
+	assert.ok(body.includes("exited 6"), "the exit code is in the answer");
+	assert.ok(body.includes("Unknown item"), "and so is the CLI's own message");
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
 });
@@ -335,11 +335,11 @@ test("a directory without an OpenSpec root is named as one, and nothing is creat
 	const bare = mkdtempSync(join(tmpdir(), "openspec-noroot-"));
 	const f = fakeDeps();
 	const res = await tool(f, "openspec").execute("c4", { action: "changes", project: bare });
-	assert.ok(text(res).indexOf("No OpenSpec root") >= 0, "the answer says there is no root");
+	assert.ok(text(res).includes("No OpenSpec root"), "the answer says there is no root");
 	assert.equal(existsSync(join(bare, "openspec")), false, "and the directory still has no openspec folder");
 	assert.equal(f.calls.cli.length, 0, "the CLI was never called where there is no root, so it could not fill one");
 	const close = await tool(f, "openspec").execute("c5", { action: "close", change: "x", row: "7.1", evidence: "e", project: bare });
-	assert.ok(text(close).indexOf("No OpenSpec root") >= 0, "the close refuses for the same reason");
+	assert.ok(text(close).includes("No OpenSpec root"), "the close refuses for the same reason");
 	assert.equal(existsSync(join(bare, "openspec")), false, "and the close created nothing either");
 	rmSync(bare, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
@@ -352,9 +352,9 @@ test("a named path answers about that repository, not the one this process sits 
 	f.deps.cwd = () => here;
 	const res = await tool(f, "openspec").execute("c6", { action: "changes", project: there });
 	const body = text(res);
-	assert.ok(body.indexOf("elsewhere-change") >= 0, "the answer names the repository that was asked about");
-	assert.ok(body.indexOf("this-repo-change") < 0, "and the working repository does not leak into the answer");
-	assert.ok(body.indexOf(there) >= 0, "the answer says where it looked");
+	assert.ok(body.includes("elsewhere-change"), "the answer names the repository that was asked about");
+	assert.ok(!body.includes("this-repo-change"), "and the working repository does not leak into the answer");
+	assert.ok(body.includes(there), "the answer says where it looked");
 	rmSync(here, { recursive: true, force: true });
 	rmSync(there, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
@@ -368,24 +368,24 @@ test("a close ticks the row, writes the evidence note, and its diff touches noth
 	const res = await tool(f, "openspec").execute("c7", { action: "close", change: "one-change", row: "7.1", evidence: "node --test: 24 tests green; commit eb4d594", project: root });
 	const after = readFileSync(file, "utf8");
 	const body = text(res);
-	assert.ok(body.indexOf("Closed row 7.1") >= 0, "the answer names the row it closed");
-	assert.ok(body.indexOf("before: - [ ] 7.1") >= 0, "with the line as it was");
-	assert.ok(body.indexOf("after:  - [x] 7.1") >= 0, "and as it is now");
-	assert.ok(after.indexOf("- [x] 7.1 Store each result") >= 0, "the tick is on disk");
+	assert.ok(body.includes("Closed row 7.1"), "the answer names the row it closed");
+	assert.ok(body.includes("before: - [ ] 7.1"), "with the line as it was");
+	assert.ok(body.includes("after:  - [x] 7.1"), "and as it is now");
+	assert.ok(after.includes("- [x] 7.1 Store each result"), "the tick is on disk");
 	assert.match(after, /^ {2}- Measured .*node --test: 24 tests green; commit eb4d594$/m, "the note is on disk in the repository shape");
 	const beforeLines = before.split("\n");
 	const afterLines = after.split("\n");
 	assert.equal(afterLines.length, beforeLines.length + 1, "one line added");
 	// What left the file and what entered it: the unticked line out, the ticked line and the note in.
 	// Anything else that had been in the file is still in it, line for line.
-	const removed = beforeLines.filter((l) => afterLines.indexOf(l) < 0);
-	const added = afterLines.filter((l) => beforeLines.indexOf(l) < 0);
+	const removed = beforeLines.filter((l) => !afterLines.includes(l));
+	const added = afterLines.filter((l) => !beforeLines.includes(l));
 	assert.equal(removed.length, 1, "exactly one line left the file: got " + JSON.stringify(removed));
 	assert.match(removed[0], /^- \[ \] 7\.1 Store each result/, "and it is the addressed row as it was");
 	assert.equal(added.length, 2, "exactly two lines entered the file: got " + JSON.stringify(added));
 	assert.match(added[0], /^- \[x\] 7\.1 Store each result/, "the ticked row");
 	assert.match(added[1], /^ {2}- Measured \d{4}-\d{2}-\d{2}: node --test/, "and the note under it");
-	assert.ok(body.indexOf("counts now: " + (FIXTURE_OPEN - 1) + " open, " + (FIXTURE_DONE + 1) + " closed, " + (FIXTURE_OPEN + FIXTURE_DONE) + " total") >= 0, "the new counts come back in the same answer");
+	assert.ok(body.includes("counts now: " + (FIXTURE_OPEN - 1) + " open, " + (FIXTURE_DONE + 1) + " closed, " + (FIXTURE_OPEN + FIXTURE_DONE) + " total"), "the new counts come back in the same answer");
 	assert.equal(res.details.open, FIXTURE_OPEN - 1);
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
@@ -398,16 +398,16 @@ test("a close without evidence, a repeated close, an unknown row and an escaping
 	const f = fakeDeps();
 	const noEvidence = await tool(f, "openspec").execute("c8", { action: "close", change: "one-change", row: "7.1", evidence: "   ", project: root });
 	assert.equal(noEvidence.details.refused, true, "an empty evidence is refused");
-	assert.ok(text(noEvidence).indexOf("without evidence") >= 0, "and the refusal says why");
-	assert.ok(text(noEvidence).indexOf('refusing to tick') >= 0, "the refusal names the row it refused: " + text(noEvidence).slice(0, 200));
-	assert.ok(text(noEvidence).indexOf('openspec { action: "close" }') >= 0, "the refusal names the closer to send: " + text(noEvidence).slice(0, 200));
+	assert.ok(text(noEvidence).includes("without evidence"), "and the refusal says why");
+	assert.ok(text(noEvidence).includes('refusing to tick'), "the refusal names the row it refused: " + text(noEvidence).slice(0, 200));
+	assert.ok(text(noEvidence).includes('openspec { action: "close" }'), "the refusal names the closer to send: " + text(noEvidence).slice(0, 200));
 	assert(!/Verify/.test(text(noEvidence)), "the refusal quotes a criterion: " + text(noEvidence).slice(0, 200));
 	const first = await tool(f, "openspec").execute("c9", { action: "close", change: "one-change", row: "1.1", evidence: "measured once", project: root });
 	assert.match(text(first), /already closed/, "a row the fixture had closed refuses a second close");
 	const again = await tool(f, "openspec").execute("c10", { action: "close", change: "one-change", row: "1.1", evidence: "measured twice", project: root });
-	assert.ok(text(again).indexOf("already closed") >= 0, "the same row refuses a second close");
+	assert.ok(text(again).includes("already closed"), "the same row refuses a second close");
 	const unknown = await tool(f, "openspec").execute("c11", { action: "close", change: "one-change", row: "99.9 nothing resembling a row here at all", evidence: "e", project: root });
-	assert.ok(text(unknown).indexOf("no row") >= 0, "an unknown row is refused");
+	assert.ok(text(unknown).includes("no row"), "an unknown row is refused");
 	const escaped = await tool(f, "openspec").execute("c12", { action: "close", change: "one-change/../..", row: "7.1", evidence: "e", project: root });
 	assert.match(text(escaped), /no tasks.md|No OpenSpec root|refusing to write/, "a change name that points outside its own directory is refused: " + text(escaped).split("\n")[0]);
 	assert.equal(shaOf(file), digest, "the file on disk is exactly what it was before any refusal");
@@ -421,13 +421,13 @@ test("a close without evidence, a repeated close, an unknown row and an escaping
 test("the state answer reads the version pair once and states the age of its upstream facts", async () => {
 	const f = fakeDeps();
 	const first = await tool(f, "openspec").execute("s1", { action: "installed",});
-	assert.ok(text(first).indexOf("installed: 1.15.0") >= 0, "the installed version");
-	assert.ok(text(first).indexOf("upstream release: v1.16.1 (2026-11-07)") >= 0, "the newest upstream tag and its date");
-	assert.ok(text(first).indexOf("behind upstream: yes") >= 0, "behind or not");
+	assert.ok(text(first).includes("installed: 1.15.0"), "the installed version");
+	assert.ok(text(first).includes("upstream release: v1.16.1 (2026-11-07)"), "the newest upstream tag and its date");
+	assert.ok(text(first).includes("behind upstream: yes"), "behind or not");
 	assert.equal(f.calls.upstream, 1, "the first call asked the network");
 	const second = await tool(f, "openspec").execute("s2", { action: "installed",});
 	assert.equal(f.calls.upstream, 1, "the second call used the cache instead of the network");
-	assert.ok(text(second).indexOf("upstream data age") >= 0, "and the answer states the age it used");
+	assert.ok(text(second).includes("upstream data age"), "and the answer states the age it used");
 	rmSync(f.dir, { recursive: true, force: true });
 
 	const stale = fakeDeps({ ttlMs: 1, clock: { value: 1000 } });
@@ -435,13 +435,13 @@ test("the state answer reads the version pair once and states the age of its ups
 	stale.deps.now = () => 5000;
 	const afterBound = await tool(stale, "openspec").execute("s4", { action: "installed",});
 	assert.equal(stale.calls.upstream, 2, "past the freshness bound the facts are fetched again");
-	assert.ok(text(afterBound).indexOf("upstream data age") >= 0, "and the answer names the age it worked with");
+	assert.ok(text(afterBound).includes("upstream data age"), "and the answer names the age it worked with");
 	rmSync(stale.dir, { recursive: true, force: true });
 
 	const dark = fakeDeps({ upstream: { tag: null, date: null } });
-	assert.ok(text(await tool(dark, "openspec").execute("s5", { action: "installed",})).indexOf("behind upstream: unknown") >= 0, "an unreachable channel is admitted, not guessed");
+	assert.ok(text(await tool(dark, "openspec").execute("s5", { action: "installed",})).includes("behind upstream: unknown"), "an unreachable channel is admitted, not guessed");
 	const none = fakeDeps({ installed: null });
-	assert.ok(text(await tool(none, "openspec").execute("s6", { action: "installed",})).indexOf("not installed") >= 0, "and a missing binary is said as missing");
+	assert.ok(text(await tool(none, "openspec").execute("s6", { action: "installed",})).includes("not installed"), "and a missing binary is said as missing");
 	rmSync(dark.dir, { recursive: true, force: true });
 	rmSync(none.dir, { recursive: true, force: true });
 });
@@ -452,9 +452,9 @@ test("the update plan runs nothing: two calls leave the installed binary byte-id
 	const plan1 = text(await tool(f, "openspec").execute("u1", { action: "update",}));
 	const plan2 = text(await tool(f, "openspec").execute("u2", { action: "update",}));
 	assert.equal(plan1, plan2, "the plan is the same answer every time it is asked");
-	assert.ok(plan1.indexOf("plan: openspec install 1.16.1") >= 0, "it names the command the CLI itself declares");
-	assert.ok(plan1.indexOf("effect: replaces " + f.binaryFile) >= 0, "and the file it would replace");
-	assert.ok(plan1.indexOf("only after the reader names the update") >= 0, "and says whose word runs it");
+	assert.ok(plan1.includes("plan: openspec install 1.16.1"), "it names the command the CLI itself declares");
+	assert.ok(plan1.includes("effect: replaces " + f.binaryFile), "and the file it would replace");
+	assert.ok(plan1.includes("only after the reader names the update"), "and says whose word runs it");
 	assert.equal(f.calls.install.length, 0, "no install ran");
 	assert.equal(shaOf(f.binaryFile), digest, "the binary is byte-identical after two plan calls");
 
@@ -466,8 +466,8 @@ test("the update plan runs nothing: two calls leave the installed binary byte-id
 	f.deps.installedVersion = () => (f.calls.install.length === 0 ? "1.15.0" : "1.16.1");
 	const applied = await tool(f, "openspec").execute("u4", { action: "update", confirm: "1.16.1" });
 	assert.deepEqual(f.calls.install, ["1.16.1"], "the approved run installs exactly that version");
-	assert.ok(text(applied).indexOf("version before: 1.15.0") >= 0, "the answer names the version before");
-	assert.ok(text(applied).indexOf("version after:") >= 0 && text(applied).indexOf("1.16.1") >= 0, "and the version after");
+	assert.ok(text(applied).includes("version before: 1.15.0"), "the answer names the version before");
+	assert.ok(text(applied).includes("version after:") && text(applied).includes("1.16.1"), "and the version after");
 	rmSync(f.dir, { recursive: true, force: true });
 });
 
@@ -479,7 +479,7 @@ test("an instruction names its change: refused among several, filled in when one
 	const root = scratchProject(["one-change", "two-change"]);
 	const res = await tool(many, "openspec").execute("i1", { action: "instructions", args: { kind: "proposal" }, project: root });
 	assert.match(text(res), /belong to one change/, "the refusal says an instruction belongs to one change: " + text(res).slice(0, 90));
-	assert.ok(text(res).indexOf("one-change") >= 0 && text(res).indexOf("two-change") >= 0, "and it lists the active changes");
+	assert.ok(text(res).includes("one-change") && text(res).includes("two-change"), "and it lists the active changes");
 	assert.equal(many.calls.cli.length, 0, "nothing ran while the question was ambiguous");
 	const one = fakeDeps();
 	const solo = scratchProject(["only-change"]);
@@ -522,7 +522,7 @@ test("an archive waits for the change name repeated and quotes the open rows fir
 	const root = scratchProject(["one-change"]);
 	const asked = await tool(f, "openspec").execute("a1", { action: "archive", change: "one-change", project: root });
 	assert.match(text(asked), /needs confirm/, "the refusal says what it wants");
-	assert.ok(text(asked).indexOf(String(FIXTURE_OPEN)) >= 0, "and it quotes the open rows: " + text(asked).slice(0, 160));
+	assert.ok(text(asked).includes(String(FIXTURE_OPEN)), "and it quotes the open rows: " + text(asked).slice(0, 160));
 	assert.equal(f.calls.cli.length, 0, "nothing moved");
 	const wrong = await tool(f, "openspec").execute("a2", { action: "archive", change: "one-change", confirm: "one-changes", project: root });
 	assert.match(text(wrong), /needs confirm/, "a near miss is not the repeat");
@@ -607,7 +607,7 @@ test("the shell pointer runs a covered question and carries the call to make wit
 	const carried = { content: resultBlocks };
 	const text = ((carried && carried.content) || []).map((part) => (part && part.text) || "").join(" ");
 	// Row 3.4 of validate-stands-as-its-own-tool: the pointer names the validate door of its own, not the read action.
-	assert.ok(text.indexOf('openspec({ action: "validate", args: { item: "some-change", strict: true } })') >= 0, "the result carries no call to make instead: " + text);
+	assert.ok(text.includes('openspec({ action: "validate", args: { item: "some-change", strict: true } })'), "the result carries no call to make instead: " + text);
 	assert.equal(cli.length, 0, "the extension ran no command of its own");
 
 	// The chained case is the reason the block is gone rather than a rule to keep: measured 2026-11-18 at call
@@ -615,8 +615,8 @@ test("the shell pointer runs a covered question and carries the call to make wit
 	// line without a word - the next command's log is what showed it missing. A line that runs loses nothing.
 	const chained = await handle({ toolName: "bash", toolCallId: "t2", input: { command: "cd /repo && openspec status another-change --json && git commit -q -F /tmp/msg.txt" } });
 	assert.equal(chained, undefined, "a covered question chained to other commands stopped the whole line: " + JSON.stringify(chained));
-	assert.equal(lines.filter((l) => l.indexOf("openspec-pointer: a shell run of openspec status ran") === 0).length, 1, "the run is logged with the call that answers the same question: " + lines.join(" | "));
-	assert.equal(lines.filter((l) => l.indexOf("openspec-pointer:") === 0 && /was blocked/.test(l)).length, 0, "a line still refuses somewhere: " + lines.join(" | "));
+	assert.equal(lines.filter((l) => l.startsWith("openspec-pointer: a shell run of openspec status ran")).length, 1, "the run is logged with the call that answers the same question: " + lines.join(" | "));
+	assert.equal(lines.filter((l) => l.startsWith("openspec-pointer:") && /was blocked/.test(l)).length, 0, "a line still refuses somewhere: " + lines.join(" | "));
 
 	// what the pointer has no opinion about (init, store list and templates were the tool's own
 	// answers before the evening was out - see the covered assertions below)
@@ -637,8 +637,8 @@ test("the shell pointer runs a covered question and carries the call to make wit
 		if (patch && patch.content) otherBlocks = patch.content;
 	}
 	const otherText = otherBlocks.map((part) => (part && part.text) || "").join(" ");
-	assert.ok(otherText.indexOf("openspec({") >= 0, "its result carries no call to make instead: " + otherText);
-	assert.ok(otherText.indexOf('openspec({ action: "archive", change: "done-change", confirm: "done-change" })') >= 0, "the archive pointer carries the confirm the tool asks for: " + otherText);
+	assert.ok(otherText.includes("openspec({"), "its result carries no call to make instead: " + otherText);
+	assert.ok(otherText.includes('openspec({ action: "archive", change: "done-change", confirm: "done-change" })'), "the archive pointer carries the confirm the tool asks for: " + otherText);
 
 	// the three verbs that became answers this evening
 	const nowOurs = [
@@ -651,7 +651,7 @@ test("the shell pointer runs a covered question and carries the call to make wit
 		const ran = await handle(command);
 		assert.equal(ran, undefined, "covered now, so run rather than blocked: " + pair[0]);
 		const carried = (await carryResult({ toolName: "bash", toolCallId: "ours-" + index, input: command.input, isError: false }, [{ type: "text", text: "the shell answered" }])).map((part) => (part && part.text) || "").join(" ");
-		assert.ok(carried.indexOf(pair[1]) >= 0, "the pointer names the call for " + pair[0] + ": " + carried);
+		assert.ok(carried.includes(pair[1]), "the pointer names the call for " + pair[0] + ": " + carried);
 	}
 	// and the CLI's own help stays somebody's reading matter
 	assert.equal(await handle({ toolName: "bash", input: { command: "openspec validate --help" } }), undefined, "the CLI's own help is not a question");
@@ -702,7 +702,7 @@ test("the guidelines carry the pipeline and the store, so no skill has to restat
 	assert.match((project.promptGuidelines || []).join("\n"), /Never initialize on the side/, "the no-side-initialization rule is where the write lives");
 	const change = tool(f, "openspec");
 	assert.ok((change.parameters.properties.store || {}).type === "string", "the writes take the store as an argument");
-	assert.ok((q.parameters.properties.args || {}).description.indexOf("store") >= 0, "and the query says so in its own argument description");
+	assert.ok((q.parameters.properties.args || {}).description.includes("store"), "and the query says so in its own argument description");
 });
 
 // Row 1.3 of each-extension-stands-in-its-own-repository: a store is a registered repository, and the
@@ -714,7 +714,7 @@ test("a registered store arrives on the CLI line and names its own root; an unkn
 	const session = scratchProject(["sessions-change"]);
 	const f = fakeDeps({
 		cliAnswer: (argv) => {
-			if (argv.join(" ").indexOf("store list --json") !== -1) {
+			if (argv.join(" ").includes("store list --json")) {
 				return { code: 0, stdout: JSON.stringify({ stores: [{ id: "team-store", root: stored }], status: [] }), stderr: "", killed: false, failedToStart: null };
 			}
 			return { code: 0, stdout: "{\"changes\":[]}", stderr: "", killed: false, failedToStart: null };
@@ -726,12 +726,12 @@ test("a registered store arrives on the CLI line and names its own root; an unkn
 	assert.deepEqual(line.slice(line.length - 2), ["--store", "team-store"], "the flag arrives last, where the CLI wants it: " + line.join(" "));
 	assert.deepEqual(line.slice(0, 2), ["list", "--json"], "and the question itself is unchanged: " + line.join(" "));
 	assert.match(text(asked), /stored-change/, "the answer is the store repository's own change: " + text(asked).slice(0, 200));
-	assert.ok(text(asked).indexOf("sessions-change") < 0, "and not the change sitting in the session's directory: " + text(asked).slice(0, 200));
+	assert.ok(!text(asked).includes("sessions-change"), "and not the change sitting in the session's directory: " + text(asked).slice(0, 200));
 
 	const unknown = await q.execute("s1b", { action: "changes", args: { store: "no-such-store" } });
 	assert.match(text(unknown), /no store named "no-such-store"/, "an id the machine does not register is refused: " + text(unknown).slice(0, 160));
 	assert.match(text(unknown), /team-store/, "and the refusal names the stores it does know: " + text(unknown).slice(0, 160));
-	assert.ok(text(unknown).indexOf("sessions-change") < 0, "no answer is built from the calling project: " + text(unknown).slice(0, 160));
+	assert.ok(!text(unknown).includes("sessions-change"), "no answer is built from the calling project: " + text(unknown).slice(0, 160));
 
 	const byPath = await q.execute("s1c", { action: "changes", project: stored });
 	assert.match(text(byPath), /stored-change/, "a path still names its own root: " + text(byPath).slice(0, 160));
@@ -786,7 +786,7 @@ test("a batch of questions comes back under its own headings, in the order asked
 	assert.ok(body.startsWith("=== 1 of 3: changes ===\n"), "the first heading stands over the first answer: " + body.slice(0, 30));
 	assert.ok(body.indexOf("=== 2 of 3: rows change=one-change ===") > body.indexOf("=== 1 of 3"), "the second question keeps the caller's order and names its change");
 	assert.ok(body.indexOf("=== 3 of 3: context ===") > body.indexOf("=== 2 of 3"), "and the third keeps it too");
-	assert.ok(body.indexOf("one-change: " + FIXTURE_OPEN + " open of") >= 0, "the counts ride inside the answer they came from: " + body.split("\n")[1]);
+	assert.ok(body.includes("one-change: " + FIXTURE_OPEN + " open of"), "the counts ride inside the answer they came from: " + body.split("\n")[1]);
 	assert.ok((body.match(/  \[ \] /g) || []).length >= 2, "the rows answer lists each open row as its labelled line: " + body.slice(0, 240));
 	assert.equal(res.details.cliRuns, 3, "one CLI run per question, no more");
 	assert.equal(res.details.questions, 3, "the call says how many questions it answered");
@@ -847,7 +847,7 @@ test("a batch that asks every read action the tool has changes no byte of the pr
 	const res = await tool(f, "openspec").execute("b4", { calls: asks, project: root });
 	const body = text(res);
 	for (const heading of asks.map((_a, i) => "=== " + (i + 1) + " of " + asks.length + ":")) {
-		assert.ok(body.indexOf(heading) >= 0, "every question carries its own heading, saw " + heading);
+		assert.ok(body.includes(heading), "every question carries its own heading, saw " + heading);
 	}
 	assert.equal(f.calls.cli.length, asks.length, "one run per question: " + f.calls.cli.length);
 	assert.deepEqual(listFiles(root, root, []), before, "the project is byte-for-byte what it was before the batch");
@@ -997,11 +997,11 @@ test("linked answers the whole change: five parts, each stamped with where it ca
 	assert.match(body, /^Linked answer for one-change/, "the answer says what it is: " + body.slice(0, 40));
 	assert.match(body, /identity \(from openspec status --change one-change --json\):\n  change: one-change; schema: spec-driven/, "identity in the CLI's own words");
 	assert.match(body, /artifacts \(from openspec status --change one-change --json\):\n  proposal: done/, "artifact states in the CLI's own words");
-	assert.ok(body.indexOf("open rows (from openspec/changes/one-change/tasks.md): " + FIXTURE_OPEN + " of") >= 0, "the open rows come from the file, stamped with its path: " + body.slice(0, 300));
+	assert.ok(body.includes("open rows (from openspec/changes/one-change/tasks.md): " + FIXTURE_OPEN + " of"), "the open rows come from the file, stamped with its path: " + body.slice(0, 300));
 	assert.ok(/  \[ \] /.test(body), "with the rows listed as the file holds them: " + body.slice(0, 240));
 	assert.match(body, /delta capabilities \(under openspec\/changes\/one-change\/specs\/\):\n  probe-capability - specs\/probe-capability\/spec.md/, "the capabilities the delta touches, read from the change directory");
-	assert.ok(body.indexOf("validation (from openspec validate one-change --type change --strict --json): passed (1 of 1 items)") >= 0, "validation in the same call: " + body.split("\n").filter((l) => l.indexOf("validation") === 0).join(" | "));
-	assert.ok(body.indexOf("counts (from openspec/changes/one-change/tasks.md): " + FIXTURE_OPEN + " open, " + FIXTURE_DONE + " closed") >= 0, "and the counts the report quotes");
+	assert.ok(body.includes("validation (from openspec validate one-change --type change --strict --json): passed (1 of 1 items)"), "validation in the same call: " + body.split("\n").filter((l) => l.startsWith("validation")).join(" | "));
+	assert.ok(body.includes("counts (from openspec/changes/one-change/tasks.md): " + FIXTURE_OPEN + " open, " + FIXTURE_DONE + " closed"), "and the counts the report quotes");
 	assert.equal(res.details.cliRuns, 2, "status and validation: two runs, no more");
 	assert.equal(res.details.capabilities, 1, "the capability count is in the details too");
 	rmSync(root, { recursive: true, force: true });
@@ -1021,9 +1021,9 @@ test("a change with no delta and a validation that refuses still answers its oth
 	const res = await tool(f, "openspec").execute("l2", { action: "linked", args: { change: "one-change" }, project: root });
 	const body = text(res);
 	assert.match(body, /delta capabilities \(under openspec\/changes\/one-change\/specs\/\):\n  no specs\/ directory for this change: its delta touches no capability/, "the missing part says what it is, in words");
-	assert.ok(body.indexOf("validation (from openspec validate one-change --type change --strict --json): refused - openspec exited 1: ERROR specs/x/spec.md: must include at least one scenario") >= 0, "a refused validation is the CLI own sentence, not silence: " + body.split("\n").filter((l) => l.indexOf("validation") === 0).join(" | "));
+	assert.ok(body.includes("validation (from openspec validate one-change --type change --strict --json): refused - openspec exited 1: ERROR specs/x/spec.md: must include at least one scenario"), "a refused validation is the CLI own sentence, not silence: " + body.split("\n").filter((l) => l.startsWith("validation")).join(" | "));
 	assert.match(body, /identity \(from openspec status/, "and the other parts are still answered");
-	assert.ok(body.indexOf("counts (from openspec/changes/one-change/tasks.md): " + FIXTURE_OPEN + " open") >= 0, "down to the counts");
+	assert.ok(body.includes("counts (from openspec/changes/one-change/tasks.md): " + FIXTURE_OPEN + " open"), "down to the counts");
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
 });
@@ -1037,8 +1037,8 @@ test("the CLI is run in the project the call names, not in the directory this pr
 	f.deps.cwd = () => here;
 	const res = await tool(f, "openspec").execute("r1", { action: "status", project: there });
 	const body = text(res);
-	assert.ok(body.indexOf(there) >= 0, "the child was spawned in the root the call named: " + body.slice(0, 160));
-	assert.ok(body.indexOf(here) < 0, "and this process's own directory never leaks into the answer: " + body.slice(0, 200));
+	assert.ok(body.includes(there), "the child was spawned in the root the call named: " + body.slice(0, 160));
+	assert.ok(!body.includes(here), "and this process's own directory never leaks into the answer: " + body.slice(0, 200));
 	assert.equal(f.calls.cwd[f.calls.cwd.length - 1], there, "the working directory the child was given");
 	rmSync(here, { recursive: true, force: true });
 	rmSync(there, { recursive: true, force: true });
@@ -1096,7 +1096,7 @@ test("a row ticked by hand meets the closer first, and the repeat is met the sam
 	const first = await handle(flip);
 	assert.equal(first && first.block, true, "the hand tick is blocked: " + JSON.stringify(first));
 	assert.ok(/openspec_close/.test(first.reason), "the reason names the closer: " + first.reason.slice(0, 200));
-	assert.ok(first.reason.indexOf('change: "one-change"') >= 0 && first.reason.indexOf('row: "1.1"') >= 0, "and the exact arguments: " + first.reason);
+	assert.ok(first.reason.includes('change: "one-change"') && first.reason.includes('row: "1.1"'), "and the exact arguments: " + first.reason);
 	assert.ok(/without carrying any/.test(first.reason), "and the reason says what the tick left out: " + first.reason.slice(0, 240));
 	assert.equal(cli.length, 0, "no command ran");
 
@@ -1113,7 +1113,7 @@ test("a row ticked by hand meets the closer first, and the repeat is met the sam
 	const again = await handle(flip);
 	assert.equal(again && again.block, true, "the same hand tick ran on the second ask: " + JSON.stringify(again));
 	assert.ok(again && /openspec_close/.test(String(again.reason)), "and the repeat is answered with the same closer: " + JSON.stringify(again));
-	assert.equal(lines.filter((l) => l.indexOf("openspec-rowtick: a hand tick") === 0).length, 2, "both asks are logged as refusals: " + lines.join(" | "));
+	assert.equal(lines.filter((l) => l.startsWith("openspec-rowtick: a hand tick")).length, 2, "both asks are logged as refusals: " + lines.join(" | "));
 
 	// A whole-file write that reticks an open row is met the same way, and so is the second ask of the same row:
 	// row 1.4 of guards-declare-instead-of-refusing took the per-session memory out of this guard, so the refusal is
@@ -1124,7 +1124,7 @@ test("a row ticked by hand meets the closer first, and the repeat is met the sam
 	const rewrite = { toolName: "write", toolCallId: "t5", input: { path: join(second, "tasks.md"), content: text.replace("- [ ] 1.1", "- [x] 1.1") } };
 	const fifth = await handle(rewrite);
 	assert.equal(fifth && fifth.block, true, "a write that reticks a row the file holds open is met the same way");
-	assert.ok(fifth.reason.indexOf("1.1") >= 0, "and it names which row it came to tick: " + fifth.reason.slice(0, 200));
+	assert.ok(fifth.reason.includes("1.1"), "and it names which row it came to tick: " + fifth.reason.slice(0, 200));
 
 	const rewriteAgain = { toolName: "write", toolCallId: "t6", input: { path: join(second, "tasks.md"), content: text.replace("- [ ] 1.1", "- [x] 1.1") } };
 	const sixth = await handle(rewriteAgain);
@@ -1148,8 +1148,8 @@ test("every tool description names the shell call it stands in for (2.1)", () =>
 test("the two tools about the install are named for the install (3.1)", () => {
 	const f = fakeDeps();
 	const names = f.tools.map((t) => t.name);
-	assert.ok(names.indexOf("openspec") >= 0, "the state tool is named for the install: " + names.join(", "));
-	assert.ok(names.indexOf("openspec") >= 0, "the update tool is named for the install: " + names.join(", "));
+	assert.ok(names.includes("openspec"), "the state tool is named for the install: " + names.join(", "));
+	assert.ok(names.includes("openspec"), "the update tool is named for the install: " + names.join(", "));
 	const stale = names.filter((n) => /^openspec_tool_/.test(n));
 	assert.deepEqual(stale, [], "the old names are gone: " + names.join(", "));
 	rmSync(f.dir, { recursive: true, force: true });
@@ -1168,7 +1168,7 @@ test("the project argument is `project`, and the one tool offering `path` offers
 	assert.deepEqual(offenders, [], "no tool of this extension other than agent_rules offers a property named path: " + offenders.join(", "));
 	const root = scratchProject(["alpha-change"]);
 	const res = await tool(f, "openspec").execute("c1", { action: "changes", project: root });
-	assert.ok(text(res).indexOf("alpha-change: ") >= 0, "the project argument answers for the named repository: " + text(res).split("\n")[0]);
+	assert.ok(text(res).includes("alpha-change: "), "the project argument answers for the named repository: " + text(res).split("\n")[0]);
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
 });
@@ -1230,9 +1230,9 @@ test("the closer of a wrapped project names the row, the gap and itself when it 
 	const f = wrapDeps();
 	const res = await tool(f, "openspec").execute("v3", { action: "close", change: "wrap-change", row: "1.1", evidence: "", project: root });
 	const body = text(res);
-	assert.ok(body.indexOf('refusing to tick') >= 0, "the refusal does not name the row it refused: " + body.slice(0, 300));
-	assert.ok(body.indexOf('no evidence') >= 0, "the refusal does not say what the call lacks: " + body.slice(0, 300));
-	assert.ok(body.indexOf('openspec { action: "close" }') >= 0, "the refusal does not name the closer to send: " + body.slice(0, 300));
+	assert.ok(body.includes('refusing to tick'), "the refusal does not name the row it refused: " + body.slice(0, 300));
+	assert.ok(body.includes('no evidence'), "the refusal does not say what the call lacks: " + body.slice(0, 300));
+	assert.ok(body.includes('openspec { action: "close" }'), "the refusal does not name the closer to send: " + body.slice(0, 300));
 	assert(!/Verify/.test(body), "the refusal quotes a criterion: " + body.slice(0, 300));
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
@@ -1262,7 +1262,7 @@ test("the query description names the shell read it replaces, and the read it do
 function specCli(wholeChars, titles) {
 	const whole = JSON.stringify({ id: "big", requirementCount: titles.length, overview: "o", requirements: titles.map((t) => ({ name: t, text: "x".repeat(wholeChars) })) });
 	return async (argv) => {
-		if (argv.indexOf("--requirements") >= 0) return { code: 0, stdout: JSON.stringify({ id: "big", requirementCount: titles.length, requirements: titles.map((t) => ({ name: t })) }), stderr: "", killed: false, failedToStart: null };
+		if (argv.includes("--requirements")) return { code: 0, stdout: JSON.stringify({ id: "big", requirementCount: titles.length, requirements: titles.map((t) => ({ name: t })) }), stderr: "", killed: false, failedToStart: null };
 		const at = argv.indexOf("--requirement");
 		if (at >= 0) {
 			const n = Number(argv[at + 1]);
@@ -1287,8 +1287,8 @@ test("a spec too big for the bound is asked again in the CLI's narrowed shape (2
 	const res = await tool(f, "openspec").execute("n1", { action: "spec", args: { item: "big" }, project: f.dir });
 	const body = text(res);
 	assert.match(body, /^big: 30 requirements\. The whole answer is \d+ characters and this call keeps 24000/, "the answer says what it counted and why it narrowed: " + body.split("\n")[0]);
-	assert.ok(body.indexOf("  1. Requirement number 1 of the big spec") >= 0, "the titles arrive numbered");
-	assert.ok(body.indexOf("cut at") === -1, "and nothing is stopped mid-document: " + body.slice(-160));
+	assert.ok(body.includes("  1. Requirement number 1 of the big spec"), "the titles arrive numbered");
+	assert.ok(!body.includes("cut at"), "and nothing is stopped mid-document: " + body.slice(-160));
 	assert.match(body, /requirement: <n>/, "the answer names the call that reads one requirement whole");
 	assert.deepEqual(f.calls.cli[0], ["show", "big", "--type", "spec", "--json"], "the whole question first, in the form the CLI declares");
 	assert.deepEqual(f.calls.cli[1], ["show", "big", "--type", "spec", "--requirements", "--json"], "then the same item in the CLI's narrowed shape");
@@ -1320,9 +1320,9 @@ test("one requirement by number comes back as the CLI's own answer of it, scenar
 	const res = await tool(f, "openspec").execute("n3", { action: "spec", args: { item: "big", requirement: 2 }, project: f.dir });
 	const body = text(res);
 	assert.match(body, /^requirement 2 of big, in the CLI's own answer to openspec /, "the answer says which number it fetched and from what command: " + body.split("\n")[0]);
-	assert.ok(body.indexOf('"name": "Second requirement of the big spec"') >= 0, "the requirement the number names: " + body.slice(0, 200));
-	assert.ok(body.indexOf("scenarios") >= 0, "with its scenarios, which --requirements leaves out");
-	assert.ok(body.indexOf("First requirement") === -1, "and nothing else of the spec");
+	assert.ok(body.includes('"name": "Second requirement of the big spec"'), "the requirement the number names: " + body.slice(0, 200));
+	assert.ok(body.includes("scenarios"), "with its scenarios, which --requirements leaves out");
+	assert.ok(!body.includes("First requirement"), "and nothing else of the spec");
 	assert.deepEqual(f.calls.cli[0], ["show", "big", "--type", "spec", "--requirement", "2", "--json"], "one run, and --requirement is a JSON-only option");
 	assert.equal(res.details.cliRuns, 1);
 	rmSync(f.dir, { recursive: true, force: true });
@@ -1383,7 +1383,7 @@ test("live: this repository's active changes answer what each is about in one ca
 		console.log("CHANGES LIVE chars=" + body.length + " changes=0 (this checkout holds no active change: the archive answers instead)");
 		return;
 	}
-	for (const n of names) assert.ok(body.indexOf(n + ":") >= 0, "every active change is named: " + n);
+	for (const n of names) assert.ok(body.includes(n + ":"), "every active change is named: " + n);
 	const aboutLines = body.split("\n").filter((l) => /^\s+what it is about: /.test(l));
 	assert.equal(aboutLines.length, names.length, "and each of them carries a line of words about itself, in " + names.length + " changes: " + aboutLines.length);
 	assert.equal(res.details.changes, names.length, "the change count in the details is the number of directories read");
@@ -1502,7 +1502,7 @@ test("every tool this extension registers describes its parameters and its own l
 		const props = Object.keys((t.parameters && t.parameters.properties) || {});
 		for (const name of props) {
 			const own = String(((t.parameters.properties[name] || {}).description || "")).trim();
-			assert.ok(t.description.indexOf(name) >= 0 || own.length >= 80, t.name + ": the parameter " + name + " is either named in the description or carries its own sentence, saw: " + own.slice(0, 70));
+			assert.ok(t.description.includes(name) || own.length >= 80, t.name + ": the parameter " + name + " is either named in the description or carries its own sentence, saw: " + own.slice(0, 70));
 		}
 		const sentences = t.description.split(/(?<=[.!?])\s+/).length;
 		assert.ok(sentences >= 4, t.name + ": " + sentences + " sentences is not enough for an agent to act on without guessing");
@@ -2053,7 +2053,7 @@ test("a project whose changes are all archived is briefed with the quiet state (
 	assert.ok(first, "a session that opens on an archived change is told so, instead of finding out with ls: " + JSON.stringify(first));
 	assert.equal(first.customType, "openspec-work-briefing", "the same kind of message the open state gets: " + first.customType);
 	assert.match(first.content, /no (active |open )?change is open|nothing is open/i, "it says the work is finished here: " + first.content);
-	assert.ok(first.content.indexOf("2026-11-16-eta-change") >= 0, "it names the most recent change the archive holds: " + first.content);
+	assert.ok(first.content.includes("2026-11-16-eta-change"), "it names the most recent change the archive holds: " + first.content);
 	assert.match(first.content, /4\/4 \(100%\) closed|2\/2 \(100%\) closed/, "with the counts its checklist holds: " + first.content);
 	console.log("QUIET BRIEFING (archived) " + first.content.length + " characters: " + first.content.replace(/\n/g, " | "));
 	rmSync(root, { recursive: true, force: true });
@@ -2207,7 +2207,7 @@ test("ready answers each part of the preflight over a fixture change (3.1)", asy
 	assert.match(body, /open rows with nothing attached: 3/, "every open row of the fixture is named: " + body.slice(0, 500));
 	assert.match(body, /openspec_work \{ action: "note"/, "and the answer says the call that attaches the context: " + body.slice(0, 500));
 	assert.match(body, /valid/i, "the change's own validation is part of the answer: " + body);
-	assert.ok(f.calls.cli.some((a) => a[0] === "validate" && a.indexOf("--strict") >= 0), "and it asks the CLI strictly: " + JSON.stringify(f.calls.cli));
+	assert.ok(f.calls.cli.some((a) => a[0] === "validate" && a.includes("--strict")), "and it asks the CLI strictly: " + JSON.stringify(f.calls.cli));
 });
 
 test("ready stops naming a row once its Verify line is there, and names the CLI's reason when it refuses (3.1)", async () => {
@@ -2219,7 +2219,7 @@ test("ready stops naming a row once its Verify line is there, and names the CLI'
 	const w = tool(f, "openspec");
 	for (const id of ["1.1", "1.2", "1.3"]) await w.execute("pc-" + id, { action: "note", change: "beta-change", row: id, files: ["units/workbench/openspec-core.js"], notes: ["context attached by the fixture"], project: root });
 	const body = text(await w.execute("p2", { action: "ready", change: "beta-change", project: root }));
-	assert.ok(body.indexOf("open rows with nothing attached: none") >= 0, "with an entry holding files and a note for every open row, the preflight names none: " + body.slice(0, 500));
+	assert.ok(body.includes("open rows with nothing attached: none"), "with an entry holding files and a note for every open row, the preflight names none: " + body.slice(0, 500));
 	const broken = fakeDeps(validCli({ items: [{ id: "beta-change", type: "change", valid: false, issues: [{ level: "error", path: "specs/x/spec.md", message: "Requirement text is very long" }] }], summary: { totals: { items: 1, passed: 0, failed: 1 } } }));
 	const brokenRoot = preflightProject(mkdtempSync(join(tmpdir(), "preflight-")), "beta-change", fixed);
 	const second = text(await tool(broken, "openspec").execute("p3", { action: "ready", change: "beta-change", project: brokenRoot }));
@@ -2955,7 +2955,7 @@ test("a run that ends without an interruption leaves its mark, and the next run 
 	const rec2 = readWork(declared, "zeta-change");
 	assert.equal(rec2.goal.state, "interrupted", "the declared stop stands as it was written: " + JSON.stringify(rec2.goal));
 	assert.ok(!rec2.goal.unfinished_at, "and it needs no mark beside it: " + JSON.stringify(rec2.goal));
-	assert.ok(!g.calls.log.some((l) => String(l).indexOf("openspec-work-unfinished") >= 0), "the journal says nothing about a stop that was named: " + g.calls.log.join("\n"));
+	assert.ok(!g.calls.log.some((l) => String(l).includes("openspec-work-unfinished")), "the journal says nothing about a stop that was named: " + g.calls.log.join("\n"));
 	rmSync(root, { recursive: true, force: true });
 	rmSync(declared, { recursive: true, force: true });
 });
@@ -3020,7 +3020,7 @@ test("the interruption state owes a question or an explore miss (7.5)", () => {
 	const stateText = (w.parameters.properties.state || {}).description || "";
 	assert.match(stateText, /report/i, "the state's own argument text says it too: " + stateText.slice(0, 400));
 	const actionText = (w.parameters.properties.action || {}).description || "";
-	assert.ok(JSON.stringify(w.parameters).indexOf("interrupted") >= 0, "and the state the goal can take is in the call's own arguments: " + actionText.slice(-320));
+	assert.ok(JSON.stringify(w.parameters).includes("interrupted"), "and the state the goal can take is in the call's own arguments: " + actionText.slice(-320));
 	rmSync(f.dir, { recursive: true, force: true });
 });
 
@@ -3216,7 +3216,7 @@ test("a greeting above several roots names each one by the path of its directory
 	assert.ok(text.includes(f.dir), "and it names the directory the session itself stands in: " + text.slice(0, 600));
 	const paths = (brief.details && brief.details.aboveRootPaths) || [];
 	for (const repo of ["repo-a", "repo-b"]) {
-		assert.ok(paths.indexOf(join(f.dir, repo)) >= 0, "the details carry the same paths the text carries: " + JSON.stringify(brief.details));
+		assert.ok(paths.includes(join(f.dir, repo)), "the details carry the same paths the text carries: " + JSON.stringify(brief.details));
 	}
 	rmSync(f.dir, { recursive: true, force: true });
 });
@@ -3227,7 +3227,7 @@ test("a greeting spoken from inside a root names that root by its path (1.1, 1.2
 	const work = makeWorkState();
 	const first = await workBriefing(depsOf(f), work)({ project: root, firstRunOfSession: true });
 	assert.ok(first, "the first run of a session is handed the state of the work");
-	assert.ok(String(first.content).indexOf(root) >= 0, "the briefing names the directory the root it speaks of stands in: " + first.content);
+	assert.ok(String(first.content).includes(root), "the briefing names the directory the root it speaks of stands in: " + first.content);
 	assert.equal(first.details.root, root, "and its details carry the same path: " + JSON.stringify(first.details));
 	rmSync(root, { recursive: true, force: true });
 });

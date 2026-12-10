@@ -18,6 +18,9 @@ import { get } from "node:https";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+// Tool discovery for the finding answer: BM25 search, name resolution, signature rendering and a catalog-group
+// view, based on pi's discovery logic (@earendil-works/pi-codemode, packages/codemode/src/, v1.9.0, MIT).
+import { searchTools, renderSignature, findTools, groupView, type DiscoveryEntry } from "./discovery.js";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
@@ -45,7 +48,7 @@ export function rulesTextsOf(deps: Deps): { reader: string; machine: string; oth
 	try { names = deps.listDir(home); } catch { return { reader: reader, machine: machine, others: [] }; }
 	const others = names
 		.filter((n) => !n.startsWith("."))
-		.filter((n) => held.indexOf(n.toLowerCase()) === -1)
+		.filter((n) => !held.includes(n.toLowerCase()))
 		.filter((n) => n.toLowerCase().endsWith("rules.md"))
 		.map((n) => join(home, n))
 		.filter((p) => !deps.existsDir(p))
@@ -481,7 +484,7 @@ function declaredLocalPackageDirsOf(agentDir: string): string[] {
 		const text = String(raw || "").trim();
 		if (!text || text.startsWith("npm:")) continue;
 		const dir = isAbsolute(text) ? text : resolve(agentDir, text);
-		if (dirs.indexOf(dir) < 0) dirs.push(dir);
+		if (!dirs.includes(dir)) dirs.push(dir);
 	}
 	return dirs;
 }
@@ -671,7 +674,7 @@ function workTarget(deps: Deps, held: string, where: { dir: string; roots: { id:
 	if (working.length === 0) return nowhere;
 	const first = working[0];
 	if (held !== "") {
-		const heldAt = working.filter((r) => r.open.indexOf(held) >= 0);
+		const heldAt = working.filter((r) => r.open.includes(held));
 		if (heldAt.length === 1) return { root: heldAt[0].root, store: heldAt[0].id, change: held, source: "this session took it", open: heldAt[0].open, pairs: [] };
 	}
 	if (working.length === 1) {
@@ -821,7 +824,7 @@ export function argsOfCall(params: Record<string, unknown>): { call: Record<stri
 	const conflict: string[] = [];
 	for (const [key, value] of Object.entries(params || {})) {
 		// A call-level word stays where it is: an action is not one of its own action's arguments.
-		if (key === "args" || value === undefined || declaredShape.indexOf(key) !== -1) continue;
+		if (key === "args" || value === undefined || declaredShape.includes(key)) continue;
 		if (key in nested && JSON.stringify(nested[key]) !== JSON.stringify(value)) { conflict.push(key); continue; }
 		nested[key] = value;
 	}
@@ -849,24 +852,21 @@ async function rootNamed(deps: Deps, params: Record<string, unknown>): Promise<{
 	}
 	if (storeId === "") {
 		const where = locateRoot(deps, projectNamed);
-		if (where.reason !== "") {
-			const roots = subProjectRoots(deps, deps.cwd());
-			if (roots.length > 0) {
-				// Row 1.2 of the-openspec-calls-find-their-root-by-the-change-name: the change a call names is a fact
-				// about which repository the work is in, and when exactly one child holds it the call works there
-				// instead of paying a refusal that asks for the root by hand. The 2026-11-26 guard stands for every
-				// other call - a pick above several roots without a name is how an answer once came from another
-				// repository - and for a change no child holds or two children both hold. The name is read as one
-				// path piece: a name carrying a separator or a dot walks out of the changes folder and is no name.
-				const changeNamed = String((((params.args as Record<string, unknown>) || {}).change) || params.change || "").trim();
-				if (changeNamed !== "" && changeNamed.indexOf("/") === -1 && changeNamed.indexOf("\\") === -1 && changeNamed.indexOf(".") !== 0) {
-					const holders = roots.filter((r) => deps.existsDir(join(r.root, "openspec", "changes", changeNamed)));
-					if (holders.length === 1) return { root: holders[0].root, reason: "", store: holders[0].id, subProject: true };
-				}
-				return { root: "", reason: rootsAboveAnswer(roots), store: "", subProject: false };
-			}
+		if (where.reason === "") return { root: where.root, reason: where.reason, store: "", subProject: false };
+		const roots = subProjectRoots(deps, deps.cwd());
+		if (roots.length === 0) return { root: where.root, reason: where.reason, store: "", subProject: false };
+		// Row 1.2 of the-openspec-calls-find-their-root-by-the-change-name: the change a call names is a fact
+		// about which repository the work is in, and when exactly one child holds it the call works there
+		// instead of paying a refusal that asks for the root by hand. The 2026-11-26 guard stands for every
+		// other call - a pick above several roots without a name is how an answer once came from another
+		// repository - and for a change no child holds or two children both hold. The name is read as one
+		// path piece: a name carrying a separator or a dot walks out of the changes folder and is no name.
+		const changeNamed = String((((params.args as Record<string, unknown>) || {}).change) || params.change || "").trim();
+		if (changeNamed !== "" && !changeNamed.includes("/") && !changeNamed.includes("\\") && changeNamed.indexOf(".") !== 0) {
+			const holders = roots.filter((r) => deps.existsDir(join(r.root, "openspec", "changes", changeNamed)));
+			if (holders.length === 1) return { root: holders[0].root, reason: "", store: holders[0].id, subProject: true };
 		}
-		return { root: where.root, reason: where.reason, store: "", subProject: false };
+		return { root: "", reason: rootsAboveAnswer(roots), store: "", subProject: false };
 	}
 	const known = await knownStores(deps);
 	const subs = subProjectRoots(deps, deps.cwd());
@@ -988,7 +988,7 @@ function clearMovedGoal(deps: Deps, file: string, change: string) {
 }
 
 function archivedChangeDir(deps: Deps, root: string, name: string): { dir: string; candidates: string[] } {
-	if (name === "" || name === "." || name === ".." || name.indexOf("/") !== -1) return { dir: "", candidates: [] };
+	if (name === "" || name === "." || name === ".." || name.includes("/")) return { dir: "", candidates: [] };
 	const dir = archiveDir(deps, root);
 	if (deps.existsDir(join(dir, name))) return { dir: join(dir, name), candidates: [name] };
 	const hits = archivedChanges(deps, root).filter((n) => n.endsWith("-" + name));
@@ -1005,7 +1005,7 @@ function rowListLines(core: any, summary: { rows: { id: string; title: string; d
 	const cut = core.cutRowList(summary.rows.filter((r) => !r.done), Number(limit || 0));
 	const lines: string[] = [];
 	for (const r of cut.listed) {
-		const label = r.title.indexOf(r.id + " ") === 0 ? r.title : r.id + " " + r.title;
+		const label = r.title.startsWith(r.id + " ") ? r.title : r.id + " " + r.title;
 		lines.push("  [ ] " + label);
 	}
 	if (cut.open === 0) lines.push("  (every row is closed)");
@@ -1067,10 +1067,10 @@ function archiveAnswer(deps: Deps, core: any, root: string, action: string, args
 			return { text: lines.join("\n"), details: { root: root, archived: names.length, finished: finished, leftOpen: leftOpen, noChecklist: noChecklist, listed: listed, omitted: omitted, cliRuns: 0 }, refused: false };
 		}
 	const ARCHIVED_ACTIONS = ["rows", "status", "linked", "validate", "instructions"];
-	if (ARCHIVED_ACTIONS.indexOf(action) === -1) return null;
+	if (!ARCHIVED_ACTIONS.includes(action)) return null;
 	const name = String(args.change !== undefined ? args.change : args.item !== undefined ? args.item : "");
 	const active = activeChanges(deps, root);
-	if (name === "" || active.indexOf(name) !== -1) return null;
+	if (name === "" || active.includes(name)) return null;
 	const arch = archivedChangeDir(deps, root, name);
 	if (arch.candidates.length > 1) {
 		return said(
@@ -1371,7 +1371,7 @@ export function boundaryContinue(deps: Deps, work: WorkState) {
 			const owed = goal && goal.state === "active" ? core.owedArtifactOf(changeArtifacts(deps, join(changesDir(deps, root), change))) : null;
 			if (owed) {
 				const owedKey = root + "/" + change + "/" + owed.kind;
-				if (work.owedOffered.indexOf(owedKey) === -1) {
+				if (!work.owedOffered.includes(owedKey)) {
 					work.owedOffered.push(owedKey);
 					const owedContent = core.pushOwedArtifact({
 						change: change, owed: owed, goal: goal,
@@ -1390,7 +1390,7 @@ export function boundaryContinue(deps: Deps, work: WorkState) {
 			// settling names that the hand was made: pi's own warning is that an unconditional continue "can
 			// create an endless loop", so the guard is a fact about this session, not a count of turns.
 			const key = root + "/" + change;
-			if (n.counts.total > 0 && work.archiveOffered.indexOf(key) === -1) {
+			if (n.counts.total > 0 && !work.archiveOffered.includes(key)) {
 				work.archiveOffered.push(key);
 				const closedCounts = core.shareOf(n.counts);
 				const archiveContent = core.pushArchiveHand({
@@ -1400,7 +1400,7 @@ export function boundaryContinue(deps: Deps, work: WorkState) {
 				});
 				return { kind: "continue", entry: { type: "custom_message", customType: "openspec-work-archive-change", content: archiveContent, display: false }, say: "every row of this change is closed (" + change + "): the archive is the step that clears its goal (named from " + target.source + ")" + rootNote(target) };
 			}
-			return { kind: "end", entry: null, say: "every row of this change is closed (" + change + "): " + (work.archiveOffered.indexOf(key) >= 0 ? "the archive was handed to this session and the change still stands" : "the change is done, and the archive is the run's own next step") + rootNote(target) };
+			return { kind: "end", entry: null, say: "every row of this change is closed (" + change + "): " + (work.archiveOffered.includes(key) ? "the archive was handed to this session and the change still stands" : "the change is done, and the archive is the run's own next step") + rootNote(target) };
 		}
 		if (n.noneActionable) {
 			return { kind: "end", entry: null, say: "no open row of the change is actionable: " + n.blocked.map((b: any) => b.id + " " + b.reason + " (" + b.whose + ")").join("; ") + rootNote(target) };
@@ -2193,7 +2193,7 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				const cut = core.cutRowList(open, Number(args.limit || 0));
 				lines.push("open rows (from " + rel + "): " + cut.open + " of " + s.total);
 				for (const r of cut.listed) {
-					const label = r.title.indexOf(r.id + " ") === 0 ? r.title : r.id + " " + r.title;
+					const label = r.title.startsWith(r.id + " ") ? r.title : r.id + " " + r.title;
 					lines.push("  [ ] " + label);
 				}
 				if (cut.open === 0) lines.push("  (every row is closed)");
@@ -3358,7 +3358,7 @@ const STEP_PAYS: Record<string, string> = {
 				return textResult(clip(lines.join("\n"), deps.maxAnswerChars), { root: root, change: change, ready: ready, noContext: p.noContext.length, waiting: p.waiting.length, validation: validation, cliRuns: 1 });
 			}
 
-			if (["note", "block", "unblock", "goal", "approve"].indexOf(action) === -1) {
+			if (!["note", "block", "unblock", "goal", "approve"].includes(action)) {
 				return textResult(
 					"openspec_work: action is next, state, ready, note, block, unblock, goal or approve - not " + JSON.stringify(action) + ". A stage of a change is his to approve: { action: \"approve\", change: \"<change>\", stage: \"explore\", whose: \"the reader\", reason: \"<his words>\" }. The project's own questions (every change's counts, the whole row list, status, instructions, doctor, validation) are openspec_read's, and a change's archive belongs to openspec_change, taken by the run that closed every row of it with the change name repeated.",
 					{ refused: true, ran: false },
@@ -3371,7 +3371,7 @@ const STEP_PAYS: Record<string, string> = {
 			// Row 1.3 of the-explore-approval-carries-the-change-to-its-archive: the one approval his word writes is
 			// the arming, so the guard against a second armed goal stands on that approval. The stage list is the
 			// core's: a call naming a stage he no longer approves is refused by the core before it reaches the record.
-			if (action === "approve" && core.CHANGE_STAGES.indexOf(String(params.stage || "").trim()) !== -1) {
+			if (action === "approve" && core.CHANGE_STAGES.includes(String(params.stage || "").trim())) {
 				const armed = goals.filter((g) => g.state === "active" && g.change !== change);
 				if (armed.length) {
 					return textResult(
@@ -3578,7 +3578,7 @@ const STEP_PAYS: Record<string, string> = {
 		parameters: {
 			type: "object",
 			properties: {
-				action: { type: "string", enum: ["find", "surface", "offer", "place"], description: "find (the default when the call names none) answers up to three tools that fit the work; surface answers the tools extensions other than this unit register; offer weighs one piece of work against them and offers one rule sentence for the reader own text; place names the home of a tool or skill another extension ships." },
+				action: { type: "string", enum: ["find", "surface", "offer", "place"], description: "find (the default when the call names none) answers up to three tools that fit the work, each carrying its signature; a question naming a tool by its whole name reaches that tool, and a question naming a catalog group reaches its tools; surface answers the tools extensions other than this unit register; offer weighs one piece of work against them and offers one rule sentence for the reader own text; place names the home of a tool or skill another extension ships." },
 				query: { type: "string", description: "For action find: the work asked about, in the words you would use for it." },
 				work: { type: "string", description: "For action offer or place: the work asked about, in the words you would use for it." },
 				name: { type: "string", description: "For action place: the name of a tool or skill another extension ships, whose home this call weighs; it never names a thing this unit registers." },
@@ -3588,7 +3588,7 @@ const STEP_PAYS: Record<string, string> = {
 		execute: async (_id: string, params: Record<string, unknown>) => {
 			const action = String((params && params.action) || "find");
 			if (action !== "find") {
-				if (["surface", "offer", "place"].indexOf(action) < 0) {
+				if (!["surface", "offer", "place"].includes(action)) {
 					return textResult("the finding tool answers find, surface, offer and place; " + JSON.stringify(action) + " is none of them. Nothing was guessed.", { refused: "action" });
 				}
 				return await surfaceReadingsAnswer(params, action);
@@ -3598,7 +3598,7 @@ const STEP_PAYS: Record<string, string> = {
 				const props = (parameters.properties || {}) as Record<string, Record<string, unknown>>;
 				const actionProp = props.action;
 				const actionValues = actionProp && Array.isArray(actionProp.enum) ? (actionProp.enum as unknown[]).map(String) : null;
-				return { name: String(tool.name), args: Object.keys(props), actionValues, description: typeof tool.description === "string" ? tool.description : "" };
+				return { name: String(tool.name), args: Object.keys(props), actionValues, description: typeof tool.description === "string" ? tool.description : "", parameters };
 			});
 			const inventory = deps.sessionToolInventory ? deps.sessionToolInventory() : null;
 			if (inventory && Array.isArray(inventory.registered)) {
@@ -4160,7 +4160,7 @@ function extensionDirs(deps: Deps, primary: string): string[] {
 			const source = (line.split("\t")[2] || "").trim();
 			if (!underOwn(installed) && !underOwn(source)) continue;
 			const dirOf = installed.replace(/[/\\][^/\\]*$/, "");
-			if (dirOf && dirs.indexOf(dirOf) < 0) dirs.push(dirOf);
+			if (dirOf && !dirs.includes(dirOf)) dirs.push(dirOf);
 		}
 	}
 	// Row 3.1 of each-extension-stands-in-its-own-repository: a unit that stands in its own repository is declared
@@ -4188,7 +4188,7 @@ function extensionDirs(deps: Deps, primary: string): string[] {
 			// Row 3.2: a declared package belongs to this repository only when this extension is the one standing in it.
 			if (!underOwn(packageDir)) continue;
 			for (const unitDir of packageUnitDirsOf(deps, packageDir)) {
-				if (dirs.indexOf(unitDir) < 0) dirs.push(unitDir);
+				if (!dirs.includes(unitDir)) dirs.push(unitDir);
 			}
 		}
 	}
@@ -4212,7 +4212,7 @@ function packageUnitDirsOf(deps: Deps, packageDir: string): string[] {
 		const text = String(rel || "").trim();
 		if (!/\.(ts|js|mjs|cjs)$/.test(text)) continue;
 		const dirOf = dirname(resolve(join(packageDir, text)));
-		if (dirOf && found.indexOf(dirOf) < 0) found.push(dirOf);
+		if (dirOf && !found.includes(dirOf)) found.push(dirOf);
 	}
 	return found;
 }
@@ -4427,10 +4427,10 @@ export function callCoverageReadingOf(
 		if (call === "") continue;
 		const places: CallPlace[] = [];
 		if (standing.has(call)) places.push({ kind: "the standing text names the call", detail: standing.get(call) || "" });
-		for (const group of TOOL_CATALOG) if (group.tools.indexOf(call) !== -1) places.push({ kind: "a catalog group the finding answer ranks from", detail: group.work });
+		for (const group of TOOL_CATALOG) if (group.tools.includes(call)) places.push({ kind: "a catalog group the finding answer ranks from", detail: group.work });
 		if (stepSentences.has(call)) places.push({ kind: "the words a step travels with", detail: stepSentences.get(call) || "" });
 		for (const row of (input && input.pairs) || []) {
-			if ((row.calls || []).indexOf(call) === -1) continue;
+			if (!(row.calls || []).includes(call)) continue;
 			const body = String((input && typeof input.bodyOf === "function" ? input.bodyOf(row.skill) : "") || "");
 			if (new RegExp("\\b" + call + "\\b").test(body)) places.push({ kind: "the body of the skill whose procedure uses it", detail: row.skill });
 		}
@@ -4444,7 +4444,7 @@ export function callCoverageReadingOf(
 // group carries arrives in the message named as such, so a run never mistakes it for a tool that answers the work.
 // A catalog entry is a tool the process reports: its name, and - when the harness answers its declaration - the
 // argument names and the words its `action` parameter may take. A bare name is still accepted, and prints bare.
-export type CatalogEntry = string | { name: string; args?: string[]; actionValues?: string[] | null; description?: string };
+export type CatalogEntry = string | { name: string; args?: string[]; actionValues?: string[] | null; description?: string; parameters?: Record<string, unknown> };
 
 function catalogName(entry: CatalogEntry): string { return typeof entry === "string" ? entry : String(entry.name); }
 
@@ -4539,7 +4539,7 @@ export function foreignOfferOf(rows: ForeignToolRow[], work: string, oursNames: 
 	let bestScore = 0;
 	for (const group of TOOL_CATALOG) {
 		const haystack = (group.work + " " + group.replaces).toLowerCase();
-		const score = words.filter((w) => haystack.indexOf(w) !== -1).length;
+		const score = words.filter((w) => haystack.includes(w)).length;
 		if (score > bestScore) { bestScore = score; best = group; }
 	}
 	if (!best) return REFUSED;
@@ -4554,7 +4554,7 @@ export function foreignOfferOf(rows: ForeignToolRow[], work: string, oursNames: 
 			written: false,
 		};
 	}
-	const named = rows.filter((row) => best && best.tools.indexOf(row.name) >= 0)[0] || rows[0];
+	const named = rows.filter((row) => best && best.tools.includes(row.name))[0] || rows[0];
 	if (!named) return { kind: "refused", tool: "", workbenchTool: "", sentence: "this process reports no tool outside this unit, so nothing is offered.", target: "", written: false };
 	const shape = named.args.length ? ` ${named.name} { ${named.args.join(", ")} }` : ` ${named.name}`;
 	return {
@@ -4682,6 +4682,11 @@ function skillFindingLinesOf(skills: SkillFinding[], budget: number): { name: st
 	return kept;
 }
 
+function toDiscoveryEntry(entry: CatalogEntry): DiscoveryEntry {
+	if (typeof entry === "string") return { name: entry, args: [], actionValues: null, description: "" };
+	return { name: entry.name, args: entry.args || [], actionValues: entry.actionValues || null, description: entry.description || "", parameters: entry.parameters };
+}
+
 export function findingAnswerOf(entries: CatalogEntry[], query: string, skillReading?: SkillReading): FindingAnswer {
 	const words = String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !FINDING_STOP_WORDS.has(w));
 	if (words.length === 0) {
@@ -4689,46 +4694,31 @@ export function findingAnswerOf(entries: CatalogEntry[], query: string, skillRea
 	}
 	const reported = new Map<string, CatalogEntry>();
 	for (const entry of entries) if (!reported.has(catalogName(entry))) reported.set(catalogName(entry), entry);
-	const scored: { name: string; score: number }[] = [];
+
 	// Row 3.2 of the-rule-tool-is-findable-and-named-in-its-skill, on the reader's word of 2026-12-05: the name
 	// reading folds the separators of both sides - a question of the whole name meets the name cut the one way the
 	// question's words are cut - because a raw word can never equal a name carrying a separator, and the bonus read
 	// this way was dead for every openspec_*, agent_* and bg_* name the machine reports.
-	const nameHitOf = (name: string): number => {
-		const whole = String(name).toLowerCase();
-		const parts = whole.split(/[^a-z0-9]+/).filter((part) => part !== "");
-		if (parts.length <= 1) return words.filter((w) => w === whole).length;
-		return words.length === parts.length && parts.every((part, i) => words[i] === part) ? 1 : 0;
-	};
-	// Row 5.2 of the-standing-text-holds-only-rules-and-machine-rules, on the reader's word that a request no tool
-	// answers goes to bash. A group answers the work only when the question's own words meet what the tool does
-	// (group.work); the shell route the group replaces is not work a query can ask for, and one passing word there
-	// used to be enough to name a tool - "play a beep sound through the speakers" reached python on the word through.
+	const discoveryEntries = [...reported.values()].map(toDiscoveryEntry);
+	const groupTextOf = (name: string) => { const group = TOOL_CATALOG.find((g) => g.tools.includes(name)); return group ? group.work : undefined; };
+	// A question that names a tool by its whole name in any spelling reaches that tool (looseName, suffix branch).
+	const named = findTools(discoveryEntries, query);
+	if (named.length > 0) {
+		return { tool: named[0].name, tools: [named[0].name], passedOver: "", skills: [], text: renderSignature(named[0]) + " - it does: " + named[0].description };
+	}
+	// A question that names a catalog group reaches that group's tools: the question's own words are exactly the
+	// group's work words, so the group is named by its work and not by a passing word of it.
+	const queryTermSet = new Set(words);
 	for (const group of TOOL_CATALOG) {
-		const workWords = new Set(String(group.work).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !FINDING_STOP_WORDS.has(w)));
-		const hits = words.filter((w) => workWords.has(w)).length;
-		for (const name of group.tools) {
-			if (!reported.has(name)) continue;
-			const nameHits = nameHitOf(name);
-			if (hits === 0 && nameHits === 0) continue;
-			const held = scored.find((s) => s.name === name);
-			const score = hits + nameHits * 2;
-			if (held) held.score = Math.max(held.score, score);
-			else scored.push({ name, score });
+		const groupTerms = String(group.work).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !FINDING_STOP_WORDS.has(w));
+		const groupTermSet = new Set(groupTerms);
+		if (groupTermSet.size > 0 && groupTermSet.size === queryTermSet.size && groupTerms.every((t) => queryTermSet.has(t))) {
+			return { tool: "", tools: group.tools.slice(0, FINDING_ANSWER_CANDIDATES), passedOver: "", skills: [], text: groupView(group, discoveryEntries) };
 		}
 	}
-	// Row 3.2 of the-rule-tool-is-findable-and-named-in-its-skill: the name reading stands over the whole reported
-	// set, not over the tools a catalog group carries - a tool in no group (the withdrawn finding call, the prompt
-	// surface) is reached by its own whole name, which is what the reader's word of 2026-12-05 asks of every tool.
-	const grouped = new Set<string>();
-	for (const group of TOOL_CATALOG) for (const name of group.tools) grouped.add(name);
-	for (const name of reported.keys()) {
-		if (grouped.has(name)) continue;
-		const nameHits = nameHitOf(name);
-		if (nameHits === 0) continue;
-		scored.push({ name, score: nameHits * 2 });
-	}
-	if (scored.length === 0) {
+	// BM25 search over the reported tools, with the group's work as a separate field.
+	const matches = searchTools(discoveryEntries, query, 10, groupTextOf);
+	if (matches.length === 0) {
 		// Row 3.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills: a question no tool answers is
 		// still a question this machine may know how to work, and the skill that carries it is named beside bash.
 		const carriedSkills = skillReading ? skillFindingOf(skillReading.listed, skillReading.routes, query) : [];
@@ -4743,30 +4733,28 @@ export function findingAnswerOf(entries: CatalogEntry[], query: string, skillRea
 				+ (skillLines.length ? "\n" + skillLines.map((line) => line.text).join("\n") : ""),
 		};
 	}
-	scored.sort((a, b) => b.score - a.score);
 	// Rows 4.2 and 4.3 of find-tool-three-results-ranked-by-declaration, on the reader's word of 2026-12-03: the
 	// answer shows up to three of the candidates its ranking reached, each carrying the shape and the description
 	// that tool's own declaration reports, and it names what it did not show - the candidates the ranking reached
 	// past the three, and any of the three the answer's own character bound could not fit.
-	const shown = scored.slice(0, FINDING_ANSWER_CANDIDATES);
-	const passedOver = scored.slice(FINDING_ANSWER_CANDIDATES).map((candidate) => candidate.name);
+	const shown = matches.slice(0, FINDING_ANSWER_CANDIDATES);
+	const passedOver = matches.slice(FINDING_ANSWER_CANDIDATES).map((entry) => entry.name);
 	const lines: string[] = [];
 	const names: string[] = [];
 	const droppedForBound: string[] = [];
-	for (const candidate of shown) {
-		const entry = reported.get(candidate.name);
-		const line = candidateFindingLine(entry || candidate.name);
+	for (const entry of shown) {
+		const line = renderSignature(entry) + " - it does: " + entry.description;
 		// The first candidate is never dropped: an answer that shows one tool still shows the tool it ranked first.
 		if (lines.length && lines.join("\n").length + line.length + 1 > FINDING_ANSWER_CHAR_LIMIT) {
-			droppedForBound.push(candidate.name);
+			droppedForBound.push(entry.name);
 			continue;
 		}
 		lines.push(line);
-		names.push(candidate.name);
+		names.push(entry.name);
 	}
 	// Row 3.1 of the-codemode-description-stands-in-the-rules-alone: every line was composed from the declaration
 	// the process reports for that tool, so no second call is spent learning what a named tool does.
-	const carriesDeclaration = lines.some((line) => line.indexOf(" - it does: ") !== -1);
+	const carriesDeclaration = lines.some((line) => line.includes(" - it does: "));
 	// Row 3.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills, on the reader's word of 2026-12-04:
 	// the answer that ranks the tools names beside them the skill of this machine whose own text carries the asked
 	// work, with the file a run opens it by. The skill lines stand after the tool lines they were ranked beside,
@@ -4774,7 +4762,7 @@ export function findingAnswerOf(entries: CatalogEntry[], query: string, skillRea
 	const shownSkills = skillReading ? skillFindingOf(skillReading.listed, skillReading.routes, query) : [];
 	const parts = [
 		lines.join("\n"),
-		`Ranking reached ${scored.length} candidate${scored.length === 1 ? "" : "s"} for that question; ${lines.length} shown.`,
+		`Ranking reached ${matches.length} candidate${matches.length === 1 ? "" : "s"} for that question; ${lines.length} shown.`,
 		passedOver.length ? `Passed over: ${passedOver.join(", ")}.` : "",
 		droppedForBound.length ? `Left out for the answer's own bound of ${FINDING_ANSWER_CHAR_LIMIT} characters: ${droppedForBound.join(", ")}.` : "",
 		carriesDeclaration
@@ -4828,7 +4816,7 @@ export function modeNoticeText(
 	declaredNames: string[] = [],
 ): string {
 	const names = Array.isArray(declaredNames) ? declaredNames.map((n) => String(n)) : [];
-	const holds = names.indexOf(MODEL_SIDE_FINDING_CALL) >= 0;
+	const holds = names.includes(MODEL_SIDE_FINDING_CALL);
 	// The clause names what the declared set holds now. Row 2.1 of the-notice-says-what-it-did-to-the-declared-set;
 	// row 1.1 of the-machine-stops-counting-lengths-and-time took the tool counts out of the notice this clause sits in.
 	const outcome = holds ? `This session's declared tools still name ${MODEL_SIDE_FINDING_CALL}.` : `This session's declared tools do not name ${MODEL_SIDE_FINDING_CALL}.`;
@@ -4881,12 +4869,12 @@ function declareCodePatternTools(deps: Deps) {
 	}
 	const reported = inv.registered.map((entry) => String(entry && entry.name));
 	const declaredNames = inv.declared.map((name) => String(name));
-	const offered = CODE_PATTERN_TOOLS.filter((name) => reported.indexOf(name) >= 0);
+	const offered = CODE_PATTERN_TOOLS.filter((name) => reported.includes(name));
 	if (offered.length === 0) {
 		deps.log(`code-pattern-tools: this process reports none of ${CODE_PATTERN_TOOLS.join(", ")}, so the lens offers nothing and the declared set stands as it is`);
 		return { declared: [], reason: "the lens offers nothing" };
 	}
-	const missing = offered.filter((name) => declaredNames.indexOf(name) < 0);
+	const missing = offered.filter((name) => !declaredNames.includes(name));
 	if (missing.length === 0) {
 		deps.log(`code-pattern-tools: ${offered.join(", ")} already stand declared, nothing added`);
 		return { declared: [], reason: "already declared" };
@@ -4903,7 +4891,7 @@ function declareCodePatternTools(deps: Deps) {
 // carries, so the finding call comes back and is taken out again rather than remembered as gone.
 function withdrawModelSideFindingCall(deps: Deps): FindingCallState {
 	const inv = deps.sessionToolInventory();
-	if (!inv || !inv.declared || inv.declared.indexOf(MODEL_SIDE_FINDING_CALL) < 0) return "not-declared";
+	if (!inv || !inv.declared || !inv.declared.includes(MODEL_SIDE_FINDING_CALL)) return "not-declared";
 	if (deps.keepModelSideFindingCall) {
 		deps.log(`codemode-mode-notice: ${MODEL_SIDE_FINDING_CALL} is kept declared because WORKBENCH_KEEP_FINDING_CALL asks for it - the switch exists to compare the two routes to a tool a session is not shown; an ordinary run leaves it unset`);
 		return "kept-for-measurement";
@@ -5012,8 +5000,8 @@ function scriptFormFor(names: { ours: string[] } | null, name: string): string {
 	const bare = inner === "" ? String(name || "").trim() : "";
 	const candidates = [inner, bare].filter((n) => n !== "");
 	for (const candidate of candidates) {
-		if (PI_SCRIPT_TOOLS.indexOf(candidate) >= 0) return "tools." + candidate + "({ ... })";
-		if (names && names.ours.indexOf(candidate) >= 0) return "tools." + candidate + "({ ... })";
+		if (PI_SCRIPT_TOOLS.includes(candidate)) return "tools." + candidate + "({ ... })";
+		if (names && names.ours.includes(candidate)) return "tools." + candidate + "({ ... })";
 	}
 	return "";
 }
@@ -5052,8 +5040,8 @@ export function writtenCallCorrection(deps: Deps, activeNames: () => string[] = 
 		// A name the harness hides from the model is not that case: it stands on the declared list while the prompt
 		// carries it nowhere (nameHiddenFromModel), so nothing was offered and the written text is the whole ask
 		// (row 1.1 of a-written-call-to-a-hidden-tool-name-is-corrected-in-the-run, measured at 2026-11-19 02:43:55).
-		if (activeNames().indexOf(asked) >= 0 && !nameHiddenFromModel(deps, asked)) return undefined;
-		if (bound.names.indexOf(asked) >= 0) return undefined;
+		if (activeNames().includes(asked) && !nameHiddenFromModel(deps, asked)) return undefined;
+		if (bound.names.includes(asked)) return undefined;
 		if (bound.asked >= 2) return undefined;
 		bound.names.push(asked);
 		bound.asked += 1;
@@ -5372,7 +5360,7 @@ export function editCallWholeGuard(deps: Deps, hooks?: { on?: (name: string, han
 		// waits for it, and the bound below releases a file whose call never answers.
 		hooks.on("tool_result", async (event: any) => {
 			const name = String((event && event.toolName) || "").toLowerCase();
-			if (EDIT_TOOLS.indexOf(name) === -1) return undefined;
+			if (!EDIT_TOOLS.includes(name)) return undefined;
 			const answerInput = (event && (event.input || event.args)) || {};
 			const answeredPath = String(answerInput.path || answerInput.file_path || answerInput.filePath || "");
 			if (answeredPath === "") return undefined;
@@ -5387,7 +5375,7 @@ export function editCallWholeGuard(deps: Deps, hooks?: { on?: (name: string, han
 		});
 	return async function onEditCall(event: any): Promise<unknown> {
 		const name = String((event && event.toolName) || "").toLowerCase();
-		if (EDIT_TOOLS.indexOf(name) === -1) return undefined;
+		if (!EDIT_TOOLS.includes(name)) return undefined;
 		const input = (event && (event.input || event.args)) || {};
 		const rawPath = String(input.path || input.file_path || input.filePath || "");
 		if (rawPath === "") return undefined;
@@ -5474,7 +5462,7 @@ export function rowTickGuard(deps: Deps) {
 	const TICK_TOOLS = ["edit", "multiedit", "multi_edit", "write", "create_file", "write_file", "str_replace"];
 	return async function onTick(event: any): Promise<unknown> {
 		const name = String((event && event.toolName) || "").toLowerCase();
-		if (TICK_TOOLS.indexOf(name) === -1) return undefined;
+		if (!TICK_TOOLS.includes(name)) return undefined;
 		const input = (event && event.input) || {};
 		const rawPath = String(input.path || input.file_path || input.filePath || "");
 		if (rawPath === "" || core.activeTasksChange(rawPath) === null) return undefined;
@@ -6434,7 +6422,7 @@ function sourceSuffixOf(word: string): string {
 	const dot = base.lastIndexOf(".");
 	if (dot <= 0) return "";
 	const suffix = base.slice(dot + 1).toLowerCase();
-	return SOURCE_SUFFIXES.indexOf(suffix) >= 0 ? suffix : "";
+	return SOURCE_SUFFIXES.includes(suffix) ? suffix : "";
 }
 
 // One notice per step, then the same step runs: the pointer with a memory the OpenSpec shell leak already uses.
@@ -6479,7 +6467,7 @@ type SearchHit = { verb: string; pattern: string; target: string; suffix: string
 function searchHitOf(command: string): SearchHit | null {
 	for (const piece of command.split(/[;&|]{1,2}/)) {
 		const tokens = shellTokensOf(piece.trim());
-		const verbIndex = tokens.findIndex((token) => TEXT_SEARCH_VERBS.indexOf(String(token).split("/").pop() ?? "") >= 0);
+		const verbIndex = tokens.findIndex((token) => TEXT_SEARCH_VERBS.includes(String(token).split("/").pop() ?? ""));
 		if (verbIndex < 0) continue;
 		const verb = String(tokens[verbIndex]).split("/").pop() ?? "";
 		let pattern = "";
@@ -6571,7 +6559,7 @@ function programStepOf(command: string): { row: CatalogGroup; program: string } 
 		if (!tokens.length) continue;
 		const program = String(tokens[0]).split("/").pop() || "";
 		for (const group of SHELL_PROGRAM_ROWS) {
-				if (group.runs && group.runs.programs.indexOf(program) >= 0) return { row: group, program };
+				if (group.runs && group.runs.programs.includes(program)) return { row: group, program };
 		}
 	}
 	return null;

@@ -37,9 +37,9 @@ test("a foreign tool answering shell work is offered as one rule sentence, and n
 	assert.equal(offer.tool, "web_search", "the offer names the wrong tool: " + JSON.stringify(offer));
 	const sentences = offer.sentence.split(/(?<=[.!?])\s+/).filter((s) => s.trim() !== "");
 	assert.equal(sentences.length, 1, "the offer is not one sentence: " + JSON.stringify(sentences));
-	assert(offer.sentence.indexOf("web_search") !== -1 && /curl|wget|search engine/.test(offer.sentence), "the offer names neither the tool nor the shell work it takes over: " + offer.sentence);
+	assert(offer.sentence.includes("web_search") && /curl|wget|search engine/.test(offer.sentence), "the offer names neither the tool nor the shell work it takes over: " + offer.sentence);
 	assert.equal(offer.written, false, "the offer wrote to a rules text: " + JSON.stringify(offer));
-	assert(offer.target.indexOf("reader") !== -1, "the offer does not say whose text the sentence is for: " + JSON.stringify(offer));
+	assert(offer.target.includes("reader"), "the offer does not say whose text the sentence is for: " + JSON.stringify(offer));
 	const home = mkdtempSync(join(tmpdir(), "foreign-offer-"));
 	const file = join(home, "RULES.md");
 	writeFileSync(file, "- a rule of the reader, standing as it is\n");
@@ -53,7 +53,7 @@ test("a foreign tool repeating a workbench tool's work is answered by naming the
 	const offer = foreignOfferOf(rows, "running python the way the bash tool runs a command", OURS);
 	assert.equal(offer.kind, "already-answered", "a foreign tool repeating the unit's own work was offered as a rule: " + JSON.stringify(offer));
 	assert.equal(offer.workbenchTool, "python", "the answer did not name the workbench tool for that work: " + JSON.stringify(offer));
-	assert(offer.sentence.indexOf("python") !== -1, "the sentence names no workbench tool: " + JSON.stringify(offer));
+	assert(offer.sentence.includes("python"), "the sentence names no workbench tool: " + JSON.stringify(offer));
 });
 
 // Row 1.3 of one-finding-door-answers-a-wrong-or-missing-tool-call: the reading is registered, but it is no tool
@@ -61,10 +61,10 @@ test("a foreign tool repeating a workbench tool's work is answered by naming the
 test("the reading answers under the finding door's action words (1.3)", () => {
 	const tools = buildTools(makeDeps({ log: () => {} }), makeWorkState());
 	const names = tools.map((tool) => String(tool.name));
-	assert(names.indexOf("foreign_tools") === -1, "the surface reading still stands as a tool of its own; the unit registers: " + names.join(", "));
+	assert(!names.includes("foreign_tools"), "the surface reading still stands as a tool of its own; the unit registers: " + names.join(", "));
 	const door = tools.find((tool) => String(tool.name) === "find_tool");
 	const words = ((door.parameters.properties.action || {}).enum || []);
 	for (const word of ["find", "surface", "offer", "place"]) {
-		assert(words.indexOf(word) !== -1, "the finding door carries no " + word + " action; its declaration answers: " + JSON.stringify(words));
+		assert(words.includes(word), "the finding door carries no " + word + " action; its declaration answers: " + JSON.stringify(words));
 	}
 });

@@ -44,7 +44,7 @@ test("a machine rules text still carrying the retired calling line is caught, an
 	assert(duplicates.length >= 1, "a rules text carrying the retired calling line composed no duplicated call shape: " + text.slice(0, 300));
 	const shapes = duplicates.map((one) => one.shape);
 	for (const shape of ["await tools.<name>({ ...args })", "await tools.read(", "await tools.find_tool(", "// @options:"]) {
-		assert(shapes.indexOf(shape) !== -1, "the reading left out a shape standing in both places: " + shape + " -> " + shapes.join(" | "));
+		assert(shapes.includes(shape), "the reading left out a shape standing in both places: " + shape + " -> " + shapes.join(" | "));
 	}
 	for (const one of duplicates) {
 		assert(one.inside >= 1 && one.outside >= 1, "the reading names a shape without naming both places it stands in: " + JSON.stringify(one));
@@ -60,7 +60,7 @@ test("the standing text composed from this checkout's list states each call shap
 	assert.equal(outcome, "forced", "no standing text was composed for this fixture");
 	const duplicates = standingShapeDuplicationOf(text);
 	assert.deepEqual(duplicates, [], "the composed text states a call shape in the rules blocks and beside them: " + JSON.stringify(duplicates));
-	for (const shape of BASE_SHAPE_MARKS) assert(CALL_SHAPE_MARKS.indexOf(shape) !== -1, "CALL_SHAPE_MARKS holds no mark for the base call shape " + shape);
+	for (const shape of BASE_SHAPE_MARKS) assert(CALL_SHAPE_MARKS.includes(shape), "CALL_SHAPE_MARKS holds no mark for the base call shape " + shape);
 	for (const shape of CALL_SHAPE_MARKS) {
 		assert.equal(text.split(shape).length - 1, 1, "the composed text states " + JSON.stringify(shape) + " " + (text.split(shape).length - 1) + " times");
 	}
@@ -74,6 +74,6 @@ test("the installed machine rules text the machine reads carries no call shape b
 	assert(readings.machine.text.length > 0, "the machine has no installed machine rules text to read: " + readings.machine.problem);
 	const composed = markedMachineRulesBlock(deps) + "\n\n" + callShapePartOf();
 	assert.deepEqual(standingShapeDuplicationOf(composed), [], "the installed machine rules text carries a call shape the standing prompt composes beside it");
-	const carried = CALL_SHAPE_MARKS.filter((shape) => readings.machine.text.indexOf(shape) !== -1);
+	const carried = CALL_SHAPE_MARKS.filter((shape) => readings.machine.text.includes(shape));
 	assert.deepEqual(carried, [], "the installed machine rules text still carries a call shape: " + carried.join(" | "));
 });

@@ -74,7 +74,7 @@ async function startRuns(f, runs) {
 }
 
 function modeMessages(handed) {
-	return handed.filter((m) => String(m.customType || "").indexOf("mode") >= 0);
+	return handed.filter((m) => String(m.customType || "").includes("mode"));
 }
 
 test("a codemode-only run is handed its mode and the ready-made tools it is not shown", async () => {

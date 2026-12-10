@@ -16,7 +16,7 @@ const source = { listDir: (dir) => (existsSync(dir) ? readdirSync(dir) : []), re
 
 test("the bound is stated and the shipped entry skills stand under it (4.1)", () => {
 	assert.equal(ENTRY_SKILL_BODY_BOUND, 8000, "the machine states no 8000-character bound for an entry skill body");
-	const bodies = skillsListedFor(source, [SKILLS_DIR]).filter((entry) => ENTRY_SKILLS.indexOf(entry.name) >= 0);
+	const bodies = skillsListedFor(source, [SKILLS_DIR]).filter((entry) => ENTRY_SKILLS.includes(entry.name));
 	assert.equal(bodies.length, ENTRY_SKILLS.length, "the guard read " + bodies.length + " of the " + ENTRY_SKILLS.length + " entry skills the rules name");
 	const over = entrySkillSplitsOf(bodies, ENTRY_SKILLS, ENTRY_SKILL_BODY_BOUND);
 	assert.deepEqual(over, [], "an entry skill body passes the bound and calls for the child split: " + JSON.stringify(over));

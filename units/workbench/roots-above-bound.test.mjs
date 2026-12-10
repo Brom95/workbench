@@ -19,8 +19,8 @@ function roots(count) {
 
 test("TestTheRootsAboveACallAreNamedWithinTheBound", () => {
   const answer = rootsAboveAnswer(roots(3000));
-  assert(answer.indexOf("root-0019") >= 0, `the first of the sorted order is named: ${answer.slice(0, 120)}`);
-  assert(answer.indexOf("root-0020") < 0, `nothing past the bound of ${ROOT_NAMING_BOUND} is named: ${answer.slice(0, 200)}`);
+  assert(answer.includes("root-0019"), `the first of the sorted order is named: ${answer.slice(0, 120)}`);
+  assert(!answer.includes("root-0020"), `nothing past the bound of ${ROOT_NAMING_BOUND} is named: ${answer.slice(0, 200)}`);
   assert(/2980/.test(answer), `the count of the rest is stated: ${answer.slice(-160)}`);
   assert(answer.length < 4000, `the refusal a call gets stays short: ${answer.length} characters`);
   assert(/openspec .*stores|action stores/.test(answer), `the answer names the call that lists every root: ${answer.slice(-160)}`);
@@ -28,7 +28,7 @@ test("TestTheRootsAboveACallAreNamedWithinTheBound", () => {
 
 test("TestAFewRootsAreStillNamedInFull", () => {
   const answer = rootsAboveAnswer(roots(2));
-  assert(answer.indexOf("root-0000") >= 0 && answer.indexOf("root-0001") >= 0, `both roots of a small directory are named: ${answer}`);
+  assert(answer.includes("root-0000") && answer.includes("root-0001"), `both roots of a small directory are named: ${answer}`);
   assert(/ 2 of its sub-directories/.test(answer), `the total is still the real total: ${answer}`);
 });
 
@@ -64,41 +64,41 @@ test("TestEachRootNamedInTheGreetingCarriesThePathOfItsDirectory", () => {
     { id: "beta-root", root: SHORT + "teams/beta-root", changes: 2, open: 0, total: 6 },
   ];
   const text = core.rootsAboveBriefingText({ dir: SHORT, roots });
-  assert(text.indexOf(SHORT + "alpha-root") >= 0, "the greeting names the directory the root stands in: " + text.slice(0, 500));
-  assert(text.indexOf(SHORT + "teams/beta-root") >= 0, "the second root carries its own path: " + text.slice(0, 500));
+  assert(text.includes(SHORT + "alpha-root"), "the greeting names the directory the root stands in: " + text.slice(0, 500));
+  assert(text.includes(SHORT + "teams/beta-root"), "the second root carries its own path: " + text.slice(0, 500));
 });
 
 test("TestTheGreetingSaysTheSessionStandsAboveThoseRootsAndNotInsideOne", () => {
   const text = core.rootsAboveBriefingText({ dir: SHORT, roots: rooted(2) });
-  assert(text.indexOf(SHORT) >= 0, "the greeting names the directory the session stands in: " + text.slice(0, 500));
+  assert(text.includes(SHORT), "the greeting names the directory the session stands in: " + text.slice(0, 500));
   assert(/above all of them, inside none/.test(text), "it says the session stands above them rather than inside one: " + text.slice(0, 500));
 });
 
 test("TestTheAboveRootsAnswerCarriesThePathOfEachRootItNames", () => {
   const answer = rootsAboveAnswer(rooted(3));
-  assert(answer.indexOf(DEEP + "root-0000") >= 0, "the refusal a call gets names the directory of each root: " + answer.slice(0, 500));
-  assert(answer.indexOf(DEEP + "root-0002") >= 0, "every root named by the refusal carries its own path: " + answer.slice(0, 700));
+  assert(answer.includes(DEEP + "root-0000"), "the refusal a call gets names the directory of each root: " + answer.slice(0, 500));
+  assert(answer.includes(DEEP + "root-0002"), "every root named by the refusal carries its own path: " + answer.slice(0, 700));
 });
 
 test("TestTheNamedRootsStayInsideOneCapAndWhatFallsOutsideIsACountWithNoPath", () => {
   const capped = briefingRootsLine(rooted(3000), { maxChars: 1200 });
   assert(capped.length <= 1200, "the line a greeting is built from stays inside its cap: " + capped.length + " characters");
   assert(/2980/.test(capped), "the count of what fell outside the cap is still stated: " + capped.slice(-300));
-  assert(capped.indexOf("/srv/work") < 0, "a line shortened to its cap carries no path at all: " + capped.slice(0, 300));
-  assert(capped.indexOf("openspec") >= 0, "what fell outside is sent to the call that lists roots: " + capped.slice(-300));
+  assert(!capped.includes("/srv/work"), "a line shortened to its cap carries no path at all: " + capped.slice(0, 300));
+  assert(capped.includes("openspec"), "what fell outside is sent to the call that lists roots: " + capped.slice(-300));
 });
 
 test("TestEveryRootOfThePresentBoundIsNamedWithItsPathInsideTheCap", () => {
   const line = briefingRootsLine(rooted(ROOT_NAMING_BOUND));
-  assert(line.indexOf("root-0019") >= 0, "the last root of the present bound is named with its path, not dropped: " + line.slice(-300));
-  assert(line.indexOf(" more") < 0, "nothing of a tree this size is stated as a count: " + line.slice(-300));
+  assert(line.includes("root-0019"), "the last root of the present bound is named with its path, not dropped: " + line.slice(-300));
+  assert(!line.includes(" more"), "nothing of a tree this size is stated as a count: " + line.slice(-300));
   assert(line.length <= 4000, "naming every one of them in full stays inside the cap the greeting keeps: " + line.length + " characters");
 });
 
 test("TestTheGreetingTextAboveManyRootsCarriesTheBound", () => {
   const text = core.rootsAboveBriefingText({ dir: "/tmp", roots: roots(3000) });
-  assert(text.indexOf("root-0019") >= 0, `the first of the sorted order is named: ${text.slice(0, 160)}`);
-  assert(text.indexOf("root-0020") < 0, `nothing past the bound of ${ROOT_NAMING_BOUND} stands in the greeting: ${text.slice(0, 200)}`);
+  assert(text.includes("root-0019"), `the first of the sorted order is named: ${text.slice(0, 160)}`);
+  assert(!text.includes("root-0020"), `nothing past the bound of ${ROOT_NAMING_BOUND} stands in the greeting: ${text.slice(0, 200)}`);
   assert(/2980/.test(text), `the greeting states how many more roots stand there: ${text.slice(-200)}`);
   assert(text.length < 4000, `the greeting a session is handed stays short: ${text.length} characters`);
 });

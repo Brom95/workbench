@@ -128,8 +128,8 @@ test("TestEachArmIsReportedOnceWhenTheGatePrintsAsItGoes", async () => {
     reportArm: (block) => { printed.push(block); },
   });
   assert(printed.length === 2, `one print per arm: ${printed.length}`);
-  assert(printed[0].indexOf("candidate") < 0, `the first print names only the first arm: ${printed[0]}`);
-  assert(printed[1].indexOf("current") < 0, `the second print names only the second arm: ${printed[1]}`);
+  assert(!printed[0].includes("candidate"), `the first print names only the first arm: ${printed[0]}`);
+  assert(!printed[1].includes("current"), `the second print names only the second arm: ${printed[1]}`);
   assert(gate.text.split("current:").length - 1 === 1, `the finished text names each arm once: ${gate.text}`);
 });
 

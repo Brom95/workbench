@@ -18,7 +18,7 @@ function scratch() { return mkdtempSync(join(tmpdir(), "write-refuses-rule-")); 
 function writeTool(root) {
 	const tools = buildTools(makeDeps({ cwd: () => root }), makeWorkState());
 	const found = tools.filter((t) => String(t.name) === "openspec")[0];
-	assert(found !== undefined, "the machine registered no openspec_write: " + tools.map((t) => String(t.name)).join(", "));
+	assert(found !== undefined, `the machine registered no openspec_write: ${tools.map((t) => String(t.name)).join(", ")}`);
 	return found;
 }
 
@@ -28,9 +28,9 @@ test("openspec_write refuses a rule-write call, writes no byte, and names the to
 	const root = scratch();
 	const res = await writeTool(root).execute("rw-1", { action: "rule", file: "AGENTS.md", rule: RULE });
 	const said = body(res);
-	assert(said.includes("agent_rules"), "the refusal does not name the tool that answers a rule write: " + said.slice(0, 400));
-	assert((res.details || {}).wrote === false || (res.details || {}).refused !== undefined, "the refusal reads as a write: " + JSON.stringify(res.details));
-	assert(!existsSync(join(root, "AGENTS.md")), "openspec_write wrote a rules file after refusing the rule: " + said.slice(0, 400));
+	assert(said.includes("agent_rules"), `the refusal does not name the tool that answers a rule write: ${said.slice(0, 400)}`);
+	assert(res.details?.wrote === false || res.details?.refused !== undefined, `the refusal reads as a write: ${JSON.stringify(res.details)}`);
+	assert(!existsSync(join(root, "AGENTS.md")), `openspec_write wrote a rules file after refusing the rule: ${said.slice(0, 400)}`);
 	rmSync(root, { recursive: true, force: true });
 });
 
@@ -38,15 +38,14 @@ test("a call that names no action but carries the rule shape is refused the same
 	const root = scratch();
 	const res = await writeTool(root).execute("rw-2", { file: "AGENTS.md", rule: RULE });
 	const said = body(res);
-	assert(said.includes("agent_rules"), "the inferred rule shape was answered without naming the rules tool: " + said.slice(0, 400));
-	assert(!existsSync(join(root, "AGENTS.md")), "the inferred rule shape wrote a rules file: " + said.slice(0, 400));
+	assert(said.includes("agent_rules"), `the inferred rule shape was answered without naming the rules tool: ${said.slice(0, 400)}`);
+	assert(!existsSync(join(root, "AGENTS.md")), `the inferred rule shape wrote a rules file: ${said.slice(0, 400)}`);
 	rmSync(root, { recursive: true, force: true });
 });
 
 test("the writing tool no longer carries the arguments a rule write needs", () => {
-	const params = Object.keys((writeTool(scratch()).parameters || {}).properties || {});
-	rmSync;
+	const params = Object.keys(writeTool(scratch()).parameters?.properties || {});
 	for (const gone of ["rule", "scope"]) {
-		assert(params.indexOf(gone) < 0, "openspec_write still declares " + JSON.stringify(gone) + ": " + params.join(", "));
+		assert(!params.includes(gone), `openspec_write still declares ${JSON.stringify(gone)}: ${params.join(", ")}`);
 	}
 });

@@ -132,6 +132,6 @@ test("retiring a reading writes nothing into the conversation", async () => {
 	await m.request("before the change");
 	m.watchOf(m.readerPath).onChange(basename(m.readerPath));
 	const entries = await m.call("agent_before_settle", {}, { cwd: m.root });
-	const rulesMessages = entries.filter((entry) => entry !== undefined && entry !== null && String(entry.customType || "").indexOf("rules") !== -1);
+	const rulesMessages = entries.filter((entry) => entry !== undefined && entry !== null && String(entry.customType || "").includes("rules"));
 	assert.equal(rulesMessages.length, 0, "the watch wrote something about the change into the session: " + JSON.stringify(entries.map((e) => e && e.customType)).slice(0, 240));
 });

@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 // An environment variable read as a positive whole number, the fallback standing when it is absent or nonsense.
 function envInt(name, fallback) {
 	const raw = process.env[name];
-	if (raw === undefined) return fallback;
+	if (raw === undefined) { return fallback; }
 	const n = Number(raw);
 	return Number.isFinite(n) && n > 0 ? n : fallback;
 }
@@ -37,7 +37,7 @@ function textResult(text, details) {
 // runProgram starts the program named at the head of the vector, with the rest of the vector as its arguments.
 // This is how a machine command is asked a question: the answer is the program's own, and the tool can name it.
 function runProgram(argv, timeoutMs, signal, cwd) {
-	if (!argv.length) return Promise.resolve({ code: null, stdout: "", stderr: "", killed: false, failedToStart: "no program named" });
+	if (!argv.length) { return Promise.resolve({ code: null, stdout: "", stderr: "", killed: false, failedToStart: "no program named" }); }
 	return runProcess(argv[0], argv.slice(1), timeoutMs, signal, cwd);
 }
 
@@ -46,7 +46,9 @@ function runProcess(program, argv, timeoutMs, signal, cwd) {
 		// cwd is the root the call named. Without it the CLI answers the project this process sits in while
 		// the wrapper's own file reads answer the project the caller named - two roots in one reply (measured
 		// 2026-11-10: a status asked with path=/tmp/brace-live reported the pibot repository as its root).
-		const child = spawn(program, argv, { stdio: ["ignore", "pipe", "pipe"], ...(cwd ? { cwd } : {}) });
+		const spawnOptions = { stdio: ["ignore", "pipe", "pipe"] };
+		if (cwd) { spawnOptions.cwd = cwd; }
+		const child = spawn(program, argv, spawnOptions);
 		let stdout = "";
 		let stderr = "";
 		let killed = false;
@@ -62,7 +64,7 @@ function runProcess(program, argv, timeoutMs, signal, cwd) {
 		child.stderr.on("data", (d) => (stderr += String(d)));
 		child.on("error", (e) => {
 			clearTimeout(timer);
-			done({ code: null, stdout: "", stderr: "", killed: false, failedToStart: String(e && e.message) });
+			done({ code: null, stdout: "", stderr: "", killed: false, failedToStart: String(e?.message) });
 		});
 		child.on("close", (code) => {
 			clearTimeout(timer);
@@ -98,7 +100,7 @@ const DEFAULT_SELF_RESTART_WINDOW_MS = 10 * 60 * 1000;
 // a guard that never fires.
 function restartMarkerFileOf(env, cwd) {
 	return join(env.XDG_CACHE_HOME || join(env.HOME || homedir(), ".cache"), "pibot", "self-restart",
-		createHash("sha256").update(cwd).digest("hex").slice(0, 16) + ".json");
+		`${createHash("sha256").update(cwd).digest("hex").slice(0, 16)}.json`);
 }
 
 // Which copy of this surface the answering process loaded, and when it started - row 1.2 of
@@ -131,7 +133,7 @@ function agentSurfaceInfo() {
 		// the start time is the 20th field after the closing parenthesis.
 		const close = fields.findIndex((x) => x.endsWith(")"));
 		const ticks = Number(close >= 0 ? fields[close + 20] : fields[21]);
-		if (b && Number.isFinite(ticks)) processStartMs = (Number(b[1]) + ticks / 100) * 1000;
+		if (b && Number.isFinite(ticks)) { processStartMs = (Number(b[1]) + ticks / 100) * 1000; }
 	} catch { processStartMs = null; }
 	return { dir, files, pid: String(process.pid), processStartMs };
 }

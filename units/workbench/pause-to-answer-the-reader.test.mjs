@@ -6,8 +6,7 @@
 // Run: bun test units/workbench/pause-to-answer-the-reader.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { standingMachineRules } from "./index.ts";
+import { readFileSync } from "node:fs";
 test("the pause rule stands in the standing text alone, not copied into a repository's rules file", () => {
 	const copies = [
 		"../../../AGENTS.md",
@@ -23,6 +22,6 @@ test("the pause rule stands in the standing text alone, not copied into a reposi
 		} catch {
 			continue; // a repository with no rules file of its own carries no copy either
 		}
-		assert(!shape.test(text), rel + " keeps a copy of the standing rule about answering the reader before the work goes on: " + (text.match(shape)?.[0] ?? ""));
+		assert(!shape.test(text), `${rel} keeps a copy of the standing rule about answering the reader before the work goes on: ${text.match(shape)?.[0] ?? ""}`);
 	}
 });

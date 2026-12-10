@@ -45,10 +45,10 @@ test("a rule that would push the rules text past the rule-count bound is refused
 		const text = body(res);
 		assert.equal((res.details || {}).wrote, false, "the call wrote past the rule bound: " + text);
 		assert.equal((res.details || {}).refused, true, "the answer does not say it refused: " + text);
-		assert(text.indexOf("rule") !== -1 && text.indexOf(String(RULES_LIMITS.rules)) !== -1, "the refusal does not name the rule count it reached: " + text);
-		assert(text.indexOf("A rule the reader cannot keep") !== -1, "the refusal does not name the rule it could not keep: " + text);
+		assert(text.includes("rule") && text.includes(String(RULES_LIMITS.rules)), "the refusal does not name the rule count it reached: " + text);
+		assert(text.includes("A rule the reader cannot keep"), "the refusal does not name the rule it could not keep: " + text);
 		const held = readFileSync(path, "utf8");
-		assert(held.indexOf("A rule the reader cannot keep") === -1, "the refused rule was written anyway: " + held.slice(-200));
+		assert(!held.includes("A rule the reader cannot keep"), "the refused rule was written anyway: " + held.slice(-200));
 	} finally { rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -62,7 +62,7 @@ test("a rule that would push the rules text past the character bound is refused 
 		writeFileSync(path, rulesText(count));
 		const res = await writeTool(root).execute("rb-2", { action: "write", target: "project", rule: "A".repeat(RULES_LIMITS.characters) });
 		const text = body(res);
-		assert(text.indexOf("character") !== -1, "the refusal does not name the character bound it crossed: " + text);
+		assert(text.includes("character"), "the refusal does not name the character bound it crossed: " + text);
 		assert((readFileSync(path, "utf8")).length === rulesText(count).length, "the refused rule was written anyway");
 	} finally { rmSync(root, { recursive: true, force: true }); }
 });

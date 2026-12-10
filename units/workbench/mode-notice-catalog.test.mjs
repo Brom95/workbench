@@ -58,7 +58,7 @@ async function modeMessage(f, overrides) {
 	activate(f.pi, makeDeps(Object.assign({ log: () => {} }, overrides || {})));
 	for (const handler of f.handlers.before_agent_start || []) {
 		const out = await handler({ messageType: "user", prompt: "run 1" }, { cwd: f.outside });
-		if (out && out.message && String(out.message.customType || "").indexOf("mode") >= 0) return String(out.message.content);
+		if (out && out.message && String(out.message.customType || "").includes("mode")) return String(out.message.content);
 	}
 	return null;
 }

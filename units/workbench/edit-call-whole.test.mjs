@@ -150,7 +150,7 @@ test("a writing call the door lets through leaves a line naming what it counted 
 		path: g.file,
 		edits: [{ oldText: "alpha", newText: "ALPHA" }, { oldText: "gamma", newText: "GAMMA" }],
 	});
-	const line = g.lines.find((l) => l.indexOf("let through") !== -1);
+	const line = g.lines.find((l) => l.includes("let through"));
 	assert.ok(line, "no line names what the door counted for the call it let through: " + JSON.stringify(g.lines).slice(0, 300));
 	assert.match(line, new RegExp(g.file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "the line names the file it counted in: " + line);
 	assert.match(line, /1,1/, "the line carries the count of each anchor: " + line);
@@ -165,8 +165,8 @@ test("a call that waited for the earlier writing call of the same file says so i
 	await results(g.handlers, { toolName: "edit", toolCallId: "c1", input: { path: g.file } });
 	await second;
 	await first;
-	const waited = g.lines.filter((l) => l.indexOf("waited") !== -1);
+	const waited = g.lines.filter((l) => l.includes("waited"));
 	assert.ok(waited.length, "no line says the call waited for the earlier writing call: " + JSON.stringify(g.lines).slice(0, 300));
-	const refused = g.lines.filter((l) => l.indexOf("refused") !== -1);
+	const refused = g.lines.filter((l) => l.includes("refused"));
 	assert.ok(refused.length, "the refusal of the second call is named beside its wait: " + JSON.stringify(g.lines).slice(0, 300));
 });

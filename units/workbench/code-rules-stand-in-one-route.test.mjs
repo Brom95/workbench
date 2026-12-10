@@ -80,13 +80,13 @@ test("every line that sends a run to a skill names the full path of that skill's
 test("the shape of the script a run writes, the read call it makes from it, and the finding answer stand in one text", () => {
 	const part = callShapePartOf();
 	for (const piece of ["await tools.<name>({ ...args })", 'await tools.read({ path: "src/app.ts" })', "// @options:", "await tools.find_tool({ query })"]) {
-		assert(part.indexOf(piece) !== -1, "the composed call-shape part leaves out " + JSON.stringify(piece) + ": " + part.slice(0, 200));
+		assert(part.includes(piece), "the composed call-shape part leaves out " + JSON.stringify(piece) + ": " + part.slice(0, 200));
 	}
 	const carried = ruleLines().filter((line) => /await tools\.<name>|find_tool|@options/.test(line));
 	assert.deepEqual(carried, [], "the machine rules list carries " + carried.length + " line(s) about calling a tool beside the part the standing prompt composes: " + carried.map((line) => line.slice(0, 80)).join(" | "));
 	const codeSkill = readFileSync(skillFileOf("working-with-code"), "utf8");
 	for (const piece of ["await tools.read(", "@options", "find_tool"]) {
-		assert(codeSkill.indexOf(piece) === -1, "the script shape is carried twice - " + JSON.stringify(piece) + " stands in the code skill beside the standing prompt's own part");
+		assert(!codeSkill.includes(piece), "the script shape is carried twice - " + JSON.stringify(piece) + " stands in the code skill beside the standing prompt's own part");
 	}
 });
 
@@ -94,7 +94,7 @@ test("the code route names an entry skill that names the skills under it, with w
 	const text = readFileSync(skillFileOf("working-with-code"), "utf8");
 	const paths = [...text.matchAll(/~\/\.pi\/agent\/packages\/pi-workbench\/skills\/([a-z0-9-]+)\/SKILL\.md/g)].map((match) => match[1]);
 	assert(paths.length >= 4, "the code entry skill routes to " + paths.length + " skills where at least four are expected: " + paths.join(", "));
-	assert(paths.indexOf("openspec-entry") !== -1, "the code entry skill does not name the OpenSpec entry skill it routes to: " + paths.join(", "));
+	assert(paths.includes("openspec-entry"), "the code entry skill does not name the OpenSpec entry skill it routes to: " + paths.join(", "));
 	const missing = paths.filter((name) => {
 		try {
 			return !readFileSync(skillFileOf(name), "utf8");
@@ -104,9 +104,9 @@ test("the code route names an entry skill that names the skills under it, with w
 	});
 	assert.deepEqual(missing, [], "the code entry skill names skills the machine does not hold: " + missing.join(", "));
 	for (const part of ["## When this skill applies", "## What following it consists of", "## Where this skill ends"]) {
-		assert(text.indexOf(part) !== -1, "the code skill carries no " + part);
+		assert(text.includes(part), "the code skill carries no " + part);
 	}
-	assert(text.indexOf("the order a run walks") !== -1 || text.indexOf("Walk the order") !== -1, "the code skill states no order to walk before writing: " + text.slice(0, 200));
+	assert(text.includes("the order a run walks") || text.includes("Walk the order"), "the code skill states no order to walk before writing: " + text.slice(0, 200));
 	assert(/never cut/i.test(text), "the code skill names no list of what is not cut for brevity");
 });
 
@@ -134,10 +134,10 @@ test("the standing text a run is greeted with carries the code route with its pa
 	const outcome = await standingPromptReplacement(deps)(event);
 	const text = String((event.systemPromptOptions && event.systemPromptOptions.forceSystemPrompt) || "");
 	assert.equal(outcome, "forced", "no standing text was composed: " + JSON.stringify({ outcome, logs: logs.slice(0, 6) }));
-	assert(text.indexOf(SKILL_HOME + "working-with-code/SKILL.md") !== -1, "the code route line is missing from the text a run is greeted with: " + text.slice(0, 300));
-	assert(text.indexOf("Writing code.") !== -1, "the standing text carries the path but not the situation it is for: " + text.slice(0, 300));
-	assert(text.indexOf('await tools.read({ path: "src/app.ts" })') !== -1, "the codemode call shape left the standing text: " + text.slice(0, 300));
-	assert(text.indexOf("find_tool") !== -1, "the tool door left the standing text: " + text.slice(0, 300));
+	assert(text.includes(SKILL_HOME + "working-with-code/SKILL.md"), "the code route line is missing from the text a run is greeted with: " + text.slice(0, 300));
+	assert(text.includes("Writing code."), "the standing text carries the path but not the situation it is for: " + text.slice(0, 300));
+	assert(text.includes('await tools.read({ path: "src/app.ts" })'), "the codemode call shape left the standing text: " + text.slice(0, 300));
+	assert(text.includes("find_tool"), "the tool door left the standing text: " + text.slice(0, 300));
 	assert(logs.some((line) => /two route lines/.test(line)) === false, "the machine named a doubled situation for its own list: " + logs.filter((line) => /route/.test(line)).join(" | "));
 });
 
@@ -154,10 +154,10 @@ test("no line of the list calls a tool, and the line the list dropped is named i
 	// two of them name the finding answer, so the search names the shape, not the door.
 	const dropped = String(readFileSync(RETIRED, "utf8").split("\n").filter((entry) => /^> /.test(entry)).map((entry) => entry.slice(2)).find((entry) => /await tools\.<name>/.test(entry)));
 	for (const part of ["await tools.<name>({ ...args })", 'await tools.read({ path: "src/app.ts" })', "await tools.find_tool({ query })", "// @options:"]) {
-		assert(dropped.indexOf(part) !== -1, "the retired line about calling a tool leaves out " + JSON.stringify(part) + ": " + dropped.slice(0, 220));
+		assert(dropped.includes(part), "the retired line about calling a tool leaves out " + JSON.stringify(part) + ": " + dropped.slice(0, 220));
 	}
 	for (const name of ["bash", "searchTools", "describeTool", "ALL_TOOLS"]) {
-		assert(lines.join("\n").indexOf(name) === -1, "the machine rules list names " + name + ", a tool or a finding call no run is greeted with a list of");
+		assert(!lines.join("\n").includes(name), "the machine rules list names " + name + ", a tool or a finding call no run is greeted with a list of");
 	}
 	const retired = readFileSync(RETIRED, "utf8").split("\n").filter((entry) => /^> /.test(entry)).map((entry) => entry.slice(2));
 	// Row 3.2 of one-finding-door-answers-a-wrong-or-missing-tool-call grew the ask-first step and the rule about the
@@ -165,6 +165,6 @@ test("no line of the list calls a tool, and the line the list dropped is named i
 	// grown line arrives as a new one and the line as it stood is retired by rules/retired-rule-lines.md - which is
 	// how the live text is left with one such line and not two.
 	assert.equal(retired.length, 20, "the checkout names " + retired.length + " retired rule lines where twenty are asked for: the five the file always carried, the six the list reworded itself, the seven the machine rules trimmed to what binds, the catalog line naming the old openspec entry skill, and the line offering the analysis of a finished run");
-	for (const entry of retired) assert(lines.indexOf(entry) === -1, "a line the checkout retires still stands in its own list: " + entry.slice(0, 80));
+	for (const entry of retired) assert(!lines.includes(entry), "a line the checkout retires still stands in its own list: " + entry.slice(0, 80));
 	assert.equal(lines.length, 5, "the machine rules list carries " + lines.length + " rule lines where five are asked for once the calling line, the appeal line and the line offering the analysis are retired: " + lines.map((entry) => entry.slice(0, 40)).join(" | "));
 });

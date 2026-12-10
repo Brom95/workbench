@@ -130,7 +130,7 @@ test("the watch callback marks the moved skill stale outside the request path", 
 	h.files.set(SKILL, { size: 12, mtimeMs: 200 });
 	h.watches[0].onChange(SKILL);
 	assert(h.registry.stale.has(SKILL), "the moved skill was not marked stale");
-	assert(h.logs.some((l) => l.indexOf("moved") !== -1 && l.indexOf(SKILL) !== -1), "the marking wrote no line: " + JSON.stringify(h.logs));
+	assert(h.logs.some((l) => l.includes("moved") && l.includes(SKILL)), "the marking wrote no line: " + JSON.stringify(h.logs));
 });
 
 test("an opening of the same file again re-arms the watch and refreshes the stamp", () => {
@@ -161,7 +161,7 @@ test("the move of a watched skill file is named in the machine's log", async () 
 	assert(watch, "no watch stands on the skill file");
 	writeFileSync(m.skillPath, SKILL_BODY + "moved\n");
 	watch.onChange(m.skillPath);
-	assert(m.logs.some((l) => l.indexOf("loaded skill watch") !== -1 && l.indexOf("moved") !== -1), "the log names no move: " + JSON.stringify(m.logs));
+	assert(m.logs.some((l) => l.includes("loaded skill watch") && l.includes("moved")), "the log names no move: " + JSON.stringify(m.logs));
 });
 
 // Row 1.3: a watch is released when the skill's text leaves the context, and every watch is closed on session
@@ -177,7 +177,7 @@ test("a watch is released when the skill's text leaves the context", () => {
 	assert.deepEqual(gone, [SKILL], "the watch was not released when the text left");
 	assert.equal(h.registry.watches.size, 0);
 	assert.equal(h.watches[0].closed, true, "the handle was left open");
-	assert(h.logs.some((l) => l.indexOf("released") !== -1 && l.indexOf(SKILL) !== -1), "the release wrote no line: " + JSON.stringify(h.logs));
+	assert(h.logs.some((l) => l.includes("released") && l.includes(SKILL)), "the release wrote no line: " + JSON.stringify(h.logs));
 });
 
 test("a watch stands while its opening stands in the context", () => {
@@ -229,5 +229,5 @@ test("the release happens when the conversation no longer holds the opening", as
 	await m.fire("session_start", { reason: "startup" });
 	await m.fire("tool_result", { toolName: "read", input: { path: m.skillPath } });
 	await m.fire("context", { messages: [{ role: "user", content: "do the work" }] });
-	assert(m.logs.some((l) => l.indexOf("loaded skill watch") !== -1 && l.indexOf("released") !== -1), "the release wrote no line: " + JSON.stringify(m.logs));
+	assert(m.logs.some((l) => l.includes("loaded skill watch") && l.includes("released")), "the release wrote no line: " + JSON.stringify(m.logs));
 });

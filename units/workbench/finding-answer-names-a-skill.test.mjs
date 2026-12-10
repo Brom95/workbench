@@ -60,7 +60,7 @@ test("the finding answer names the tool it ranked first and the skill that carri
 	assert(skills.length >= 1, "the finding answer named no skill for the work the machine's own skill states: " + String(answer.text || answer.refused).slice(0, 300));
 	assert.equal(skills[0], "long-steps-go-to-the-background", "the answer named another skill first: " + JSON.stringify(skills));
 	const text = String(answer.text);
-	assert(text.indexOf("skills/long-steps-go-to-the-background/SKILL.md") !== -1, "the answer names the skill with no path a run opens it by: " + text.slice(0, 400));
+	assert(text.includes("skills/long-steps-go-to-the-background/SKILL.md"), "the answer names the skill with no path a run opens it by: " + text.slice(0, 400));
 	const toolAt = text.indexOf(answer.tool);
 	const skillAt = text.indexOf("long-steps-go-to-the-background");
 	assert(toolAt !== -1 && skillAt > toolAt, "the skill line stands above the tool line it was ranked beside: " + text.slice(0, 400));

@@ -32,7 +32,7 @@ function host(opts) {
 		binary: "openspec",
 		runCli: async (argv, _timeoutMs, _signal, _cwd) => {
 			calls.cli.push(argv.slice());
-			if (argv.join(" ").indexOf("store list --json") !== -1) {
+			if (argv.join(" ").includes("store list --json")) {
 				return { code: 0, stdout: JSON.stringify({ stores: stores, status: [] }), stderr: "", killed: false, failedToStart: null };
 			}
 			return { code: 0, stdout: '{"ok":true}', stderr: "", killed: false, failedToStart: null };
@@ -169,9 +169,9 @@ test("an argument that arrives at the top of the call is read there, not dropped
 	const asked = h.calls.cli.filter((argv) => argv[0] === "validate");
 	// The host lists its stores before the read resolves a store id, so the question is what the validate ran on.
 	assert.equal(asked.length, 1, "the call that named its argument at the top ran no validate: " + JSON.stringify(h.calls.cli));
-	assert.ok(asked[0].indexOf("the-stored-repos-change") !== -1, "the named item did not reach the command: " + JSON.stringify(asked[0]));
-	assert.ok(asked[0].indexOf("--all") === -1, "the whole tree was checked instead of the item named: " + JSON.stringify(asked[0]));
-	assert.ok(answer.indexOf("the-stored-repos-change") !== -1, "the answer is not about the change named: " + answer.slice(0, 300));
+	assert.ok(asked[0].includes("the-stored-repos-change"), "the named item did not reach the command: " + JSON.stringify(asked[0]));
+	assert.ok(!asked[0].includes("--all"), "the whole tree was checked instead of the item named: " + JSON.stringify(asked[0]));
+	assert.ok(answer.includes("the-stored-repos-change"), "the answer is not about the change named: " + answer.slice(0, 300));
 
 	// One name standing at both levels saying different things is still refused, and the refusal names both shapes.
 	const clash = textOf(await tool(h, "openspec").execute("q7", { action: "validate", item: "the-stored-repos-change", args: { item: "a-different-change" }, store: "pi-workbench" }));
@@ -225,7 +225,7 @@ test("the call a stray-argument refusal prints is a call the tool reads (2.1)", 
 	const rewritten = textOf(await tool(h, "openspec").execute("q10", {
 		calls: [{ action: "changes", args: { store: "named" } }, { action: "changes", args: { project: named } }],
 	}));
-	assert.ok(rewritten.indexOf("does not take") === -1 && rewritten.indexOf("arrived at the top level") === -1,
+	assert.ok(!rewritten.includes("does not take") && !rewritten.includes("arrived at the top level"),
 		"the shape the refusal printed was refused again: " + rewritten.slice(0, 600));
 	assert.ok(rewritten.includes("the-printed-shape-change"), "the rewritten call answered no repository: " + rewritten.slice(0, 600));
 	assert.ok(!rewritten.includes("the-sessions-own-change"), "the rewritten call was answered from the session's own directory: " + rewritten.slice(0, 600));
@@ -238,8 +238,8 @@ test("a store whose root is gone is named where stores are listed (1.1)", async 
 	const h = host({ stores: [{ id: "pi-held", root: held }, { id: "pi-gone", root: join(held, "root-that-is-not-there") }] });
 	const listed = textOf(await tool(h, "openspec").execute("p1", { action: "stores" }));
 	assert.ok(/pi-gone[^\n]*not a directory here/i.test(listed), "the stores listing names no root this machine does not hold: " + listed.slice(0, 600));
-	assert.ok(listed.indexOf("openspec store unregister pi-gone") !== -1 && listed.indexOf("openspec store doctor pi-gone") !== -1, "the listing names no verb that checks or forgets the registration: " + listed.slice(0, 600));
-	assert.ok(listed.indexOf("pi-held") !== -1 && listed.indexOf("pi-held - registered") === -1, "the store whose root stands is named once and not marked missing: " + listed.slice(0, 600));
+	assert.ok(listed.includes("openspec store unregister pi-gone") && listed.includes("openspec store doctor pi-gone"), "the listing names no verb that checks or forgets the registration: " + listed.slice(0, 600));
+	assert.ok(listed.includes("pi-held") && !listed.includes("pi-held - registered"), "the store whose root stands is named once and not marked missing: " + listed.slice(0, 600));
 	const readListed = textOf(await tool(h, "openspec").execute("r1", { action: "stores", project: held }));
 	assert.ok(/not a directory here/i.test(readListed), "openspec_read answers the stores question with no word about the missing root: " + readListed.slice(0, 500));
 });

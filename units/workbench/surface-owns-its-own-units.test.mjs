@@ -61,7 +61,7 @@ async function composed(m) {
 	}));
 	for (const handler of handlers.before_agent_start || []) {
 		const out = await handler({ messageType: "user", prompt: "run 1" }, { cwd: m.agent });
-		if (out && out.message && String(out.message.customType || "").indexOf("mode") >= 0) return String(out.message.content);
+		if (out && out.message && String(out.message.customType || "").includes("mode")) return String(out.message.content);
 	}
 	return "";
 }

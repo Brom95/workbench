@@ -372,7 +372,7 @@ test("TestTheWindowACommandWasAskedForIsTheWindowItGets", async () => {
       run({ id: "bgw1", kind: "command", source: "sleep 20", timeoutMs: 700 }, (res) => { clearTimeout(timer); resolve(res); });
     });
     assert(ended.outcome === "ended", `the task was still running past the window it was given: ${JSON.stringify(ended)}`);
-    assert(String(ended.note).indexOf("700") >= 0, `the window the task was cut at is not the one it asked for: ${String(ended.note)}`);
+    assert(String(ended.note).includes("700"), `the window the task was cut at is not the one it asked for: ${String(ended.note)}`);
   } finally {
     rmSync(baseDir, { recursive: true, force: true });
   }
@@ -400,7 +400,7 @@ test("TestATaskThatEndedIsAnnouncedToTheRun", async () => {
   built.q.deliverFinished();
   const sent = built.harness.sent.filter((row) => row.id === id);
   assert(sent.length > 0, `a task that ended was never announced: ${said(started)} / sent ${JSON.stringify(built.harness.sent.map((row) => row.id))}`);
-  assert(String(sent[0].output).indexOf("test") >= 0, `the announcement carries no word about how the task ended: ${JSON.stringify(sent[0])}`);
+  assert(String(sent[0].output).includes("test"), `the announcement carries no word about how the task ended: ${JSON.stringify(sent[0])}`);
 });
 
 // Row 5.8 of the-rules-and-tools-are-measured-then-cut. Measured 2026-11-29: a gate task was asked for a 1000s
@@ -412,7 +412,7 @@ test("TestTheWindowNamedInTheAnswerIsTheWindowTheTaskGets", async () => {
   const tools = buildBackgroundTools(built.q);
   const answer = await tools.start.execute("t12", { kind: "command", command: "sleep 5", name: "wide window", timeout: 1000 });
   const words = said(answer);
-  assert(words.indexOf("Its window is 1000s") >= 0, `the answer does not name the window the task was given: ${words}`);
+  assert(words.includes("Its window is 1000s"), `the answer does not name the window the task was given: ${words}`);
   const held = built.q.stateOf().find((task) => task.name === "wide window");
   assert(held && Number(held.windowMs) === 1000000, `the task does not carry the window the answer names: ${JSON.stringify(held)}`);
 });

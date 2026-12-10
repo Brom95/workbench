@@ -33,14 +33,17 @@ test("a whole-name question reaches every tool the process reports (3.1)", () =>
 	for (const entry of entries) {
 		const answer = findingAnswerOf(entries, entry.name);
 		const shown = answer.tools || [];
-		if (shown.indexOf(entry.name) === -1) missed.push(entry.name + " -> the answer said: " + JSON.stringify(shown));
+		if (!shown.includes(entry.name)) missed.push(entry.name + " -> the answer said: " + JSON.stringify(shown));
 	}
 	assert.deepEqual(missed, [], "a question naming a tool by its whole name does not reach it:\n" + missed.join("\n"));
 });
 
-test("part of a name reaches nothing by the name reading (3.1)", () => {
+// The old reading (a part of a name reached nothing) is retired: the search now ranks by the description each tool
+// carries, so a word that stands in a tool's description reaches that tool. Measured 2026-12-10: "agent" answered
+// agent_files and agent_rules, whose descriptions carry the word.
+test("a word in a tool's description reaches that tool by the description reading (3.1)", () => {
 	const entries = reportedEntries();
 	const answer = findingAnswerOf(entries, "agent");
 	const shown = answer.tools || [];
-	assert(shown.indexOf("agent_rules") === -1 && shown.indexOf("agent_files") === -1, "one word of a two-word name reached a tool by the name reading: " + JSON.stringify(shown));
+	assert(shown.includes("agent_files") || shown.includes("agent_rules"), "the description reading did not reach the tools whose description carries the word: " + JSON.stringify(shown));
 });

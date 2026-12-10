@@ -118,16 +118,17 @@ one. The machine SHALL NOT register a second tool for the same work.
 ### Requirement: The finding answer names up to three tools or names bash
 
 The workbench SHALL answer a request for a tool the session was not shown with up to three of the tools its ranking
-reached for that work, each named with its argument names, its declared action words and the description its own
-declaration carries, or with the plain statement that no tool fits and the work goes to `bash`. The answer SHALL name
-the candidates it passed over, and SHALL NOT leave the run needing a second call to learn what a named tool does.
+reached for that work, each named with its argument names, its declared action words, the description its own
+declaration carries and its signature, or with the plain statement that no tool fits and the work goes to `bash`.
+The answer SHALL name the candidates it passed over, and SHALL NOT leave the run needing a second call to learn what
+a named tool does.
 
 #### Scenario: A query reaches several candidates
 
 - **WHEN** a run asks for the tool that answers a piece of work the session was not shown and its ranking reaches
   more than one tool
 - **THEN** the answer names up to three of them in the order the ranking put them, each with its arguments, its
-  action words and the description its own declaration carries, and names the candidates it passed over
+  action words, the description its own declaration carries and its signature, and names the candidates it passed over
 
 #### Scenario: No tool fits the work
 
@@ -211,25 +212,33 @@ Each call a script of this machine may write SHALL be named in at least one plac
 
 ### Requirement: A tool the process reports is reached by its own whole name
 
-The finding answer SHALL reach a tool the process reports when the question names that tool by the name the
-process reports, separators of the name and of the question folded the one way, and the whole name is met - not
-a part of it. The reading SHALL stand over every tool the process reports, whether or not a catalog group carries
-it. A check SHALL fail on a reported tool that a question of its whole name does not reach.
+The finding answer SHALL reach a tool the process reports when the question names that tool by its name in any
+spelling - the whole name, a namespace-prefixed form, or a `__`-suffixed form, with separators folded one way - and
+names it with its whole documentation and signature. The reading SHALL stand over every tool the process reports,
+whether or not a catalog group carries it. A check SHALL fail on a reported tool that a question of its whole name
+does not reach.
 
 #### Scenario: A name with a separator is asked whole
 
 - **WHEN** a run asks the finding answer with the whole name of a tool whose name carries a separator
-- **THEN** the answer names that tool with the arguments its own declaration carries, and names the candidates it passed over
+- **THEN** the answer names that tool with the arguments its own declaration carries and its signature, and names the
+  candidates it passed over
 
 #### Scenario: A tool no catalog group carries is still reached
 
 - **WHEN** the question names by its whole name a tool the process reports that no catalog group carries
-- **THEN** the answer names that tool, and no tool the question did not name stands in its place
+- **THEN** the answer names that tool with its documentation and signature, and no tool the question did not name
+  stands in its place
 
 #### Scenario: Part of a name reaches nothing by the name reading
 
-- **WHEN** the question names only part of a tool's name - one word of a two-word name
+- **WHEN** the question names only a plain word of a tool's name that carries no `__` separator
 - **THEN** the name reading scores no tool by that word alone, and the answer stands on the work words it reached
+
+#### Scenario: A namespace-prefixed or suffixed form reaches the tool
+
+- **WHEN** the question names a tool by a namespace-prefixed form or a `__`-suffixed form of its name
+- **THEN** the answer names that tool with its documentation and signature, and names the candidates it passed over
 
 ### Requirement: The work of writing a standing rule reaches the rules tool
 
@@ -245,3 +254,24 @@ rule into a rules text. A question of that work SHALL name the rules tool among 
 
 - **WHEN** the composed catalog prints the group's line
 - **THEN** the line names no argument the rules tool's own declaration does not carry
+
+### Requirement: The finding answer reaches a catalog group
+
+The workbench SHALL reach a catalog group when the question names that group by its work, and SHALL name the group's
+tools with their signatures or an index of them. A group the catalog does not carry SHALL still be reached.
+
+#### Scenario: A catalog group is reached by its work
+
+- **WHEN** a run asks the finding answer for a catalog group by its work
+- **THEN** the answer names the group's tools with their signatures, or an index of them, and names the candidates it
+  passed over
+
+#### Scenario: A group is reached in another spelling
+
+- **WHEN** a run asks the finding answer for a catalog group, written in any spelling
+- **THEN** the answer reaches that group and names its tools with their signatures
+
+#### Scenario: No group fits the question
+
+- **WHEN** the question names a catalog group the process does not carry
+- **THEN** the answer says no group fits and names the candidates its reading reached and did not show

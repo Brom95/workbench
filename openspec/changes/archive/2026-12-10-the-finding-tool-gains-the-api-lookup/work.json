@@ -1,0 +1,24 @@
+{
+  "goal": null,
+  "tasks": {},
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-10",
+      "set_at": "2026-12-10T05:37:38Z",
+      "set_by": "the reader",
+      "reason": "Владыка дал одобрение 2026-12-10: одобрение explore-стадии должно было предшествовать открытию change"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: Владыка дал одобрение 2026-12-10: одобрение explore-стадии должно было предшествовать открытию change",
+      "at": "2026-12-10",
+      "set_at": "2026-12-10T05:37:38Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a25de7-b63b-71dc-a196-8e3199e87780"
+    }
+  ]
+}

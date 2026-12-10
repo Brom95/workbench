@@ -75,5 +75,5 @@ test("the map tool no longer claims a skills installer this repository does not 
 	const tool = tools.find((t) => t.name === "agent_files");
 	assert.ok(tool, "the map tool is registered");
 	const described = String(tool.description) + String((tool.parameters || {}).properties ? JSON.stringify(tool.parameters) : "");
-	assert.ok(described.indexOf("tools/agent-skills/install.sh") < 0, "the description still names the retired skills installer: " + described.slice(0, 400));
+	assert.ok(!described.includes("tools/agent-skills/install.sh"), "the description still names the retired skills installer: " + described.slice(0, 400));
 });

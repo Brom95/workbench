@@ -61,9 +61,9 @@ test("a stale skill block body is replaced by the marker line and the record is 
 	const pull = h.registry.pullFrom(messages);
 	assert(pull, "the pull changed nothing");
 	const text = textOf(pull.messages[0]);
-	assert(text.indexOf("The old body.") === -1, "the stale body still stands: " + text);
-	assert(text.indexOf(STALE_MARK) !== -1, "the replacement carries no marker: " + text);
-	assert(messages[0].content.indexOf("The old body.") !== -1, "the messages handed in were edited in place");
+	assert(!text.includes("The old body."), "the stale body still stands: " + text);
+	assert(text.includes(STALE_MARK), "the replacement carries no marker: " + text);
+	assert(messages[0].content.includes("The old body."), "the messages handed in were edited in place");
 });
 
 test("a stale file opening's result is replaced by the marker line", () => {
@@ -74,9 +74,9 @@ test("a stale file opening's result is replaced by the marker line", () => {
 	];
 	const pull = h.registry.pullFrom(messages);
 	assert(pull, "the pull changed nothing");
-	assert(textOf(pull.messages[1]).indexOf("The old body.") === -1, "the stale result still stands: " + textOf(pull.messages[1]));
-	assert(textOf(pull.messages[1]).indexOf(STALE_MARK) !== -1, "the replacement carries no marker: " + textOf(pull.messages[1]));
-	assert(messages[1].content[0].text.indexOf("The old body.") !== -1, "the messages handed in were edited in place");
+	assert(!textOf(pull.messages[1]).includes("The old body."), "the stale result still stands: " + textOf(pull.messages[1]));
+	assert(textOf(pull.messages[1]).includes(STALE_MARK), "the replacement carries no marker: " + textOf(pull.messages[1]));
+	assert(messages[1].content[0].text.includes("The old body."), "the messages handed in were edited in place");
 });
 
 test("a skill whose text never moved is not pulled", () => {
@@ -143,9 +143,9 @@ test("the context hook hands the next request the pulled list", async () => {
 	const out = await m.fire("context", { messages });
 	const pulled = out.find((answer) => answer && Array.isArray(answer.messages));
 	assert(pulled, "the context hook returned no changed list");
-	assert(textOf(pulled.messages[1]).indexOf("The body of the alpha skill.") === -1, "the stale body still stands in the request: " + textOf(pulled.messages[1]));
-	assert(textOf(pulled.messages[1]).indexOf(STALE_MARK) !== -1, "the request carries no marker: " + textOf(pulled.messages[1]));
-	assert(messages[1].content[0].text.indexOf("The body of the alpha skill.") !== -1, "the messages handed in were edited in place");
+	assert(!textOf(pulled.messages[1]).includes("The body of the alpha skill."), "the stale body still stands in the request: " + textOf(pulled.messages[1]));
+	assert(textOf(pulled.messages[1]).includes(STALE_MARK), "the request carries no marker: " + textOf(pulled.messages[1]));
+	assert(messages[1].content[0].text.includes("The body of the alpha skill."), "the messages handed in were edited in place");
 });
 
 // Row 2.2: the marker is a pointer, not a general reminder - it names the skill, names its file, and states the
@@ -164,18 +164,18 @@ test("the marker names the skill, its file, and the duty to read it again", () =
 	const pull = h.registry.pullFrom(messages);
 	assert(pull, "the pull changed nothing");
 	const text = textOf(pull.messages[1]);
-	assert(text.indexOf("alpha") !== -1, "the marker does not name the skill: " + text);
-	assert(text.indexOf(SKILL) !== -1, "the marker does not name the file: " + text);
-	assert(text.indexOf("again") !== -1, "the marker carries no duty to read again: " + text);
+	assert(text.includes("alpha"), "the marker does not name the skill: " + text);
+	assert(text.includes(SKILL), "the marker does not name the file: " + text);
+	assert(text.includes("again"), "the marker carries no duty to read again: " + text);
 });
 
 test("the journal counts the pull beside the write", () => {
 	const h = staleRegistry();
 	const messages = openPair(SKILL);
 	h.registry.pullFrom(messages);
-	const line = h.logs.find((entry) => entry.indexOf("skill pull") !== -1);
+	const line = h.logs.find((entry) => entry.includes("skill pull"));
 	assert(line, "the journal carries no count of the pull");
-	assert(line.indexOf("alpha") !== -1 && line.indexOf(SKILL) !== -1, "the count names neither the skill nor its file: " + line);
+	assert(line.includes("alpha") && line.includes(SKILL), "the count names neither the skill nor its file: " + line);
 });
 
 // Row 2.3: the cycle runs a second time. A skill that moves again after a re-read is marked the same way - the
@@ -185,7 +185,7 @@ test("a skill that moves again after a re-read is marked the same way", () => {
 	const h = staleRegistry();
 	const first = h.registry.pullFrom(openPair(SKILL));
 	assert(first, "the pull changed nothing after the first move");
-	assert(textOf(first.messages[1]).indexOf(STALE_MARK) !== -1, "the first move is not marked: " + textOf(first.messages[1]));
+	assert(textOf(first.messages[1]).includes(STALE_MARK), "the first move is not marked: " + textOf(first.messages[1]));
 
 	h.registry.onToolResult({ toolName: "read", input: { path: SKILL } });
 	assert(!h.registry.stale.has(SKILL), "the re-read left the skill marked stale");
@@ -199,8 +199,8 @@ test("a skill that moves again after a re-read is marked the same way", () => {
 	]);
 	assert(second, "the pull changed nothing after the second move");
 	const text = textOf(second.messages[1]);
-	assert(text.indexOf("The fresh body.") === -1, "the fresh body still stands after the second move: " + text);
-	assert(text.indexOf(STALE_MARK) !== -1, "the second move is not marked the same way: " + text);
+	assert(!text.includes("The fresh body."), "the fresh body still stands after the second move: " + text);
+	assert(text.includes(STALE_MARK), "the second move is not marked the same way: " + text);
 });
 
 test("the watch stays armed while the text stands", () => {

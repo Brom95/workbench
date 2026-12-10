@@ -50,7 +50,7 @@ test("the tool answers the installed machine and names its sources (1.1)", async
 	const seen = {};
 	const a = await ask(readable(seen), { action: "installed" });
 	const head = a.body.slice(0, 300);
-	assert.ok(a.body.indexOf("agent_files answers") < 0, "refused as unknown action: " + head);
+	assert.ok(!a.body.includes("agent_files answers"), "refused as unknown action: " + head);
 	assert.ok(a.body.includes("packages of this machine:"), "no package listing: " + head);
 	assert.ok(a.body.includes("packages/bridge-package"), "no package named: " + head);
 	assert.ok(a.body.includes("/fixture/agent/settings.json"), "package line names no file: " + head);
@@ -64,7 +64,7 @@ test("the fresh reading is started away from every project (1.2)", async () => {
 	assert.ok(seen.start, "the tool never asked the seam for a start");
 	assert.ok(seen.start.scratchDir, "the start was given no directory");
 	const cwd = process.cwd();
-	const inside = seen.start.scratchDir === cwd || seen.start.scratchDir.indexOf(cwd + "/") === 0;
+	const inside = seen.start.scratchDir === cwd || seen.start.scratchDir.startsWith(cwd + "/");
 	assert.ok(!inside, "reading started in or under the project: " + seen.start.scratchDir);
 	assert.equal(typeof seen.start.timeoutMs, "number", "the tool gave no timeout of its own");
 	assert.ok(seen.checkTimeout > 0, "no timeout for the check: " + String(seen.checkTimeout));
@@ -105,6 +105,6 @@ test("a reading that could not be taken is named, not silent (1.3)", async () =>
 		const head = c.name + ": " + a.body.slice(0, 400);
 		assert.ok(a.body.length > 40, "the answer is silence: " + head);
 		assert.ok(a.body.includes(c.want), "failure not named: " + head);
-		assert.ok(a.body.indexOf(c.absent) < 0, "a number was printed for an unread reading: " + head);
+		assert.ok(!a.body.includes(c.absent), "a number was printed for an unread reading: " + head);
 	}
 });

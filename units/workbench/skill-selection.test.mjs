@@ -83,7 +83,7 @@ test("a run that hands no skills section says it could not speak, and nothing el
 	const log = [];
 	const section = skillSelectionSection(makeDeps({ cwd: () => process.cwd(), log: (line) => log.push(line) }));
 	await section({ systemPromptOptions: {} }, { cwd: process.cwd() });
-	const said = log.find((l) => l.indexOf("skill-selection") >= 0);
+	const said = log.find((l) => l.includes("skill-selection"));
 	assert.ok(said, "the run was left to wonder whether the selection reached it: " + JSON.stringify(log));
 	assert.match(said, /no skills section/, "and the journal line does not name what was missing: " + said);
 });

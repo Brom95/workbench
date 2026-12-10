@@ -13,7 +13,7 @@ test("a rule naming a skill a declared package installs is named with the path t
 	assert.equal(found.length, 1, "the reading found " + found.length + " dangling rules where one is expected: " + JSON.stringify(found));
 	assert.equal(found[0].name, "ask-the-master", "the reading names " + found[0].name + " where ask-the-master is expected");
 	assert.equal(found[0].rulesText, "/agent/RULES.md", "the reading names " + found[0].rulesText + " as the text holding the rule");
-	assert(found[0].line.indexOf("ask-the-master") >= 0, "the answer does not carry the rule line it read: " + found[0].line);
+	assert(found[0].line.includes("ask-the-master"), "the answer does not carry the rule line it read: " + found[0].line);
 	assert.equal(found[0].path, "/machine/packages/other-agent/skills/ask-the-master/SKILL.md", "the answer carries no path the declared package gives: " + JSON.stringify(found[0]));
 });
 

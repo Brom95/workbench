@@ -77,10 +77,10 @@ test("the greeted text carries the script's bound, the call shape and the bounds
 	const text = String(options.forceSystemPrompt || "");
 	assert(text.length > 0, "no standing text was composed for this fixture");
 	const parts = ["no file system, no network, no timer and no Node API", "await tools.read({ path: ", "max_output_tokens", "await tools.find_tool({ query })"];
-	const missing = parts.filter((part) => text.indexOf(part) === -1);
+	const missing = parts.filter((part) => !text.includes(part));
 	assert.deepEqual(missing, [], "the text the run is greeted with leaves out the script's own words: " + missing.join(" | ") + " in " + text.slice(0, 400));
 	// The rule line they stood in is gone from the machine rules text: the greeting carries them once.
-	const carried = parts.filter((part) => machineLines.indexOf(part) !== -1);
+	const carried = parts.filter((part) => machineLines.includes(part));
 	assert.deepEqual(carried, [], "the machine rules text handed to this fixture still carries a script-door rule the standing prompt composes: " + carried.join(" | "));
 });
 

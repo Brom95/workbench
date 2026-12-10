@@ -137,7 +137,7 @@ const MAX_BATCH_CALLS = 16;
 const WRITE_ACTIONS = ["new", "archive", "init"];
 
 function isReadOnlyAction(action) {
-	return Boolean(ACTIONS[action]) && WRITE_ACTIONS.indexOf(action) === -1;
+	return Boolean(ACTIONS[action]) && !WRITE_ACTIONS.includes(action);
 }
 
 // The heading one answer in a batch carries. The label says which question this answer belongs to, in
@@ -359,7 +359,7 @@ function findRow(rows, ref) {
 		const many = (byId.length > 1 ? byId : byPart).map((r) => r.id + " (" + r.title + ")");
 		return { error: "row \"" + want + "\" is ambiguous: " + many.join("; ") };
 	}
-	return { error: "no row \"" + want + "\"", nearest: nearest(want, rows.map((r) => (r.title.indexOf(r.id + " ") === 0 ? r.title : r.id + " " + r.title))).slice(0, 5) };
+	return { error: "no row \"" + want + "\"", nearest: nearest(want, rows.map((r) => (r.title.startsWith(r.id + " ") ? r.title : r.id + " " + r.title))).slice(0, 5) };
 }
 
 // The repository's own note shape, read from its archived tasks.md files: the measured line follows
@@ -748,7 +748,7 @@ function specsDeltaFile(args, facts) {
 	// capability that is not there - a MODIFIED or REMOVED heading aimed at an absent capability is a requirement
 	// that quietly disappears at archive time.
 	const caps = (facts && facts.capabilities) || [];
-	if (caps.indexOf(cap) === -1) {
+	if (!caps.includes(cap)) {
 		const content = String((args && args.content) || "");
 		const headings = ["MODIFIED", "REMOVED"].filter((h) => new RegExp("^#{2,4} " + h + " Requirements", "m").test(content));
 		if (headings.length) {
@@ -794,7 +794,7 @@ function rowLossRefusal(loss) {
 
 function renderArtifactWrite(args, facts) {
 	const kind = String((args && args.kind) || "").trim();
-	if (ARTIFACT_KINDS.indexOf(kind) === -1) {
+	if (!ARTIFACT_KINDS.includes(kind)) {
 		return {
 			error: "openspec knows no artifact kind " + (kind ? JSON.stringify(kind) : "(none was given)") +
 				". It writes these kinds, each to the file the project's layout names: " + ARTIFACT_KINDS.join(", ") +
@@ -942,17 +942,17 @@ function artifactCollapseOf(kind, beforeText, afterText) {
 	const lost = [];
 	const carried = deltaSectionHeadings(before);
 	const kept = deltaSectionHeadings(after);
-	for (const line of carried) if (kept.indexOf(line) === -1) lost.push("the section heading it carried: " + JSON.stringify(line));
+	for (const line of carried) if (!kept.includes(line)) lost.push("the section heading it carried: " + JSON.stringify(line));
 	if (kind === "tasks") {
 		const ids = parseTasks(before).map((r) => r.id);
 		const now = parseTasks(after).map((r) => r.id);
-		const missing = ids.filter((id) => now.indexOf(id) === -1);
+		const missing = ids.filter((id) => !now.includes(id));
 		if (missing.length) lost.push(missing.length + " checklist row(s): " + missing.join(", "));
 	}
 	if (kind === "specs") {
 		const titles = requirementTitles(before);
 		const now = requirementTitles(after);
-		const missing = titles.filter((t) => now.indexOf(t) === -1);
+		const missing = titles.filter((t) => !now.includes(t));
 		if (missing.length) lost.push(missing.length + " requirement(s): " + missing.map((t) => JSON.stringify(t)).join(", "));
 	}
 	return { lost: lost };
@@ -1018,7 +1018,7 @@ function toolCrossProblems() {
 		const note = toolNote(d);
 		for (const other of THREE_TOOLS) {
 			if (other === d) continue;
-			if (note.indexOf(other) < 0) problems.push(d + " carries no word about " + other);
+			if (!note.includes(other)) problems.push(d + " carries no word about " + other);
 		}
 	}
 	return problems;
@@ -1147,9 +1147,9 @@ function readGoal(entry, problems) {
 		return null;
 	}
 	const state = String(entry.state || "");
-	if (GOAL_STATES.indexOf(state) === -1) problems.push('the record names a goal state "' + state + '" that is not one of ' + GOAL_STATES.join(", ") + ", so the goal is read as unset");
+	if (!GOAL_STATES.includes(state)) problems.push('the record names a goal state "' + state + '" that is not one of ' + GOAL_STATES.join(", ") + ", so the goal is read as unset");
 	return {
-		state: GOAL_STATES.indexOf(state) >= 0 ? state : "",
+		state: GOAL_STATES.includes(state) ? state : "",
 		reason: String(entry.reason || ""), at: String(entry.at || ""),
 		set_at: String(entry.set_at || ""), set_by: String(entry.set_by || ""),
 		left_row: String(entry.left_row || ""),
@@ -1374,7 +1374,7 @@ function readersWordClears(goal, o) {
 	const hand = String(goal.set_by || "");
 	const hands = ["agent"].concat((Array.isArray(o.agentHands) ? o.agentHands : []).map(function (x) { return String(x); }));
 	if (hand === "") return { cleared: null, kept: "the record names no hand for that " + goal.state + ", so his word does not speak over it", goal: goal };
-	if (hands.indexOf(hand) === -1) return { cleared: null, kept: "that state was set by " + hand + ", which is not an agent's hand", goal: goal };
+	if (!hands.includes(hand)) return { cleared: null, kept: "that state was set by " + hand + ", which is not an agent's hand", goal: goal };
 	const cleared = { state: goal.state, reason: String(goal.reason || ""), set_by: hand, at: String(goal.at || ""), set_at: String(goal.set_at || ""), left_row: String(goal.left_row || "") };
 	return { cleared: cleared, kept: "", goal: goalReturned(goal, o, "returned to active by the reader's word: the record held " + goal.state
 		+ (cleared.reason ? " (" + cleared.reason + ")" : "") + " set by " + hand, goal.holder || "") };
@@ -1399,7 +1399,7 @@ function renderWork(current, op, rows) {
 	let approvedStage = "", goalArmed = "";
 	if (kind === "goal") {
 		const state = String(o.state || "");
-		if (GOAL_STATES.indexOf(state) === -1) {
+		if (!GOAL_STATES.includes(state)) {
 			return { error: 'the goal state is one of ' + GOAL_STATES.join(", ") + ": got " + JSON.stringify(state) + '. Try { action: "goal", change: "' + (o.change || "<change>") + '", state: "' + GOAL_STATES[0] + '", reason: "..." }.' };
 		}
 		const reason = String(o.reason || "").replace(/\s+/g, " ").trim();
@@ -1425,7 +1425,7 @@ function renderWork(current, op, rows) {
 		// that must be named for that approval to stand. His word on the explore lets the artifacts be written, lets
 		// the rows be worked, and arms the goal.
 		const stage = String(o.stage || "");
-		if (CHANGE_STAGES.indexOf(stage) === -1) {
+		if (!CHANGE_STAGES.includes(stage)) {
 			return { error: 'an approval names one of the stages he approves: ' + CHANGE_STAGES.join(" or ") + " - got " + JSON.stringify(stage) + '. Try { action: "approve", change: "' + (o.change || "<change>") + '", stage: "explore", whose: "the reader", reason: "<his words>" }.' };
 		}
 		const hand = String(o.whose || "").trim();
@@ -1620,7 +1620,7 @@ function rowRefs(text, rows, selfId) {
 	for (const m of rest.matchAll(/\b(\d+\.\d+)\b/g)) {
 		const id = m[1];
 		if (id === selfId || !ids[id]) continue;
-		if (hits.indexOf(id) === -1) hits.push(id);
+		if (!hits.includes(id)) hits.push(id);
 	}
 	return hits;
 }
@@ -2022,7 +2022,7 @@ function chooseChange(facts) {
 	const f = facts || {};
 	const held = String(f.sessionChange || "").trim();
 	const list = Array.isArray(f.activeChanges) ? f.activeChanges.filter(String) : [];
-	if (held && list.indexOf(held) === -1) {
+	if (held && !list.includes(held)) {
 		return { change: held, source: "this session named it, and it is no longer an open change", ambiguous: false, open: list };
 	}
 	if (held) return { change: held, source: "this session took it", ambiguous: false, open: list };
@@ -2046,9 +2046,9 @@ const WRITE_ALLOW = ["tasks.md"];
 // refuses every other file name, so the write surface cannot be talked into a spec or a proposal.
 function isWritablePath(relPath) {
 	const rel = String(relPath || "").replace(/\\/g, "/").replace(/^\.\//, "");
-	if (rel === "" || rel.charAt(0) === "/" || rel.indexOf("\0") >= 0) return false;
+	if (rel === "" || rel.charAt(0) === "/" || rel.includes("\0")) return false;
 	const parts = rel.split("/").filter((p) => p !== "" && p !== ".");
-	if (parts.indexOf("..") >= 0) return false;
+	if (parts.includes("..")) return false;
 	return parts[parts.length - 1] === "tasks.md";
 }
 
@@ -2059,14 +2059,14 @@ const WRITE_ARTIFACT_ALLOW = ["proposal.md", "design.md", "tasks.md"];
 
 function isArtifactPath(relPath) {
 	const rel = String(relPath || "").replace(/\\/g, "/").replace(/^\.\//, "");
-	if (rel === "" || rel.charAt(0) === "/" || rel.indexOf("\0") >= 0) return false;
+	if (rel === "" || rel.charAt(0) === "/" || rel.includes("\0")) return false;
 	const parts = rel.split("/").filter((p) => p !== "" && p !== ".");
-	if (parts.indexOf("..") >= 0) return false;
+	if (parts.includes("..")) return false;
 	if (parts[0] !== "changes") return false;
 	const name = parts[parts.length - 1];
 	// changes/<change>/specs/<capability>/spec.md: exactly five parts, and the third of them is the word specs.
 	if (name === "spec.md") return parts.length === 5 && parts[2] === "specs" && parts[3] !== "";
-	return parts.length === 3 && WRITE_ARTIFACT_ALLOW.indexOf(name) >= 0;
+	return parts.length === 3 && WRITE_ARTIFACT_ALLOW.includes(name);
 }
 
 // Where a question is refused before any CLI runs: no root, and no root is created.
@@ -2331,9 +2331,9 @@ function nearest(needle, candidates) {
 	const score = (s) => {
 		const t = String(s).toLowerCase();
 		if (t === n) return 1;
-		if (t.indexOf(n) >= 0 || n.indexOf(t) >= 0) return 0.95;
+		if (t.includes(n) || n.includes(t)) return 0.95;
 		const cWords = words(t);
-		const shared = nWords.length ? nWords.filter((w) => cWords.indexOf(w) >= 0).length / nWords.length : 0;
+		const shared = nWords.length ? nWords.filter((w) => cWords.includes(w)).length / nWords.length : 0;
 		const sim = n.length && t.length ? 1 - distance(n, t) / Math.max(n.length, t.length) : 0;
 		return Math.max(shared, sim);
 	};
@@ -2390,11 +2390,11 @@ function splitCommandSegment(seg) {
 	}
 	if (tokens.length < 2 || tokens[0] !== "openspec") return null;
 	const rest = tokens.slice(1);
-	if (rest.indexOf("--help") >= 0 || rest.indexOf("-h") >= 0) return null;
+	if (rest.includes("--help") || rest.includes("-h")) return null;
 	const out = { verb: rest[0], flags: {}, positional: [] };
 	for (let i = 1; i < rest.length; i++) {
 		const t = rest[i];
-		if (t.indexOf("--") === 0) {
+		if (t.startsWith("--")) {
 			const eq = t.indexOf("=");
 			if (eq > 2) { out.flags[t.slice(2, eq)] = t.slice(eq + 1); continue; }
 			const key = t.slice(2);
@@ -2402,7 +2402,7 @@ function splitCommandSegment(seg) {
 			if (next !== undefined && next.indexOf("-") !== 0) { out.flags[key] = next; i++; } else { out.flags[key] = true; }
 			continue;
 		}
-		if (t.indexOf("-") === 0 && t.length > 1) continue;
+		if (t.startsWith("-") && t.length > 1) continue;
 		out.positional.push(t);
 	}
 	return out;
@@ -2459,7 +2459,7 @@ function cutHereDocs(command) {
  * runs a process; the tool_call hook in workbench.ts decides to block.
  */
 function shellLeak(command) {
-	if (typeof command !== "string" || command.indexOf("openspec") < 0) return null;
+	if (typeof command !== "string" || !command.includes("openspec")) return null;
 	const segments = cutHereDocs(command).split(LEAK_SPLIT);
 	for (let s = 0; s < segments.length; s++) {
 		const seg = splitCommandSegment(segments[s]);
@@ -2679,7 +2679,7 @@ function declarationShape(parameters) {
 		const entry = props[name];
 		return entry && Array.isArray(entry.enum) ? entry.enum.map(String) : null;
 	};
-	return { args: names, actionValues: names.indexOf("action") >= 0 ? enumOf("action") : null };
+	return { args: names, actionValues: names.includes("action") ? enumOf("action") : null };
 }
 
 // ---------- what an archive refuses, and what it leaves behind -------------------------------------------
@@ -2924,8 +2924,8 @@ export function foreignPlaceReadingOf(foreign, routes, packages, skillsHome) {
 	const name = String((foreign && foreign.name) || "").trim();
 	const work = String((foreign && foreign.work) || name).toLowerCase();
 	const words = work.split(/[^a-z0-9-]+/).filter((word) => word.length > 3);
-	const hit = (routes || []).find((route) => words.some((word) => String(route.situation || "").indexOf(word) >= 0));
-	const shipper = (packages || []).find((pkg) => ((pkg && pkg.names) || []).indexOf(name) >= 0);
+	const hit = (routes || []).find((route) => words.some((word) => String(route.situation || "").includes(word)));
+	const shipper = (packages || []).find((pkg) => ((pkg && pkg.names) || []).includes(name));
 	const home = String((foreign && foreign.package) || (shipper ? shipper.id : ""));
 	return {
 		name: name,

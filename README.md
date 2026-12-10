@@ -13,24 +13,43 @@ This package is what fills that deferral.
 
 ## What you get
 
-- **The tool surface a run works through.** The OpenSpec pipeline as session tools - `openspec_read`,
-  `openspec_write`, `openspec_change`, `openspec_close`, `openspec_validate`, `openspec_setup`,
-  `openspec_project`, `openspec_work` - over rows, artifacts and archive; `agent_files` and `agent_rules`
-  over the machine's own installed surface, `agent_rules` being the one channel through which a run writes a rule
-  at the reader's word; `find_tool` as the finding door for a tool the session was not shown; `python`.
+- **The tool surface a run works through.** One OpenSpec tool - `openspec` - whose `action` carries every read
+  (changes, rows, status, linked, spec, validate, doctor), every write (artifact, row, requirement) and the work
+  record (close, next, state, ready, note, block, unblock, goal, approve); `agent_files` and `agent_rules` over the
+  machine's own installed surface, `agent_rules` being the one channel through which a run writes a rule at the
+  reader's word; `python` for an inline call; `find_tool` as the finding door for a tool the session was not shown;
+  and the background tools `bg_start`, `bg_status`, `bg_take`, `bg_stop` for a step that outlives one turn.
 - **The pipeline skills.** `working-with-code` is the entry router - the order a run walks before it writes, what
   it must not cut for brevity, and the table that names which skill to open for which situation. Beside it: the
   openspec stage skills, `long-steps-go-to-the-background` (a step that outlives one turn runs as a background
-  session of its own, read when it lands, never polled), `review-agent-tools` and `place-the-instruction`.
-- **The rules lifecycle.** The catalogue lines are ensured in the machine's rules text at the agent home
-  (`MACHINE_RULES.md`); one live text, compiled to one file, carried through compaction and re-sent on events, and
-  watched - a line an install no longer ships is retired by name, and a line that names a skill without the file a
-  run opens is refused before anything is written. The reader's own rules text is never written by the installer.
+  session of its own, read when it lands, never polled), `review-agent-tools` and `place-the-instruction`. The
+  skills stand as a tree: only the route lines reach the system prompt, and a skill body is opened on demand, so
+  the prompt does not grow with the catalogue. The OpenSpec work itself moves through the stages
+  `openspec-entry` routes - explore, propose, apply, sync, archive - each stage opening its native skill and the
+  `openspec` action that carries it.
+- **The rules lifecycle and the replaced prompt.** The machine reads two rules texts at the agent home - the
+  reader's own `RULES.md` and the machine's `MACHINE_RULES.md` - and replaces the whole system prompt with a
+  composed text that carries those rules and the codemode and tool-finding descriptions, and nothing else the
+  harness would contribute. One live text is compiled to one file, carried through compaction and re-sent on
+  events, and watched on disk: an edit reaches the running session through the payload patch, a line an install no
+  longer ships is retired by name, and a line that names a skill without the file a run opens is refused before
+  anything is written. The reader's own rules text is never written by the installer.
 - **The guards over written work.** A rule text refused at the wrong home, an artifact collapse caught at the
   write, whole-file edit calls, and the route a skill's body names held to the file it names.
+- **The mode and the thought watch.** The machine runs in `codemode-only` by default - the script door and the
+  finding tools stand for the run, and the plain tool surface does not - and the harness's mode decides which
+  surface a session receives. Over the generated thought a loop guard stands: a block that repeats one unit
+  exactly, or re-emits one short intent phrase past a repeat bound, is cut and the run is told, so a stall that
+  never converges is stopped before it spends the turn.
 - **The journal and the standing measures.** Acts stand in a file, and the measures read the machine's own records.
 
 ## Install
+
+Quick start - the full stand-up in one line:
+
+```bash
+git clone https://github.com/Brom95/workbench && cd workbench && ./install-extension.sh
+```
 
 Full install - the one that stands the whole machine up (package, declaration, rules catalogue, settings):
 

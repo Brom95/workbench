@@ -49,7 +49,7 @@ test("a shell call that names no stop time is given the machine's bound", async 
 	assert(event.input.timeout === 120, "the call that named no stop time was not given the bound of 120 seconds: " + JSON.stringify(event.input));
 	const lines = f.bounded();
 	assert(lines.length === 1, "the journal did not name the call it bounded: " + JSON.stringify(lines));
-	assert(lines[0].indexOf("shell-1") !== -1 && lines[0].indexOf("120") !== -1, "the journal line names neither the call nor the value put in: " + lines[0]);
+	assert(lines[0].includes("shell-1") && lines[0].includes("120"), "the journal line names neither the call nor the value put in: " + lines[0]);
 });
 
 test("a call that names its own stop time keeps it, however long it is", async () => {
@@ -67,7 +67,7 @@ test("the bound is read from one setting and the journal names it", async () => 
 	await f.fire("tool_call", event);
 	assert(event.input.timeout === 30, "the setting WORKBENCH_SHELL_BOUND_SECONDS=30 did not bound the call at 30 seconds: " + JSON.stringify(event.input));
 	const lines = f.bounded();
-	assert(lines.length === 1 && lines[0].indexOf("WORKBENCH_SHELL_BOUND_SECONDS") !== -1 && lines[0].indexOf("30") !== -1, "the journal line names neither the setting nor the value: " + JSON.stringify(lines));
+	assert(lines.length === 1 && lines[0].includes("WORKBENCH_SHELL_BOUND_SECONDS") && lines[0].includes("30"), "the journal line names neither the setting nor the value: " + JSON.stringify(lines));
 	delete process.env.WORKBENCH_SHELL_BOUND_SECONDS;
 	f = host();
 	const plain = { toolName: "bash", toolCallId: "shell-4", input: { command: "sleep 9" } };
@@ -80,10 +80,10 @@ test("a step the bound stopped says so in the answer and the journal", async () 
 	const event = { toolName: "bash", toolCallId: "shell-5", input: { command: "sleep 600" } };
 	await f.fire("tool_call", event);
 	const cut = await f.fire("tool_result", { toolName: "bash", toolCallId: "shell-5", content: [{ type: "text", text: "timeout:120" }] });
-	const told = cut.filter((out) => out && Array.isArray(out.content) && JSON.stringify(out.content).indexOf("bound") !== -1)[0];
+	const told = cut.filter((out) => out && Array.isArray(out.content) && JSON.stringify(out.content).includes("bound"))[0];
 	assert(told !== undefined, "a step cut by the bound was handed back without naming the bound that stopped it: " + JSON.stringify(cut).slice(0, 240));
 	const lines = f.bounded();
-	assert(lines.some((line) => line.indexOf("stopped") !== -1 && line.indexOf("shell-5") !== -1), "the journal does not carry the fact that this step was stopped: " + JSON.stringify(lines));
+	assert(lines.some((line) => line.includes("stopped") && line.includes("shell-5")), "the journal does not carry the fact that this step was stopped: " + JSON.stringify(lines));
 	const normal = await f.fire("tool_result", { toolName: "bash", toolCallId: "shell-6", content: [{ type: "text", text: "finished" }] });
-	assert(normal.every((out) => !out || !Array.isArray(out.content) || JSON.stringify(out.content).indexOf("bound") === -1), "a call that ran normally was told about a bound it never met: " + JSON.stringify(normal).slice(0, 240));
+	assert(normal.every((out) => !out || !Array.isArray(out.content) || !JSON.stringify(out.content).includes("bound")), "a call that ran normally was told about a bound it never met: " + JSON.stringify(normal).slice(0, 240));
 });

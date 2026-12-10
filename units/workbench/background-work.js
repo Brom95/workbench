@@ -29,7 +29,7 @@ export function windowCeilingMsOf(kind) {
 function makeTimeoutOf(configured, fallbackMs) {
   return (task) => {
     const given = typeof configured === "function" ? configured(task) : configured;
-    const onTask = task && task.timeoutMs;
+    const onTask = task?.timeoutMs;
     // The asked window wins over the runner's default; 2026-11-28 the default won and the run lost its figures.
     return Number(onTask) || Number(given) || fallbackMs;
   };
@@ -40,7 +40,7 @@ function makeTimeoutOf(configured, fallbackMs) {
 // waited and the empty figures looked like nothing had happened. A task that ended wakes the run with its note.
 function endedWords(task) {
   return "ended without a result: " + (task.note || "killed before it finished") +
-    (task.outputPath ? " - what it printed before it ended stands in " + task.outputPath : "");
+    (task.outputPath ? ` - what it printed before it ended stands in ${task.outputPath}` : "");
 }
 
 function describe(task) {
@@ -76,10 +76,10 @@ export function createBackgroundQueue(options) {
 
   function start(spec) {
     const kind = spec.kind === "script" ? "script" : "command";
-    if (!runnerOf[kind]) return { ok: false, reason: "refused: this queue runs no " + kind + " tasks" };
+    if (!runnerOf[kind]) { return { ok: false, reason: `refused: this queue runs no ${kind} tasks` }; }
     const figure = readPressure();
     if (held() >= limit) {
-      return { ok: false, reason: "refused: this queue holds a bound of " + limit + " tasks at once and is holding " + held() + " running" };
+      return { ok: false, reason: `refused: this queue holds a bound of ${limit} tasks at once and is holding ${held()} running` };
     }
     if (figure.memoryPressure >= pressureFloor) {
       return {
@@ -91,7 +91,7 @@ export function createBackgroundQueue(options) {
     }
     sequence += 1;
     const task = {
-      id: "bg" + sequence,
+      id: `bg${sequence}`,
       kind,
       name: spec.name ?? spec.source.slice(0, 60),
       source: spec.source,
@@ -111,7 +111,7 @@ export function createBackgroundQueue(options) {
   }
 
   function recordEnd(task, end) {
-    if (task.state !== STATE_RUNNING && task.state !== STATE_QUEUED) return;
+    if (task.state !== STATE_RUNNING && task.state !== STATE_QUEUED) { return; }
     if (end && end.outcome === STATE_FINISHED) {
       task.state = STATE_FINISHED;
       task.output = end.output ?? "";
@@ -120,7 +120,7 @@ export function createBackgroundQueue(options) {
     }
     task.state = STATE_ENDED;
     task.output = undefined;
-    task.note = (end && end.note) || "killed before it finished";
+    task.note = (end?.note) || "killed before it finished";
   }
 
   function stateOf() {
@@ -130,7 +130,7 @@ export function createBackgroundQueue(options) {
   function takeFinished() {
     const taken = [];
     for (const task of tasks) {
-      if (task.state !== STATE_FINISHED || task.taken) continue;
+      if (task.state !== STATE_FINISHED || task.taken) { continue; }
       task.taken = true;
       taken.push({ id: task.id, kind: task.kind, name: task.name, output: task.output, outputPath: task.outputPath });
     }
@@ -143,8 +143,8 @@ export function createBackgroundQueue(options) {
   function deliverFinished() {
     const sent = [];
     for (const task of tasks) {
-      if (task.state === STATE_RUNNING || task.state === STATE_QUEUED) continue;
-      if (task.delivered || task.taken) continue;
+      if (task.state === STATE_RUNNING || task.state === STATE_QUEUED) { continue; }
+      if (task.delivered || task.taken) { continue; }
       const mode = isInFlight() ? "in-flight" : "idle";
       task.delivered = true;
       deliver(describe({ ...task, output: task.state === STATE_FINISHED ? task.output : endedWords(task) }), mode);
@@ -155,9 +155,9 @@ export function createBackgroundQueue(options) {
 
   function kill(id) {
     const task = tasks.find((t) => t.id === id);
-    if (!task || (task.state !== STATE_RUNNING && task.state !== STATE_QUEUED)) return false;
+    if (!task || (task.state !== STATE_RUNNING && task.state !== STATE_QUEUED)) { return false; }
     const handle = handles.get(task.id);
-    if (handle && handle.kill) handle.kill();
+    if (handle?.kill) { handle.kill(); }
     recordEnd(task, { outcome: STATE_ENDED, note: "killed by the run that asked for it" });
     // The run that asked for the kill already holds the answer - announcing it back would be noise.
     task.delivered = true;
@@ -172,7 +172,7 @@ export function createBackgroundQueue(options) {
         task.state = STATE_ENDED;
         task.note = closed;
         const handle = handles.get(task.id);
-        if (handle && handle.kill) handle.kill();
+        if (handle?.kill) { handle.kill(); }
       }
     }
     return tasks.filter((t) => t.state === STATE_ENDED).map(describe);
@@ -198,7 +198,7 @@ export function createProcPressureReader(readFile) {
     const text = readFile("/proc/meminfo");
     const kiloOf = (key) => {
       for (const line of text.split("\n")) {
-        if (!line.startsWith(key + ":")) continue;
+        if (!line.startsWith(`${key}:`)) { continue; }
         const figure = Number(line.slice(key.length + 1).trim().split(/\s+/)[0]);
         return Number.isFinite(figure) ? figure * 1024 : 0;
       }
@@ -224,23 +224,23 @@ export function createCommandRunner(options) {
   const timeoutMsOf = makeTimeoutOf(options.timeoutMs, 600000);
   mkdirSync(baseDir, { recursive: true });
   return function runCommand(task, onEnd) {
-    const outputPath = join(baseDir, task.id + ".out");
+    const outputPath = join(baseDir, `${task.id}.out`);
     const limit = timeoutMsOf(task);
     let settled = false;
     let timer = null;
     const settle = (res) => {
-      if (settled) return;
+      if (settled) { return; }
       settled = true;
-      if (timer) clearTimeout(timer);
+      if (timer) { clearTimeout(timer); }
       onEnd(res);
     };
     const child = spawn("sh", ["-c", task.source], { stdio: ["ignore", "pipe", "pipe"] });
     const chunks = [];
-    if (child.stdout) child.stdout.on("data", (d) => chunks.push(String(d)));
-    if (child.stderr) child.stderr.on("data", (d) => chunks.push("[stderr] " + String(d)));
+    if (child.stdout) { child.stdout.on("data", (d) => chunks.push(String(d))); }
+    if (child.stderr) { child.stderr.on("data", (d) => chunks.push(`[stderr] ${String(d)}`)); }
     timer = setTimeout(() => {
-      if (child.exitCode === null && !child.killed) child.kill("SIGTERM");
-      settle({ outcome: STATE_ENDED, note: "cut off at its " + limit + "ms timeout" });
+      if (child.exitCode === null && !child.killed) { child.kill("SIGTERM"); }
+      settle({ outcome: STATE_ENDED, note: `cut off at its ${limit}ms timeout` });
     }, limit);
     child.on("exit", (code) => {
       const output = chunks.join("");
@@ -248,10 +248,10 @@ export function createCommandRunner(options) {
         writeFile(outputPath, output);
       } catch (writeErr) {
         // The output still reaches the answer; only the file is missing.
-        chunks.push("[the output file could not be written: " + String(writeErr) + "]");
+        chunks.push(`[the output file could not be written: ${String(writeErr)}]`);
       }
-      if (code === 0) settle({ outcome: STATE_FINISHED, output });
-      else settle({ outcome: STATE_ENDED, note: "the process exited with code " + code });
+      if (code === 0) { settle({ outcome: STATE_FINISHED, output }); }
+      else { settle({ outcome: STATE_ENDED, note: `the process exited with code ${code}` }); }
     });
     return {
       pid: child.pid,
@@ -280,7 +280,7 @@ export function createScriptRunner(options) {
     get: (target, name) => {
       if (typeof name === "string" && !(name in target)) {
         return () => {
-          const err = new Error("the queue does not hand it: " + name);
+          const err = new Error(`the queue does not hand it: ${name}`);
           err.askedTool = name;
           throw err;
         };
@@ -290,24 +290,24 @@ export function createScriptRunner(options) {
   });
   const timeoutMsOf = makeTimeoutOf(options.timeoutMs, 120000);
   const maxOutputChars = options.maxOutputChars ?? 40000;
-  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
   return function runScript(task, onEnd) {
     const limit = timeoutMsOf(task);
     let settled = false;
     let timer = null;
     const settle = (res) => {
-      if (settled) return;
+      if (settled) { return; }
       settled = true;
-      if (timer) clearTimeout(timer);
+      if (timer) { clearTimeout(timer); }
       onEnd(res);
     };
     const lines = [];
-    timer = setTimeout(() => settle({ outcome: STATE_ENDED, note: "cut off at its " + limit + "ms timeout" }), limit);
+    timer = setTimeout(() => settle({ outcome: STATE_ENDED, note: `cut off at its ${limit}ms timeout` }), limit);
     let body = null;
     try {
       body = new AsyncFunction("tools", "log", "sleep", task.source);
     } catch (err) {
-      settle({ outcome: STATE_ENDED, note: "the script did not parse: " + err.message });
+      settle({ outcome: STATE_ENDED, note: `the script did not parse: ${err.message}` });
       return { pid: 0, outputPath: undefined, kill() { settle({ outcome: STATE_ENDED, note: "killed before it ran" }); } };
     }
     Promise.resolve()
@@ -317,25 +317,28 @@ export function createScriptRunner(options) {
         (ms) => new Promise((resolve) => setTimeout(resolve, Math.min(Number(ms) || 0, limit))),
       ))
       .then((value) => {
-        const back = typeof value === "string" ? value : value === undefined ? "" : JSON.stringify(value);
+        let back;
+        if (typeof value === "string") { back = value; }
+        else if (value === undefined) { back = ""; }
+        else { back = JSON.stringify(value); }
         const output = [lines.join("\n"), back].filter((s) => s !== "").join("\n");
-        settle({ outcome: STATE_FINISHED, output: output.length > maxOutputChars ? output.slice(0, maxOutputChars) + "\n[clipped at " + maxOutputChars + " characters]" : output });
+        settle({ outcome: STATE_FINISHED, output: output.length > maxOutputChars ? `${output.slice(0, maxOutputChars)}\n[clipped at ${maxOutputChars} characters]` : output });
       })
       .catch((err) => {
-        if (err && err.askedTool) {
+        if (err?.askedTool) {
           settle({
             outcome: STATE_ENDED,
-            note: "the script asked for a tool the queue does not hand it: " + err.askedTool + " (this queue hands " + (handedNames.length ? handedNames.join(", ") : "nothing") + ")",
+            note: `the script asked for a tool the queue does not hand it: ${err.askedTool} (this queue hands ${handedNames.length ? handedNames.join(", ") : "nothing"})`,
           });
           return;
         }
-        settle({ outcome: STATE_ENDED, note: "the script stopped: " + (err && err.message ? err.message : String(err)) });
+        settle({ outcome: STATE_ENDED, note: `the script stopped: ${err?.message ? err.message : String(err)}` });
       });
     return {
       pid: 0,
       outputPath: undefined,
       kill() {
-        if (timer) clearTimeout(timer);
+        if (timer) { clearTimeout(timer); }
         settle({ outcome: STATE_ENDED, note: "killed by the run that asked for it" });
       },
     };
@@ -347,12 +350,12 @@ export function createScriptRunner(options) {
 export function buildBackgroundTools(queue) {
   const lineOf = (task) => {
     const bits = [task.id, task.kind, JSON.stringify(task.name), task.state];
-    if (task.pid) bits.push("pid " + task.pid);
-    if (task.outputPath) bits.push("output file " + task.outputPath);
-    if (task.state === "finished" && task.output !== undefined) bits.push(JSON.stringify(task.output));
-    if (task.taken) bits.push("result already taken");
-    if (task.delivered) bits.push("result already delivered");
-    if (task.note) bits.push("(" + task.note + ")");
+    if (task.pid) { bits.push(`pid ${task.pid}`); }
+    if (task.outputPath) { bits.push(`output file ${task.outputPath}`); }
+    if (task.state === "finished" && task.output !== undefined) { bits.push(JSON.stringify(task.output)); }
+    if (task.taken) { bits.push("result already taken"); }
+    if (task.delivered) { bits.push("result already delivered"); }
+    if (task.note) { bits.push(`(${task.note})`); }
     return bits.join(" ");
   };
 
@@ -374,26 +377,26 @@ export function buildBackgroundTools(queue) {
     },
     execute: async (_id, params) => {
       const kind = params && params.kind === "script" ? "script" : "command";
-      const source = String((kind === "script" ? params && params.script : params && params.command) || "");
-      if (source.trim() === "") return textResult("bg_start refuses an empty " + kind + " - give script or command.", { refused: "no source" });
-      const askedSeconds = params && params.timeout ? Number(params.timeout) : 0;
+      const source = String((kind === "script" ? params?.script : params?.command) || "");
+      if (source.trim() === "") { return textResult(`bg_start refuses an empty ${kind} - give script or command.`, { refused: "no source" }); }
+      const askedSeconds = params?.timeout ? Number(params.timeout) : 0;
       const ceilingMs = windowCeilingMsOf(kind);
       if (askedSeconds > 0 && askedSeconds * 1000 > ceilingMs) {
-        return textResult("bg_start refuses a window of " + askedSeconds + "s for a " + kind + ": this machine keeps at most " + Math.round(ceilingMs / 1000) + "s - shorten the work or split it into tasks.", { refused: "window over the ceiling", ceilingSeconds: Math.round(ceilingMs / 1000) });
+        return textResult(`bg_start refuses a window of ${askedSeconds}s for a ${kind}: this machine keeps at most ${Math.round(ceilingMs / 1000)}s - shorten the work or split it into tasks.`, { refused: "window over the ceiling", ceilingSeconds: Math.round(ceilingMs / 1000) });
       }
       const started = queue.start({
         kind,
         source,
-        name: params && params.name ? String(params.name) : undefined,
+        name: params?.name ? String(params.name) : undefined,
         timeoutMs: askedSeconds > 0 ? askedSeconds * 1000 : undefined,
       });
       if (!started.ok) {
-        return textResult("bg_start: " + started.reason, { refused: true, bound: queue.bound(), figures: queue.figures() });
+        return textResult(`bg_start: ${started.reason}`, { refused: true, bound: queue.bound(), figures: queue.figures() });
       }
       // Row 5.8: the window the answer names is the window the task carries, not the runner's default.
       const heldMs = Number(started.windowMs) || (kind === "script" ? 120000 : 600000);
       return textResult(
-        "bg_start: started " + started.id + " as " + kind + " (" + started.state + ")" + (started.outputPath ? ", its output will stand in " + started.outputPath : "") + " - ask bg_status for its state, bg_take for a finished result. Its window is " + Math.round(heldMs / 1000) + "s.",
+        `bg_start: started ${started.id} as ${kind} (${started.state})${started.outputPath ? `, its output will stand in ${started.outputPath}` : ""} - ask bg_status for its state, bg_take for a finished result. Its window is ${Math.round(heldMs / 1000)}s.`,
         { id: started.id, state: started.state, bound: queue.bound(), windowSeconds: Math.round(heldMs / 1000) },
       );
     },
@@ -408,9 +411,9 @@ export function buildBackgroundTools(queue) {
     execute: async () => {
       const tasks = queue.stateOf();
       const figure = queue.figures();
-      const head = "bg_status: " + tasks.length + " task(s); bound of " + queue.bound() + " at once; memory pressure " + figure.memoryPressure + " read at " + figure.readAt + " against the floor of " + queue.pressureFloor() + ", available memory " + figure.memoryAvailableBytes + " bytes";
-      if (tasks.length === 0) return textResult(head + " - nothing was started in this session.", { tasks: [] });
-      return textResult(head + "\n" + tasks.map(lineOf).join("\n"), { tasks });
+      const head = `bg_status: ${tasks.length} task(s); bound of ${queue.bound()} at once; memory pressure ${figure.memoryPressure} read at ${figure.readAt} against the floor of ${queue.pressureFloor()}, available memory ${figure.memoryAvailableBytes} bytes`;
+      if (tasks.length === 0) { return textResult(`${head} - nothing was started in this session.`, { tasks: [] }); }
+      return textResult(`${head}\n${tasks.map(lineOf).join("\n")}`, { tasks });
     },
   };
 
@@ -424,10 +427,10 @@ export function buildBackgroundTools(queue) {
       const taken = queue.takeFinished();
       if (taken.length === 0) {
         const running = queue.stateOf().filter((task) => task.state === "running").length;
-        return textResult("bg_take: nothing finished to take; " + running + " still running.", { taken: [] });
+        return textResult(`bg_take: nothing finished to take; ${running} still running.`, { taken: [] });
       }
-      const body = taken.map((task) => task.id + " " + task.kind + " " + JSON.stringify(task.name) + (task.outputPath ? " (output file " + task.outputPath + ")" : "") + "\n" + task.output).join("\n\n");
-      return textResult("bg_take: " + taken.length + " finished task(s) taken.\n\n" + body, { taken });
+      const body = taken.map((task) => `${task.id} ${task.kind} ${JSON.stringify(task.name)}${task.outputPath ? ` (output file ${task.outputPath})` : ""}\n${task.output}`).join("\n\n");
+      return textResult(`bg_take: ${taken.length} finished task(s) taken.\n\n${body}`, { taken });
     },
   };
 
@@ -446,25 +449,25 @@ export function buildBackgroundTools(queue) {
       required: ["id"],
     },
     execute: async (_id, params) => {
-      const wanted = String((params && params.id) || "");
+      const wanted = String((params?.id) || "");
       const held = queue.stateOf();
       const task = held.find((one) => one.id === wanted);
       if (!task) {
         const ids = held.map((one) => one.id);
         return textResult(
-          "bg_stop refuses: this session holds no task " + JSON.stringify(wanted) + ". It holds " + (ids.length ? ids.join(", ") : "no tasks") + " - bg_status lists every one with its state.",
+          `bg_stop refuses: this session holds no task ${JSON.stringify(wanted)}. It holds ${ids.length ? ids.join(", ") : "no tasks"} - bg_status lists every one with its state.`,
           { refused: "unknown id", held: ids },
         );
       }
       if (task.state === "finished") {
         return textResult(
-          "bg_stop: " + task.id + " already finished; nothing to cancel. " + (task.outputPath ? "Its output stands in " + task.outputPath + ". " : "") + "bg_take hands the finished result over.",
+          `bg_stop: ${task.id} already finished; nothing to cancel. ${task.outputPath ? `Its output stands in ${task.outputPath}. ` : ""}bg_take hands the finished result over.`,
           { id: task.id, state: task.state },
         );
       }
       if (task.state === "ended") {
         return textResult(
-          "bg_stop: " + task.id + " already ended" + (task.note ? " (" + task.note + ")" : "") + "; nothing to cancel. bg_status lists the tasks this session holds.",
+          `bg_stop: ${task.id} already ended${task.note ? ` (${task.note})` : ""}; nothing to cancel. bg_status lists the tasks this session holds.`,
           { id: task.id, state: task.state },
         );
       }
@@ -472,12 +475,12 @@ export function buildBackgroundTools(queue) {
       const after = queue.stateOf().find((one) => one.id === wanted) || task;
       if (!cancelled) {
         return textResult(
-          "bg_stop: " + task.id + " could not be cancelled (state " + after.state + "). bg_status lists what this session holds.",
+          `bg_stop: ${task.id} could not be cancelled (state ${after.state}). bg_status lists what this session holds.`,
           { refused: "not cancellable", state: after.state },
         );
       }
       return textResult(
-        "bg_stop: cancelled " + task.id + (task.name ? " " + JSON.stringify(task.name) : "") + "; its state is " + after.state + ". " + (after.outputPath || task.outputPath ? "Whatever it wrote stands in " + (after.outputPath || task.outputPath) + "." : "It wrote nothing to a file."),
+        `bg_stop: cancelled ${task.id}${task.name ? ` ${JSON.stringify(task.name)}` : ""}; its state is ${after.state}. ${after.outputPath || task.outputPath ? `Whatever it wrote stands in ${after.outputPath || task.outputPath}.` : "It wrote nothing to a file."}`,
         { id: task.id, state: after.state, outputPath: after.outputPath || task.outputPath },
       );
     },

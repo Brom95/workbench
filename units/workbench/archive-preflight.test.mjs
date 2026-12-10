@@ -86,22 +86,22 @@ async function askReady(root) {
 
 test("the preflight names a capability the proposal promises whose delta the change does not hold", async () => {
 	const text = await askReady(fixture({ promisedDelta: false, removedDelta: true, retireDeclared: true }));
-	assert(text.indexOf("the archive would refuse") >= 0, "the preflight said nothing about what the archive refuses: " + text.slice(0, 400));
-	assert(text.indexOf(KEPT) >= 0, "the preflight does not name the capability whose delta is missing: " + text.slice(0, 400));
-	assert(text.indexOf("specs/" + KEPT + "/spec.md") >= 0, "the preflight does not name the delta file it looked for: " + text.slice(0, 400));
+	assert(text.includes("the archive would refuse"), "the preflight said nothing about what the archive refuses: " + text.slice(0, 400));
+	assert(text.includes(KEPT), "the preflight does not name the capability whose delta is missing: " + text.slice(0, 400));
+	assert(text.includes("specs/" + KEPT + "/spec.md"), "the preflight does not name the delta file it looked for: " + text.slice(0, 400));
 });
 
 test("the preflight names a requirement removal that empties a capability while no retirement is declared", async () => {
 	const text = await askReady(fixture({ promisedDelta: true, removedDelta: true, retireDeclared: false }));
-	assert(text.indexOf("the archive would refuse") >= 0, "the preflight said nothing while the archive would fail: " + text.slice(0, 400));
-	assert(text.indexOf(RETIRED) >= 0, "the preflight does not name the capability the delta empties: " + text.slice(0, 400));
-	assert(text.indexOf("retire_capabilities") >= 0, "the preflight does not name the declaration the archive needs: " + text.slice(0, 400));
+	assert(text.includes("the archive would refuse"), "the preflight said nothing while the archive would fail: " + text.slice(0, 400));
+	assert(text.includes(RETIRED), "the preflight does not name the capability the delta empties: " + text.slice(0, 400));
+	assert(text.includes("retire_capabilities"), "the preflight does not name the declaration the archive needs: " + text.slice(0, 400));
 });
 
 test("the preflight says the archive has nothing to refuse when the deltas and the declaration agree", async () => {
 	const text = await askReady(fixture({ promisedDelta: true, removedDelta: true, retireDeclared: true }));
-	assert(text.indexOf("the archive has nothing to refuse") >= 0, "the clean preflight never says the archive is clear: " + text.slice(0, 500));
-	assert(text.indexOf("the archive would refuse") < 0, "the preflight named a blocker this fixture declares: " + text.slice(0, 500));
+	assert(text.includes("the archive has nothing to refuse"), "the clean preflight never says the archive is clear: " + text.slice(0, 500));
+	assert(!text.includes("the archive would refuse"), "the preflight named a blocker this fixture declares: " + text.slice(0, 500));
 });
 
 test("the archive answer names the capability spec it left with a placeholder Purpose", async () => {
@@ -111,6 +111,6 @@ test("the archive answer names the capability spec it left with a placeholder Pu
 	const tool = buildTools(deps, makeWorkState()).filter((t) => t.name === "openspec")[0];
 	const answer = await tool.execute("call-2", { action: "archive", change: CHANGE, confirm: CHANGE });
 	const text = String(answer.content[0].text);
-	assert(text.indexOf(NEWCOMER) >= 0, "the archive answered with the CLI's JSON and never named the spec it left with a placeholder: " + text.slice(0, 400));
+	assert(text.includes(NEWCOMER), "the archive answered with the CLI's JSON and never named the spec it left with a placeholder: " + text.slice(0, 400));
 	assert(/two sentences/.test(text), "the answer does not say the shape this repository's guard asks for: " + text.slice(0, 400));
 });

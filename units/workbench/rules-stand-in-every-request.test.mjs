@@ -82,9 +82,9 @@ test("a request that carries no rules section is given the held rules text", asy
 	await f.fire("session_start", { reason: "startup" });
 	const payload = { system: "Project instructions, tool surface, and nothing else.", messages: [{ role: "user", content: "next step" }] };
 	const handed = await f.fire("before_provider_request", { payload });
-	const patched = handed.filter((out) => systemOf(out).indexOf("<machine_rules>") !== -1)[0];
+	const patched = handed.filter((out) => systemOf(out).includes("<machine_rules>"))[0];
 	assert(patched !== undefined, "a request whose system text carried no rules section was sent out without one: " + JSON.stringify(handed.map((o) => (o === undefined || o === null ? "nothing" : Object.keys(o).join("|")))).slice(0, 300));
-	assert(systemOf(patched).indexOf("Rule 1 first") !== -1, "the rules section added to the request does not hold the held rules text: " + systemOf(patched).slice(0, 240));
+	assert(systemOf(patched).includes("Rule 1 first"), "the rules section added to the request does not hold the held rules text: " + systemOf(patched).slice(0, 240));
 	// The carriage is what this test holds: the held text reached a request that carried no rules section.
 });
 
@@ -95,8 +95,8 @@ test("a request that carries the section is rewritten in place and only there", 
 	const handed = await f.fire("before_provider_request", { payload });
 	const patched = carried(handed);
 	assert(patched !== undefined, "the stale rules section stood in the request and nothing replaced it: " + JSON.stringify(handed.map((o) => (o === undefined || o === null ? "nothing" : Object.keys(o).join("|")))).slice(0, 300));
-	assert(systemOf(patched).indexOf("Rule 1 first") !== -1, "the held rules text did not replace the stale section: " + systemOf(patched).slice(0, 240));
-	assert(systemOf(patched).indexOf("Head text.") === 0 && systemOf(patched).indexOf("Tail text.") !== -1, "the rewrite touched more than the rules section: " + systemOf(patched).slice(0, 240));
+	assert(systemOf(patched).includes("Rule 1 first"), "the held rules text did not replace the stale section: " + systemOf(patched).slice(0, 240));
+	assert(systemOf(patched).startsWith("Head text.") && systemOf(patched).includes("Tail text."), "the rewrite touched more than the rules section: " + systemOf(patched).slice(0, 240));
 });
 
 // Row 2.4 of change-artifacts-are-written-by-the-tools-that-own-them cancelled the watch over the live

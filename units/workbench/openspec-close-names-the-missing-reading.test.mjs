@@ -40,8 +40,8 @@ test("a row of a change with no reading beyond its checkout closes, and the answ
 	const body = bodyOf(answer);
 	assert(answer.details.refused !== true, "the close refused a row instead of naming the gap: " + body.slice(0, 400));
 	const tasks = readFileSync(join(f.change, "tasks.md"), "utf8");
-	assert(tasks.indexOf("- [x] 1.1") !== -1, "the row was not ticked: " + tasks.slice(0, 300));
-	assert(tasks.indexOf(EVIDENCE) !== -1, "the evidence was not written under the row: " + tasks.slice(0, 400));
+	assert(tasks.includes("- [x] 1.1"), "the row was not ticked: " + tasks.slice(0, 300));
+	assert(tasks.includes(EVIDENCE), "the evidence was not written under the row: " + tasks.slice(0, 400));
 	assert(/no reading beyond/i.test(body), "the answer names nothing about the missing reading: " + body.slice(0, 500));
 	assert(/web_search|run_measure|journal|agent_files/.test(body), "the answer names no call that would pay the reading: " + body.slice(0, 500));
 	assert(/proposal\.md/.test(body) && /work\.json/.test(body), "the answer does not name the files it read for a reading: " + body.slice(0, 500));
@@ -55,7 +55,7 @@ test("a change whose record carries a named reading is closed without a word abo
 	assert(answer.details.refused !== true, "the close refused: " + body.slice(0, 300));
 	assert(/no reading beyond/i.test(body) === false, "the answer still claims a missing reading: " + body.slice(0, 500));
 	const tasks = readFileSync(join(f.change, "tasks.md"), "utf8");
-	assert(tasks.indexOf("- [x] 1.1") !== -1, "the row was not ticked: " + tasks.slice(0, 300));
+	assert(tasks.includes("- [x] 1.1"), "the row was not ticked: " + tasks.slice(0, 300));
 });
 
 // Row 1.2 of the-verify-line-leaves-the-checklist: the refusal of a tick without evidence names the row,
@@ -72,5 +72,5 @@ test("a row closed without evidence is still refused, and the refusal names the 
 	assert(answer.details.row === "1.1", "the refusal answer does not carry the row number: " + JSON.stringify(answer.details).slice(0, 200));
 	assert(!/Verify/.test(body), "the refusal quotes a criterion: " + body.slice(0, 400));
 	const tasks = readFileSync(join(f.change, "tasks.md"), "utf8");
-	assert(tasks.indexOf("- [ ] 1.1") !== -1, "the refused close ticked the row: " + tasks.slice(0, 300));
+	assert(tasks.includes("- [ ] 1.1"), "the refused close ticked the row: " + tasks.slice(0, 300));
 });

@@ -6,7 +6,7 @@
 // Run: bun test --timeout 30000 units/workbench/thought-loop-guard.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inspectThoughtTail, createThoughtLoopGuard } from "./thought-loop-guard.js";
+import { inspectThoughtTail, inspectThoughtFiller, createThoughtLoopGuard } from "./thought-loop-guard.js";
 
 // A unit past the bound with no repeat inside it: the answer names it whole.
 const UNIT = "I will read the file now and then write the answer in one pass; I will not stop to say the same thing again, because the work stands exactly where it stood and the reader waits for the result.";
@@ -67,4 +67,26 @@ test("a repeated tool call is not inspected", () => {
 	];
 	const said = guard.feedBlocks(blocks);
 	assert.equal(said, null, "a repeated tool call was answered as a loop; the guard's watch stands over the generated text only: " + JSON.stringify(said));
+});
+
+// Row 1.1 of thought-loop-guard, on the reader's word of 2026-12-10: several "let me do that" in one thought
+// block must be tracked, because the tail scan stands over exact contiguous repeats and a varied tail slips past
+// it. The filler scan counts the most-repeated short "let me" phrase over the whole block.
+test("several let-me-do-that openers in one block answer loop", () => {
+	const said = inspectThoughtFiller("Let me do that. I need to check the file. Let me do that again. Let me do that once more.");
+	assert.equal(said.loop, true, "several let-me-do-that openers did not answer loop: " + JSON.stringify(said));
+	assert.equal(said.copies >= 3, true, "the filler scan did not count three or more copies: " + JSON.stringify(said));
+	assert(said.filler.startsWith("let me do that"), "the filler does not name the repeated phrase: " + JSON.stringify(said));
+});
+
+test("varied let-me openers each standing once answer nothing", () => {
+	const said = inspectThoughtFiller("Let me check the file. Let me read the test. Let me look at the import.");
+	assert.equal(said.loop, false, "varied let-me openers answered as a loop: " + JSON.stringify(said));
+});
+
+test("the guard's feed answers a filler loop in a thinking block", () => {
+	const guard = createThoughtLoopGuard({});
+	const said = guard.feedBlocks([{ type: "thinking", thinking: "Let me do that. The work stands here. Let me do that. Let me do that." }]);
+	assert(said !== null, "the feed did not answer a filler loop in a thinking block: " + JSON.stringify(said));
+	assert(said.copies >= 3, "the feed did not count the filler copies: " + JSON.stringify(said));
 });

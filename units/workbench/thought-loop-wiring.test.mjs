@@ -46,7 +46,7 @@ function host() {
 	const fire = async (name, event, ctx) => { for (const h of handlers[name] || []) await h(event || {}, ctx || { cwd: SOURCE_ROOT }); };
 	const streamCtx = { cwd: SOURCE_ROOT, abort: () => { aborts += 1; }, ui: { notify: (text, kind) => notified.push({ text, kind }) } };
 	const plainCtx = { cwd: SOURCE_ROOT };
-	const cutLines = () => logs.filter((line) => line.indexOf("thought-loop-cut:") === 0);
+	const cutLines = () => logs.filter((line) => line.startsWith("thought-loop-cut:"));
 	const restarts = () => sent.filter((entry) => String(entry.message.customType) === "workbench-thought-loop-cut");
 	return { logs, sent, notified, fire, streamCtx, plainCtx, aborts: () => aborts, cutLines, restarts };
 }
@@ -62,7 +62,7 @@ test("a streamed message that repeats one unit ends with the generation cut", as
 	assert.equal(h.aborts(), 1, "the generation was not cut: " + JSON.stringify(h.logs));
 	assert.equal(h.cutLines().length, 1, "the cut did not stand as one journal line: " + JSON.stringify(h.logs));
 	const line = h.cutLines()[0];
-	assert.ok(line.indexOf("repeated characters") >= 0, "the cut line does not name the repeated characters: " + line);
+	assert.ok(line.includes("repeated characters"), "the cut line does not name the repeated characters: " + line);
 });
 
 test("the restart names the loop and starts the run again", async () => {
@@ -87,7 +87,7 @@ test("the budget spent cuts nothing and restarts nothing, and the reader is told
 	await oneLoop(h);
 	assert.equal(h.aborts(), 2, "the generation was cut after the restarts were spent");
 	assert.equal(h.restarts().length, 2, "a restart was delivered after the restarts were spent");
-	const spent = h.logs.filter((line) => line.indexOf("budget spent") >= 0);
+	const spent = h.logs.filter((line) => line.includes("budget spent"));
 	assert.equal(spent.length >= 1, true, "the budget-spent reading did not stand in the journal: " + JSON.stringify(h.logs));
 	assert.equal(h.notified.length >= 1, true, "the reader was not told: " + JSON.stringify(h.logs));
 	await h.fire("agent_settled", { aborted: true }, h.plainCtx);
@@ -117,7 +117,7 @@ test("a host offering no ctx.abort leaves the guard journal-only", async () => {
 	await h.fire("message_start", { message: { role: "assistant", content: [] } });
 	await h.fire("message_update", { message: { role: "assistant", content: [{ type: "text", text: LOOP_TEXT }] } }, h.plainCtx);
 	assert.equal(h.aborts(), 0, "an abort was reached on a host that offers none");
-	const named = h.logs.filter((line) => line.indexOf("no ctx.abort") >= 0);
+	const named = h.logs.filter((line) => line.includes("no ctx.abort"));
 	assert.equal(named.length >= 1, true, "the missing abort was not named in the journal: " + JSON.stringify(h.logs));
 	await h.fire("agent_settled", { aborted: true }, h.plainCtx);
 	assert.equal(h.restarts().length, 0, "a restart was delivered although the generation was never cut");

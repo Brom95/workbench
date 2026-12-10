@@ -22,8 +22,8 @@ import { join } from "node:path";
 
 const argv = process.argv.slice(2);
 function flagValue(name) {
-	const equal = argv.find((arg) => arg.startsWith(name + "="));
-	if (equal) return equal.slice(name.length + 1);
+	const equal = argv.find((arg) => arg.startsWith(`${name}=`));
+	if (equal) { return equal.slice(name.length + 1); }
 	const at = argv.indexOf(name);
 	return at !== -1 && argv[at + 1] !== undefined ? String(argv[at + 1]) : "";
 }
@@ -41,7 +41,7 @@ if (existsSync(file)) {
 	try {
 		settings = JSON.parse(readFileSync(file, "utf8"));
 	} catch {
-		process.stdout.write("settings: settings.json is not readable json  (" + file + ")\n");
+		process.stdout.write(`settings: settings.json is not readable json  (${file})\n`);
 		process.exit(1);
 	}
 }
@@ -54,18 +54,18 @@ const wanted = [
 	// one until it was enabled (measured 2026-12-04: tools.grep of this session's own script answered that the name
 	// does not exist).
 	{ name: "defaultTools", value: ["+codemode", "+grep", "+find", "+ls"], read: (s) => s.defaultTools, holds: (v) => Array.isArray(v) && v.length === 4 && v[0] === "+codemode" && v[1] === "+grep" && v[2] === "+find" && v[3] === "+ls" },
-	{ name: "codemode.mode", value: "only", read: (s) => ((s.codemode || {}).mode) },
-	{ name: "codemode.inlineBudget", value: 0, read: (s) => ((s.codemode || {}).inlineBudget) },
+	{ name: "codemode.mode", value: "only", read: (s) => (s.codemode?.mode) },
+	{ name: "codemode.inlineBudget", value: 0, read: (s) => (s.codemode?.inlineBudget) },
 ];
 
 function writePath(target, path, value) {
 	const parts = path.split(".");
 	let cursor = target;
 	for (let index = 0; index < parts.length - 1; index += 1) {
-		if (typeof cursor[parts[index]] !== "object" || cursor[parts[index]] === null) cursor[parts[index]] = {};
+		if (typeof cursor[parts[index]] !== "object" || cursor[parts[index]] === null) { cursor[parts[index]] = {}; }
 		cursor = cursor[parts[index]];
 	}
-	cursor[parts[parts.length - 1]] = value;
+	cursor[parts.at(-1)] = value;
 }
 
 let written = 0;
@@ -75,13 +75,13 @@ for (const item of wanted) {
 	const current = item.read(settings);
 	const ok = item.holds ? item.holds(current) : current === item.value;
 	if (ok) { stood += 1; continue; }
-	wrong.push(item.name + (current === undefined ? " missing" : " stands as " + JSON.stringify(current)));
-	if (check) continue;
+	wrong.push(item.name + (current === undefined ? " missing" : ` stands as ${JSON.stringify(current)}`));
+	if (check) { continue; }
 	writePath(settings, item.name, item.value);
 	written += 1;
 }
 
-if (!check && written > 0) writeFileSync(file, JSON.stringify(settings, null, 2) + "\n");
-process.stdout.write("settings: " + written + " written, " + stood + " already standing  (" + file + ")\n");
-if (check && wrong.length > 0) process.stdout.write("settings wrong: " + wrong.join("; ") + "\n");
+if (!check && written > 0) { writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`); }
+process.stdout.write(`settings: ${written} written, ${stood} already standing  (${file})\n`);
+if (check && wrong.length > 0) { process.stdout.write(`settings wrong: ${wrong.join("; ")}\n`); }
 process.exitCode = check && wrong.length > 0 ? 1 : 0;

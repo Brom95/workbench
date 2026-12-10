@@ -46,20 +46,20 @@ test("the standing text carries a route line naming one entry skill with its fil
 	const outcome = await standingPromptReplacement(deps)(event);
 	const text = String(event.systemPromptOptions.forceSystemPrompt || "");
 	assert.equal(outcome, "forced", "no standing text was composed: " + JSON.stringify({ outcome, logs: deps.logs }));
-	assert.ok(text.indexOf("skills/openspec-pipeline/SKILL.md") !== -1, "the route line naming the entry skill is not in the standing text: " + text.slice(0, 400));
-	assert.ok(text.indexOf("skills/long-steps-go-to-the-background/SKILL.md") !== -1, "the second route line is missing: " + text.slice(0, 400));
-	assert.ok(text.indexOf(join(home, "skills", "openspec-pipeline", "SKILL.md")) !== -1, "the route names a skill without the path of the file the run opens: " + text.slice(0, 400));
-	assert.ok(text.indexOf("What a run works with.") !== -1, "the standing text does not carry the machine's own route line, only a path: " + text.slice(0, 400));
-	assert.ok(text.indexOf("These are the skills this machine ships") === -1, "the plain skill list still stands in the standing text: " + text.slice(0, 400));
+	assert.ok(text.includes("skills/openspec-pipeline/SKILL.md"), "the route line naming the entry skill is not in the standing text: " + text.slice(0, 400));
+	assert.ok(text.includes("skills/long-steps-go-to-the-background/SKILL.md"), "the second route line is missing: " + text.slice(0, 400));
+	assert.ok(text.includes(join(home, "skills", "openspec-pipeline", "SKILL.md")), "the route names a skill without the path of the file the run opens: " + text.slice(0, 400));
+	assert.ok(text.includes("What a run works with."), "the standing text does not carry the machine's own route line, only a path: " + text.slice(0, 400));
+	assert.ok(!text.includes("These are the skills this machine ships"), "the plain skill list still stands in the standing text: " + text.slice(0, 400));
 });
 
 test("no line of the standing text lists the installed skills it was handed", async () => {
 	const { deps, event } = machineOf(MACHINE_ROUTES);
 	await standingPromptReplacement(deps)(event);
 	const text = String(event.systemPromptOptions.forceSystemPrompt || "");
-	const listed = SHIPPED_SKILLS.filter((name) => text.indexOf(name) !== -1);
+	const listed = SHIPPED_SKILLS.filter((name) => text.includes(name));
 	const routes = ["openspec-pipeline", "long-steps-go-to-the-background"];
-	const extra = listed.filter((name) => routes.indexOf(name) === -1);
+	const extra = listed.filter((name) => !routes.includes(name));
 	assert.deepEqual(extra, [], "the standing text still composes a line per installed skill: " + extra.join(", "));
 });
 
@@ -75,8 +75,8 @@ test("two route lines naming two entry skills for one situation are named, not c
 	// Row 3.1 of the-standing-text-holds-only-rules-and-machine-rules: the two lines stand where they were read from,
 	// and the machine says the duplication instead of carrying it quietly.
 	assert.ok(logsOf.some((line) => /named by two route lines/i.test(String(line))), "the machine carried two route lines for one situation without saying so: " + logsOf.join(" | "));
-	assert.ok(text.indexOf("OpenSpec work.") !== -1, "a route line of the machine rules text is missing from the standing text: " + text.slice(0, 600));
-	assert.ok(text.indexOf(join(FIXTURE_HOME, "skills", "openspec", "SKILL.md")) !== -1 && text.indexOf(join(FIXTURE_HOME, "skills", "openspec-pipeline", "SKILL.md")) !== -1, "the composition dropped one of the two lines naming one situation: " + text.slice(0, 600));
+	assert.ok(text.includes("OpenSpec work."), "a route line of the machine rules text is missing from the standing text: " + text.slice(0, 600));
+	assert.ok(text.includes(join(FIXTURE_HOME, "skills", "openspec", "SKILL.md")) && text.includes(join(FIXTURE_HOME, "skills", "openspec-pipeline", "SKILL.md")), "the composition dropped one of the two lines naming one situation: " + text.slice(0, 600));
 });
 
 test("a machine whose rules text names no route says so plainly", async () => {
@@ -87,7 +87,7 @@ test("a machine whose rules text names no route says so plainly", async () => {
 	// Row 3.1 of the-standing-text-holds-only-rules-and-machine-rules: a machine whose rules text names no route composes
 	// no line about skills at all - the filler sentence this guard used to ask for is gone with the skills section.
 	assert(!/skill/i.test(text), "a machine with no route named still composes a sentence about skills: " + text.slice(0, 400));
-	const listed = SHIPPED_SKILLS.filter((name) => text.indexOf(name) !== -1);
+	const listed = SHIPPED_SKILLS.filter((name) => text.includes(name));
 	assert.deepEqual(listed, [], "skills were listed although no route names them: " + listed.join(", "));
 });
 
@@ -120,6 +120,6 @@ test("the checkout names no calling line, and the standing part names the findin
 	const carried = readFileSync(file, "utf8").split("\n").filter((l) => /^- /.test(l) && (/find_tool|await tools\.<name>|@options/.test(l)));
 	assert.deepEqual(carried, [], "the checkout's rule list carries a calling line the standing prompt composes: " + carried.map((l) => l.slice(0, 80)).join(" | "));
 	const part = callShapePartOf();
-	assert(part.indexOf("await tools.find_tool(") !== -1, "the standing part does not name the registered finding answer in the form a script writes: " + part.slice(0, 300));
+	assert(part.includes("await tools.find_tool("), "the standing part does not name the registered finding answer in the form a script writes: " + part.slice(0, 300));
 	assert(!/characters|measured 20[0-9][0-9]|named tools/.test(part), "the standing part carries a measured size of the finding route: " + part.slice(0, 400));
 });

@@ -79,7 +79,7 @@ test("a row is its labelled line with its notes, and is addressed by number, tit
 	const open = rows.filter((r) => !r.done);
 	assert.ok(open.length >= 3, "the fixture keeps open rows");
 	assert.ok(open.every((r) => !r.noteLines.some((l) => /verify\s*:/i.test(l))), "no line under a row is read back as a criterion: " + open.map((r) => r.id).join(","));
-	assert.ok(open.every((r) => r.body[0].trim().indexOf(r.id) !== -1), "and the row is the labelled line itself: " + open.map((r) => r.id).join(","));
+	assert.ok(open.every((r) => r.body[0].trim().includes(r.id)), "and the row is the labelled line itself: " + open.map((r) => r.id).join(","));
 	const target = open[1];
 	assert.ok(core.findRow(rows, target.id).row === target, "addressing by number works");
 	const part = target.title.replace(/^\d+(\.\d+)?[.)]?\s*/, "").split(/\s+/).slice(1, 4).join(" ");
@@ -131,8 +131,8 @@ test("a close without evidence is refused, names the row and the closer, and wri
 	const res = core.renderClose(s.text, target.id, "   ", { now: "2026-11-09" });
 	assert.ok(res.error, "an empty evidence is refused");
 	assert.match(res.error, /without evidence/, "and the refusal says why");
-	assert.ok(res.error.indexOf(target.id) >= 0, "the refusal does not name the row it refused: " + res.error);
-	assert.ok(res.error.indexOf('openspec { action: "close"') >= 0, "the refusal does not name the closer to send: " + res.error);
+	assert.ok(res.error.includes(target.id), "the refusal does not name the row it refused: " + res.error);
+	assert.ok(res.error.includes('openspec { action: "close"'), "the refusal does not name the closer to send: " + res.error);
 	assert(!/Verify/.test(res.error), "the refusal quotes a criterion: " + res.error);
 	assert.equal(sha(s.file), before, "the file on disk is byte-identical after a refused close");
 	assert.deepEqual(fs.readdirSync(s.dir), ["tasks.md"], "a refusal leaves nothing else behind");
@@ -152,8 +152,8 @@ test("an unknown row address is refused with the nearest rows named", () => {
 test("the core cannot write anything: it imports neither the filesystem nor a shell", () => {
 	const src = fs.readFileSync(path.join(HERE, "openspec-core.js"), "utf8");
 	assert.match(src, /"use strict";/);
-	assert.ok(src.indexOf('require("node:fs")') < 0, "no filesystem in the pure module");
-	assert.ok(src.indexOf('require("node:child_process")') < 0, "no child processes in the pure module");
+	assert.ok(!src.includes('require("node:fs")'), "no filesystem in the pure module");
+	assert.ok(!src.includes('require("node:child_process")'), "no child processes in the pure module");
 	assert.ok(!/writeFileSync|writeFile\(|appendFile/.test(src), "no write call in the pure module");
 });
 
@@ -204,7 +204,7 @@ test("a failing CLI answers as a failure, carrying the exit code and the CLI's o
 	const failed = core.interpretRun({ code: 6, stdout: 'Unknown item "nonexistent-spec".\nAvailable items:', stderr: "" });
 	assert.equal(failed.ok, false);
 	assert.equal(failed.exit, 6, "the exit code is in the answer");
-	assert.ok(failed.message.indexOf("Unknown item") >= 0, "the CLI's own message is in the answer");
+	assert.ok(failed.message.includes("Unknown item"), "the CLI's own message is in the answer");
 	const killed = core.interpretRun({ code: null, killed: true, stdout: "", stderr: "" });
 	assert.equal(killed.ok, false, "a killed run is a failure");
 	assert.match(killed.message, /did not answer before the bound/, "and it says so plainly");
@@ -452,7 +452,7 @@ test("the pointer covers the three verbs that became answers", () => {
 		assert.equal(got.action, row[3], "the action named for: " + row[0]);
 	}
 	const init = core.shellLeak("openspec init /srv/project --tools pi");
-	assert.ok(init.callText.indexOf('confirm: "/srv/project"') >= 0, "the init pointer carries the confirm the tool asks for: " + init.callText);
+	assert.ok(init.callText.includes('confirm: "/srv/project"'), "the init pointer carries the confirm the tool asks for: " + init.callText);
 	// other store subcommands are the machine's own business, not a question with a tool answer
 	for (const quiet of ["openspec store setup my-store", "openspec store register /srv/s", "openspec store remove s"]) {
 		assert.equal(core.shellLeak(quiet), null, "not a question: " + quiet);
@@ -1599,7 +1599,7 @@ test("a capability name that cannot become a path is refused, and no specs refus
 	}
 	// The refusal for a capability name that is not a directory name names the capability it refused.
 	const bad = core.renderArtifactWrite({ kind: "specs", capability: "specs/nested", content: NEW_CAPABILITY_DELTA }, { capabilities: ["agent-instruction-voice"], tasksText: "" });
-	assert.ok(bad.error.indexOf("specs/nested") >= 0, "the refusal names the capability it refused: " + bad.error);
+	assert.ok(bad.error.includes("specs/nested"), "the refusal names the capability it refused: " + bad.error);
 });
 
 // ---------- row 1.1 of a-goal-that-moves-on-says-who-moved-it ----------

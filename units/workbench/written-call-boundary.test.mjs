@@ -127,7 +127,7 @@ test("a name no script of this session declares is corrected without a form bein
 	const at = go.indexOf(marker);
 	assert(at !== -1, "the cross-check could not find " + marker + " in " + bridgeCheckout + "/internal/agent/pi/protocol.go");
 	const rest = go.slice(at);
-	const askRegion = rest.slice(0, rest.indexOf("\nfunc ") === -1 ? rest.length : rest.indexOf("\nfunc "));
+	const askRegion = rest.slice(0, !rest.includes("\nfunc ") ? rest.length : rest.indexOf("\nfunc "));
 	for (const foreign of ["searchTools", "describeTool", "ALL_TOOLS", "find_tool"]) {
 		assert(!askRegion.includes(foreign), "the bridge names " + foreign + " in the ask it composes, a reading of a program the bridge owns neither: " + askRegion.slice(0, 500));
 	}

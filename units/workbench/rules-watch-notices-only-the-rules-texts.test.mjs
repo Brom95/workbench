@@ -69,8 +69,8 @@ function host({ realWatch = false } = {}) {
 		}
 		return answer;
 	};
-	const rewriteLines = () => logs.filter((line) => line.indexOf("was rewritten with the live rules text") !== -1);
-	const watchLines = () => logs.filter((line) => line.indexOf("rules watch:") !== -1 && line.indexOf("watching") === -1);
+	const rewriteLines = () => logs.filter((line) => line.includes("was rewritten with the live rules text"));
+	const watchLines = () => logs.filter((line) => line.includes("rules watch:") && !line.includes("watching"));
 	const watchOf = (path) => {
 		const own = watches.filter((watch) => watch.path === String(path));
 		assert(own.length === 1, "no watch of this session stands on " + path + ": " + JSON.stringify(watches.map((watch) => watch.path)));

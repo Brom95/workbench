@@ -36,18 +36,18 @@ test("the reading tool answers the same question whether the action's argument s
 	const p = scratchProject();
 	const flat = body(await p.call("openspec", { action: "rows", change: "the-shape-change" }));
 	const nested = body(await p.call("openspec", { action: "rows", args: { change: "the-shape-change" } }));
-	assert(flat.indexOf("1.1 The row a shape test reads") !== -1, `the flat call did not read the change: ${flat.slice(0, 240)}`);
-	assert(nested.indexOf("1.1 The row a shape test reads") !== -1, `the nested call did not read the change: ${nested.slice(0, 240)}`);
+	assert(flat.includes("1.1 The row a shape test reads"), `the flat call did not read the change: ${flat.slice(0, 240)}`);
+	assert(nested.includes("1.1 The row a shape test reads"), `the nested call did not read the change: ${nested.slice(0, 240)}`);
 	assert(flat.replace(/\s+/g, " ").trim() === nested.replace(/\s+/g, " ").trim(), `the two levels answered differently:\nflat: ${flat.slice(0, 200)}\nnested: ${nested.slice(0, 200)}`);
 });
 
 test("the change tool takes its own arguments from either level and a refusal quotes the accepted shape (1.2)", async () => {
 	const p = scratchProject();
 	const nested = body(await p.call("openspec", { action: "archive", args: { change: "the-shape-change" } }));
-	assert(nested.indexOf("openspec") === 0, `the nested call was not answered by the tool: ${nested.slice(0, 240)}`);
+	assert(nested.startsWith("openspec"), `the nested call was not answered by the tool: ${nested.slice(0, 240)}`);
 	assert(/confirm/i.test(nested), `the refusal for a missing confirm does not say what the call still needs: ${nested.slice(0, 300)}`);
 	const missing = body(await p.call("openspec", { action: "new" }));
-	assert(missing.indexOf("openspec") === 0, `the tool let a shape refusal come from elsewhere: ${missing.slice(0, 200)}`);
+	assert(missing.startsWith("openspec"), `the tool let a shape refusal come from elsewhere: ${missing.slice(0, 200)}`);
 	assert(/\{ action: "new", change:/.test(missing), `the refusal does not quote a shape the next call can copy: ${missing.slice(0, 300)}`);
 });
 
@@ -55,6 +55,6 @@ test("the work tool answers the row question from either level", async () => {
 	const p = scratchProject();
 	const flat = body(await p.call("openspec", { action: "next", change: "the-shape-change" }));
 	const nested = body(await p.call("openspec", { action: "next", args: { change: "the-shape-change" } }));
-	assert(flat.indexOf("the-shape-change") !== -1, `the flat call missed the change: ${flat.slice(0, 200)}`);
-	assert(nested.indexOf("the-shape-change") !== -1, `the nested call missed the change: ${nested.slice(0, 200)}`);
+	assert(flat.includes("the-shape-change"), `the flat call missed the change: ${flat.slice(0, 200)}`);
+	assert(nested.includes("the-shape-change"), `the nested call missed the change: ${nested.slice(0, 200)}`);
 });

@@ -61,7 +61,7 @@ async function startRun(f) {
 test("a session whose lens offers the code-pattern tools has them declared before the model is asked anything", async () => {
 	const f = hostFixture(CODE_PATTERN_TOOLS.concat(["codemode", "read", "bash"]));
 	await startRun(f);
-	const missing = CODE_PATTERN_TOOLS.filter((name) => f.declaredNow().indexOf(name) < 0);
+	const missing = CODE_PATTERN_TOOLS.filter((name) => !f.declaredNow().includes(name));
 	assert(
 		missing.length === 0,
 		`the code-pattern tools were not declared to the run: absent ${missing.join(", ") || "(none)"}; the declared set reads ${f.declaredNow().join(", ")} and setActiveTools was called ${f.seen.setActiveTools} time(s). Journal lines: ${f.logs.filter((l) => /code-pattern/.test(String(l))).join(" | ") || "(none)"}`,

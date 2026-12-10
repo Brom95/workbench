@@ -35,7 +35,7 @@ test("the table carries a row for every skill the machine holds and for no skill
 	assert(listed.length >= 6, "the skill reading read " + listed.length + " skills from " + join(ROOT, "skills"));
 	const held = new Set(listed.map((skill) => skill.name));
 	const rowNames = rows.map((row) => row.skill);
-	const withoutRow = [...held].filter((name) => rowNames.indexOf(name) === -1);
+	const withoutRow = [...held].filter((name) => !rowNames.includes(name));
 	assert.deepEqual(withoutRow, [], "the table carries no row for the skill: " + withoutRow.join(", "));
 	const dangling = rowNames.filter((name) => !held.has(name));
 	assert.deepEqual(dangling, [], "the table pairs a skill this machine does not hold: " + dangling.join(", "));

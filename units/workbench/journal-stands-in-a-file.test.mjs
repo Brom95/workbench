@@ -49,8 +49,8 @@ test("a journaled act reaches neither the process error stream nor its standard 
   process.stdout.write = ((chunk) => { onStdout.push(String(chunk)); return true; });
   try {
     depsWithHome(home).log(SENTENCE);
-    assert.ok(!onStderr.some((w) => w.indexOf(SENTENCE) !== -1), "the journal line reached process.stderr");
-    assert.ok(!onStdout.some((w) => w.indexOf(SENTENCE) !== -1), "the journal line reached process.stdout");
+    assert.ok(!onStderr.some((w) => w.includes(SENTENCE)), "the journal line reached process.stderr");
+    assert.ok(!onStdout.some((w) => w.includes(SENTENCE)), "the journal line reached process.stdout");
   } finally {
     process.stderr.write = realErr;
     process.stdout.write = realOut;
@@ -71,7 +71,7 @@ test("the day file holds at most the bound of acts, the oldest journaled out fir
     assert.ok(!acts.some((line) => / act 1 of 2050$/.test(line)), "the oldest act was journaled out");
     assert.ok(!acts.some((line) => / act 51 of 2050$/.test(line)), "every act older than the bound was journaled out");
     assert.ok(acts.some((line) => / act 52 of 2050$/.test(line)), "the oldest act inside the bound is held");
-    const notice = lines.find((line) => line.indexOf("journal bound") !== -1);
+    const notice = lines.find((line) => line.includes("journal bound"));
     assert.ok(notice, "the file carries the notice that the bound was reached");
     assert.match(notice, /journal bound: 51 oldest line\(s\) of this day.s journal have been dropped to hold the file at 2000 lines/);
   } finally {

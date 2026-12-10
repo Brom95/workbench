@@ -48,7 +48,7 @@ test("a host that answers nothing about its own tool mode is met with no call-sh
 	const { text, logs } = await composedOn("");
 	assert.notEqual(text, "", "no standing text was composed at all, so the mode reading was not the thing that stopped the part");
 	assert.equal(text.indexOf(CALL_SHAPE_MARK), -1, "the composed text carries the call-shape part for a host that reported no mode: " + text.slice(0, 300));
-	const named = logs.filter((line) => line.indexOf("no call-shape part composed") !== -1);
+	const named = logs.filter((line) => line.includes("no call-shape part composed"));
 	assert.equal(named.length, 1, "the composition logged nothing about the missing part: " + JSON.stringify(logs.slice(-3)));
 	assert.ok(/answered nothing about its own tool mode/.test(named[0]), "the log does not name the reading it went on: " + named[0]);
 });
@@ -57,9 +57,9 @@ test("a host reporting plain-tools is met with no call-shape part, and the log n
 	const { text, logs } = await composedOn("on");
 	assert.notEqual(text, "", "no standing text was composed for a plain-tools host");
 	assert.equal(text.indexOf(CALL_SHAPE_MARK), -1, "the call-shape part stands in a plain-tools greeting: " + text.slice(0, 300));
-	const named = logs.filter((line) => line.indexOf("no call-shape part composed") !== -1);
+	const named = logs.filter((line) => line.includes("no call-shape part composed"));
 	assert.equal(named.length, 1, "the composition logged nothing about the mode it read: " + JSON.stringify(logs.slice(-3)));
-	assert.ok(named[0].indexOf("plain-tools") !== -1 || named[0].indexOf("\"on\"") !== -1, "the log does not name the mode the host reported: " + named[0]);
+	assert.ok(named[0].includes("plain-tools") || named[0].includes("\"on\""), "the log does not name the mode the host reported: " + named[0]);
 });
 
 test("the call-shape part stands once, outside both marked rules blocks", async () => {
@@ -99,7 +99,7 @@ test("the composition names the base call the process does not report in its own
 	const event = { systemPromptOptions: { skills: [], contextFiles: [], cwd: home } };
 	await standingPromptReplacement(deps)(event);
 	const text = String(event.systemPromptOptions.forceSystemPrompt || "");
-	const named = logs.filter((line) => line.indexOf(MISSING_MARK) !== -1);
+	const named = logs.filter((line) => line.includes(MISSING_MARK));
 	assert.equal(named.length, 1, "the composition logged nothing about the base call the process does not report: " + JSON.stringify(logs.slice(-3)));
 	assert.ok(/\bls\b/.test(named[0]), "the log did not name the call it weighed: " + named[0]);
 	assert.equal(text.split("await tools.ls(").length - 1, 1, "the composition trimmed the part or stated it twice instead of logging the mismatch: " + (text.split("await tools.ls(").length - 1));
@@ -113,7 +113,7 @@ test("the composed part names the machine's base calls in the form a script writ
 	const { text } = await composedOn("only");
 	const at = text.indexOf(CALL_SHAPE_MARK);
 	assert.notEqual(at, -1, "no call-shape part was composed for a script-call host");
-	const missing = BASE_CALL_MARKS.filter((mark) => text.slice(at).indexOf(mark) === -1);
+	const missing = BASE_CALL_MARKS.filter((mark) => !text.slice(at).includes(mark));
 	assert.deepEqual(missing, [], "the composed part names no call for: " + missing.join(", ") + " -> " + text.slice(at, at + 400));
 });
 
@@ -140,7 +140,7 @@ test("the composed part states that a call's answer is a value the script prints
 	const at = text.indexOf(CALL_SHAPE_MARK);
 	assert.notEqual(at, -1, "no call-shape part was composed for a script-call host");
 	const part = text.slice(at);
-	assert(part.indexOf("[object Object]") !== -1 && part.indexOf("JSON.stringify") !== -1, "the part does not state that a call's answer is printed with serialization: " + part.slice(-400));
+	assert(part.includes("[object Object]") && part.includes("JSON.stringify"), "the part does not state that a call's answer is printed with serialization: " + part.slice(-400));
 });
 
 test("the composed part states a search for text a script carries is written with the literal flag (1.1)", async () => {
@@ -148,5 +148,5 @@ test("the composed part states a search for text a script carries is written wit
 	const at = text.indexOf(CALL_SHAPE_MARK);
 	assert.notEqual(at, -1, "no call-shape part was composed for a script-call host");
 	const part = text.slice(at);
-	assert(part.indexOf("literal flag") !== -1, "the part does not state the literal search: " + part.slice(-400));
+	assert(part.includes("literal flag"), "the part does not state the literal search: " + part.slice(-400));
 });

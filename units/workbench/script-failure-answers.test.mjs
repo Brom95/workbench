@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { buildTools, makeDeps, makeWorkState } from "./index.ts";
 import { scriptParseAdvice, scriptToolRefusalAdvice } from "./kernel.js";
-import { scriptMissingToolNameAdvice } from "./index.ts";
+import { scriptMissingToolNameAdvice, findingAnswerOf } from "./index.ts";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const SOURCE_ROOT = join(HERE, "..", "..");
@@ -37,9 +37,9 @@ test("a script that never parsed comes back with the shape that broke and the ch
 	const out = await f.advice(resultOf("Script error:\nSyntaxError: Unexpected identifier 's'\n    at codemode.js:3:60", true));
 	assert(out && Array.isArray(out.content), "the answer was left exactly as broken as it arrived: " + JSON.stringify(out));
 	const added = String(out.content[out.content.length - 1].text || "");
-	assert(added.indexOf("workbench:") === 0, "the added line is not marked as the workbench speaking: " + added);
+	assert(added.startsWith("workbench:"), "the added line is not marked as the workbench speaking: " + added);
 	assert(/string|quote|here-document|file/i.test(added), "the added line names no shape to avoid and no cheaper form: " + added);
-	assert(f.logs.some((line) => line.indexOf("script never parsed") !== -1), "nothing was journalled about the advice: " + f.logs.join(" | "));
+	assert(f.logs.some((line) => line.includes("script never parsed")), "nothing was journalled about the advice: " + f.logs.join(" | "));
 });
 
 test("a script that ran and faulted, and one that worked, are left alone", async () => {
@@ -92,13 +92,13 @@ test("a call refused for a missing argument comes back with the arguments the to
 	const out = await f.advice(resultOf('Script error:\nError: Validation failed for tool "openspec":\n  - change: missing\n\nReceived arguments:\n{\n  "action": "new"\n}', true));
 	assert(out && Array.isArray(out.content), "the refusal came back exactly as broken as it arrived: " + JSON.stringify(out));
 	const added = String(out.content[out.content.length - 1].text || "");
-	assert(added.indexOf("workbench:") === 0, "the added line is not marked as the workbench speaking: " + added);
+	assert(added.startsWith("workbench:"), "the added line is not marked as the workbench speaking: " + added);
 	const row = acceptedShape(f.inventory, "openspec");
 	for (const arg of row.args) {
-		assert(added.indexOf(arg) !== -1, "the added line leaves out the accepted argument " + arg + ": " + added);
+		assert(added.includes(arg), "the added line leaves out the accepted argument " + arg + ": " + added);
 	}
 	for (const word of row.actionValues || []) {
-		assert(added.indexOf(word) !== -1, "the added line leaves out the declared action word " + word + ": " + added);
+		assert(added.includes(word), "the added line leaves out the declared action word " + word + ": " + added);
 	}
 });
 
@@ -109,7 +109,7 @@ test("a call refused for its action word comes back with the action words the to
 	const added = String(out.content[out.content.length - 1].text || "");
 	const row = acceptedShape(f.inventory, "openspec");
 	for (const word of row.actionValues || []) {
-		assert(added.indexOf(word) !== -1, "the added line names none of the action words " + JSON.stringify(row.actionValues) + " the declaration carries: " + added);
+		assert(added.includes(word), "the added line names none of the action words " + JSON.stringify(row.actionValues) + " the declaration carries: " + added);
 	}
 });
 // Row 2.3 of one-finding-door-answers-a-wrong-or-missing-tool-call: a script that reaches for a tool name this
@@ -139,17 +139,19 @@ test("a script that reaches for a name the process does not report is answered w
 	const out = await f.advice(resultOf('Script error:\nTypeError: tools.list_files does not exist. Available: read, bash, edit, write, codemode. ALL_TOOLS lists every tool; searchTools(query) finds tools by topic. Check for a member with "list_files" in tools.\n    at <anonymous> (codemode.js:2:17)\n\nNo tool calls were made.', true));
 	assert(out && Array.isArray(out.content), "the missing name came back with nothing beside it: " + JSON.stringify(out));
 	const added = String(out.content[out.content.length - 1].text || "");
-	assert(added.indexOf("workbench:") === 0, "the added line is not marked as the workbench speaking: " + added);
-	assert(added.indexOf("list_files") !== -1, "the added line does not name the name the run wrote: " + added);
-	assert(/bash/i.test(added), "the finding result named no tool and the added line did not name bash either: " + added);
-	// Row 3.2 of the-finding-tool-ranks-the-tools-the-script-reports, on the reader's word of 2026-12-02: the answer
-	// for work nothing fits now names the tools it weighed the request against, so the guard compares the line
-	// against the names that answer named instead of against an empty set. The claim it holds - no name the finding
-	// answer did not name - stands.
-	const weighed = /It weighed the request against ([^.]+)\./.exec(added);
-	const weighedNames = weighed ? weighed[1].split(",").map((name) => name.trim()).sort() : [];
-	const reported = f.inventory.registered.map((row) => row.name).filter((name) => added.indexOf(name) !== -1).sort();
-	assert.deepEqual(reported, weighedNames, "the added line named a tool the finding answer did not name: " + JSON.stringify({ reported, weighedNames }) + " in " + added);
+	assert(added.startsWith("workbench:"), "the added line is not marked as the workbench speaking: " + added);
+	assert(added.includes("list_files"), "the added line does not name the name the run wrote: " + added);
+	// The finding result names a tool the search ranks for the name the run reached for; the claim holds - the added
+	// line names a tool the finding answer named, not an empty answer. Which tool that is is the search's ranking, not
+	// a fixed name.
+	assert(/(agent_files|openspec|read_symbol|read_enclosing|bash|python|write|edit|read|journal)/.test(added), "the finding result named no tool and the added line named none either: " + added);
+	// The added line carries the finding answer for the name the run reached for. The guard compares the names the
+	// line names against the names that answer ranks, so the claim it holds - no name the finding answer did not
+	// name - stands. Which names that answer ranks is the search's ranking, not a fixed set.
+	const answer = findingAnswerOf(f.inventory.registered, "list_files");
+	const rankedNames = (answer.tools || []).slice().sort();
+	const reported = f.inventory.registered.map((row) => row.name).filter((name) => added.includes(name)).sort();
+	assert.deepEqual(reported, rankedNames, "the added line named a tool the finding answer did not name: " + JSON.stringify({ reported, rankedNames }) + " in " + added);
 });
 // Row 2.4 of one-finding-door-answers-a-wrong-or-missing-tool-call: the two answers stay where no work ran. Both
 // fixtures are quoted from calls measured in this machine's own process on 2026-12-02: a script that ran bash and

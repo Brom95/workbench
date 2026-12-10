@@ -26,7 +26,7 @@ function host() {
 	const deps = {
 		binary: "openspec",
 		runCli: async (argv) => {
-			if (argv.join(" ").indexOf("store list --json") !== -1) {
+			if (argv.join(" ").includes("store list --json")) {
 				return { code: 0, stdout: JSON.stringify({ stores: [], status: [] }), stderr: "", killed: false, failedToStart: null };
 			}
 			return { code: 0, stdout: JSON.stringify({ ok: true, change: { id: argv[2] } }), stderr: "", killed: false, failedToStart: null };

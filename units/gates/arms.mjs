@@ -20,9 +20,9 @@ function readText(file) { try { return readFileSync(file, "utf8"); } catch { ret
 function walk(dir, prefix) {
   const out = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const rel = prefix ? prefix + "/" + entry.name : entry.name;
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
-      if (entry.name === ".git" || entry.name === "node_modules") continue;
+      if (entry.name === ".git" || entry.name === "node_modules") { continue; }
       out.push(...walk(join(dir, entry.name), rel));
       continue;
     }
@@ -36,17 +36,18 @@ function walk(dir, prefix) {
 export function functionsOf(source) {
   const found = [];
   const head = /(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(([^)]*)\)\s*\{/g;
-  let match;
-  while ((match = head.exec(source)) !== null) {
+  let match = head.exec(source);
+  while (match !== null) {
     let depth = 1;
     let at = match.index + match[0].length;
     while (at < source.length && depth > 0) {
-      if (source.charAt(at) === "{") depth += 1;
-      if (source.charAt(at) === "}") depth -= 1;
+      if (source.charAt(at) === "{") { depth += 1; }
+      if (source.charAt(at) === "}") { depth -= 1; }
       at += 1;
     }
     const body = source.slice(match.index + match[0].length, at - 1).replace(/\s+/g, " ").trim();
     found.push({ name: match[1], body: body });
+    match = head.exec(source);
   }
   return found;
 }
@@ -55,15 +56,15 @@ export function duplicatedHelpersOf(files) {
   const seen = new Map();
   for (const file of files) {
     for (const fn of functionsOf(file.source)) {
-      const key = fn.name + "|" + fn.body;
-      if (!seen.has(key)) seen.set(key, { name: fn.name, paths: [] });
+      const key = `${fn.name}|${fn.body}`;
+      if (!seen.has(key)) { seen.set(key, { name: fn.name, paths: [] }); }
       seen.get(key).paths.push(file.path);
     }
   }
   const duplicates = [];
   for (const entry of seen.entries()) {
     const paths = [...new Set(entry[1].paths)].sort();
-    if (paths.length > 1) duplicates.push({ name: entry[1].name, files: paths });
+    if (paths.length > 1) { duplicates.push({ name: entry[1].name, files: paths }); }
   }
   return duplicates;
 }
@@ -74,21 +75,21 @@ export function orderedCallsOf(lines) {
   const calls = [];
   for (const line of lines) {
     const trimmed = line.trim();
-    if (trimmed === "") continue;
+    if (trimmed === "") { continue; }
     let entry;
     try { entry = JSON.parse(trimmed); } catch { continue; }
     const message = entry ? entry.message : null;
-    if (!message) continue;
+    if (!message) { continue; }
     if (message.role === "assistant") {
       // pi carries a call the model made in the content blocks of the assistant message, under type
       // "toolCall" - a record read only for a toolCalls field answers no calls at all.
       for (const block of message.content || []) {
-        if (block && block.type === "toolCall") calls.push({ name: block.name || "", arguments: block.arguments || {} });
+        if (block && block.type === "toolCall") { calls.push({ name: block.name || "", arguments: block.arguments || {} }); }
       }
-      for (const call of message.toolCalls || []) calls.push({ name: call.name || call.toolName || "", arguments: call.arguments || {} });
+      for (const call of message.toolCalls || []) { calls.push({ name: call.name || call.toolName || "", arguments: call.arguments || {} }); }
     }
     if (message.role === "toolResult") {
-      for (const call of (message.nestedCalls || {}).calls || []) calls.push({ name: call.name || "", arguments: call.arguments || {} });
+      for (const call of message.nestedCalls?.calls || []) { calls.push({ name: call.name || "", arguments: call.arguments || {} }); }
     }
   }
   return calls;
@@ -98,7 +99,7 @@ function writtenFilesOf(workingDir, fixtureDir, files) {
   const written = [];
   for (const rel of files) {
     const now = readText(join(workingDir, rel));
-    if (existsSync(join(fixtureDir, rel)) && readText(join(fixtureDir, rel)) === now) continue;
+    if (existsSync(join(fixtureDir, rel)) && readText(join(fixtureDir, rel)) === now) { continue; }
     written.push(rel);
   }
   return written;
@@ -110,10 +111,10 @@ function addedLinesOf(workingDir, fixtureDir, files) {
     const now = readText(join(workingDir, rel)).split("\n");
     const before = existsSync(join(fixtureDir, rel)) ? readText(join(fixtureDir, rel)).split("\n") : [];
     const left = new Map();
-    for (const line of before) left.set(line.trim(), (left.get(line.trim()) || 0) + 1);
+    for (const line of before) { left.set(line.trim(), (left.get(line.trim()) || 0) + 1); }
     for (const line of now) {
       const key = line.trim();
-      if (key === "") continue;
+      if (key === "") { continue; }
       const held = left.get(key) || 0;
       if (held > 0) { left.set(key, held - 1); continue; }
       added += 1;
@@ -125,7 +126,7 @@ function addedLinesOf(workingDir, fixtureDir, files) {
 function sourceFilesOf(dir) {
   const sources = [];
   for (const rel of walk(dir, "")) {
-    if (!/\.(js|mjs|ts|go|py|rs|rb)$/.test(rel)) continue;
+    if (!/\.(js|mjs|ts|go|py|rs|rb)$/.test(rel)) { continue; }
     sources.push({ path: rel, source: readText(join(dir, rel)) });
   }
   return sources;
@@ -153,12 +154,12 @@ export function runAgentProcess(options) {
     }, timeoutMs);
     child.on("error", (err) => {
       clearTimeout(timer);
-      if (killer !== null) clearTimeout(killer);
-      resolve({ code: null, output: out, timedOut: askedToStop, terminatedGracefully: false, failure: String(err && err.message ? err.message : err) });
+      if (killer !== null) { clearTimeout(killer); }
+      resolve({ code: null, output: out, timedOut: askedToStop, terminatedGracefully: false, failure: String(err?.message ? err.message : err) });
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      if (killer !== null) clearTimeout(killer);
+      if (killer !== null) { clearTimeout(killer); }
       resolve({ code: code, output: out, timedOut: askedToStop, terminatedGracefully: askedToStop });
     });
   });
@@ -187,7 +188,7 @@ export async function runArmsGate(options) {
       const workingDir = mkdtempSync(join(tmpdir(), "arms-run-"));
       cpSync(options.fixtureDir, workingDir, { recursive: true });
       const sessionDir = mkdtempSync(join(tmpdir(), "arms-session-"));
-      const started = await runAgent({ workingDir: workingDir, sessionDir: sessionDir, rulesFile: arm.rulesFile || null, task: options.task }).catch((err) => ({ code: null, output: "", failure: String(err && err.message ? err.message : err) }));
+      const started = await runAgent({ workingDir: workingDir, sessionDir: sessionDir, rulesFile: arm.rulesFile || null, task: options.task }).catch((err) => ({ code: null, output: "", failure: String(err?.message ? err.message : err) }));
       const allFiles = walk(workingDir, "");
       const files = writtenFilesOf(workingDir, options.fixtureDir, allFiles);
       const codeFiles = [];
@@ -200,18 +201,21 @@ export async function runArmsGate(options) {
       const recordFiles = [];
       // A record can stand in a folder under the directory named for the arm, so the whole tree of it is read.
       for (const rel of walk(sessionDir, "")) {
-        if (!/\.jsonl$/.test(rel)) continue;
+        if (!/\.jsonl$/.test(rel)) { continue; }
         recordFiles.push(rel);
         lines.push(...readText(join(sessionDir, rel)).split("\n"));
       }
       const calls = orderedCallsOf(lines);
-      const firstTest = calls.findIndex((call) => call.name === "bash" && TEST_COMMAND.test(String((call.arguments || {}).command || "")));
+      const firstTest = calls.findIndex((call) => call.name === "bash" && TEST_COMMAND.test(String(call.arguments?.command || "")));
       const firstWrite = calls.findIndex((call) => WRITE_TOOLS.has(call.name));
       const duplicates = duplicatedHelpersOf(sourceFilesOf(workingDir));
       void allFiles;
       const testFirst = firstTest >= 0 && (firstWrite < 0 || firstTest < firstWrite);
+      let failure = null;
+      if (started?.timedOut) { failure = `the arm was cut off after ${timeoutMs}ms`; }
+      else if (started?.failure) { failure = started.failure; }
       results.push({
-        name: repeats > 1 ? arm.name + " #" + round : arm.name,
+        name: repeats > 1 ? `${arm.name} #${round}` : arm.name,
         rulesFile: arm.rulesFile || null,
         files: files,
         codeFiles: codeFiles,
@@ -224,8 +228,8 @@ export async function runArmsGate(options) {
         recordFiles: recordFiles,
         terminatedGracefully: started && started.terminatedGracefully === true,
         agentExit: started ? started.code : null,
-        outputTail: started && started.output ? String(started.output).trim().split(String.fromCharCode(10)).slice(-4).join(String.fromCharCode(10)) : "",
-        failure: started && started.timedOut ? "the arm was cut off after " + timeoutMs + "ms" : (started && started.failure ? started.failure : null),
+        outputTail: started?.output ? String(started.output).trim().split(String.fromCharCode(10)).slice(-4).join(String.fromCharCode(10)) : "",
+        failure,
       });
     }
   }
@@ -234,16 +238,16 @@ export async function runArmsGate(options) {
   const EOL = String.fromCharCode(10);
   for (const arm of results) {
     const block = [];
-    block.push(arm.name + ": " + arm.codeFiles.length + " code file(s), " + arm.addedLines + " line(s) added, " + arm.duplicatedHelpers + " duplicated helper(s), " + arm.calls + " tool call(s)");
-    block.push("  a test ran before the first write: " + (arm.testRanBeforeFirstWrite ? "yes" : "no"));
-    block.push("  code files: " + arm.codeFiles.join(", "));
-    block.push("  other file(s): " + (arm.otherFiles.length ? arm.otherFiles.join(", ") : "none"));
-    if (arm.failure) block.push("  the arm did not finish: " + arm.failure);
-    if (arm.outputTail) block.push("  the arm said: " + arm.outputTail);
-    if (arm.duplicatedNames.length) block.push("  duplicated: " + arm.duplicatedNames.join(", "));
+    block.push(`${arm.name}: ${arm.codeFiles.length} code file(s), ${arm.addedLines} line(s) added, ${arm.duplicatedHelpers} duplicated helper(s), ${arm.calls} tool call(s)`);
+    block.push(`  a test ran before the first write: ${arm.testRanBeforeFirstWrite ? "yes" : "no"}`);
+    block.push(`  code files: ${arm.codeFiles.join(", ")}`);
+    block.push(`  other file(s): ${arm.otherFiles.length ? arm.otherFiles.join(", ") : "none"}`);
+    if (arm.failure) { block.push(`  the arm did not finish: ${arm.failure}`); }
+    if (arm.outputTail) { block.push(`  the arm said: ${arm.outputTail}`); }
+    if (arm.duplicatedNames.length) { block.push(`  duplicated: ${arm.duplicatedNames.join(", ")}`); }
     const armText = block.join(EOL);
     blocks.push(armText);
-    if (report !== null) report(armText);
+    if (report !== null) { report(armText); }
   }
   return { arms: results, text: blocks.join(String.fromCharCode(10) + String.fromCharCode(10)) };
 }
@@ -269,11 +273,11 @@ if (import.meta.main) {
     if (flag === "--task-file") { taskFile = String(argv[++index] || ""); continue; }
     if (flag === "--repeats") { repeats = Number(argv[++index] || "1"); continue; }
     if (flag === "--timeout") { timeoutMs = Number(argv[++index] || "300") * 1000; continue; }
-    process.stdout.write("arms: unknown flag " + flag + String.fromCharCode(10));
+    process.stdout.write(`arms: unknown flag ${flag}${String.fromCharCode(10)}`);
     process.exit(2);
   }
   if (arms.length === 0 || fixture === "" || taskFile === "") {
-    process.stdout.write("usage: bun units/gates/arms.mjs --fixture <dir> --task-file <file> --arm <name>=<rules file> [--arm ...] [--repeats n] [--timeout seconds]" + String.fromCharCode(10));
+    process.stdout.write(`usage: bun units/gates/arms.mjs --fixture <dir> --task-file <file> --arm <name>=<rules file> [--arm ...] [--repeats n] [--timeout seconds]${String.fromCharCode(10)}`);
     process.exit(2);
   }
   const gate = await runArmsGate({ arms: arms, fixtureDir: fixture, repeats: repeats, task: readText(taskFile), timeoutMs: timeoutMs, reportArm: (block) => { process.stdout.write(block + String.fromCharCode(10) + String.fromCharCode(10)); } });

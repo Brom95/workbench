@@ -40,8 +40,8 @@ test("a situation routed once in the reader's text and once in the machine text 
 	await standingPromptReplacement(deps)(event);
 	const named = duplicateLogs(logs);
 	assert(named.length === 1, "the reading named " + named.length + " doubled situations where one is expected; logs: " + logs.filter((line) => /route|situation/.test(line)).join(" | ").slice(0, 400));
-	assert(named[0].indexOf("RULES.md") !== -1 && named[0].indexOf("MACHINE_RULES.md") !== -1, "the finding names the two lines but not the texts they came from: " + named[0].slice(0, 500));
-	assert(named[0].indexOf(SITUATION.toLowerCase()) !== -1 || named[0].indexOf(SITUATION) !== -1, "the finding does not name the situation it found doubled: " + named[0].slice(0, 400));
+	assert(named[0].includes("RULES.md") && named[0].includes("MACHINE_RULES.md"), "the finding names the two lines but not the texts they came from: " + named[0].slice(0, 500));
+	assert(named[0].includes(SITUATION.toLowerCase()) || named[0].includes(SITUATION), "the finding does not name the situation it found doubled: " + named[0].slice(0, 400));
 });
 
 test("two catalogues naming disjoint situations leave the reading silent", async () => {

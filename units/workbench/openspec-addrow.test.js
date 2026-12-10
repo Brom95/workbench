@@ -27,7 +27,7 @@ test("a row added without context is refused and says what it lacked", () => {
 	assert.match(res.error, /refus/, "the answer must say it refuses: " + res.error);
 	// Row 2.1 of the-verify-line-leaves-the-checklist: the refusal names the row and the call to send, not a criterion.
 	assert.ok(res.error.includes("A row written with nothing attached."), "the refusal did not name the row it refused, got: " + res.error);
-	assert.ok(res.error.indexOf("row") !== -1, "the refusal did not name the row action of openspec_write: " + res.error);
+	assert.ok(res.error.includes("row"), "the refusal did not name the row action of openspec_write: " + res.error);
 	assert.match(res.error, /files/, "the refusal must name the argument that carries files: " + res.error);
 	assert.match(res.error, /notes/, "the refusal must name the argument that carries notes: " + res.error);
 	assert.ok(res.text === undefined, "a refused call writes no checklist: " + String(res.text).slice(0, 120));

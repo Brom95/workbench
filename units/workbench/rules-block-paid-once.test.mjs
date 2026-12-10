@@ -38,9 +38,9 @@ test("the standing text carries one marked block per watched rules text", async 
 	const outcome = await machineRulesSection(deps)(event, {});
 	const text = event.systemPromptOptions.sections.rules;
 	assert.equal(blockCount(text), 2, "the standing rules text does not carry one block per watched file: " + JSON.stringify({ outcome, text }));
-	assert.ok(text.indexOf(join(home, "RULES.md")) !== -1, "the reader's rules text is not named in the standing text: " + text);
-	assert.ok(text.indexOf(join(home, "MACHINE_RULES.md")) !== -1, "the machine rules text is not carried in the standing text: " + text);
-	assert.ok(text.indexOf(HARNESS_GUIDANCE) !== -1, "the harness's own guidance was pushed out of its section: " + text);
+	assert.ok(text.includes(join(home, "RULES.md")), "the reader's rules text is not named in the standing text: " + text);
+	assert.ok(text.includes(join(home, "MACHINE_RULES.md")), "the machine rules text is not carried in the standing text: " + text);
+	assert.ok(text.includes(HARNESS_GUIDANCE), "the harness's own guidance was pushed out of its section: " + text);
 });
 
 test("the same composition met a second time pays no new characters", async () => {

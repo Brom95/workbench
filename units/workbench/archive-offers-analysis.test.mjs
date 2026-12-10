@@ -127,7 +127,7 @@ test("the archive of a run is nameable in the machine's own log without reaching
 	const tool = changeTool(run);
 	await tool.execute("call-3", { action: "archive", change: CHANGE, confirm: CHANGE });
 	await run.fire("agent_before_settle", {}, { cwd: root });
-	const lines = logs.filter((line) => line.indexOf(CHANGE) !== -1 && /archiv/i.test(line));
+	const lines = logs.filter((line) => line.includes(CHANGE) && /archiv/i.test(line));
 	assert(lines.length > 0, "the machine's log holds no line naming this run's archive: " + logs.slice(0, 8).join(" | "));
 	const offered = logs.filter((line) => /analysis offer/i.test(line));
 	assert.equal(offered.length, 0, "the log still reports an analysis offer as handed: " + offered.join(" | ").slice(0, 300));

@@ -44,7 +44,7 @@ test("the reading answers a place for every call a session of this machine can w
 
 test("a call no place carries is named by the reading (4.3)", () => {
 	const invented = callCoverageReadingOf(calls.concat(["tool_that_nothing_names"]), { shapeText: callShapePartOf(), pairs: skillCallTableOf(), bodyOf });
-	assert(invented.uncovered.indexOf("tool_that_nothing_names") !== -1, "the reading passed over a call no place names: " + JSON.stringify(invented.uncovered));
+	assert(invented.uncovered.includes("tool_that_nothing_names"), "the reading passed over a call no place names: " + JSON.stringify(invented.uncovered));
 	const placeless = invented.readings.find((one) => one.call === "tool_that_nothing_names");
 	assert(placeless === undefined || placeless.places.length === 0, "the reading invented a place for a call nothing names: " + JSON.stringify(placeless));
 });

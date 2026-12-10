@@ -59,9 +59,9 @@ test("a cut, its restart and a budget-spent reading stand as journal lines namin
 	await h.fire("agent_settled", { aborted: true }, h.plainCtx);
 	await oneLoop(h);
 
-	const cuts = h.logs.filter((line) => line.indexOf("thought-loop-cut:") === 0);
-	const restarts = h.logs.filter((line) => line.indexOf("thought-loop-restart:") === 0);
-	const spent = h.logs.filter((line) => line.indexOf("budget spent") >= 0);
+	const cuts = h.logs.filter((line) => line.startsWith("thought-loop-cut:"));
+	const restarts = h.logs.filter((line) => line.startsWith("thought-loop-restart:"));
+	const spent = h.logs.filter((line) => line.includes("budget spent"));
 
 	assert.equal(cuts.length, 2, "the cuts of the turn did not stand as two lines: " + JSON.stringify(h.logs));
 	assert.equal(restarts.length, 2, "the restarts of the turn did not stand as two lines: " + JSON.stringify(h.logs));

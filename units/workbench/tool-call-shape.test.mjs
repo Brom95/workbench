@@ -40,7 +40,7 @@ function host(options) {
 	const deps = {
 		binary: "openspec",
 		runCli: async (argv) => {
-			if (String(argv.join(" ")).indexOf("store list --json") !== -1) {
+			if (String(argv.join(" ")).includes("store list --json")) {
 				return { code: 0, stdout: JSON.stringify({ stores: stores, status: [] }), stderr: "", killed: false, failedToStart: null };
 			}
 			return { code: 0, stdout: '{"ok":true}', stderr: "", killed: false, failedToStart: null };
@@ -89,9 +89,9 @@ test("a store named under the other name the tool itself prints is taken (1.1)",
 	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
 	scratchRepo(h.dir, "the-sessions-own-change", { change: true });
 	const answer = textOf(await tool(h, "openspec").execute("shape-1", { action: "changes", root: "pi-workbench" }));
-	assert.ok(answer.indexOf("the-stored-change") !== -1, "the store named in root was not read: " + answer.slice(0, 400));
-	assert.ok(answer.indexOf("the-sessions-own-change") === -1, "the session directory was read instead of the store named in root: " + answer.slice(0, 400));
-	assert.ok(answer.indexOf("pi-workbench") !== -1, "the answer does not say which store it went to: " + answer.slice(0, 400));
+	assert.ok(answer.includes("the-stored-change"), "the store named in root was not read: " + answer.slice(0, 400));
+	assert.ok(!answer.includes("the-sessions-own-change"), "the session directory was read instead of the store named in root: " + answer.slice(0, 400));
+	assert.ok(answer.includes("pi-workbench"), "the answer does not say which store it went to: " + answer.slice(0, 400));
 });
 
 test("a name the machine does not register is refused with the names it knows (1.1)", async () => {
@@ -99,7 +99,7 @@ test("a name the machine does not register is refused with the names it knows (1
 	const h = host({ stores: [{ id: "pi-workbench", root: stored }] });
 	const answer = textOf(await tool(h, "openspec").execute("shape-2", { action: "changes", root: "not-a-store" }));
 	assert.ok(/refused|no store named/.test(answer), "an unregistered name was not refused: " + answer.slice(0, 400));
-	assert.ok(answer.indexOf("pi-workbench") !== -1, "the refusal does not name the store it knows: " + answer.slice(0, 400));
+	assert.ok(answer.includes("pi-workbench"), "the refusal does not name the store it knows: " + answer.slice(0, 400));
 });
 
 test("an artifact write carrying its kind and content is taken without a named action (1.2)", async () => {
@@ -110,7 +110,7 @@ test("an artifact write carrying its kind and content is taken without a named a
 	}));
 	assert.ok(/proposal\.md/.test(answer) && !/refus/i.test(answer), "the artifact write without an action was not taken: " + answer.slice(0, 400));
 	const written = readFileSync(join(h.dir, "openspec", "changes", "the-shaped-change", "proposal.md"), "utf8");
-	assert.ok(written.indexOf("unambiguous") !== -1, "the file the call carried was not written: " + written.slice(0, 200));
+	assert.ok(written.includes("unambiguous"), "the file the call carried was not written: " + written.slice(0, 200));
 });
 
 test("a call that could mean two actions is refused, naming both (1.2)", async () => {
@@ -121,7 +121,7 @@ test("a call that could mean two actions is refused, naming both (1.2)", async (
 	});
 	const answer = textOf(refused);
 	assert.ok(refused.refused === true || /refus|no action/i.test(answer), "a call that could mean two actions was run anyway: " + answer.slice(0, 400));
-	assert.ok(answer.indexOf("artifact") !== -1 && answer.indexOf("row") !== -1, "the refusal does not name both actions it could have meant: " + answer.slice(0, 400));
+	assert.ok(answer.includes("artifact") && answer.includes("row"), "the refusal does not name both actions it could have meant: " + answer.slice(0, 400));
 });
 
 test("a specs delta with no capability is refused with the capabilities the store holds (1.3)", async () => {
@@ -131,7 +131,7 @@ test("a specs delta with no capability is refused with the capabilities the stor
 		action: "artifact", change: "the-delta-change", kind: "specs", content: DELTA,
 	}));
 	assert.ok(/refus|missing/.test(answer), "the missing capability was not refused: " + answer.slice(0, 400));
-	assert.ok(answer.indexOf("machine-script-execution") !== -1 && answer.indexOf("run-behaviour-measure") !== -1, "the refusal does not name the capabilities this store holds: " + answer.slice(0, 500));
+	assert.ok(answer.includes("machine-script-execution") && answer.includes("run-behaviour-measure"), "the refusal does not name the capabilities this store holds: " + answer.slice(0, 500));
 });
 
 test("a note asked of a change that holds no rows is told it holds none (1.3)", async () => {

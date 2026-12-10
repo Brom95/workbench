@@ -117,8 +117,8 @@ test("a write that leaves the checklist empty is reported as an incident and the
 	assert(/history version/i.test(body), "the incident names no history version: " + body.slice(0, 500));
 	assert(/[0-9a-f]{7,40}/.test(body), "the incident names no commit it restored from: " + body.slice(0, 500));
 	const raised = readFileSync(join(f.change, "tasks.md"), "utf8");
-	assert(raised.indexOf("- [x] 1.2 A planted closed row.") !== -1, "the checklist was not raised from history: " + raised.slice(0, 300));
-	assert(raised.indexOf("1.3 A second planted row") === -1, "the write that collapsed was kept over the history version: " + raised.slice(0, 300));
+	assert(raised.includes("- [x] 1.2 A planted closed row."), "the checklist was not raised from history: " + raised.slice(0, 300));
+	assert(!raised.includes("1.3 A second planted row"), "the write that collapsed was kept over the history version: " + raised.slice(0, 300));
 });
 
 test("a whole-file delta write that drops the section heading the file carried is reported and restored (1.2)", async () => {

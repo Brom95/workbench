@@ -49,14 +49,14 @@ function bodyOf(answer) {
 
 test("the vocabulary the change already carries answers what a step owes (2.1)", () => {
 	const named = ruleVocabularyOf(RULES);
-	assert(named.actions.indexOf("research-step") !== -1, "the planted research rule reached no action: " + JSON.stringify(named.actions));
+	assert(named.actions.includes("research-step"), "the planted research rule reached no action: " + JSON.stringify(named.actions));
 	const owed = stepReminderOf(RULES, ["write-planning-record", "research-step"]);
 	assert(owed.length > 0, "a step that writes a planning record was answered with no reminder entry: " + JSON.stringify(owed));
 	const text = owed.map((entry) => "rule " + entry.rule + " (" + entry.action + "): " + entry.owes).join(" | ");
 	assert(/rule 1/.test(text), "the planning rule of the planted text is not named by its number: " + text);
 	assert(/rule 2/.test(text), "the research rule of the planted text is not named by its number: " + text);
 	assert(/rule 3/.test(text) === false, "a rule no action reaches was named anyway: " + text);
-	assert(text.indexOf("switched off") === -1 && text.indexOf("the engine it searched") === -1, "the reminder restates the wording of a rule: " + text);
+	assert(!text.includes("switched off") && !text.includes("the engine it searched"), "the reminder restates the wording of a rule: " + text);
 });
 
 test("a step no rule of the planted text governs is answered with nothing (2.1)", () => {
@@ -68,7 +68,7 @@ test("the close of a row carries the reminder of the step it is (2.1)", async ()
 	const f = planted();
 	const answer = await f.close.execute("close-1", { action: "close", change: CHANGE, row: "1.1", evidence: EVIDENCE });
 	const text = bodyOf(answer);
-	assert(text.indexOf(STEP_REMINDER_MARK) !== -1, "the close of a planning record carried no step reminder: " + text.slice(0, 600));
+	assert(text.includes(STEP_REMINDER_MARK), "the close of a planning record carried no step reminder: " + text.slice(0, 600));
 	assert(/rule 1/.test(text), "the reminder does not name the rule that governs writing a planning record: " + text.slice(0, 700));
 	assert(/rule 2/.test(text), "the reminder does not name the research rule this change owes: " + text.slice(0, 700));
 	assert(/rule 3/.test(text) === false, "a rule no action reaches reached the run: " + text.slice(0, 700));
@@ -87,9 +87,9 @@ test("a rules text no step reaches leaves the close untouched (2.1)", async () =
 	const f = planted({ rules: "- **A rule about the workstation at night.** The workstation is switched off when nobody works at it." + NL2 });
 	const answer = await f.close.execute("close-3", { action: "close", change: CHANGE, row: "1.1", evidence: EVIDENCE });
 	const text = bodyOf(answer);
-	assert(text.indexOf(STEP_REMINDER_MARK) === -1, "a reminder was composed for a rule no action reaches: " + text.slice(0, 700));
+	assert(!text.includes(STEP_REMINDER_MARK), "a reminder was composed for a rule no action reaches: " + text.slice(0, 700));
 	const tasks = readFileSync(join(f.change, "tasks.md"), "utf8");
-	assert(tasks.indexOf("- [x] 1.1") !== -1, "the row was not ticked: " + tasks.slice(0, 300));
+	assert(tasks.includes("- [x] 1.1"), "the row was not ticked: " + tasks.slice(0, 300));
 });
 
 // Row 2.2: the reminder is a line with a price, and the price is named where the line is written.
@@ -114,7 +114,7 @@ test("a close names every rule of its reminder group and drops nothing for lengt
 	const line = reminderLineOf(bodyOf(answer));
 	const named = line.match(/\(rules ([0-9, ]+)\)/);
 	assert(named !== null && named[1].split(",").length === 12, "the reminder did not carry the twelve rules of its group: " + line.slice(0, 400));
-	assert(line.indexOf("character bound") === -1, "the reminder cut itself for length and named the bound: " + line.slice(0, 400));
+	assert(!line.includes("character bound"), "the reminder cut itself for length and named the bound: " + line.slice(0, 400));
 });
 
 

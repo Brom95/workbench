@@ -27,11 +27,11 @@ function specFiles() {
 function purposeProblem(name) {
 	const text = readFileSync(join(SPECS, name, "spec.md"), "utf8");
 	const at = text.indexOf("## Purpose");
-	if (at < 0) return `${name}: its spec carries no ## Purpose at all`;
+	if (at < 0) { return `${name}: its spec carries no ## Purpose at all`; }
 	const body = text.slice(at + "## Purpose".length).split("\n##")[0].trim();
-	if (body === "") return `${name}: its Purpose is empty`;
-	if (ARCHIVE_PLACEHOLDER.test(body)) return `${name}: its Purpose is the sentence the archive wrote in its place - ${JSON.stringify(body.split("\n")[0].slice(0, 90))}`;
-	if (body.split(/\.\s/).filter(String).length < 2) return `${name}: a one-sentence Purpose does not say what the capability is for: ${JSON.stringify(body.slice(0, 90))}`;
+	if (body === "") { return `${name}: its Purpose is empty`; }
+	if (ARCHIVE_PLACEHOLDER.test(body)) { return `${name}: its Purpose is the sentence the archive wrote in its place - ${JSON.stringify(body.split("\n")[0].slice(0, 90))}`; }
+	if (body.split(/\.\s/).filter(String).length < 2) { return `${name}: a one-sentence Purpose does not say what the capability is for: ${JSON.stringify(body.slice(0, 90))}`; }
 	return "";
 }
 
@@ -44,8 +44,8 @@ function requirementParts(name) {
 }
 
 function requirementProblems(part) {
-	if (part.body.length > REQUIREMENT_BOUND) return `${part.name}: requirement ${JSON.stringify(part.title)} states its behaviour in ${part.body.length} characters, over the bound ${REQUIREMENT_BOUND}`;
-	if (part.body === "") return `${part.name}: requirement ${JSON.stringify(part.title)} states nothing before its first scenario`;
+	if (part.body.length > REQUIREMENT_BOUND) { return `${part.name}: requirement ${JSON.stringify(part.title)} states its behaviour in ${part.body.length} characters, over the bound ${REQUIREMENT_BOUND}`; }
+	if (part.body === "") { return `${part.name}: requirement ${JSON.stringify(part.title)} states nothing before its first scenario`; }
 	return "";
 }
 
@@ -76,28 +76,28 @@ function scenarioParts(name) {
 			const scenarioTitle = scenario.split("\n")[0].trim();
 			const lines = scenario.split("\n").slice(1);
 			const when = lines.find((line) => line.includes("**WHEN**")) || "";
-			const then = lines.find((line) => line.includes("**THEN**")) || "";
-			return { name, requirement: title, title: scenarioTitle, when, then };
+			const thenText = lines.find((line) => line.includes("**THEN**")) || "";
+			return { name, requirement: title, title: scenarioTitle, when, thenText };
 		});
 	});
 }
 
 function scenarioProblems(scenario) {
 	if (scenario.title.startsWith(scenario.requirement)) {
-		return scenario.name + ": scenario " + JSON.stringify(scenario.title) + " repeats the name of its requirement " + JSON.stringify(scenario.requirement) + " - a heading cut out of the requirement's sentence, not a case";
+		return `${scenario.name}: scenario ${JSON.stringify(scenario.title)} repeats the name of its requirement ${JSON.stringify(scenario.requirement)} - a heading cut out of the requirement's sentence, not a case`;
 	}
 	if (scenario.when.includes(PLACEHOLDER_WHEN)) {
-		return scenario.name + ": scenario " + JSON.stringify(scenario.title) + " names no case, its WHEN says " + JSON.stringify(PLACEHOLDER_WHEN);
+		return `${scenario.name}: scenario ${JSON.stringify(scenario.title)} names no case, its WHEN says ${JSON.stringify(PLACEHOLDER_WHEN)}`;
 	}
-	if (/^\*\*THEN\*\*\s+[a-z]/.test(scenario.then.trim()) && !scenario.then.includes("SHALL")) {
-		return scenario.name + ": scenario " + JSON.stringify(scenario.title) + " answers with a sentence fragment: " + JSON.stringify(scenario.then.trim().slice(0, 90));
+	if (/^\*\*THEN\*\*\s+[a-z]/.test(scenario.thenText.trim()) && !scenario.thenText.includes("SHALL")) {
+		return `${scenario.name}: scenario ${JSON.stringify(scenario.title)} answers with a sentence fragment: ${JSON.stringify(scenario.thenText.trim().slice(0, 90))}`;
 	}
 	return "";
 }
 
 function requirementEndProblem(part) {
 	if (!/[.!?:]$/.test(part.body)) {
-		return part.name + ": requirement " + JSON.stringify(part.title) + " stops mid-sentence: " + JSON.stringify(part.body.slice(-90));
+		return `${part.name}: requirement ${JSON.stringify(part.title)} stops mid-sentence: ${JSON.stringify(part.body.slice(-90))}`;
 	}
 	return "";
 }
@@ -125,15 +125,15 @@ const CUT_BODY_DEBT = [
 function fragmentCountByRequirement() {
 	const counts = new Map();
 	for (const scenario of specFiles().flatMap(scenarioParts)) {
-		if (!scenario.title.startsWith(scenario.requirement)) continue;
-		counts.set(scenario.name + "|" + scenario.requirement, (counts.get(scenario.name + "|" + scenario.requirement) || 0) + 1);
+		if (!scenario.title.startsWith(scenario.requirement)) { continue; }
+		counts.set(`${scenario.name}|${scenario.requirement}`, (counts.get(`${scenario.name}|${scenario.requirement}`) || 0) + 1);
 	}
 	return counts;
 }
 
 function cutBodyKey(part) {
 	const problem = requirementEndProblem(part);
-	return problem === "" ? "" : part.name + "|" + part.title;
+	return problem === "" ? "" : `${part.name}|${part.title}`;
 }
 
 test("the recorded spec-shape debt is paid down and never grows (1.3)", () => {
@@ -141,22 +141,22 @@ test("the recorded spec-shape debt is paid down and never grows (1.3)", () => {
 	const problems = [];
 	for (const [key, owed] of Object.entries(FRAGMENT_DEBT)) {
 		const now = actual.get(key);
-		if (now === undefined) problems.push(key + ": the register owes " + owed + " fragment scenarios and the text answers none - the entry comes out with the repair");
-		else if (now > owed) problems.push(key + ": " + now + " fragment scenarios stand here, over the " + owed + " the register recorded");
-		else if (now < owed) problems.push(key + ": the repair left " + now + " of the " + owed + " recorded fragments - register and text move together");
-		else actual.delete(key);
+		if (now === undefined) { problems.push(`${key}: the register owes ${owed} fragment scenarios and the text answers none - the entry comes out with the repair`); }
+		else if (now > owed) { problems.push(`${key}: ${now} fragment scenarios stand here, over the ${owed} the register recorded`); }
+		else if (now < owed) { problems.push(`${key}: the repair left ${now} of the ${owed} recorded fragments - register and text move together`); }
+		else { actual.delete(key); }
 	}
-	for (const [key, count] of actual) problems.push(key + ": " + count + " fragment scenarios stand here that the register does not name - new damage");
+	for (const [key, count] of actual) { problems.push(`${key}: ${count} fragment scenarios stand here that the register does not name - new damage`); }
 	const cut = specFiles().flatMap(requirementParts).map(cutBodyKey).filter(String).sort();
 	// A fragment heading is the damage the register knows about. The other two marks - a WHEN that names no case and a
 	// THEN that is a sentence fragment - are refused outright, because none of them stands in the specs today.
 	for (const problem of specFiles().flatMap(scenarioParts).map(scenarioProblems).filter(String)) {
-		if (!problem.includes("repeats the name of its requirement")) problems.push(problem);
+		if (!problem.includes("repeats the name of its requirement")) { problems.push(problem); }
 	}
-	for (const key of CUT_BODY_DEBT) if (!cut.includes(key)) problems.push(key + ": the register owes a cut requirement body and the text no longer shows one - the entry comes out with the repair");
-	for (const key of cut) if (!CUT_BODY_DEBT.includes(key)) problems.push(key + ": a requirement body stops mid-sentence and the register does not name it - new damage");
-	console.log("SPEC SHAPE DEBT: " + Object.values(FRAGMENT_DEBT).reduce((a, b) => a + b, 0) + " fragment scenarios over " + Object.keys(FRAGMENT_DEBT).length + " requirements, " + CUT_BODY_DEBT.length + " cut requirement bodies");
-	assert.deepEqual(problems, [], "the spec-shape debt moved in a way the record does not account for:\n" + problems.join("\n"));
+	for (const key of CUT_BODY_DEBT) { if (!cut.includes(key)) { problems.push(`${key}: the register owes a cut requirement body and the text no longer shows one - the entry comes out with the repair`); } }
+	for (const key of cut) { if (!CUT_BODY_DEBT.includes(key)) { problems.push(`${key}: a requirement body stops mid-sentence and the register does not name it - new damage`); } }
+	console.log(`SPEC SHAPE DEBT: ${Object.values(FRAGMENT_DEBT).reduce((a, b) => a + b, 0)} fragment scenarios over ${Object.keys(FRAGMENT_DEBT).length} requirements, ${CUT_BODY_DEBT.length} cut requirement bodies`);
+	assert.deepEqual(problems, [], `the spec-shape debt moved in a way the record does not account for:\n${problems.join("\n")}`);
 });
 test("no requirement title stands in two capability specs of this repository (1.1)", () => {
 	const byTitle = new Map();

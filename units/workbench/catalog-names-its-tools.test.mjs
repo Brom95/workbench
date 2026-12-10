@@ -110,7 +110,7 @@ test("a catalog line names no argument the tool does not declare (2.1-2.2)", () 
 		const fragment = printedFragment(tool.name);
 		if (fragment === null) continue;
 		for (const arg of printedArgs(fragment)) {
-			if (tool.args.indexOf(arg) < 0) wrong.push(`${tool.name} names ${JSON.stringify(arg)}; its declaration carries ${tool.args.join(", ")} -> ${fragment.trim()}`);
+			if (!tool.args.includes(arg)) wrong.push(`${tool.name} names ${JSON.stringify(arg)}; its declaration carries ${tool.args.join(", ")} -> ${fragment.trim()}`);
 		}
 	}
 	assert.deepEqual(wrong, [], `a catalog line names an argument the tool does not declare:\n${wrong.join("\n")}`);
@@ -143,7 +143,7 @@ test("the catalog composes the shape the declaration carries for the two names t
 	const writeLine = printedFragment("openspec") || "";
 	const declared = ours.find((t) => t.name === "openspec");
 	for (const arg of printedArgs(writeLine)) {
-		assert(declared.args.indexOf(arg) >= 0, `openspec_write line names ${arg}, which its declaration does not carry: ${writeLine.trim()}`);
+		assert(declared.args.includes(arg), `openspec_write line names ${arg}, which its declaration does not carry: ${writeLine.trim()}`);
 	}
 	const surface = printedFragment("agent_files") || "";
 	const surfaceTool = ours.find((t) => t.name === "agent_files");
@@ -167,7 +167,7 @@ test("the harness's search calls carry a catalog group and a stated shape (2.1)"
 		for (const arg of (printedFragment(name) || "").match(/\{([^}]*)\}/)[1].split(",")) {
 			const word = String(arg).trim();
 			if (word === "" || word === "no arguments") continue;
-			assert(shape.indexOf(word) !== -1, "the stated shape for " + name + " does not carry " + JSON.stringify(word) + " the catalog line prints: " + shape);
+			assert(shape.includes(word), "the stated shape for " + name + " does not carry " + JSON.stringify(word) + " the catalog line prints: " + shape);
 		}
 	}
 });
@@ -191,7 +191,7 @@ test("the finding work and the tool-surface reading reach one door (1.1)", () =>
 	const ownNames = ours.map((t) => t.name);
 	const doors = [];
 	for (const named of [askingForATool.tool, askingForTheSurface.tool]) {
-		if (named && ownNames.indexOf(named) >= 0 && doors.indexOf(named) < 0) doors.push(named);
+		if (named && ownNames.includes(named) && !doors.includes(named)) doors.push(named);
 	}
 	assert.deepEqual(doors.slice(1), [], "the unit registers more than one door for finding a tool: " + doors.join(", ") + " - the finding answer lands on " + askingForATool.tool + " and the tool-surface reading on " + askingForTheSurface.tool);
 });

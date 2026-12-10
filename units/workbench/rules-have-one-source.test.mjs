@@ -32,7 +32,7 @@ test("the checkout holds no rules text the machine reads, and names one list the
 	const readAsData = standingHere.filter((name) => name !== INSTALLER_LIST && name !== RETIRED_LIST);
 	console.log("rules text standing in the checkout: " + (standingHere.length ? standingHere.join(", ") : "none"));
 	assert(readAsData.length === 0, "the repository ships a rules text the machine could read as data: " + readAsData.map((name) => join(rulesDir, name)).join(", ") + " - the one file at the agent home is its source");
-	assert(standingHere.indexOf(INSTALLER_LIST) !== -1, "the checkout names no list of rule lines for the installer to write into the one live file: " + rulesDir);
+	assert(standingHere.includes(INSTALLER_LIST), "the checkout names no list of rule lines for the installer to write into the one live file: " + rulesDir);
 	const list = readFileSync(join(rulesDir, INSTALLER_LIST), "utf8");
 	const bullets = list.split("\n").filter((line) => /^- /.test(line));
 	assert(bullets.length >= 3, "the installer's list names " + bullets.length + " rule lines where at least three are expected: " + list.slice(0, 200));
@@ -40,7 +40,7 @@ test("the checkout holds no rules text the machine reads, and names one list the
 	assert(installer.includes("rules/" + INSTALLER_LIST), "install-extension.sh does not read the named list by name, so the rules that bind the workbench's own skills are nobody's to install: " + join(SOURCE_ROOT, "install-extension.sh"));
 	assert(installer.includes("rules/" + RETIRED_LIST), "install-extension.sh does not name the file of retired rule lines it removes from the live text: " + join(SOURCE_ROOT, "install-extension.sh"));
 	const retired = readFileSync(join(rulesDir, RETIRED_LIST), "utf8").split("\n").filter((entry) => /^> /.test(entry)).map((entry) => entry.slice(2));
-	const stillNamed = retired.filter((entry) => bullets.indexOf(entry) !== -1);
+	const stillNamed = retired.filter((entry) => bullets.includes(entry));
 	assert.deepEqual(stillNamed, [], "a line the installer retires also stands in the list it ensures: " + stillNamed.map((entry) => entry.slice(0, 80)).join(" | "));
 	for (const sourceFile of ["kernel.js", "index.ts"]) {
 		const source = readFileSync(join(HERE, sourceFile), "utf8");
@@ -76,7 +76,7 @@ test("the script-door rules stand in the standing prompt's own part and in no sk
 	const callShape = (part.match(/Write every call[^.]*\./) || [""])[0];
 	assert(askFirst !== "" && callShape !== "", "the standing prompt composes neither the ask-first sentence nor the rule about writing a call: " + part.slice(-300));
 	const list = String(readFileSync(SOURCE_ROOT + "/rules/" + INSTALLER_LIST, "utf8"));
-	assert(list.indexOf(askFirst) === -1 && list.indexOf(callShape) === -1, "the installer's list carries a script-door rule beside the part the standing prompt composes: " + list.slice(-200));
+	assert(!list.includes(askFirst) && !list.includes(callShape), "the installer's list carries a script-door rule beside the part the standing prompt composes: " + list.slice(-200));
 	const skills = [];
 	(function walk(dir) {
 		for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -88,7 +88,7 @@ test("the script-door rules stand in the standing prompt's own part and in no sk
 	assert(skills.length >= 3, "no skill bodies to read the two sentences against: " + SOURCE_ROOT + "/skills");
 	const carried = skills.filter((path) => {
 		const body = String(readFileSync(path, "utf8"));
-		return body.indexOf(askFirst) !== -1 || body.indexOf(callShape) !== -1;
+		return body.includes(askFirst) || body.includes(callShape);
 	});
 	assert.deepEqual(carried, [], "a skill body carries a script-door rule the standing prompt's own part is meant to hold alone: " + carried.join(", "));
 });

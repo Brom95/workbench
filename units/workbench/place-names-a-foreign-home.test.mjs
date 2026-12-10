@@ -20,7 +20,7 @@ test("the place answer names the entry skill and the rules text for a foreign sk
 test("a foreign tool no earlier reading named is answered with the home weighed for it (5.1)", () => {
 	const said = foreignPlaceReadingOf({ name: "pi_lens_do_report", package: "pi-lens", work: "a report to the reader" }, ROUTES, PACKAGES);
 	assert(said.name === "pi_lens_do_report", "the answer does not name the tool: " + said.name);
-	assert(said.home.indexOf("appeal-to-the-reader") >= 0, "the answer names no home for the tool: " + said.home);
+	assert(said.home.includes("appeal-to-the-reader"), "the answer names no home for the tool: " + said.home);
 	assert.equal(said.package, "pi-lens", "the answer names no package: " + said.package);
 	assert.equal(said.grows, "", "the answer named a file to grow where a route carries the work: " + said.grows);
 });

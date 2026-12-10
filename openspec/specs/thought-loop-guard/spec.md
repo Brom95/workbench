@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The workbench's watch over the model's own generation for the failure where the model re-emits the same thought instead of converging: what counts as a loop in the generated text, what the cut and the restart do, and the budget that bounds the guard itself.
+The workbench's watch over the model's own generation for the failure where the model re-emits the same thought instead of converging. It says what counts as a loop in the generated text, what the cut and the restart do, and the budget that bounds the guard itself.
 
 ## Requirements
 

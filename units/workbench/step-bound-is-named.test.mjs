@@ -33,7 +33,7 @@ async function handedText(h) {
 		.join("\n");
 	for (const handler of h.handlers["before_agent_start"] || []) {
 		const out = await handler({ messageType: "user", prompt: "run 1" }, { cwd: h.dir });
-		if (out && out.message && String(out.message.customType || "").indexOf("mode") >= 0) return said + "\n" + String(out.message.content);
+		if (out && out.message && String(out.message.customType || "").includes("mode")) return said + "\n" + String(out.message.content);
 	}
 	return said;
 }

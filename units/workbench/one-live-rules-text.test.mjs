@@ -19,7 +19,7 @@ function homeWith(files) {
 	writeFileSync(join(home, "RULES.md"), LIVE_TEXT);
 	writeFileSync(join(home, "MACHINE_RULES.md"), LIVE_TEXT);
 	for (const name of files) {
-		if (name.indexOf("/") !== -1) mkdirSync(join(home, name.split("/")[0]), { recursive: true });
+		if (name.includes("/")) mkdirSync(join(home, name.split("/")[0]), { recursive: true });
 		writeFileSync(join(home, name), LIVE_TEXT);
 	}
 	const logs = [];

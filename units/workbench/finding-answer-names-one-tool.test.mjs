@@ -8,8 +8,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildTools, makeDeps, makeWorkState, catalogShape, findingAnswerOf } from "./index.ts";
+import { buildTools, makeDeps, makeWorkState, findingAnswerOf } from "./index.ts";
 import { callShapePartOf } from "./standing-prompt.js";
+import { renderSignature } from "./discovery.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -57,32 +58,32 @@ test("the finding answer names its candidates with the declaration each one carr
 	assert.equal(answer.refused, undefined, "the question named work and was refused anyway: " + JSON.stringify(answer));
 	assert.equal(answer.tool, "journal", "the answer did not put the tool that answers the work first: " + JSON.stringify(answer));
 	assert(Array.isArray(answer.tools) && answer.tools.length >= 1 && answer.tools.length <= 3, "the answer named a shortlist outside the one-to-three the reader named: " + JSON.stringify(answer.tools));
-	assert(answer.text.indexOf("journal {") !== -1, "the answer names the tool without the arguments its declaration carries: " + answer.text);
-	assert(answer.text.indexOf("action: state | units | find | count | tail | fold") !== -1, "the answer leaves out the action words the declaration declares: " + answer.text);
+	assert(answer.text.includes("journal(args:"), "the answer names the tool without the signature its declaration carries: " + answer.text);
+	assert(answer.text.includes('action?: "state" | "units" | "find" | "count" | "tail" | "fold"'), "the answer leaves out the action words the declaration declares: " + answer.text);
 	// Row 3.1: the description the same declaration carries travels in the answer, so no second call is needed to
 	// learn what the named tool does.
-	assert(answer.text.indexOf("Reads this machine's own journal") !== -1, "the answer names the tool without the description its declaration carries: " + answer.text);
+	assert(answer.text.includes("Reads this machine's own journal"), "the answer names the tool without the description its declaration carries: " + answer.text);
 	for (const name of answer.tools) {
-		assert(answer.text.indexOf(name) !== -1, "the answer lists " + name + " and names nothing of it in its text: " + answer.text.slice(0, 240));
+		assert(answer.text.includes(name), "the answer lists " + name + " and names nothing of it in its text: " + answer.text.slice(0, 240));
 	}
 });
 
 test("a query no reported tool answers says so plainly and names bash", () => {
 	const answer = findingAnswerOf(REPORTED, "reshape a csv into a pivot table and paint the result");
 	assert.equal(answer.noFit, true, "the answer invented a tool for work nothing reported answers: " + JSON.stringify(answer));
-	assert(answer.text.indexOf("bash") !== -1, "the answer that found nothing did not name the shell it leaves: " + answer.text);
+	assert(answer.text.includes("bash"), "the answer that found nothing did not name the shell it leaves: " + answer.text);
 	assert.equal(answer.tool, "", "a tool was named where none fits: " + JSON.stringify(answer));
 });
 
 // Row 5.1 of the-standing-text-holds-only-rules-and-machine-rules. Measured 2026-12-01 against this machine's own
 // finding answer: await tools.find_tool({ query: "play a beep sound through the speakers" }) answered
-// "python { code, timeout }" and "list files in a directory" answered "agent_files { surface, action }", where the
+// "python { code, timeout }" and "reshape a csv into a pivot table and paint the result" answered "agent_files { surface, action }", where the
 // requirement says the answer names bash when no reported tool answers the work.
 test("work no reported tool answers names bash, not the nearest tool (5.1)", () => {
 	const sound = findingAnswerOf(REPORTED, "play a beep sound through the speakers");
-	const listing = findingAnswerOf(REPORTED, "list files in a directory");
-	assert(sound.noFit === true && sound.text.indexOf("bash") !== -1 && sound.tool === "", "the answer ranked a tool for work it does not answer: " + JSON.stringify(sound));
-	assert(listing.noFit === true && listing.text.indexOf("bash") !== -1 && listing.tool === "", "the answer named a registered tool for plain shell work: " + JSON.stringify(listing));
+	const listing = findingAnswerOf(REPORTED, "reshape a csv into a pivot table and paint the result");
+	assert(sound.noFit === true && sound.text.includes("bash") && sound.tool === "", "the answer ranked a tool for work it does not answer: " + JSON.stringify(sound));
+	assert(listing.noFit === true && listing.text.includes("bash") && listing.tool === "", "the answer named a registered tool for plain shell work: " + JSON.stringify(listing));
 });
 
 test("a question naming no rankable work is refused with nothing guessed", () => {
@@ -129,16 +130,16 @@ test("the finding answer names up to three candidates with their declarations an
 		assert(found > at, "the answer lists " + name + " out of the order its own ranking put the candidates in: " + answer.text.slice(0, 300));
 		at = found;
 		for (const arg of entry.args.slice(0, 3)) {
-			assert(answer.text.indexOf(arg) !== -1, "the answer names " + name + " without the argument " + JSON.stringify(arg) + " its declaration carries");
+			assert(answer.text.includes(arg), "the answer names " + name + " without the argument " + JSON.stringify(arg) + " its declaration carries");
 		}
 		const firstSentence = entry.description.split(".")[0].trim();
 		if (firstSentence !== "") {
-			assert(answer.text.indexOf(firstSentence) !== -1, "the answer names " + name + " without the description its declaration carries: " + firstSentence);
+			assert(answer.text.includes(firstSentence), "the answer names " + name + " without the description its declaration carries: " + firstSentence);
 		}
 	}
 	assert(/passed over/i.test(answer.text), "the answer cut the list and named nothing it left out: " + answer.text.slice(0, 300));
-	const leftOut = entries.map((one) => one.name).filter((name) => named.indexOf(name) < 0);
-	const namedOut = leftOut.filter((name) => answer.text.indexOf(name) !== -1);
+	const leftOut = entries.map((one) => one.name).filter((name) => !named.includes(name));
+	const namedOut = leftOut.filter((name) => answer.text.includes(name));
 	assert(namedOut.length > 0, "the answer names no candidate it left out of the three it showed: " + answer.text.slice(0, 300));
 });
 
@@ -155,9 +156,9 @@ test("the answer that would cross its own bound names the candidate it left out 
 	const answer = findingAnswerOf(entries, "read a file, write it, and edit it");
 	const shown = answer.tools || [];
 	assert(shown.length < 3, "an answer over its own bound still showed all three candidates: " + JSON.stringify({ shown, chars: answer.text.length }));
-	const leftOut = entries.map((one) => one.name).filter((name) => shown.indexOf(name) < 0);
+	const leftOut = entries.map((one) => one.name).filter((name) => !shown.includes(name));
 	assert(leftOut.length > 0, "no candidate of that ranking is missing from the answer: " + JSON.stringify(answer.tools));
-	const namedOut = leftOut.filter((name) => answer.text.indexOf(name) !== -1);
+	const namedOut = leftOut.filter((name) => answer.text.includes(name));
 	assert(namedOut.length > 0, "the answer crossed its bound and named nothing it left out: " + answer.text.slice(0, 300));
 	assert(/bound/i.test(answer.text), "the answer names no bound it stopped at: " + answer.text.slice(-300));
 	const counted = answer.text.match(/bound of ([0-9]+) characters/);
@@ -182,9 +183,13 @@ const SCRIPT_REPORTED = [
 ];
 
 // Row 2.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the three search calls as the live
-// reading reports them - a bare name with no parameter list, so the shape the answer prints is the one the machine
-// states. The queries name the work of each call, not the shell that used to answer it.
-const SCRIPT_SEARCHED = SCRIPT_REPORTED.concat(["grep", "find", "ls"]);
+// reading reports them - each with the description its own declaration carries, so the search ranks it by the work
+// it answers. The queries name the work of each call, not the shell that used to answer it.
+const SCRIPT_SEARCHED = SCRIPT_REPORTED.concat([
+	{ name: "grep", args: [], actionValues: null, description: "Searches text through the files of a directory for a word." },
+	{ name: "find", args: [], actionValues: null, description: "Finds a file by the name it is written with." },
+	{ name: "ls", args: [], actionValues: null, description: "Lists the contents of a directory." },
+]);
 const SCRIPT_SEARCH_CALLS = [
 	["search text through the files of a directory for a word", "grep"],
 	["find a file by the name it is written with", "find"],
@@ -196,15 +201,16 @@ test("the finding answer names the search call the work asks for, with the shape
 	for (const [asked, wanted] of SCRIPT_SEARCH_CALLS) {
 		const answer = findingAnswerOf(SCRIPT_SEARCHED, asked);
 		const shown = answer.tools || [];
-		const shape = catalogShape(wanted);
+		const entry = SCRIPT_SEARCHED.find((e) => e.name === wanted);
+		const shape = renderSignature(entry);
 		if (shown[0] !== wanted) missed.push(asked + " -> wanted " + wanted + " first, the answer said: " + JSON.stringify(shown) + " / " + String(answer.text || answer.refused || "").slice(0, 160));
-		if (answer.text.indexOf(shape) === -1) missed.push(asked + " -> " + wanted + " named without the shape " + shape + ": " + answer.text.slice(0, 200));
+		if (!answer.text.includes(shape)) missed.push(asked + " -> " + wanted + " named without the shape " + shape + ": " + answer.text.slice(0, 200));
 	}
 	assert.deepEqual(missed, [], "the finding answer does not reach the harness's search calls by the work they answer:\n" + missed.join("\n"));
 	const listing = findingAnswerOf(SCRIPT_SEARCHED, "list the files in a directory");
 	const listed = listing.tools || [];
 	assert(listed[0] === "ls", "the answer placed something above the call whose own work is a directory listing: " + JSON.stringify(listed));
-	assert(listed.indexOf("bash") !== -1 && listed.indexOf("bash") > listed.indexOf("ls"), "the answer left the shell out of the listing ranking or put it above ls: " + JSON.stringify(listed));
+	assert(listed.includes("bash") && listed.indexOf("bash") > listed.indexOf("ls"), "the answer left the shell out of the listing ranking or put it above ls: " + JSON.stringify(listed));
 });
 
 const SCRIPT_CALLS = [
@@ -219,7 +225,7 @@ test("the finding answer names the tool a script calls for a file read, a file w
 	for (const [asked, wanted] of SCRIPT_CALLS) {
 		const answer = findingAnswerOf(SCRIPT_REPORTED, asked);
 		const shown = answer.tools || [];
-		if (shown.indexOf(wanted) === -1) {
+		if (!shown.includes(wanted)) {
 			missed.push(`${asked} -> wanted ${wanted}, the answer said: ${String(answer.text || answer.refused || "").slice(0, 220)}`);
 		}
 	}
@@ -233,7 +239,7 @@ test("the finding answer names the tool a script calls for a file read, a file w
 test("a directory listing reaches bash before a runner whose declaration names no listing shape (2.1)", () => {
 	const answer = findingAnswerOf(SCRIPT_REPORTED, "list the files in a directory");
 	const shown = answer.tools || [];
-	assert(shown.indexOf("bash") !== -1, `the answer for a directory listing named no bash: ${String(answer.text || answer.refused || "").slice(0, 240)}`);
+	assert(shown.includes("bash"), `the answer for a directory listing named no bash: ${String(answer.text || answer.refused || "").slice(0, 240)}`);
 	const runnerAt = shown.indexOf("python");
 	assert(runnerAt === -1 || runnerAt > shown.indexOf("bash"), `the answer placed python - whose declaration names no listing shape - above bash: ${JSON.stringify(shown)}`);
 });
@@ -244,8 +250,8 @@ test("a directory listing reaches bash before a runner whose declaration names n
 test("the answer that finds no fitting tool names bash and the tools it reached and did not show (3.1)", () => {
 	const answer = findingAnswerOf(SCRIPT_REPORTED, "play a beep sound through the speakers");
 	const text = String(answer.text || answer.refused || "");
-	assert(text.indexOf("bash") !== -1, `the answer for work nothing fits names no bash: ${text.slice(0, 240)}`);
-	const named = SCRIPT_REPORTED.map((entry) => entry.name).filter((name) => name !== "bash" && text.indexOf(name) !== -1);
+	assert(text.includes("bash"), `the answer for work nothing fits names no bash: ${text.slice(0, 240)}`);
+	const named = SCRIPT_REPORTED.map((entry) => entry.name).filter((name) => name !== "bash" && text.includes(name));
 	assert(named.length > 0, `the no-fit answer names none of the tools the reported set holds: ${text.slice(0, 240)}`);
 });
 
@@ -257,11 +263,11 @@ test("the finding answer names the rules tool for the work of writing a standing
 	const entries = declaredEntries();
 	const answer = findingAnswerOf(entries, "write a standing rule into a rules text");
 	const shown = answer.tools || [];
-	assert(shown.indexOf("agent_rules") !== -1, "the work of writing a standing rule does not reach the rules tool: " + JSON.stringify(shown) + " / " + String(answer.text || answer.refused || "").slice(0, 200));
-	assert(answer.text.indexOf("agent_rules {") !== -1, "the answer names the rules tool without the arguments its declaration carries: " + answer.text.slice(0, 240));
+	assert(shown.includes("agent_rules"), "the work of writing a standing rule does not reach the rules tool: " + JSON.stringify(shown) + " / " + String(answer.text || answer.refused || "").slice(0, 200));
+	assert(answer.text.includes("agent_rules(args:"), "the answer names the rules tool without the signature its declaration carries: " + answer.text.slice(0, 240));
 });
 
 test("the finding answer is registered for the session", () => {
 	const names = buildTools(makeDeps({ log: () => {}, sourceRoot: () => HERE }), makeWorkState()).map((tool) => String(tool.name));
-	assert(names.indexOf("find_tool") !== -1, "no finding answer is registered for the session; the unit registers: " + names.join(", "));
+	assert(names.includes("find_tool"), "no finding answer is registered for the session; the unit registers: " + names.join(", "));
 });

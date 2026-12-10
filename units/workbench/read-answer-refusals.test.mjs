@@ -22,8 +22,8 @@ function host(opts) {
 		binary: "openspec",
 		runCli: async (argv, _timeoutMs, _signal, _cwd) => {
 			const key = argv.join(" ");
-			if (o.validateAll !== undefined && key.indexOf("validate --all") === 0) return o.validateAll;
-			if (key.indexOf("store list --json") !== -1) return { code: 0, stdout: JSON.stringify({ stores: [], status: [] }), stderr: "", killed: false, failedToStart: null };
+			if (o.validateAll !== undefined && key.startsWith("validate --all")) return o.validateAll;
+			if (key.includes("store list --json")) return { code: 0, stdout: JSON.stringify({ stores: [], status: [] }), stderr: "", killed: false, failedToStart: null };
 			return { code: 0, stdout: JSON.stringify({ ok: true }), stderr: "", killed: false, failedToStart: null };
 		},
 		runProgram: async () => ({ code: 0, stdout: "", stderr: "", killed: false, failedToStart: null }),
@@ -71,7 +71,7 @@ test("a batch call refused at the top names the actions its list carries (1.1)",
 		calls: [{ action: "changes", args: {} }, { action: "rows", args: { change: "one-change" } }],
 		store: "pi-workbench",
 	}));
-	assert.ok(answer.indexOf('action: ""') === -1, "the corrected shape carries no empty action: " + answer.slice(0, 500));
+	assert.ok(!answer.includes('action: ""'), "the corrected shape carries no empty action: " + answer.slice(0, 500));
 	assert.match(answer, /changes/, "it names the actions the list carried: " + answer.slice(0, 500));
 	assert.match(answer, /rows/, "both of them: " + answer.slice(0, 500));
 });

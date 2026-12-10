@@ -120,7 +120,7 @@ test("a rule naming an action no trace measures is answered untraceable, not mat
 
 test("naming one participant of a shape reaches nothing (1.2)", () => {
 	const shapes = shapesOf(HALF_SHAPE_RULE);
-	assert(shapes.indexOf("edit-follows-read") === -1, "a rule naming only the read side was matched to the read-before-edit trace: " + JSON.stringify(shapes));
+	assert(!shapes.includes("edit-follows-read"), "a rule naming only the read side was matched to the read-before-edit trace: " + JSON.stringify(shapes));
 });
 
 test("every shape names participants and a measure the closed vocabulary carries (1.2)", () => {
@@ -129,12 +129,12 @@ test("every shape names participants and a measure the closed vocabulary carries
 	const grounds = RUN_GROUNDS.map((ground) => ground.ground);
 	RUN_ACTION_SHAPES.forEach((shape) => {
 		assert(Array.isArray(shape.actions) && shape.actions.length > 0, "shape " + shape.shape + " declares no action participants");
-		shape.actions.forEach((action) => assert(actions.indexOf(action) !== -1, "shape " + shape.shape + " names an action the vocabulary does not carry: " + action));
-		assert(measures.indexOf(shape.measure) !== -1, "shape " + shape.shape + " names a measure no trace takes: " + shape.measure);
+		shape.actions.forEach((action) => assert(actions.includes(action), "shape " + shape.shape + " names an action the vocabulary does not carry: " + action));
+		assert(measures.includes(shape.measure), "shape " + shape.shape + " names a measure no trace takes: " + shape.measure);
 		assert(typeof shape.traceKind === "string" && shape.traceKind.length > 0, "shape " + shape.shape + " names no trace");
 		assert(typeof shape.trace === "string" && shape.trace.length > 0, "shape " + shape.shape + " names no reading for its trace");
 	});
-	RUN_ACTIONS.forEach((action) => assert(grounds.indexOf(action.ground) !== -1, "action " + action.action + " stands over ground the vocabulary does not carry: " + action.ground));
+	RUN_ACTIONS.forEach((action) => assert(grounds.includes(action.ground), "action " + action.action + " stands over ground the vocabulary does not carry: " + action.ground));
 	const kinds = RUN_ACTION_SHAPES.map((shape) => shape.traceKind);
 	assert.equal(new Set(kinds).size, kinds.length, "two shapes read the same trace kind: " + JSON.stringify(kinds));
 	assert(RUN_GROUNDS.length > 0 && RUN_ACTIONS.length > 0 && RUN_MEASURES.length > 0, "the vocabulary answered empty");
@@ -153,23 +153,23 @@ test("a word naming something else reaches no trace (1.2)", () => {
 	];
 	planted.forEach((text) => {
 		const shapes = shapesOf(text);
-		assert(shapes.indexOf("shaped-by-headings-or-bullets") === -1, "a rule about something other than a message was answered by the message-shape trace: " + text + " -> " + JSON.stringify(shapes));
-		assert(shapes.indexOf("written-text-script") === -1, "a rule naming no alphabet was answered by the written-text trace: " + text + " -> " + JSON.stringify(shapes));
-		assert(shapes.indexOf("shell-step") === -1, "a rule naming no shell was answered by the shell trace: " + text + " -> " + JSON.stringify(shapes));
+		assert(!shapes.includes("shaped-by-headings-or-bullets"), "a rule about something other than a message was answered by the message-shape trace: " + text + " -> " + JSON.stringify(shapes));
+		assert(!shapes.includes("written-text-script"), "a rule naming no alphabet was answered by the written-text trace: " + text + " -> " + JSON.stringify(shapes));
+		assert(!shapes.includes("shell-step"), "a rule naming no shell was answered by the shell trace: " + text + " -> " + JSON.stringify(shapes));
 	});
 });
 
 test("the match reads what a rule names out of the vocabulary, and writes down what it named (1.2)", () => {
 	const shell = ruleVocabularyOf(SHELL_RULE_OTHER_WORDS);
-	assert(shell.actions.indexOf("shell-call") !== -1 && shell.actions.indexOf("tool-call") !== -1, "the paraphrase named " + JSON.stringify(shell.actions));
-	assert(shell.measures.indexOf("repeats-a-tools-work") !== -1, "the paraphrase named no measure: " + JSON.stringify(shell.measures));
+	assert(shell.actions.includes("shell-call") && shell.actions.includes("tool-call"), "the paraphrase named " + JSON.stringify(shell.actions));
+	assert(shell.measures.includes("repeats-a-tools-work"), "the paraphrase named no measure: " + JSON.stringify(shell.measures));
 	const outside = ruleVocabularyOf(OUTSIDE_RULE);
 	assert.deepEqual(outside.actions, [], "a rule outside the vocabulary named actions: " + JSON.stringify(outside.actions));
 	const half = ruleVocabularyOf(HALF_SHAPE_RULE);
-	assert(half.actions.indexOf("read-file") !== -1 && half.actions.indexOf("edit-file") === -1, "naming one side named the other: " + JSON.stringify(half.actions));
+	assert(half.actions.includes("read-file") && !half.actions.includes("edit-file"), "naming one side named the other: " + JSON.stringify(half.actions));
 	const reading = complianceReadingOf({ rules: ruleList([LANGUAGE_RULE, OUTSIDE_RULE]), events: plantedEvents() });
 	const report = complianceReadingReport(reading);
-	assert(report.indexOf("no action of the vocabulary") !== -1, "the report does not say the rule named no action: " + report);
-	assert(report.indexOf("none of them measures the fact this rule governs") !== -1, "the report does not say the traces over the named action measure something else: " + report);
+	assert(report.includes("no action of the vocabulary"), "the report does not say the rule named no action: " + report);
+	assert(report.includes("none of them measures the fact this rule governs"), "the report does not say the traces over the named action measure something else: " + report);
 	reading.answers.forEach((answer) => assert(Object.isFrozen(answer.shapes) === false || Array.isArray(answer.shapes), "the answer carries no record of what the rule named"));
 });

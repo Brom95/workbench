@@ -35,7 +35,7 @@ function host(opts) {
 		binary: "openspec",
 		runCli: async (argv, _timeoutMs, _signal, cwd) => {
 			calls.cli.push({ argv: argv.slice(), cwd: cwd === undefined ? "" : String(cwd) });
-			if (argv.join(" ").indexOf("store list --json") !== -1) {
+			if (argv.join(" ").includes("store list --json")) {
 				return { code: 0, stdout: JSON.stringify({ stores: stores, status: [] }), stderr: "", killed: false, failedToStart: null };
 			}
 			return { code: 0, stdout: JSON.stringify({ ok: true, change: { id: argv[1] } }), stderr: "", killed: false, failedToStart: null };
@@ -88,10 +88,10 @@ test("an archive asked through a store runs in that store's repository (1.1)", a
 		action: "archive", change: "the-stored-change", confirm: "the-stored-change", store: "pi-workbench",
 	}));
 
-	assert.ok(answer.indexOf("No OpenSpec root") === -1, `the store names the root the archive works in: ${answer.slice(0, 400)}`);
+	assert.ok(!answer.includes("No OpenSpec root"), `the store names the root the archive works in: ${answer.slice(0, 400)}`);
 	const ran = h.calls.cli.filter((c) => c.argv[0] === "archive");
 	assert.equal(ran.length, 1, `one archive command ran: ${JSON.stringify(h.calls.cli)}`);
-	assert.ok(ran[0].argv.join(" ").indexOf("--store pi-workbench") !== -1, `it carries the store the call named: ${ran[0].argv.join(" ")}`);
+	assert.ok(ran[0].argv.join(" ").includes("--store pi-workbench"), `it carries the store the call named: ${ran[0].argv.join(" ")}`);
 	assert.equal(ran[0].cwd, stored, `it ran in the store's repository: ${ran[0].cwd}`);
 });
 
@@ -105,10 +105,10 @@ test("a change opened through a store runs its command in that store's repositor
 		whose: "the reader", reason: "One word on the explore.",
 	}));
 
-	assert.ok(answer.indexOf("No OpenSpec root") === -1, `the store names the root the open works in: ${answer.slice(0, 400)}`);
-	const ran = h.calls.cli.filter((c) => c.argv.join(" ").indexOf("new") === 0);
+	assert.ok(!answer.includes("No OpenSpec root"), `the store names the root the open works in: ${answer.slice(0, 400)}`);
+	const ran = h.calls.cli.filter((c) => c.argv.join(" ").startsWith("new"));
 	assert.equal(ran.length, 1, `one open command ran: ${JSON.stringify(h.calls.cli)}`);
-	assert.ok(ran[0].argv.join(" ").indexOf("--store pi-workbench") !== -1, `it carries the store: ${ran[0].argv.join(" ")}`);
+	assert.ok(ran[0].argv.join(" ").includes("--store pi-workbench"), `it carries the store: ${ran[0].argv.join(" ")}`);
 	assert.equal(ran[0].cwd, stored, `it ran in the store's repository: ${ran[0].cwd}`);
 });
 
@@ -148,13 +148,13 @@ test("a call above two roots that names a change one child holds works in that c
 
 	const answer = textOf(await tool(h, "openspec").execute("c1", { action: "rows", change: "the-held-change" }));
 
-	assert.ok(answer.indexOf(REFUSAL_MARK) === -1, `the call was refused above the roots although exactly one holds the change it names: ${answer.slice(0, 400)}`);
+	assert.ok(!answer.includes(REFUSAL_MARK), `the call was refused above the roots although exactly one holds the change it names: ${answer.slice(0, 400)}`);
 });
 
 test("a change no child holds leaves the refusal standing (1.1)", async () => {
 	const h = hostAboveTwoRoots();
 	const answer = textOf(await tool(h, "openspec").execute("c2", { action: "rows", change: "no-such-change" }));
-	assert.ok(answer.indexOf(REFUSAL_MARK) !== -1, `the refusal went away for a change no root holds: ${answer.slice(0, 400)}`);
+	assert.ok(answer.includes(REFUSAL_MARK), `the refusal went away for a change no root holds: ${answer.slice(0, 400)}`);
 });
 
 test("a change two children both hold leaves the refusal standing (1.1)", async () => {
@@ -164,5 +164,5 @@ test("a change two children both hold leaves the refusal standing (1.1)", async 
 	writeFileSync(join(h.dir, "alpha", "openspec", "changes", "the-twin-change", "tasks.md"), "- [x] 1.1 a closed row\n");
 	writeFileSync(join(h.dir, "beta", "openspec", "changes", "the-twin-change", "tasks.md"), "- [x] 1.1 a closed row\n");
 	const answer = textOf(await tool(h, "openspec").execute("c3", { action: "rows", change: "the-twin-change" }));
-	assert.ok(answer.indexOf(REFUSAL_MARK) !== -1, `the machine picked between two roots that both hold the change: ${answer.slice(0, 400)}`);
+	assert.ok(answer.includes(REFUSAL_MARK), `the machine picked between two roots that both hold the change: ${answer.slice(0, 400)}`);
 });

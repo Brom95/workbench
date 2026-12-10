@@ -7,22 +7,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildTools, makeDeps, default as activate } from "./index.ts";
-
-// Words the standing text invents for things the harness already names: a tool, an action, a decision,
-// evidence. Each entry is the phrase and the plain word it stands for.
-const FIGURATIVE = [
-	[/\bdoors?\b/i, "a tool is called a door"],
-	[/\bthe act\b/i, "an action is called the act"],
-	[/\bhands? (?:a|the) (?:session|run)\b|whose hand/i, "a decision is attributed to a hand"],
-	[/the reader'?s word|the reader'?s words/i, "a decision is called the reader's word"],
-	[/\bMeasured 20\d\d-/, "a rule carries a dated incident story"],
-	[/[\u00ab\u00bb]/, "a quotation uses guillemets instead of ordinary quotation marks"],
-];
 
 // Row 1.2: the same voice reaches a run through the repository instruction files too, so the guard reads
 // them with the standing rules. The machine-wide text named here is the live rules text the extension reads from
@@ -41,7 +29,10 @@ async function composedModeMessage() {
 	const handlers = {};
 	const pi = {
 		registerTool: () => undefined,
-		on: (name, handler) => { (handlers[name] = handlers[name] || []).push(handler); },
+		on: (name, handler) => {
+			if (!handlers[name]) handlers[name] = [];
+			handlers[name].push(handler);
+		},
 		getSettings: () => ({ codemode: { mode: "only" } }),
 		getAllTools: () => [],
 		getActiveTools: () => [],
@@ -50,7 +41,7 @@ async function composedModeMessage() {
 	activate(pi, makeDeps({ log: () => {} }));
 	for (const handler of handlers.before_agent_start || []) {
 		const out = await handler({ messageType: "user", prompt: "run 1" }, { cwd: mkdtempSync(join(tmpdir(), "standing-voice-no-root-")) });
-		if (out && out.message && String(out.message.customType || "").indexOf("mode") >= 0) return String(out.message.content);
+		if (out?.message && String(out.message.customType || "").includes("mode")) { return String(out.message.content); }
 	}
 	return "";
 }
@@ -60,18 +51,18 @@ test("a tool description and the run-start message name a tool, not a tool (1.3)
 	const hits = [];
 	for (const tool of registered) {
 		for (const p of TOOL_NAME_WORDS) {
-			const description = String((tool && tool.description) || "");
+			const description = String((tool?.description) || "");
 			const at = description.search(p);
-			if (at >= 0) hits.push("description of " + tool.name + ": " + JSON.stringify(description.slice(Math.max(0, at - 40), at + 60)));
+			if (at >= 0) { hits.push(`description of ${tool.name}: ${JSON.stringify(description.slice(Math.max(0, at - 40), at + 60))}`); }
 		}
 	}
 	const message = await composedModeMessage();
 	for (const p of TOOL_NAME_WORDS) {
 		const at = message.search(p);
-		if (at >= 0) hits.push("run-start message: " + JSON.stringify(message.slice(Math.max(0, at - 60), at + 60)));
+		if (at >= 0) { hits.push(`run-start message: ${JSON.stringify(message.slice(Math.max(0, at - 60), at + 60))}`); }
 	}
-	console.log("tool descriptions naming a tool today: " + hits.length + "; message characters: " + message.length);
-	assert(hits.length === 0, "text a session reads still calls a tool a tool:\n" + hits.join("\n"));
+	console.log(`tool descriptions naming a tool today: ${hits.length}; message characters: ${message.length}`);
+	assert(hits.length === 0, `text a session reads still calls a tool a tool:\n${hits.join("\n")}`);
 });
 
 

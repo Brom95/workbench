@@ -48,9 +48,9 @@ export const HARNESS_RULES_SECTION = "rules";
 export function carryBlockInRulesSection(harnessText, block) {
 	const body = String(harnessText || "");
 	const fresh = String(block || "").replace(/^\s+|\s+$/g, "");
-	if (fresh === "") return body;
+	if (fresh === "") { return body; }
 	const open = body.indexOf(RULES_MARK_OPEN);
-	if (open === -1) return body === "" ? fresh : body.replace(/\s+$/, "") + "\n\n" + fresh;
+	if (open === -1) { return body === "" ? fresh : `${body.replace(/\s+$/, "")}\n\n${fresh}`; }
 	const closeAt = body.indexOf(RULES_MARK_CLOSE, open);
 	const end = closeAt === -1 ? body.length : closeAt + RULES_MARK_CLOSE.length;
 	return body.slice(0, open) + fresh + body.slice(end);
@@ -63,7 +63,7 @@ export function markedBlocksOf(text) {
 	let at = 0;
 	while (true) {
 		const start = body.indexOf(RULES_MARK_OPEN, at);
-		if (start === -1) break;
+		if (start === -1) { break; }
 		const markEnd = body.indexOf("]]", start);
 		const closeAt = body.indexOf(RULES_MARK_CLOSE, start);
 		const end = closeAt === -1 ? body.length : closeAt + RULES_MARK_CLOSE.length;
@@ -81,7 +81,7 @@ export function markedBlocksOf(text) {
 function blockFileOf(block) {
 	const head = String(block || "").slice(0, RULES_MARK_OPEN.length + 200);
 	const found = head.indexOf("file=");
-	if (found === -1) return "";
+	if (found === -1) { return ""; }
 	const rest = head.slice(found + 5);
 	const end = rest.search(/[\]\s]/);
 	return end === -1 ? "" : rest.slice(0, end);
@@ -93,7 +93,7 @@ export function replaceOrCarryBlocks(text, blocks) {
 	let rewritten = 0;
 	for (const block of blocks) {
 		const fresh = String(block || "").replace(/^\s+|\s+$/g, "");
-		if (fresh === "") continue;
+		if (fresh === "") { continue; }
 		const name = blockFileOf(fresh);
 		const standing = markedBlocksOf(body).find((entry) => name !== "" && entry.file === name);
 		if (standing) {
@@ -113,12 +113,12 @@ export function replaceOrCarryBlocks(text, blocks) {
 export function replaceMarkedRulesBlock(text, fresh) {
 	const body = String(text || "");
 	const start = body.indexOf(RULES_MARK_OPEN);
-	if (start === -1) return { patched: false, text: body };
+	if (start === -1) { return { patched: false, text: body }; }
 	const closeAt = body.indexOf(RULES_MARK_CLOSE, start);
 	const end = closeAt === -1 ? body.length : closeAt + RULES_MARK_CLOSE.length;
 	const held = String(fresh || "").replace(/^\s+|\s+$/g, "");
 	const next = body.slice(0, start) + held + body.slice(end);
-	if (next === body) return { patched: false, text: body };
+	if (next === body) { return { patched: false, text: body }; }
 	return { patched: true, text: next };
 }
 
@@ -128,20 +128,20 @@ export function replaceMarkedRulesBlock(text, fresh) {
 // beside it. Nothing is patched when the section already carries exactly this block.
 export function carryBlockInSectionOfSystemText(text, name, fresh) {
 	const body = String(text || "");
-	const open = "<" + name + ">";
-	const close = "</" + name + ">";
+	const open = `<${name}>`;
+	const close = `</${name}>`;
 	const start = body.indexOf(open);
-	if (start < 0) return { patched: false, text: body };
+	if (start < 0) { return { patched: false, text: body }; }
 	const end = body.indexOf(close, start);
-	if (end < 0) return { patched: false, text: body };
+	if (end < 0) { return { patched: false, text: body }; }
 	const inner = body.slice(start + open.length, end);
 	const composed = carryBlockInRulesSection(inner, fresh);
-	if (composed === inner) return { patched: false, text: body };
+	if (composed === inner) { return { patched: false, text: body }; }
 	return { patched: true, text: body.slice(0, start) + open + composed + close + body.slice(end + close.length) };
 }
 
 export function hasOwnRulesSection(sections) {
-	const own = sections && sections[MACHINE_RULES_SECTION];
+	const own = sections?.[MACHINE_RULES_SECTION];
 	return typeof own === "string" && own.trim() !== "";
 }
 // Row 1.1 of the-machine-rules-come-from-the-extension: the standing machine rules are composed here rather than
@@ -168,16 +168,16 @@ const LIVE_RULES_FILE_NAME = "RULES.md";
 // instead of a file named for the extension under a state home.
 function envValueOf(deps, name) {
 	const reader = deps && typeof deps.envValue === "function" ? deps.envValue : null;
-	if (reader !== null) return String(reader(name) || "");
-	if (typeof process === "undefined" || !process.env) return "";
+	if (reader !== null) { return String(reader(name) || ""); }
+	if (typeof process === "undefined" || !process.env) { return ""; }
 	return String(process.env[name] || "");
 }
 
 export function agentHomeOf(deps) {
-	if (typeof deps.agentHome === "function") return String(deps.agentHome());
+	if (typeof deps.agentHome === "function") { return String(deps.agentHome()); }
 	// A machine that hands no agent home still has one: the same order pi itself resolves it in.
 	const named = String(envValueOf(deps, "PI_CONFIG_DIR") || envValueOf(deps, "PI_CODING_AGENT_DIR"));
-	if (named !== "") return named;
+	if (named !== "") { return named; }
 	const home = String(envValueOf(deps, "HOME"));
 	return home === "" ? join(".pi", "agent") : join(home, ".pi", "agent");
 }
@@ -185,7 +185,7 @@ export function agentHomeOf(deps) {
 export function liveRulesPathOf(deps) {
 	// Row 3.1 of the-rules-and-tools-are-measured-then-cut: the arms gate has to greet a run with a candidate rules text while every other part of the machine stays as it is, so the live file can be named from the environment. Nothing else names it.
 	const named = envValueOf(deps, "PI_WORKBENCH_RULES_FILE");
-	if (named !== "") return named;
+	if (named !== "") { return named; }
 	return join(agentHomeOf(deps), LIVE_RULES_FILE_NAME);
 }
 
@@ -197,7 +197,7 @@ const MACHINE_RULES_FILE_NAME = "MACHINE_RULES.md";
 
 export function machineRulesPathOf(deps) {
 	const named = envValueOf(deps, "PI_WORKBENCH_MACHINE_RULES_FILE");
-	if (named !== "") return named;
+	if (named !== "") { return named; }
 	return join(agentHomeOf(deps), MACHINE_RULES_FILE_NAME);
 }
 
@@ -213,8 +213,8 @@ const heldReadings = new WeakMap();
 export function rulesStampOf(deps, path) {
 	try {
 		const stat = typeof deps.stat === "function" ? deps.stat(path) : statSync(path);
-		if (!stat) return "absent";
-		return String(stat.size) + ":" + String(Math.round(stat.mtimeMs));
+		if (!stat) { return "absent"; }
+		return `${String(stat.size)}:${String(Math.round(stat.mtimeMs))}`;
 	} catch {
 		return "unreadable";
 	}
@@ -240,8 +240,8 @@ export function rulesReadingOf(deps, livePath) {
 	try {
 		text = String(deps.readFile(livePath)).replace(/\s+$/, "");
 	} catch {
-		const problem = "no rules text at " + livePath + ": the rules live in the two files the machine names, written by the reader or by a run at his word";
-		deps.log("[workbench] " + problem);
+		const problem = `no rules text at ${livePath}: the rules live in the two files the machine names, written by the reader or by a run at his word`;
+		deps.log(`[workbench] ${problem}`);
 		return { livePath: livePath, liveChars: 0, seeded: false, reRead: true, problem: problem, text: "" };
 	}
 	// The moment of the reading travels with the text: the marked block names it, and a later run can tell a
@@ -297,11 +297,11 @@ export const BASE_CALL_NAMES = Object.freeze(["bash", "read", "write", "edit", "
 
 export function baseCallMismatchOf(text, reportedNames) {
 	const list = Array.isArray(reportedNames) ? reportedNames.map((name) => String(name)) : [];
-	if (list.length === 0) return [];
+	if (list.length === 0) { return []; }
 	const named = new Set();
 	for (const span of standingCallSpansOf(text)) {
 		const match = String(span).match(/tools\.([a-z_]+)\x28/);
-		if (match) named.add(match[1]);
+		if (match) { named.add(match[1]); }
 	}
 	const held = new Set(list);
 	return BASE_CALL_NAMES.filter((name) => named.has(name) && !held.has(name));
@@ -311,7 +311,7 @@ export function standingCallSpansOf(text) {
 	const spans = [];
 	for (const match of String(text || "").matchAll(/`([^`\n]*tools\.[a-z_]+\x28[^`\n]*)`/g)) {
 		const span = match[1].trim();
-		if (span && spans.indexOf(span) === -1) spans.push(span);
+		if (span && !spans.includes(span)) { spans.push(span); }
 	}
 	return spans;
 }
@@ -328,7 +328,7 @@ export function scriptDoorRulesOf(text) {
 	const carried = [];
 	for (const mark of SCRIPT_DOOR_SENTENCE_MARKS) {
 		const found = sentences.find((sentence) => String(sentence).startsWith(mark));
-		if (found && carried.indexOf(found.trim()) === -1) carried.push(found.trim());
+		if (found && !carried.includes(found.trim())) { carried.push(found.trim()); }
 	}
 	return carried;
 }
@@ -360,7 +360,7 @@ export function standingShapeDuplicationOf(composedText) {
 	const blocks = [];
 	for (let at = 0; blocks.length < 8; ) {
 		const start = text.indexOf(RULES_MARK_OPEN, at);
-		if (start === -1) break;
+		if (start === -1) { break; }
 		const closeAt = text.indexOf(RULES_MARK_CLOSE, start);
 		const end = closeAt === -1 ? text.length : closeAt + RULES_MARK_CLOSE.length;
 		blocks.push({ start: start, end: end });
@@ -381,7 +381,7 @@ export function standingShapeDuplicationOf(composedText) {
 	for (const shape of CALL_SHAPE_MARKS) {
 		const inside = times(insideText, shape);
 		const beside = times(outsideText, shape);
-		if (inside > 0 && beside > 0) duplicates.push({ shape: shape, inside: inside, outside: beside });
+		if (inside > 0 && beside > 0) { duplicates.push({ shape: shape, inside: inside, outside: beside }); }
 	}
 	return duplicates;
 }
@@ -440,7 +440,7 @@ export function rulesShapeOf(text) {
 	// rules-are-complied-with-and-reconciled-at-every-boundary).
 	const rules = rulesListedOf(text);
 	let longestRule = 0;
-	for (const rule of rules) if (rule.characters > longestRule) longestRule = rule.characters;
+	for (const rule of rules) { if (rule.characters > longestRule) { longestRule = rule.characters; } }
 	return { characters: String(text || "").length, lines: lines.length, rules: rules.length, longestRule };
 }
 
@@ -457,7 +457,7 @@ export function rulesLimitsFor(path) {
 
 export function rulesLimitsViolationFor(path, text) {
 	const crossing = rulesLimitsAgainst(text, rulesLimitsFor(path));
-	if (crossing === null) return null;
+	if (crossing === null) { return null; }
 	return Object.assign({}, crossing, { path: String(path || "") });
 }
 
@@ -473,9 +473,9 @@ function rulesLimitsAgainst(text, limits) {
 		{ limit: "rules", held: shape.rules, bound: limits.rules },
 	];
 	for (const item of crossed) {
-		if (item.held <= item.bound) continue;
+		if (item.held <= item.bound) { continue; }
 		const rules = String(text || "").split("\n").filter((line) => /^-\s+/.test(line));
-		return { limit: item.limit, held: item.held, bound: item.bound, shape, rule: rules.length ? rules[rules.length - 1] : "" };
+		return { limit: item.limit, held: item.held, bound: item.bound, shape, rule: rules.length ? rules.at(-1) : "" };
 	}
 	return null;
 }
@@ -492,7 +492,7 @@ function rulesLimitsAgainst(text, limits) {
 export function rulesListedOf(text) {
 	const rules = [];
 	for (const line of String(text || "").split("\n")) {
-		if (!/^-\s+/.test(line)) continue;
+		if (!/^-\s+/.test(line)) { continue; }
 		rules.push({ number: rules.length + 1, text: line, characters: line.length });
 	}
 	return rules;
@@ -638,7 +638,7 @@ export function ruleVocabularyOf(ruleText) {
 	const body = String(ruleText || "");
 	const actions = RUN_ACTIONS.filter((action) => {
 		const ground = RUN_GROUNDS.find((each) => each.ground === action.ground);
-		if (!ground || !namesAny(ground.namedBy, body)) return false;
+		if (!ground || !namesAny(ground.namedBy, body)) { return false; }
 		return action.verbs.length === 0 || namesAny(action.verbs, body);
 	}).map((action) => action.action);
 	const measures = RUN_MEASURES.filter((measure) => measure.namedBy.length === 0 || namesAny(measure.namedBy, body)).map((measure) => measure.measure);
@@ -651,7 +651,7 @@ export function ruleVocabularyOf(ruleText) {
  *  reading writes down what it did name instead of matching it to the nearest trace. */
 export function ruleShapesOf(ruleText, named) {
 	const vocabulary = named || ruleVocabularyOf(ruleText);
-	return RUN_ACTION_SHAPES.filter((shape) => shape.actions.every((action) => vocabulary.actions.indexOf(action) !== -1) && vocabulary.measures.indexOf(shape.measure) !== -1);
+	return RUN_ACTION_SHAPES.filter((shape) => shape.actions.every((action) => vocabulary.actions.includes(action)) && vocabulary.measures.includes(shape.measure));
 }
 
 // What a step of a given action owes, said about the step rather than about the rule (rules-are-kept-by-
@@ -684,9 +684,9 @@ export function stepReminderOf(rulesText, actions) {
 		const named = ruleVocabularyOf(rule.text);
 		for (const action of wanted) {
 			const owes = STEP_OWES[action];
-			if (owes === undefined || named.actions.indexOf(action) === -1) continue;
-			const key = rule.number + ":" + action;
-			if (seen.has(key)) continue;
+			if (owes === undefined || !named.actions.includes(action)) { continue; }
+			const key = `${rule.number}:${action}`;
+			if (seen.has(key)) { continue; }
 			seen.add(key);
 			owed.push({ rule: rule.number, action: action, owes: owes });
 		}
@@ -708,8 +708,8 @@ const RULE_ACTION_WORDS = /\b(write|read|edit|run|start|restart|stop|add|archive
 
 export function untraceableOutcomeOf(ruleText) {
 	const body = String(ruleText || "");
-	if (/\d/.test(body)) return { outcome: RUN_OUTCOMES[0], because: "its text carries a number a check can compare" };
-	if (RULE_ACTION_WORDS.test(body)) return { outcome: RUN_OUTCOMES[1], because: "its text names an action a step could be gated at" };
+	if (/\d/.test(body)) { return { outcome: RUN_OUTCOMES[0], because: "its text carries a number a check can compare" }; }
+	if (RULE_ACTION_WORDS.test(body)) { return { outcome: RUN_OUTCOMES[1], because: "its text names an action a step could be gated at" }; }
 	return { outcome: RUN_OUTCOMES[2], because: "its text carries neither a number a check can compare nor an action a step could gate" };
 }
 
@@ -748,14 +748,14 @@ function regionOf(text, openAt) {
 	for (let i = openAt; i < text.length; i += 1) {
 		const ch = text[i];
 		if (quote) {
-			if (ch === quote && text[i - 1] !== "\\") quote = null;
+			if (ch === quote && text[i - 1] !== "\\") { quote = null; }
 			continue;
 		}
 		if (ch === "\"" || ch === "'" || ch === BACKTICK) { quote = ch; continue; }
-		if (ch === "{") depth += 1;
+		if (ch === "{") { depth += 1; }
 		else if (ch === "}") {
 			depth -= 1;
-			if (depth === 0) return text.slice(openAt, i + 1);
+			if (depth === 0) { return text.slice(openAt, i + 1); }
 		}
 	}
 	return text.slice(openAt);
@@ -774,18 +774,18 @@ function doorsOfScript(code) {
 
 /** The first quoted value of a field of an argument region, with the escapes a script wrote unwound. */
 function fieldOf(region, name) {
-	const at = region.indexOf(name + ":");
-	if (at < 0) return "";
+	const at = region.indexOf(`${name}:`);
+	if (at < 0) { return ""; }
 	let i = at + name.length + 1;
-	while (i < region.length && (region[i] === " " || region[i] === "\n" || region[i] === "\t")) i += 1;
+	while (i < region.length && (region[i] === " " || region[i] === "\n" || region[i] === "\t")) { i += 1; }
 	const quote = region[i];
-	if (quote !== "\"" && quote !== "'" && quote !== BACKTICK) return "";
+	if (quote !== "\"" && quote !== "'" && quote !== BACKTICK) { return ""; }
 	i += 1;
 	let out = "";
 	while (i < region.length) {
 		const ch = region[i];
 		if (ch === "\\" && i + 1 < region.length) { out += region[i + 1]; i += 2; continue; }
-		if (ch === quote) break;
+		if (ch === quote) { break; }
 		out += ch;
 		i += 1;
 	}
@@ -793,8 +793,8 @@ function fieldOf(region, name) {
 }
 
 function isPlanningDoor(door, planningTools) {
-	if (planningTools.indexOf(door.tool) !== -1) return true;
-	if (door.tool === "write" || door.tool === "edit") return PLANNING_PATH.test(fieldOf(door.region, "path"));
+	if (planningTools.includes(door.tool)) { return true; }
+	if (door.tool === "write" || door.tool === "edit") { return PLANNING_PATH.test(fieldOf(door.region, "path")); }
 	return false;
 }
 
@@ -811,10 +811,10 @@ export function doorsOfCalls(calls) {
 	const doors = [];
 	for (const call of calls || []) {
 		if (call && call.name === WRAPPER_TOOL) {
-			for (const door of doorsOfScript(String((call.arguments && call.arguments.code) || ""))) doors.push(door);
+			for (const door of doorsOfScript(String((call.arguments?.code) || ""))) { doors.push(door); }
 			continue;
 		}
-		doors.push({ tool: call ? String(call.name || "") : "", region: JSON.stringify((call && call.arguments) || {}) });
+		doors.push({ tool: call ? String(call.name || "") : "", region: JSON.stringify((call?.arguments) || {}) });
 	}
 	return doors;
 }
@@ -831,52 +831,52 @@ export function traceEventsOfWindow(input) {
 	const events = [];
 	// shell-repeats-a-tool: a shell call whose command repeats work a tool of this machine answers.
 	for (const door of doors) {
-		if (door.tool !== "bash") continue;
+		if (door.tool !== "bash") { continue; }
 		const command = fieldOf(door.region, "command");
-		if (command === "") continue;
+		if (command === "") { continue; }
 		const rule = SHELL_FOR_A_TOOL.find((each) => each.pattern.test(command));
 		events.push({ traceKind: "shell-repeats-a-tool", breach: Boolean(rule), detail: rule ? command.slice(0, 180) : "" });
 	}
 	// planning-write: the recording tool, beside a write or an edit aimed straight at a planning file.
 	for (const door of doors) {
-		if (planningTools.indexOf(door.tool) !== -1) { events.push({ traceKind: "planning-write", breach: false, detail: "" }); continue; }
-		if (door.tool !== "write" && door.tool !== "edit") continue;
+		if (planningTools.includes(door.tool)) { events.push({ traceKind: "planning-write", breach: false, detail: "" }); continue; }
+		if (door.tool !== "write" && door.tool !== "edit") { continue; }
 		const path = fieldOf(door.region, "path");
-		if (!PLANNING_PATH.test(path)) continue;
+		if (!PLANNING_PATH.test(path)) { continue; }
 		events.push({ traceKind: "planning-write", breach: true, detail: path });
 	}
 	// written-document: what a write or an edit carried into a file, read for the script it was written in.
 	for (const door of doors) {
-		if (door.tool !== "write" && door.tool !== "edit") continue;
+		if (door.tool !== "write" && door.tool !== "edit") { continue; }
 		const path = fieldOf(door.region, "path");
-		if (path === "" || scratchPath(path)) continue;
+		if (path === "" || scratchPath(path)) { continue; }
 		const foreign = NON_LATIN_SCRIPT.test(door.region);
-		events.push({ traceKind: "written-document", breach: foreign, detail: foreign ? "non-Latin script written into " + path : "" });
+		events.push({ traceKind: "written-document", breach: foreign, detail: foreign ? `non-Latin script written into ${path}` : "" });
 	}
 	// edit-after-read: an edit of a file no read door opened first.
 	for (const door of doors) {
 		if (door.tool === "read") { readPaths.add(fieldOf(door.region, "path")); continue; }
-		if (door.tool !== "edit") continue;
+		if (door.tool !== "edit") { continue; }
 		const path = fieldOf(door.region, "path");
-		events.push({ traceKind: "edit-after-read", breach: !readPaths.has(path), detail: readPaths.has(path) ? "" : "edited without a read: " + path });
+		events.push({ traceKind: "edit-after-read", breach: !readPaths.has(path), detail: readPaths.has(path) ? "" : `edited without a read: ${path}` });
 	}
 	// reader-message: the text a run answers with, read for the shape its rules text rules out.
 	for (const turn of turns) {
-		if (turn.kind !== "text" || String(turn.text).trim() === "") continue;
+		if (turn.kind !== "text" || String(turn.text).trim() === "") { continue; }
 		const shaped = shapedLinesOf(turn.text);
-		events.push({ traceKind: "reader-message", breach: shaped.length > 0, detail: shaped.length ? "line quoted: " + shaped[0].slice(0, 120) : "" });
+		events.push({ traceKind: "reader-message", breach: shaped.length > 0, detail: shaped.length ? `line quoted: ${shaped[0].slice(0, 120)}` : "" });
 	}
 	// research-step and draft-write are facts about a window, not about one door.
 	const research = doors.filter((door) => door.tool === "web_search" || door.tool === "web_fetch");
-	research.forEach(() => events.push({ traceKind: "research-step", breach: false, detail: "" }));
+	for (let step = 0; step < research.length; step += 1) events.push({ traceKind: "research-step", breach: false, detail: "" });
 	if (research.length === 0 && doors.length > 0 && doors.some((door) => isPlanningDoor(door, planningTools))) {
-		events.push({ traceKind: "research-step", breach: true, detail: "window opened by " + JSON.stringify(input.reader || "(a run at work)") + ": planning work with no reading beyond the checkout" });
+		events.push({ traceKind: "research-step", breach: true, detail: `window opened by ${JSON.stringify(input.reader || "(a run at work)")}: planning work with no reading beyond the checkout` });
 	}
 	const drafts = doors.filter((door) => (door.tool === "write" || door.tool === "edit") && fieldOf(door.region, "path").startsWith(DRAFTS_ROOT));
-	drafts.forEach(() => events.push({ traceKind: "draft-write", breach: false, detail: "" }));
+	for (let step = 0; step < drafts.length; step += 1) events.push({ traceKind: "draft-write", breach: false, detail: "" });
 	const longMessage = turns.find((turn) => turn.kind === "text" && String(turn.text).length >= REPORT_MESSAGE_MIN_CHARACTERS);
 	if (longMessage && drafts.length === 0) {
-		events.push({ traceKind: "draft-write", breach: true, detail: "a reader-facing message of " + String(longMessage.text).length + " characters with no draft written in the window" });
+		events.push({ traceKind: "draft-write", breach: true, detail: `a reader-facing message of ${String(longMessage.text).length} characters with no draft written in the window` });
 	}
 	return events;
 }
@@ -888,12 +888,12 @@ export function runTraceEventsOf(messages, planningTools) {
 	const calls = [];
 	const turns = [];
 	for (const message of messages || []) {
-		const role = String((message && message.role) || "");
-		const parts = Array.isArray(message && message.content) ? message.content : [];
+		const role = String((message?.role) || "");
+		const parts = Array.isArray(message?.content) ? message.content : [];
 		for (const part of parts) {
-			if (!part) continue;
-			if (part.type === "toolCall") calls.push({ name: String(part.name || ""), arguments: part.arguments || {} });
-			else if (part.type === "text" && role === "assistant") turns.push({ kind: "text", text: String(part.text || "") });
+			if (!part) { continue; }
+			if (part.type === "toolCall") { calls.push({ name: String(part.name || ""), arguments: part.arguments || {} }); }
+			else if (part.type === "text" && role === "assistant") { turns.push({ kind: "text", text: String(part.text || "") }); }
 		}
 	}
 	return traceEventsOfWindow({ doors: doorsOfCalls(calls), turns: turns, reader: "(the run at work)", planningTools: planningTools });
@@ -912,17 +912,17 @@ export function complianceReadingOf(input) {
 		const shapes = ruleShapesOf(rule.text, named);
 		if (shapes.length === 0) {
 			const outcome = untraceableOutcomeOf(rule.text);
-			const over = RUN_ACTION_SHAPES.filter((shape) => shape.actions.some((action) => named.actions.indexOf(action) !== -1));
+			const over = RUN_ACTION_SHAPES.filter((shape) => shape.actions.some((action) => named.actions.includes(action)));
 			return {
 				number: rule.number, characters: rule.characters, verdict: "untraceable", shapes: [], traces: 0, breaches: 0, named,
 				traceNamed: over.length > 0
-					? over.map((shape) => shape.trace).join(" | ") + " - none of them measures the fact this rule governs"
+					? `${over.map((shape) => shape.trace).join(" | ")} - none of them measures the fact this rule governs`
 					: "no action of this vocabulary reaches any trace",
 				examples: [], outcome: outcome.outcome, because: outcome.because,
 			};
 		}
 		const kinds = shapes.map((shape) => shape.traceKind);
-		const matched = events.filter((event) => kinds.indexOf(event.traceKind) !== -1);
+		const matched = events.filter((event) => kinds.includes(event.traceKind));
 		const breaches = matched.filter((event) => event.breach === true);
 		// A rule whose shape produced no event in this window is not answered kept: nothing was measured. Row 1.3 of
 		// rules-are-complied-with-and-reconciled-at-every-boundary needed this at a single run's boundary, where most
@@ -961,30 +961,32 @@ export function complianceReadingOf(input) {
 export function complianceAnswerLines(answer, options) {
 	const withTrace = !(options && options.traceNamed === false);
 	const quotes = options && typeof options.quotes === "number" ? options.quotes : 3;
-	const head = "rule " + answer.number + " " + answer.verdict + " - " + answer.characters + " characters";
+	const head = `rule ${answer.number} ${answer.verdict} - ${answer.characters} characters`;
 	if (answer.verdict === "untraceable") {
-		const names = answer.named && answer.named.actions.length ? answer.named.actions.join(", ") : "no action of the vocabulary";
-		return [head + " - names: " + names + (withTrace ? " - traces over that ground: " + answer.traceNamed : "") + " - outcome: " + answer.outcome + " (" + answer.because + ")"];
+		const names = answer.named?.actions.length ? answer.named.actions.join(", ") : "no action of the vocabulary";
+		return [`${head} - names: ${names}${withTrace ? ` - traces over that ground: ${answer.traceNamed}` : ""} - outcome: ${answer.outcome} (${answer.because})`];
 	}
 	if (answer.verdict === "unmeasured") {
-		return [head + " - shapes: " + answer.shapes.join(", ") + " - no event of that trace stands in this window"];
+		return [`${head} - shapes: ${answer.shapes.join(", ")} - no event of that trace stands in this window`];
 	}
-	const lines = [head + " - shapes: " + answer.shapes.join(", ") + " - traces: " + answer.traces + " - breaches: " + answer.breaches + (withTrace ? " - trace: " + answer.traceNamed : "")];
-	answer.examples.slice(0, quotes).forEach((example, i) => lines.push("    quoted trace " + (i + 1) + ": " + JSON.stringify(example)));
+	const lines = [`${head} - shapes: ${answer.shapes.join(", ")} - traces: ${answer.traces} - breaches: ${answer.breaches}${withTrace ? ` - trace: ${answer.traceNamed}` : ""}`];
+	for (const [index, example] of answer.examples.slice(0, quotes).entries()) {
+		lines.push(`    quoted trace ${index + 1}: ${JSON.stringify(example)}`);
+	}
 	return lines;
 }
 
 /** The reading as lines. Pass { brief: true } for one line per rule, without the quoted traces - the reading
  *  an installed tool can carry whole, since its answer is cut at a bound. */
 export function complianceReadingReport(reading, options) {
-	const brief = Boolean(options && options.brief);
+	const brief = Boolean(options?.brief);
 	const lines = [];
-	lines.push("RULES COMPLIANCE READING - ground " + reading.source.ground + ", rules text " + reading.source.rulesPath + " (" + reading.answers.length + " rules, " + reading.source.rulesChars + " characters)");
-	lines.push("window: since " + reading.window.since + (reading.window.until ? " until " + reading.window.until : "") + ", sessions " + reading.window.sessions + ", trace events read " + reading.totals.events);
+	lines.push(`RULES COMPLIANCE READING - ground ${reading.source.ground}, rules text ${reading.source.rulesPath} (${reading.answers.length} rules, ${reading.source.rulesChars} characters)`);
+	lines.push(`window: since ${reading.window.since}${reading.window.until ? ` until ${reading.window.until}` : ""}, sessions ${reading.window.sessions}, trace events read ${reading.totals.events}`);
 	lines.push("answers stand in the order the rules text carries them; a rule is named by its number and its cost, never by its wording");
-	for (const answer of reading.answers) lines.push.apply(lines, complianceAnswerLines(answer, { quotes: brief ? 0 : 3 }));
-	lines.push("totals: " + reading.totals.kept + " kept, " + reading.totals.broken + " broken, " + reading.totals.untraceable + " untraceable, " + reading.totals.unmeasured + " unmeasured");
-	lines.push("counted by " + reading.source.reading);
+	for (const answer of reading.answers) { lines.push.apply(lines, complianceAnswerLines(answer, { quotes: brief ? 0 : 3 })); }
+	lines.push(`totals: ${reading.totals.kept} kept, ${reading.totals.broken} broken, ${reading.totals.untraceable} untraceable, ${reading.totals.unmeasured} unmeasured`);
+	lines.push(`counted by ${reading.source.reading}`);
 	return lines.join("\n");
 }
 
@@ -1004,7 +1006,7 @@ export function standingReadingAnswerOf(deps) {
 	try { raw = String(deps.readFile(standingReadingAnswerPath(deps))); } catch { return null; }
 	let parsed = null;
 	try { parsed = JSON.parse(raw); } catch { return null; }
-	if (!parsed || !Array.isArray(parsed.answers) || !parsed.window) return null;
+	if (!parsed || !Array.isArray(parsed.answers) || !parsed.window) { return null; }
 	return parsed;
 }
 
@@ -1036,7 +1038,7 @@ export function skillsListedFor(source, dirs) {
 		let names = [];
 		try { names = source.listDir(dir) || []; } catch { continue; }
 		for (const name of names) {
-			if (seen.has(name)) continue;
+			if (seen.has(name)) { continue; }
 			seen.add(name);
 			const file = join(dir, name, "SKILL.md");
 			let text = "";
@@ -1063,12 +1065,12 @@ export function skillRoutesOf(rulesText, listed) {
 	for (const raw of String(rulesText || "").split("\n")) {
 		const line = String(raw).trim();
 		// A route is a rule line - a bullet or a numbered rule - that names the skill file a run opens for its situation.
-		if (!/^(?:[-*]|\d+\.)/.test(line)) continue;
+		if (!/^(?:[-*]|\d+\.)/.test(line)) { continue; }
 		const found = line.match(/[A-Za-z0-9._/-]*SKILL\.md/);
-		if (!found) continue;
+		if (!found) { continue; }
 		const named = found[0];
 		const under = named.split("/").slice(-2, -1)[0] || "";
-		const held = (listed || []).find((entry) => entry.file === named || entry.file.endsWith("/" + named) || (under !== "" && entry.name === under));
+		const held = (listed || []).find((entry) => entry.file === named || entry.file.endsWith(`/${named}`) || (under !== "" && entry.name === under));
 		routes.push({ line: line, named: named, skill: held ? held.name : "", file: held ? held.file : named, holds: !!held });
 	}
 	return routes;
@@ -1091,14 +1093,14 @@ export function routeDuplicatesOf(routes) {
 	const bySituation = new Map();
 	for (const route of routes || []) {
 		const situation = routeSituationOf(route.line);
-		if (situation === "") continue;
+		if (situation === "") { continue; }
 		const held = bySituation.get(situation) || [];
 		held.push(route);
 		bySituation.set(situation, held);
 	}
 	const duplicates = [];
 	for (const [situation, held] of bySituation) {
-		if (held.length > 1) duplicates.push({ situation: situation, lines: held.map((route) => route.line), rulesTexts: held.map((route) => String(route.rulesText || "")) });
+		if (held.length > 1) { duplicates.push({ situation: situation, lines: held.map((route) => route.line), rulesTexts: held.map((route) => String(route.rulesText || "")) }); }
 	}
 	return duplicates;
 }
@@ -1115,20 +1117,20 @@ export function ruleSkillsDanglingOf(texts, listed, packages) {
 	const held = new Set((listed || []).map((entry) => entry.name));
 	const shipped = [];
 	for (const pkg of packages || []) {
-		for (const name of (pkg && pkg.names) || []) shipped.push({ name: name, path: join((pkg && pkg.skillsDir) || "", name, "SKILL.md") });
+		for (const name of (pkg?.names) || []) { shipped.push({ name: name, path: join((pkg?.skillsDir) || "", name, "SKILL.md") }); }
 	}
 	const found = [];
 	const seen = new Set();
 	for (const entry of texts || []) {
-		const rulesText = (entry && entry.path) || "";
-		for (const raw of String((entry && entry.text) || "").split("\n")) {
+		const rulesText = (entry?.path) || "";
+		for (const raw of String((entry?.text) || "").split("\n")) {
 			const line = raw.trim();
-			if (!/^(?:[-*]|\d+\.)/.test(line)) continue;
+			if (!/^(?:[-*]|\d+\.)/.test(line)) { continue; }
 			RULE_SKILL_NAME_RE.lastIndex = 0;
 			let match = RULE_SKILL_NAME_RE.exec(line);
 			while (match !== null) {
 				const name = match[1];
-				const key = rulesText + "|" + name + "|" + line;
+				const key = `${rulesText}|${name}|${line}`;
 				if (!held.has(name) && !seen.has(key)) {
 					seen.add(key);
 					const carrier = shipped.find((entry2) => entry2.name === name);
@@ -1146,7 +1148,7 @@ export function ruleNamedSkillsOf(rulesText, listed) {
 	const named = [];
 	for (const skill of listed) {
 		const stem = skill.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-		if (new RegExp("(^|[^A-Za-z0-9_-])" + stem + "($|[^A-Za-z0-9_-])").test(text)) named.push(skill);
+		if (new RegExp(`(^|[^A-Za-z0-9_-])${stem}($|[^A-Za-z0-9_-])`).test(text)) { named.push(skill); }
 	}
 	return named;
 }
@@ -1179,7 +1181,7 @@ export const SKILL_STALE_MARK = "[[workbench:stale-skill]]";
 // The marker line that replaces a stale standing (row 2.2). It is a pointer, not a general reminder: it names the
 // skill, names its file, and states the duty to read it again - the sentence the compaction summary carries as written.
 function skillStaleBodyOf(name, path) {
-	return SKILL_STALE_MARK + " the skill \"" + name + "\" moved on disk - the reading of it in this context is stale; read " + path + " again before you rely on what it said";
+	return `${SKILL_STALE_MARK} the skill "${name}" moved on disk - the reading of it in this context is stale; read ${path} again before you rely on what it said`;
 }
 
 // The skill a file path names, read from the path itself - the same reading the watch arms on.
@@ -1190,11 +1192,11 @@ function skillNameOf(path) {
 
 // Replace the body of every stale skill block in the text with the marker line. The block's own name and location stay: they are the pointer to the file to read again, not stale text.
 function pullBlockBodies(text, stale, pulled) {
-	if (text.indexOf("<skill name=") === -1) return text;
+	if (!text.includes("<skill name=")) { return text; }
 	return text.replace(/<skill name="([^"]*)" location="([^"]*)">[\s\S]*?<\/skill>/g, (whole, name, location) => {
-		if (!stale.has(location)) return whole;
+		if (!stale.has(location)) { return whole; }
 		pulled.push(location);
-		return "<skill name=\"" + name + "\" location=\"" + location + "\">\n" + skillStaleBodyOf(name, location) + "\n</skill>";
+		return `<skill name="${name}" location="${location}">\n${skillStaleBodyOf(name, location)}\n</skill>`;
 	});
 }
 
@@ -1202,17 +1204,17 @@ export function ruleSkillOpenCountingOf(deps, skillDirs) {
 	const opened = new Set();
 	let sizes = null;
 	return function onToolResult(event) {
-		if (!event || typeof event.toolName !== "string" || SKILL_OPEN_FILE_TOOLS[event.toolName] !== true) return undefined;
+		if (!event || typeof event.toolName !== "string" || SKILL_OPEN_FILE_TOOLS[event.toolName] !== true) { return undefined; }
 		const path = event.input && typeof event.input.path === "string" ? event.input.path : "";
 		const match = SKILL_FILE_PATH.exec(path);
-		if (!match || opened.has(match[1])) return undefined;
+		if (!match || opened.has(match[1])) { return undefined; }
 		if (sizes === null) {
 			const named = ruleNamedSkillsOf(rulesReading(deps).text, skillsListedFor(deps, skillDirs));
 			sizes = new Map(named.map((skill) => [skill.name, skill.characters]));
 		}
-		if (!sizes.has(match[1])) return undefined;
+		if (!sizes.has(match[1])) { return undefined; }
 		opened.add(match[1]);
-		deps.log(SKILL_RULE_OPEN_MARK + ": " + match[1] + " (" + sizes.get(match[1]) + " characters) opened once for this session");
+		deps.log(`${SKILL_RULE_OPEN_MARK}: ${match[1]} (${sizes.get(match[1])} characters) opened once for this session`);
 		return undefined;
 	};
 }
@@ -1228,9 +1230,9 @@ export function ruleSkillOpenCountingOf(deps, skillDirs) {
 export const SKILL_BLOCK_LOCATION = /<skill name="[^"]*" location="([^"]*)">/g;
 
 function skillBlockStandsIn(path, text) {
-	if (text.indexOf("<skill name=") === -1) return false;
+	if (!text.includes("<skill name=")) { return false; }
 	for (const match of String(text).matchAll(SKILL_BLOCK_LOCATION)) {
-		if (match[1] === path) return true;
+		if (match[1] === path) { return true; }
 	}
 	return false;
 }
@@ -1240,18 +1242,18 @@ function skillBlockStandsIn(path, text) {
 // file - the request path pays nothing for the release.
 export function skillTextStandsIn(path, messages) {
 	for (const message of messages || []) {
-		const content = message && message.content;
+		const content = message?.content;
 		if (typeof content === "string") {
-			if (skillBlockStandsIn(path, content)) return true;
+			if (skillBlockStandsIn(path, content)) { return true; }
 			continue;
 		}
-		if (!Array.isArray(content)) continue;
+		if (!Array.isArray(content)) { continue; }
 		for (const block of content) {
-			if (!block) continue;
+			if (!block) { continue; }
 			if (block.type === "toolCall") {
-				if (SKILL_OPEN_FILE_TOOLS[block.name] !== true) continue;
+				if (SKILL_OPEN_FILE_TOOLS[block.name] !== true) { continue; }
 				const argPath = block.arguments && typeof block.arguments.path === "string" ? block.arguments.path : "";
-				if (argPath === path) return true;
+				if (argPath === path) { return true; }
 			} else if (typeof block.text === "string" && skillBlockStandsIn(path, block.text)) {
 				return true;
 			}
@@ -1270,28 +1272,28 @@ export function loadedSkillWatchesOf(deps) {
 		return !now || !held || now.size !== held.size || now.mtimeMs !== held.mtimeMs;
 	};
 	const arm = (path) => {
-		if (watches.has(path)) return;
+		if (watches.has(path)) { return; }
 		const entry = { handle: null, stamp: deps.stat(path) };
 		entry.handle = deps.watchFile(path, (file) => {
-			if (!moved(path, entry.stamp)) return;
+			if (!moved(path, entry.stamp)) { return; }
 			stale.add(path);
-			deps.log("loaded skill watch: " + (file || path) + " moved - the reading this session held is stale and the skill is to be read again");
+			deps.log(`loaded skill watch: ${file || path} moved - the reading this session held is stale and the skill is to be read again`);
 		});
 		watches.set(path, entry);
-		deps.log("loaded skill watch: " + path + " opened - the watch stands on it and the reading's stamp is held");
+		deps.log(`loaded skill watch: ${path} opened - the watch stands on it and the reading's stamp is held`);
 	};
 	return {
 		onToolResult(event) {
-			if (!event || typeof event.toolName !== "string" || SKILL_OPEN_FILE_TOOLS[event.toolName] !== true) return undefined;
+			if (!event || typeof event.toolName !== "string" || SKILL_OPEN_FILE_TOOLS[event.toolName] !== true) { return undefined; }
 			const path = event.input && typeof event.input.path === "string" ? event.input.path : "";
-			if (!SKILL_FILE_PATH.test(path)) return undefined;
+			if (!SKILL_FILE_PATH.test(path)) { return undefined; }
 			const held = watches.get(path);
 			if (held) {
 				// An opening of the same file again re-arms: the fresh reading's stamp replaces the held one and the
 				// stale mark clears. The watch handle stands and is not doubled.
 				held.stamp = deps.stat(path);
 				stale.delete(path);
-				deps.log("loaded skill watch: " + path + " opened again - the reading's stamp is refreshed and the stale mark cleared");
+				deps.log(`loaded skill watch: ${path} opened again - the reading's stamp is refreshed and the stale mark cleared`);
 				return undefined;
 			}
 			arm(path);
@@ -1301,29 +1303,29 @@ export function loadedSkillWatchesOf(deps) {
 		// the context arms the watch on the file it names. pi's /skill:name expansion writes the block into the user
 		// message, and message_end sees it as it arrives - off the request path, which reads no skill file.
 		onMessageEnd(event) {
-			const message = event && event.message;
-			if (!message || message.role !== "user") return undefined;
-			const text = typeof message.content === "string"
-				? message.content
-				: Array.isArray(message.content) ? message.content.map((block) => String((block && block.text) || "")).join("\n") : "";
-			if (text.indexOf("<skill name=") === -1) return undefined;
-			for (const match of text.matchAll(SKILL_BLOCK_LOCATION)) arm(match[1]);
+			const message = event?.message;
+			if (message?.role !== "user") { return undefined; }
+			let text = "";
+			if (typeof message.content === "string") { text = message.content; }
+			else if (Array.isArray(message.content)) { text = message.content.map((block) => String((block?.text) || "")).join("\n"); }
+			if (!text.includes("<skill name=")) { return undefined; }
+			for (const match of text.matchAll(SKILL_BLOCK_LOCATION)) { arm(match[1]); }
 			return undefined;
 		},
 		// The text of a skill stands in the context while an opening of its file stands among the messages (the
 		// scan above). The scan reads the messages in memory and reads no file - the request path pays nothing.
 		// The pull (row 2.1) on the messages the next request is built from. The file-open ids are collected first: a result is stale by the call that produced it, and the result itself carries no path.
 		pullFrom(messages) {
-			if (!Array.isArray(messages) || stale.size === 0) return null;
+			if (!Array.isArray(messages) || stale.size === 0) { return null; }
 			const openIds = new Map();
 			for (const message of messages) {
-				const content = message && message.content;
-				if (!Array.isArray(content)) continue;
+				const content = message?.content;
+				if (!Array.isArray(content)) { continue; }
 				for (const block of content) {
-					if (!block || block.type !== "toolCall") continue;
-					if (SKILL_OPEN_FILE_TOOLS[block.name] !== true) continue;
+					if (block?.type !== "toolCall") { continue; }
+					if (SKILL_OPEN_FILE_TOOLS[block.name] !== true) { continue; }
 					const argPath = block.arguments && typeof block.arguments.path === "string" ? block.arguments.path : "";
-					if (stale.has(argPath)) openIds.set(String(block.id), argPath);
+					if (stale.has(argPath)) { openIds.set(String(block.id), argPath); }
 				}
 			}
 			const pulled = [];
@@ -1333,7 +1335,7 @@ export function loadedSkillWatchesOf(deps) {
 					pulled.push(path);
 					return { ...message, content: [{ type: "text", text: skillStaleBodyOf(skillNameOf(path), path) }] };
 				}
-				if (!message) return message;
+				if (!message) { return message; }
 				if (typeof message.content === "string") {
 					const text = pullBlockBodies(message.content, stale, pulled);
 					return text === message.content ? message : { ...message, content: text };
@@ -1341,9 +1343,9 @@ export function loadedSkillWatchesOf(deps) {
 				if (Array.isArray(message.content)) {
 					let changed = false;
 					const newContent = message.content.map((block) => {
-						if (!block || typeof block.text !== "string") return block;
+						if (!block || typeof block.text !== "string") { return block; }
 						const text = pullBlockBodies(block.text, stale, pulled);
-						if (text === block.text) return block;
+						if (text === block.text) { return block; }
 						changed = true;
 						return { ...block, text };
 					});
@@ -1351,13 +1353,13 @@ export function loadedSkillWatchesOf(deps) {
 				}
 				return message;
 			});
-			if (pulled.length === 0) return null;
+			if (pulled.length === 0) { return null; }
 			// Row 2.2: the journal counts the pull beside the write - one line per moved skill, naming it, its file,
 			// and the number of stale standings replaced, the way the rules check counts its rewrite.
 			const counts = new Map();
-			for (const path of pulled) counts.set(path, (counts.get(path) || 0) + 1);
+			for (const path of pulled) { counts.set(path, (counts.get(path) || 0) + 1); }
 			for (const [path, count] of counts) {
-				deps.log("skill pull: " + skillNameOf(path) + " (" + path + ") moved - " + count + " stale standing(s) of its text replaced with the duty to read it again in the request the next call is built from");
+				deps.log(`skill pull: ${skillNameOf(path)} (${path}) moved - ${count} stale standing(s) of its text replaced with the duty to read it again in the request the next call is built from`);
 			}
 			return { messages: patched, pulled };
 		},
@@ -1365,13 +1367,13 @@ export function loadedSkillWatchesOf(deps) {
 		releaseGoneOf(messages) {
 			const gone = [];
 			for (const path of [...watches.keys()]) {
-				if (skillTextStandsIn(path, messages)) continue;
+				if (skillTextStandsIn(path, messages)) { continue; }
 				const held = watches.get(path);
-				if (!held) continue;
+				if (!held) { continue; }
 				try { held.handle.close(); } catch { /* the watch is already gone */ }
 				watches.delete(path);
 				stale.delete(path);
-				deps.log("loaded skill watch: " + path + " released - the skill's text no longer stands in the context");
+				deps.log(`loaded skill watch: ${path} released - the skill's text no longer stands in the context`);
 				gone.push(path);
 			}
 			return gone;
@@ -1404,11 +1406,11 @@ export const SCRIPT_PARSE_ADVICE_LINE = "workbench: the script never parsed - th
 
 export function scriptParseAdvice(deps) {
 	return async function onToolResult(event) {
-		if (!event || event.toolName !== "codemode" || !Array.isArray(event.content)) return undefined;
+		if (event?.toolName !== "codemode" || !Array.isArray(event.content)) { return undefined; }
 		const text = event.content.map((block) => String((block && (block.text || block.content)) || "")).join("\n");
-		if (!SCRIPT_DEAD_TEXT.test(text) || !SCRIPT_PARSE_SIGNATURE.test(text)) return undefined;
+		if (!SCRIPT_DEAD_TEXT.test(text) || !SCRIPT_PARSE_SIGNATURE.test(text)) { return undefined; }
 		const content = event.content.slice().concat([{ type: "text", text: SCRIPT_PARSE_ADVICE_LINE }]);
-		deps.log("script never parsed: the answer to " + String(event.toolCallId || "a codemode call") + " carries the shape that broke and the file-and-path form beside it");
+		deps.log(`script never parsed: the answer to ${String(event.toolCallId || "a codemode call")} carries the shape that broke and the file-and-path form beside it`);
 		return { content };
 	};
 }
@@ -1424,35 +1426,35 @@ export const SCRIPT_TOOL_WORK_RAN = /Tool calls made before the failure[^\n]*\(o
 // The accepted shape in the words the answer carries: the declaration's argument names, and the action words
 // beside the parameter they belong to. A tool that declares no action parameter says that plainly.
 export function toolRefusalShapeOf(name, row) {
-	const args = Array.isArray(row && row.args) ? row.args.map(String) : [];
-	const words = Array.isArray(row && row.actionValues) ? row.actionValues.map(String) : [];
+	const args = Array.isArray(row?.args) ? row.args.map(String) : [];
+	const words = Array.isArray(row?.actionValues) ? row.actionValues.map(String) : [];
 	return {
-		shape: String(name) + " { " + (args.length ? args.join(", ") : "no arguments") + " }",
+		shape: `${String(name)} { ${args.length ? args.join(", ") : "no arguments"} }`,
 		actions: words.length ? words.join(" | ") : "",
 	};
 }
 
 export function scriptToolRefusalAdvice(deps) {
 	return async function onToolResult(event) {
-		if (!event || event.toolName !== "codemode" || !Array.isArray(event.content)) return undefined;
+		if (event?.toolName !== "codemode" || !Array.isArray(event.content)) { return undefined; }
 		const text = event.content.map((block) => String((block && (block.text || block.content)) || "")).join("\n");
-		if (!SCRIPT_DEAD_TEXT.test(text)) return undefined;
+		if (!SCRIPT_DEAD_TEXT.test(text)) { return undefined; }
 		const match = SCRIPT_TOOL_REFUSAL.exec(text);
-		if (!match) return undefined;
+		if (!match) { return undefined; }
 		// The guard the requirement names: work that ran is not this line's ground, and the refusal quoted inside an
 		// answer that carried a call is the same case in the other direction.
-		if (SCRIPT_TOOL_WORK_RAN.test(text)) return undefined;
+		if (SCRIPT_TOOL_WORK_RAN.test(text)) { return undefined; }
 		const name = match[1];
 		const inventory = typeof deps.sessionToolInventory === "function" ? deps.sessionToolInventory() : null;
 		const registered = inventory && Array.isArray(inventory.registered) ? inventory.registered : null;
-		if (!registered) return undefined;
-		const row = registered.find((entry) => String(entry && entry.name) === name);
-		if (!row) return undefined;
+		if (!registered) { return undefined; }
+		const row = registered.find((entry) => String(entry?.name) === name);
+		if (!row) { return undefined; }
 		const shape = toolRefusalShapeOf(name, row);
-		const actions = shape.actions !== "" ? " answers action " + shape.actions : " declares no action word";
+		const actions = shape.actions === "" ? " declares no action word" : ` answers action ${shape.actions}`;
 		const line = "workbench: that call was refused for its arguments - " + shape.shape + actions
 			+ ". The shape is read from the declaration this process reports; nothing in the script ran, so it is written here instead of paid for with a second call.";
-		deps.log("script tool refusal: " + name + " came back refused for its arguments; the answer carries " + shape.shape + actions + " read from the declaration");
+		deps.log(`script tool refusal: ${name} came back refused for its arguments; the answer carries ${shape.shape}${actions} read from the declaration`);
 		return { content: event.content.slice().concat([{ type: "text", text: line }]) };
 	};
 }
@@ -1464,20 +1466,20 @@ export function scriptToolRefusalAdvice(deps) {
 export const SHELL_STEP_TOOLS = Object.freeze(["bash"]);
 
 export function isShellStep(event) {
-return !!event && SHELL_STEP_TOOLS.indexOf(String(event.toolName)) >= 0;
+return !!event && SHELL_STEP_TOOLS.includes(String(event.toolName));
 }
 
 export const DEFAULT_SHELL_BOUND_SECONDS = 120;
 
 export function shellCallBound(deps, event) {
-	const held = Number(deps && deps.shellBoundSeconds);
+	const held = Number(deps?.shellBoundSeconds);
 	const bound = Number.isFinite(held) && held > 0 ? held : DEFAULT_SHELL_BOUND_SECONDS;
-	if (!isShellStep(event)) return 0;
+	if (!isShellStep(event)) { return 0; }
 	const input = event.input;
-	if (!input || typeof input !== "object") return 0;
-	if (input.timeout !== undefined && input.timeout !== null) return 0;
+	if (!input || typeof input !== "object") { return 0; }
+	if (input.timeout !== undefined && input.timeout !== null) { return 0; }
 	input.timeout = bound;
-	if (deps) deps.log("shell bound: " + String(event.toolCallId || "call") + " named no stop time and was given " + String(bound) + " seconds from WORKBENCH_SHELL_BOUND_SECONDS");
+	if (deps) { deps.log(`shell bound: ${String(event.toolCallId || "call")} named no stop time and was given ${String(bound)} seconds from WORKBENCH_SHELL_BOUND_SECONDS`); }
 	return bound;
 }
 
@@ -1485,18 +1487,18 @@ export function shellCallBound(deps, event) {
 // machine. The harness answers a killed shell step with `timeout:<seconds>` (dist/core/tools/bash.js).
 export function shellBoundNotice(deps, bounded) {
 	return function onToolResult(event) {
-		if (!isShellStep(event) || typeof event.toolCallId !== "string") return undefined;
+		if (!isShellStep(event) || typeof event.toolCallId !== "string") { return undefined; }
 		const seconds = bounded.get(event.toolCallId);
-		if (seconds === undefined) return undefined;
+		if (seconds === undefined) { return undefined; }
 		bounded.delete(event.toolCallId);
 		const blocks = Array.isArray(event.content) ? event.content.slice() : [];
 		const read = blocks.map((block) => (block && typeof block.text === "string" ? block.text : "")).join(" ");
-		if (read.indexOf("timeout:") === -1) return undefined;
-		if (deps) deps.log("shell bound: " + event.toolCallId + " was stopped by the machine's bound of " + String(seconds) + " seconds from WORKBENCH_SHELL_BOUND_SECONDS");
+		if (!read.includes("timeout:")) { return undefined; }
+		if (deps) { deps.log(`shell bound: ${event.toolCallId} was stopped by the machine's bound of ${String(seconds)} seconds from WORKBENCH_SHELL_BOUND_SECONDS`); }
 		return {
 			content: blocks.concat([{
 				type: "text",
-				text: "workbench: this step was stopped by the machine's bound of " + String(seconds) + " seconds (WORKBENCH_SHELL_BOUND_SECONDS). Name a timeout of your own in the call for a step meant to run longer.",
+				text: `workbench: this step was stopped by the machine's bound of ${String(seconds)} seconds (WORKBENCH_SHELL_BOUND_SECONDS). Name a timeout of your own in the call for a step meant to run longer.`,
 			}]),
 		};
 	};
@@ -1517,7 +1519,7 @@ export function markedMachineRulesBlock(deps) {
 
 function markedRulesBlockOf(deps, path) {
 	const reading = rulesReadingOf(deps || defaultRulesSource(), path);
-	if (reading.text === "") return "";
+	if (reading.text === "") { return ""; }
 	return RULES_MARK_OPEN + " file=" + reading.livePath + " read=" + String(reading.readAt || "unknown") + "]]\n"
 		+ reading.text + "\n" + RULES_MARK_CLOSE;
 }
@@ -1535,16 +1537,16 @@ export function carriesRulesMark(text) {
 // (docs/compaction.md, repeated compilations).
 export function rulesCompactionSummary(deps, preparation, reason) {
 	const block = markedRulesBlock(deps);
-	if (block === "") return null;
-	const kept = preparation && preparation.firstKeptEntryId;
-	const tokensBefore = preparation && preparation.tokensBefore;
-	if (typeof kept !== "string" || kept === "" || typeof tokensBefore !== "number") return null;
+	if (block === "") { return null; }
+	const kept = preparation?.firstKeptEntryId;
+	const tokensBefore = preparation?.tokensBefore;
+	if (typeof kept !== "string" || kept === "" || typeof tokensBefore !== "number") { return null; }
 	const folded = Array.isArray(preparation.messagesToSummarize) ? preparation.messagesToSummarize.length : 0;
-	const earlier = String((preparation && preparation.previousSummary) || "").replace(/\s+$/, "");
+	const earlier = String((preparation?.previousSummary) || "").replace(/\s+$/, "");
 	const summary = "Workbench rules block, carried across the compaction that folded " + folded
 		+ " earlier message(s) (" + String(reason || "unspecified") + "). It was written by the workbench extension,"
 		+ " read from the file named in it, and it is restated for every request the run goes on to send.\n\n" + block
-		+ (earlier === "" ? "" : "\n\nWhat the compaction before this one remembered:\n" + earlier);
+		+ (earlier === "" ? "" : `\n\nWhat the compaction before this one remembered:\n${earlier}`);
 	return { summary: summary, firstKeptEntryId: kept, tokensBefore: tokensBefore };
 }
 
@@ -1557,9 +1559,9 @@ const RETIRED_RULES_STAMP = "";
 
 export function forgetRulesReadingOf(deps, livePath) {
 	const held = heldReadings.get(deps);
-	if (!held) return;
+	if (!held) { return; }
 	const entry = held.get(livePath);
-	if (entry === undefined) return;
+	if (entry === undefined) { return; }
 	entry.stamp = RETIRED_RULES_STAMP;
 }
 
@@ -1583,13 +1585,13 @@ export function numberedRulesOf(text) {
 // rule reaches a run that is already going: the machine_rules block of the payload about to be sent.
 export function replaceSectionOfSystemText(text, name, fresh) {
 	const body = String(text);
-	const open = "<" + name + ">";
-	const close = "</" + name + ">";
+	const open = `<${name}>`;
+	const close = `</${name}>`;
 	const start = body.indexOf(open);
-	if (start < 0) return { patched: false, text: body };
+	if (start < 0) { return { patched: false, text: body }; }
 	const end = body.indexOf(close, start);
-	if (end < 0) return { patched: false, text: body };
-	const next = body.slice(0, start) + open + "\n" + String(fresh).replace(/^\n+|\n+$/g, "") + "\n" + close + body.slice(end + close.length);
+	if (end < 0) { return { patched: false, text: body }; }
+	const next = `${body.slice(0, start) + open}\n${String(fresh).replace(/^\n+|\n+$/g, "")}\n${close}${body.slice(end + close.length)}`;
 	return { patched: true, text: next };
 }
 
@@ -1598,15 +1600,15 @@ export function replaceSectionOfSystemText(text, name, fresh) {
 // The answer also names the object the text stands in and the field of it: that is where the fresh rules
 // text has to be put, and it is why the payload handed back is the payload handed in.
 export function systemTextOfPayload(payload) {
-	if (!payload) return { found: false, text: "", where: "", holder: null, field: "" };
-	if (typeof payload.system === "string") return { found: true, text: payload.system, where: "system", holder: payload, field: "system" };
+	if (!payload) { return { found: false, text: "", where: "", holder: null, field: "" }; }
+	if (typeof payload.system === "string") { return { found: true, text: payload.system, where: "system", holder: payload, field: "system" }; }
 	const messages = Array.isArray(payload.messages) ? payload.messages : [];
 	for (const message of messages) {
-		if (!message || message.role !== "system") continue;
-		if (typeof message.content === "string") return { found: true, text: message.content, where: "message", holder: message, field: "content" };
+		if (message?.role !== "system") { continue; }
+		if (typeof message.content === "string") { return { found: true, text: message.content, where: "message", holder: message, field: "content" }; }
 		if (Array.isArray(message.content)) {
 			const block = message.content.find((part) => part && typeof part.text === "string" && part.text.includes("<machine_rules>")) || message.content.find((part) => part && typeof part.text === "string");
-			if (block) return { found: true, text: String(block.text), where: "message-block", holder: block, field: "text" };
+			if (block) { return { found: true, text: String(block.text), where: "message-block", holder: block, field: "text" }; }
 		}
 	}
 	return { found: false, text: "", where: "", holder: null, field: "" };
@@ -1621,7 +1623,7 @@ export function systemTextOfPayload(payload) {
 // second as the journal line naming the rewrite.
 export function payloadWithRules(payload, fresh) {
 	const found = systemTextOfPayload(payload);
-	if (!found.found) return { patched: false, payload: payload, where: "", action: "" };
+	if (!found.found) { return { patched: false, payload: payload, where: "", action: "" }; }
 	const body = String(found.text);
 	const open = "<machine_rules>";
 	const close = "</machine_rules>";
@@ -1631,7 +1633,7 @@ export function payloadWithRules(payload, fresh) {
 	// nowhere is carried on - so a request already met with the rules pays them once, not twice.
 	const watched = markedBlocksOf(held).map((entry) => entry.text);
 	const watchedFiles = watched.map(blockFileOf).filter((name) => name !== "");
-	const standsAlready = markedBlocksOf(body).some((entry) => watchedFiles.indexOf(entry.file) !== -1);
+	const standsAlready = markedBlocksOf(body).some((entry) => watchedFiles.includes(entry.file));
 	if (watched.length > 0 && standsAlready) {
 		const placed = replaceOrCarryBlocks(body, watched);
 		if (placed.patched) {
@@ -1656,17 +1658,17 @@ export function payloadWithRules(payload, fresh) {
 		found.holder[found.field] = insideRules.text;
 		return { patched: true, payload: payload, where: found.where, action: "replaced" };
 	}
-	if (body.indexOf("<" + HARNESS_RULES_SECTION + ">") !== -1) return { patched: false, payload: payload, where: found.where, action: "unchanged" };
+	if (body.includes(`<${HARNESS_RULES_SECTION}>`)) { return { patched: false, payload: payload, where: found.where, action: "unchanged" }; }
 	const replaced = replaceSectionOfSystemText(body, "machine_rules", fresh);
 	if (replaced.patched) {
-		if (replaced.text === body) return { patched: false, payload: payload, where: found.where, action: "unchanged" };
+		if (replaced.text === body) { return { patched: false, payload: payload, where: found.where, action: "unchanged" }; }
 		found.holder[found.field] = replaced.text;
 		return { patched: true, payload: payload, where: found.where, action: "replaced" };
 	}
 	// Row 1.1 of the-standing-rules-stand-in-every-request-the-run-sends: a request that carries a system text with
 	// no rules section is not left carrying no rules. The section is added at the end of the same text, in the same
 	// holder pi handed - the reader's word of 2026-11-29 is that the rules are always in the context a run works in.
-	found.holder[found.field] = body.replace(/\s+$/, "") + "\n\n" + open + "\n" + held + "\n" + close;
+	found.holder[found.field] = `${body.replace(/\s+$/, "")}\n\n${open}\n${held}\n${close}`;
 	return { patched: true, payload: payload, where: found.where, action: "added" };
 }
 
@@ -1683,10 +1685,10 @@ function distinctiveWordsOf(text) {
 
 export function ruleCarriesLine(body, line) {
 	const wanted = distinctiveWordsOf(line);
-	if (wanted.size === 0) return true;
+	if (wanted.size === 0) { return true; }
 	const held = distinctiveWordsOf(body);
 	let shared = 0;
-	for (const word of wanted) if (held.has(word)) shared += 1;
+	for (const word of wanted) { if (held.has(word)) { shared += 1; } }
 	return shared / wanted.size >= 0.6;
 }
 
@@ -1708,12 +1710,12 @@ export function compileRulesText(baseText, extraText) {
 	}
 	let text = String(baseText).replace(/\s+$/, "");
 	let next = 0;
-	for (const number of rules.keys()) next = Math.max(next, Number(number));
+	for (const number of rules.keys()) { next = Math.max(next, Number(number)); }
 	for (const line of carried) {
 		next += 1;
 		// A numbered rule arriving from another text keeps its body; a bare line becomes a rule heading.
 		const body = /^\d+\.\s/.test(line) ? String(line).replace(/^\d+\.\s*/, "") : String(line).replace(/\s*\.\s*$/, "");
-		text = text + "\n\n" + String(next) + ". **" + body.replace(/\*\*/g, "").trim() + "**";
+		text = `${text}\n\n${String(next)}. **${body.replace(/\*\*/g, "").trim()}**`;
 		rules.set(String(next), line);
 	}
 	return { text: text, folded: folded, carried: carried };
@@ -1735,10 +1737,10 @@ export function changedRuleNumbers(before, after) {
 	const now = numberedRulesOf(after);
 	const moved = [];
 	for (const [number, body] of now) {
-		if (!was.has(number)) moved.push(`${number} (new)`);
-		else if (was.get(number) !== body) moved.push(number);
+		if (!was.has(number)) { moved.push(`${number} (new)`); }
+		else if (was.get(number) !== body) { moved.push(number); }
 	}
-	for (const number of was.keys()) if (!now.has(number)) moved.push(`${number} (gone)`);
+	for (const number of was.keys()) { if (!now.has(number)) { moved.push(`${number} (gone)`); } }
 	return moved;
 }
 
@@ -1753,10 +1755,10 @@ export function movedRulesOf(before, after) {
 	const moved = [];
 	const strip = (body) => String(body).replace(/^\s*\d+\.\s*/, "");
 	for (const [number, body] of now) {
-		if (!was.has(number)) moved.push({ number, state: "new", body: strip(body) });
-		else if (was.get(number) !== body) moved.push({ number, state: "changed", body: strip(body) });
+		if (!was.has(number)) { moved.push({ number, state: "new", body: strip(body) }); }
+		else if (was.get(number) !== body) { moved.push({ number, state: "changed", body: strip(body) }); }
 	}
-	for (const number of was.keys()) if (!now.has(number)) moved.push({ number, state: "gone", body: "" });
+	for (const number of was.keys()) { if (!now.has(number)) { moved.push({ number, state: "gone", body: "" }); } }
 	return moved;
 }
 
@@ -1780,11 +1782,11 @@ export function movedRuleLines(before, after) {
 // and a tail is the part a rewritten instruction text has to hold if the rule really arrived.
 export function movedTextProbe(moved, movedText) {
 	const list = Array.isArray(moved) ? moved : [];
-	const bodies = list.map((rule) => String((rule && rule.body) || "")).filter((body) => body.trim() !== "");
+	const bodies = list.map((rule) => String((rule?.body) || "")).filter((body) => body.trim() !== "");
 	const lines = movedText && Array.isArray(movedText.added) ? movedText.added : [];
 	for (const piece of bodies.concat(lines)) {
 		const tail = piece.length > 48 ? piece.slice(piece.length - 48) : piece;
-		if (tail.trim() !== "") return tail;
+		if (tail.trim() !== "") { return tail; }
 	}
 	return "";
 }
@@ -1797,8 +1799,8 @@ const RULE_HEADS_FOR_DUPLICATE_CHECK = "Documentation and code are written in En
 // re-stating it is what lets a corrected rule reach a session already running instead of only the next one.
 export function machineRulesSection(deps) {
 	return async function onRunStart(event, _ctx) {
-		const options = event && event.systemPromptOptions;
-		const sections = options && options.sections;
+		const options = event?.systemPromptOptions;
+		const sections = options?.sections;
 		if (!sections) {
 			deps.log("machine-rules-section: the run hands no mutable systemPromptOptions.sections, so the standing rules are not sent to this run");
 			return "skipped";
@@ -1809,9 +1811,9 @@ export function machineRulesSection(deps) {
 		// paying both is 8968 characters on every request of every project. The guard reads the content of the context
 		// files the run was handed (dist/core/system-prompt.js renderProjectContext, entries of { path, content }),
 		// so it also stands when a reader keeps rules of his own at that path.
-		const carried = (options.contextFiles || []).find((f) => String((f && f.content) || "").includes(RULE_HEADS_FOR_DUPLICATE_CHECK));
+		const carried = (options.contextFiles || []).find((f) => String((f?.content) || "").includes(RULE_HEADS_FOR_DUPLICATE_CHECK));
 		if (carried) {
-			deps.log("machine-rules-section: this run already reads the standing rules as a context file at " + String(carried.path || "(unnamed)") + ", so no section is added on top of it");
+			deps.log(`machine-rules-section: this run already reads the standing rules as a context file at ${String(carried.path || "(unnamed)")}, so no section is added on top of it`);
 			return "skipped";
 		}
 		// Row 1.1 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives: the section is met with the marked block of
@@ -1838,16 +1840,16 @@ export function machineRulesSection(deps) {
 		// Standing means the section already carried a block naming each watched text: the block was rewritten where it
 		// stands, so nothing was added on top of the text the run was already met with.
 		const standing = placed.rewritten > 0 && !placed.appended;
-		if (composed === harnessRules && !hasOwnRulesSection(sections)) return "already right";
+		if (composed === harnessRules && !hasOwnRulesSection(sections)) { return "already right"; }
 		sections[HARNESS_RULES_SECTION] = composed;
-		if (hasOwnRulesSection(sections)) delete sections[MACHINE_RULES_SECTION];
+		if (hasOwnRulesSection(sections)) { delete sections[MACHINE_RULES_SECTION]; }
 		// Row 1.5 of the-standing-rules-block-is-placed-and-counted composed a closing reminder section here. Row 4.1 of
 		// the-rule-check-leaves-and-the-tool-notice-is-unified took it out: the composition writes the marked rules
 		// blocks into the rules part of the prompt and adds nothing after them.
 		// Row 2.2 of the-machine-rules-come-from-the-extension: this is the only trace, per process, that the standing text
 		// was sent. pibot pipes pi's stderr into the journal (internal/agent/pi/stderr_journal_test.go), so a later
 		// review asks the journal for this line instead of trying to read a prompt.
-		deps.log("machine-rules-section: " + (harnessRules ? "rewrote inside" : "created") + " the \"" + HARNESS_RULES_SECTION + "\" part of this run's prompt with the standing rules read from " + watchedBlocks.map((block) => blockFileOf(block) || "(a rules text of no named file)").join(", ") + (harnessRules ? ", the harness's own guidance standing beside it" : "") + (hasOwnRulesSection(sections) ? "" : " (no separate " + MACHINE_RULES_SECTION + " section is added)"));
+		deps.log(`machine-rules-section: ${harnessRules ? "rewrote inside" : "created"} the "${HARNESS_RULES_SECTION}" part of this run's prompt with the standing rules read from ${watchedBlocks.map((block) => blockFileOf(block) || "(a rules text of no named file)").join(", ")}${harnessRules ? ", the harness's own guidance standing beside it" : ""}${hasOwnRulesSection(sections) ? "" : ` (no separate ${MACHINE_RULES_SECTION} section is added)`}`);
 		return standing ? "replaced" : "added";
 	};
 }

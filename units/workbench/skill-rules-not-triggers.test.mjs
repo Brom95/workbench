@@ -92,8 +92,8 @@ test("no body is carried for any of the seven situations the trigger vocabulary 
 	await f.fire("session_start", { reason: "startup" }, { cwd: root });
 	const sections = { skills: "- planted-skill: A planted skill used by rows 1.6 and 1.7." };
 	const carried = await runStart(f, sections);
-	assert(carried.indexOf("Planted body") === -1, "a body was carried for a situation the machine computed (" + TRIGGERS.join(", ") + "): " + carried.slice(0, 400));
-	assert(/change-open/.test(carried) === false || carried.indexOf("Planted body") === -1, "the carried body names a computed trigger: " + carried.slice(0, 400));
+	assert(!carried.includes("Planted body"), "a body was carried for a situation the machine computed (" + TRIGGERS.join(", ") + "): " + carried.slice(0, 400));
+	assert(/change-open/.test(carried) === false || !carried.includes("Planted body"), "the carried body names a computed trigger: " + carried.slice(0, 400));
 });
 
 test("the boundary a session reaches on its own carries no skill body (1.6)", async () => {
@@ -105,7 +105,7 @@ test("the boundary a session reaches on its own carries no skill body (1.6)", as
 	const handed = await f.fire("agent_before_settle", {}, { cwd: root });
 	const kinds = handed.map((entry) => (entry && entry.customType) || "");
 	assert(f.logs.some((line) => /openspec-settle: agent_before_settle reached/.test(line)), "the settle boundary was never reached, so this case proves nothing about it: " + f.logs.slice(-6).join(" | "));
-	assert(kinds.indexOf("self-analysis-boundary") === -1, "the boundary carried a skill body whole into the session: " + JSON.stringify(kinds) + " | logs: " + f.logs.filter((line) => /carry|self-analysis/.test(line)).slice(-4).join(" | "));
+	assert(!kinds.includes("self-analysis-boundary"), "the boundary carried a skill body whole into the session: " + JSON.stringify(kinds) + " | logs: " + f.logs.filter((line) => /carry|self-analysis/.test(line)).slice(-4).join(" | "));
 });
 test("no shipped skill declares a trigger any more (1.6)", () => {
 	const names = ["long-steps-go-to-the-background", "working-with-code"];
@@ -123,7 +123,7 @@ test("a rule of the reader's rules text names the skill that stands for the situ
 	const said = await runStartIn(f, root, sections);
 	assert(/Named by a rule/.test(said), "the run was never told which skill a rule of its own rules text names: " + said.slice(0, 400));
 	assert(/answer-plant/.test(said), "the rule-named line does not name the skill the rule names: " + said.slice(0, 400));
-	assert(said.indexOf("Planted body") === -1, "a rule-named skill's body was carried into the run instead of named: " + said.slice(0, 400));
+	assert(!said.includes("Planted body"), "a rule-named skill's body was carried into the run instead of named: " + said.slice(0, 400));
 });
 
 test("the body of a rule-named skill is counted once, at the moment the run opens it (1.7)", async () => {
