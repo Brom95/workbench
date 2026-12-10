@@ -37,29 +37,31 @@ export function inspectThoughtTail(text, opts) {
 	return { loop: false, unit: "", copies: 0, chars: 0 };
 }
 
-// The stall openers a run reaches for when it is not converging: a short intent phrase ("let me do that") it
-// re-emits across the block while the work stands still. The reader's word of 2026-12-10: several "let me do
-// that" in one thought block must be tracked, because the tail scan stands over exact contiguous repeats and a
-// varied tail slips past it. One phrase reaching the repeat bound is the stall; varied openers each standing
-// once answer nothing.
-export const FILLER_MIN_REPEATS = 3;
-const FILLER_RE = /\blet me\b(?:\s+[a-z']+){0,2}/gi;
+// The stall openers the reader configures: a phrase list and the allowed count in one block, the reader's word
+// of 2026-12-10. The scan that stood over a hardcoded "let me" regex family false-fired on ordinary narration
+// (measured 2026-12-10: 29 cuts, every one a filler hit), so the scan counts exact configured phrases instead:
+// one phrase reaching the allowed count in one block is the stall; a list that stands empty stands the scan down.
+export const DEFAULT_FILLER_PHRASES = ["let me do that"];
+export const DEFAULT_FILLER_REPEATS = 3;
 
-// Count the most-repeated short "let me" phrase over the whole block. One phrase reaching the repeat bound is
-// the stall: the run keeps announcing an act it has not taken. Varied openers ("let me check", "let me read")
-// each stand once and answer nothing.
+// Count the configured phrases over the whole block, case-insensitively and non-overlapping. One phrase
+// reaching the allowed count is the stall: the run keeps announcing an act it has not taken. Phrases the list
+// does not name - however many "let me" shapes narration carries - answer nothing.
 export function inspectThoughtFiller(text, opts) {
-	const min = Number(opts && opts.minRepeats) > 0 ? Math.floor(Number(opts.minRepeats)) : FILLER_MIN_REPEATS;
-	const whole = String(text == null ? "" : text);
-	const phrases = whole.match(FILLER_RE) || [];
-	const counts = new Map();
-	for (const p of phrases) {
-		const key = p.toLowerCase().replace(/\s+/g, " ").trim();
-		counts.set(key, (counts.get(key) || 0) + 1);
-	}
+	const phrases = Array.isArray(opts && opts.phrases) ? opts.phrases : DEFAULT_FILLER_PHRASES;
+	const min = Number(opts && opts.minRepeats) > 0 ? Math.floor(Number(opts.minRepeats)) : DEFAULT_FILLER_REPEATS;
+	const lowered = String(text == null ? "" : text).toLowerCase();
 	let filler = "";
 	let copies = 0;
-	for (const [key, n] of counts) {
+	for (const phrase of phrases) {
+		const key = String(phrase == null ? "" : phrase).toLowerCase().replace(/\s+/g, " ").trim();
+		if (!key) continue;
+		let n = 0;
+		let at = lowered.indexOf(key);
+		while (at !== -1) {
+			n += 1;
+			at = lowered.indexOf(key, at + key.length);
+		}
 		if (n > copies) { filler = key; copies = n; }
 	}
 	if (copies >= min) return { loop: true, filler, copies, chars: filler.length * copies };
@@ -73,7 +75,8 @@ export function inspectThoughtFiller(text, opts) {
 // stand the guard's own acts; canRestart and state answer the budget the wiring asks before a cut or a restart.
 export function createThoughtLoopGuard(opts) {
 	const minUnitChars = Number(opts && opts.minUnitChars) > 0 ? Math.floor(Number(opts.minUnitChars)) : DEFAULT_MIN_UNIT_CHARS;
-	const fillerMinRepeats = Number(opts && opts.minRepeats) > 0 ? Math.floor(Number(opts.minRepeats)) : FILLER_MIN_REPEATS;
+	const fillerPhrases = Array.isArray(opts && opts.phrases) ? opts.phrases : DEFAULT_FILLER_PHRASES;
+	const fillerMinRepeats = Number(opts && opts.minRepeats) > 0 ? Math.floor(Number(opts.minRepeats)) : DEFAULT_FILLER_REPEATS;
 	const maxRestarts = Number(opts && opts.maxRestarts) >= 0 ? Math.floor(Number(opts.maxRestarts)) : DEFAULT_MAX_RESTARTS;
 	let accum = [];
 	let cuts = 0;
@@ -90,7 +93,7 @@ export function createThoughtLoopGuard(opts) {
 				accum[i] = text;
 				const said = inspectThoughtTail(text, { minUnitChars });
 				if (said.loop) return { blockIndex: i, unit: said.unit, copies: said.copies, chars: said.chars };
-				const filler = inspectThoughtFiller(text, { minRepeats: fillerMinRepeats });
+				const filler = inspectThoughtFiller(text, { phrases: fillerPhrases, minRepeats: fillerMinRepeats });
 				if (filler.loop) return { blockIndex: i, unit: filler.filler, copies: filler.copies, chars: filler.chars };
 			}
 			return null;

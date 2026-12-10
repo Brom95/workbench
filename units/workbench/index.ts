@@ -26,7 +26,7 @@ import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, creat
 import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
 import { declarationCarrierTool } from "./declaration-carrier.js";
 import { journalAppend } from "./journal.js";
-import { createThoughtLoopGuard, DEFAULT_MIN_UNIT_CHARS, DEFAULT_MAX_RESTARTS } from "./thought-loop-guard.js";
+import { createThoughtLoopGuard, DEFAULT_MIN_UNIT_CHARS, DEFAULT_MAX_RESTARTS, DEFAULT_FILLER_PHRASES, DEFAULT_FILLER_REPEATS } from "./thought-loop-guard.js";
 import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
@@ -171,6 +171,12 @@ export type Deps = {
 	 * units/workbench/thought-loop-guard.js. */
 	thoughtLoopMinUnitChars: number;
 	thoughtLoopMaxRestarts: number;
+	/** The stall scan's phrase list and its allowed count in one block (row 2.1 of
+	 * the-filler-scan-reads-a-configured-phrase-list), read from the environment; the defaults stand in
+	 * units/workbench/thought-loop-guard.js. An unset phrase setting answers the default list; a configured
+	 * empty one stands the scan down. */
+	thoughtLoopFillerPhrases: string[];
+	thoughtLoopFillerRepeats: number;
 	/** What the harness this process runs under says about its own tools (row 3.2 of agent-tool-surface-rework):
 	 * pi.getAllTools() and pi.getActiveTools(), narrowed to the three fields the counts need. The default answers
 	 * null, and a harness that says nothing is answered with a refusal rather than a number; activate() replaces this
@@ -432,6 +438,12 @@ export function defaultDeps(): Deps {
 		shellBoundSeconds: envInt("WORKBENCH_SHELL_BOUND_SECONDS", DEFAULT_SHELL_BOUND_SECONDS),
 		thoughtLoopMinUnitChars: envInt("WORKBENCH_THOUGHT_LOOP_MIN_UNIT", DEFAULT_MIN_UNIT_CHARS),
 		thoughtLoopMaxRestarts: envInt("WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS", DEFAULT_MAX_RESTARTS),
+		// The phrase list stands as configured: unset answers the default list; a configured value splits on
+		// commas, trims and drops empty entries, so a list configured empty stands the scan down.
+		thoughtLoopFillerPhrases: process.env.WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES === undefined
+			? DEFAULT_FILLER_PHRASES
+			: process.env.WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES.split(",").map((p) => p.trim()).filter((p) => p !== ""),
+		thoughtLoopFillerRepeats: envInt("WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS", DEFAULT_FILLER_REPEATS),
 		sessionToolInventory: () => null,
 		sessionMode: () => "",
 		setDeclaredTools: () => false,
@@ -6359,8 +6371,10 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// Rows 1.1-2.1 of thought-loop-guard: the watch over the model's own generation. The detection stands in
 		// the pure module (units/workbench/thought-loop-guard.js); the wiring cuts the generation at detection,
 		// restarts it at the settle boundary with words saying the model looped, and bounds its own cuts per user
-		// turn. The reader's scope of 2026-12-09: text repetition only - tool calls stand outside the watch.
-		const loopGuard = createThoughtLoopGuard({ minUnitChars: deps.thoughtLoopMinUnitChars, maxRestarts: deps.thoughtLoopMaxRestarts });
+		// turn. The reader's scope of 2026-12-09: text repetition only - tool calls stand outside the watch. The
+		// stall scan reads the phrase list and the allowed count the machine configures (row 2.1 of
+		// the-filler-scan-reads-a-configured-phrase-list).
+		const loopGuard = createThoughtLoopGuard({ minUnitChars: deps.thoughtLoopMinUnitChars, maxRestarts: deps.thoughtLoopMaxRestarts, phrases: deps.thoughtLoopFillerPhrases, minRepeats: deps.thoughtLoopFillerRepeats });
 		let loopCut = false;
 		let loopSpent = false;
 		// SAFETY: a host used to read the extension alone answers no ui; the call site checks at runtime, and a host

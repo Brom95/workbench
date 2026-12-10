@@ -1,0 +1,60 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/thought-loop-guard.test.mjs"
+      ],
+      "notes": []
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/thought-loop-guard.js",
+        "units/workbench/thought-loop-guard.test.mjs"
+      ],
+      "notes": []
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/thought-loop-wiring.test.mjs"
+      ],
+      "notes": []
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/workbench.wiring.test.mjs"
+      ],
+      "notes": []
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/thought-loop-guard.js",
+        "units/workbench/thought-loop-guard.test.mjs",
+        "units/workbench/index.ts"
+      ],
+      "notes": []
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-10",
+      "set_at": "2026-12-10T18:05:46Z",
+      "set_by": "the reader",
+      "reason": "Завести список реплик, который может настраивать пользователь и допустимое количество в одном блоке"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: Завести список реплик, который может настраивать пользователь и допустимое количество в одном блоке",
+      "at": "2026-12-10",
+      "set_at": "2026-12-10T18:05:46Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}

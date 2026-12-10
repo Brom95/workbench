@@ -124,21 +124,35 @@ test("a host offering no ctx.abort leaves the guard journal-only", async () => {
 });
 
 test("the bounds stand as settings of the unit, and the machine's values are read", () => {
-	const saved = { min: process.env.WORKBENCH_THOUGHT_LOOP_MIN_UNIT, restarts: process.env.WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS };
+	const saved = {
+		min: process.env.WORKBENCH_THOUGHT_LOOP_MIN_UNIT,
+		restarts: process.env.WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS,
+		phrases: process.env.WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES,
+		repeats: process.env.WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS,
+	};
 	try {
 		delete process.env.WORKBENCH_THOUGHT_LOOP_MIN_UNIT;
 		delete process.env.WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS;
+		delete process.env.WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES;
+		delete process.env.WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS;
 		const d = makeDeps({ stateFile: join(tmpdir(), "thought-loop-settings.json"), log: () => undefined });
 		assert.equal(d.thoughtLoopMinUnitChars, 100, "the default unit bound is not 100: " + String(d.thoughtLoopMinUnitChars));
 		assert.equal(d.thoughtLoopMaxRestarts, 2, "the default restart budget is not 2: " + String(d.thoughtLoopMaxRestarts));
+		assert.deepEqual(d.thoughtLoopFillerPhrases, ["let me do that"], "the default phrase list is not the phrase the reader named: " + JSON.stringify(d.thoughtLoopFillerPhrases));
+		assert.equal(d.thoughtLoopFillerRepeats, 3, "the default stall count is not 3: " + String(d.thoughtLoopFillerRepeats));
 		process.env.WORKBENCH_THOUGHT_LOOP_MIN_UNIT = "250";
 		process.env.WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS = "5";
+		process.env.WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES = "let me pause, let me stop,";
+		process.env.WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS = "4";
 		const d2 = makeDeps({ stateFile: join(tmpdir(), "thought-loop-settings.json"), log: () => undefined });
 		assert.equal(d2.thoughtLoopMinUnitChars, 250, "the named unit bound was not read: " + String(d2.thoughtLoopMinUnitChars));
 		assert.equal(d2.thoughtLoopMaxRestarts, 5, "the named restart budget was not read: " + String(d2.thoughtLoopMaxRestarts));
+		assert.deepEqual(d2.thoughtLoopFillerPhrases, ["let me pause", "let me stop"], "the named phrase list was not read: " + JSON.stringify(d2.thoughtLoopFillerPhrases));
+		assert.equal(d2.thoughtLoopFillerRepeats, 4, "the named stall count was not read: " + String(d2.thoughtLoopFillerRepeats));
 	} finally {
-		if (saved.min === undefined) delete process.env.WORKBENCH_THOUGHT_LOOP_MIN_UNIT; else process.env.WORKBENCH_THOUGHT_LOOP_MIN_UNIT = saved.min;
-		if (saved.restarts === undefined) delete process.env.WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS; else process.env.WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS = saved.restarts;
+		for (const [name, value] of [["WORKBENCH_THOUGHT_LOOP_MIN_UNIT", saved.min], ["WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS", saved.restarts], ["WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES", saved.phrases], ["WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS", saved.repeats]]) {
+			if (value === undefined) delete process.env[name]; else process.env[name] = value;
+		}
 	}
 });
 
@@ -151,6 +165,26 @@ test("the unit bound a machine names reaches the guard", async () => {
 		assert.equal(h.cutLines().length, 0, "a cut line stands although the guard cut nothing");
 	} finally {
 		delete process.env.WORKBENCH_THOUGHT_LOOP_MIN_UNIT;
+	}
+});
+
+test("narration the default list does not name cuts nothing under the default settings", async () => {
+	const h = host();
+	await h.fire("message_start", { message: { role: "assistant", content: [] } });
+	await h.fire("message_update", { message: { role: "assistant", content: [{ type: "text", text: "Let me reconsider the plan. The file is read. Let me reconsider the bounds. The test stands. Let me reconsider the answer." }] } }, h.streamCtx);
+	assert.equal(h.aborts(), 0, "narration carrying three let-me-reconsider openers was cut; the false positive of 2026-12-10 stands");
+	assert.equal(h.cutLines().length, 0, "a cut line stands although the guard cut nothing");
+});
+
+test("the phrase list a machine names reaches the guard", async () => {
+	process.env.WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES = "let me pause";
+	try {
+		const h = host();
+		await h.fire("message_start", { message: { role: "assistant", content: [] } });
+		await h.fire("message_update", { message: { role: "assistant", content: [{ type: "text", text: "Let me pause. The work stands. Let me pause. Let me pause." }] } }, h.streamCtx);
+		assert.equal(h.aborts(), 1, "the configured phrase reaching its count was not cut: " + JSON.stringify(h.logs));
+	} finally {
+		delete process.env.WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES;
 	}
 });
 

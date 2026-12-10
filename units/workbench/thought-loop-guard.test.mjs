@@ -69,24 +69,47 @@ test("a repeated tool call is not inspected", () => {
 	assert.equal(said, null, "a repeated tool call was answered as a loop; the guard's watch stands over the generated text only: " + JSON.stringify(said));
 });
 
-// Row 1.1 of thought-loop-guard, on the reader's word of 2026-12-10: several "let me do that" in one thought
-// block must be tracked, because the tail scan stands over exact contiguous repeats and a varied tail slips past
-// it. The filler scan counts the most-repeated short "let me" phrase over the whole block.
-test("several let-me-do-that openers in one block answer loop", () => {
-	const said = inspectThoughtFiller("Let me do that. I need to check the file. Let me do that again. Let me do that once more.");
-	assert.equal(said.loop, true, "several let-me-do-that openers did not answer loop: " + JSON.stringify(said));
-	assert.equal(said.copies >= 3, true, "the filler scan did not count three or more copies: " + JSON.stringify(said));
-	assert(said.filler.startsWith("let me do that"), "the filler does not name the repeated phrase: " + JSON.stringify(said));
+// Row 1.1 of the-filler-scan-reads-a-configured-phrase-list: the stall scan stands over the phrase list the
+// reader configures, not over a regex family. The default list names the phrase the reader's word of
+// 2026-12-10 named; narration carrying other "let me" shapes answers nothing - the false positive of
+// 2026-12-10 dies at the default. Written red first against the regex scan the module carries today.
+test("narration carrying other let-me shapes answers nothing under the default list", () => {
+	const said = inspectThoughtFiller("Let me reconsider the plan. The file is read. Let me reconsider the bounds. The test stands. Let me reconsider the answer.");
+	assert.equal(said.loop, false, "narration carrying three let-me-reconsider openers answered as a stall; the false positive of 2026-12-10 stands: " + JSON.stringify(said));
 });
 
 test("varied let-me openers each standing once answer nothing", () => {
 	const said = inspectThoughtFiller("Let me check the file. Let me read the test. Let me look at the import.");
-	assert.equal(said.loop, false, "varied let-me openers answered as a loop: " + JSON.stringify(said));
+	assert.equal(said.loop, false, "varied let-me openers answered as a stall: " + JSON.stringify(said));
 });
 
-test("the guard's feed answers a filler loop in a thinking block", () => {
+test("a configured phrase reaching the allowed count answers a stall", () => {
+	const said = inspectThoughtFiller("Let me do that. I need to check the file. Let me do that again. Let me do that once more.");
+	assert.equal(said.loop, true, "three let-me-do-that openers did not answer a stall: " + JSON.stringify(said));
+	assert.equal(said.copies, 3, "the stall scan did not count three copies: " + JSON.stringify(said));
+	assert.equal(said.filler, "let me do that", "the answer does not name the configured phrase: " + JSON.stringify(said));
+});
+
+test("counting stands case-insensitive", () => {
+	const said = inspectThoughtFiller("LET ME DO THAT. The work stands. let me do that. Again. Let Me Do That.");
+	assert.equal(said.loop, true, "the configured phrase in varied case did not answer a stall: " + JSON.stringify(said));
+	assert.equal(said.copies, 3, "the case-insensitive counting did not count three copies: " + JSON.stringify(said));
+});
+
+test("an empty phrase list stands the scan down", () => {
+	const said = inspectThoughtFiller("Let me do that. Let me do that. Let me do that.", { phrases: [] });
+	assert.equal(said.loop, false, "an empty configured list answered a stall: " + JSON.stringify(said));
+});
+
+test("a configured phrase outside the default list is counted", () => {
+	const said = inspectThoughtFiller("I will pause here. Let me pause. The record stands. Let me pause. One more. Let me pause.", { phrases: ["let me pause"] });
+	assert.equal(said.loop, true, "the configured phrase did not answer a stall: " + JSON.stringify(said));
+	assert.equal(said.filler, "let me pause", "the answer does not name the configured phrase: " + JSON.stringify(said));
+});
+
+test("the guard's feed answers a stall in a thinking block", () => {
 	const guard = createThoughtLoopGuard({});
 	const said = guard.feedBlocks([{ type: "thinking", thinking: "Let me do that. The work stands here. Let me do that. Let me do that." }]);
-	assert(said !== null, "the feed did not answer a filler loop in a thinking block: " + JSON.stringify(said));
-	assert(said.copies >= 3, "the feed did not count the filler copies: " + JSON.stringify(said));
+	assert(said !== null, "the feed did not answer a stall in a thinking block: " + JSON.stringify(said));
+	assert(said.copies >= 3, "the feed did not count the stall copies: " + JSON.stringify(said));
 });
