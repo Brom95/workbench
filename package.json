@@ -1,8 +1,31 @@
 {
-  "name": "pi-workbench",
+  "name": "@brom95/pi-workbench",
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Brom95/workbench.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "units/workbench/index.ts",
+    "units/workbench/discovery.ts",
+    "units/workbench/background-work.js",
+    "units/workbench/declaration-carrier.js",
+    "units/workbench/journal.js",
+    "units/workbench/kernel.js",
+    "units/workbench/openspec-core.js",
+    "units/workbench/skill-call-pairs.js",
+    "units/workbench/standing-prompt.js",
+    "units/workbench/thought-loop-guard.js",
+    "units/workbench/unit-support-core.js",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
   "dependencies": {
     "@fission-ai/openspec": "^2.3.0"
   },
