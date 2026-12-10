@@ -68,6 +68,7 @@ Light install - loads the extension and the skills, and nothing else:
 
 ```bash
 pi install git:github.com/Brom95/workbench    # or: pi install ./workbench
+pi install npm:@brom95/pi-workbench           # the npm package, once published
 ```
 
 A light install does not write the rules catalogue and does not touch settings: without the catalogue lines the
@@ -76,6 +77,17 @@ of `rules/skill-and-tool-rules.md` to `~/.pi/agent/MACHINE_RULES.md` by hand, or
 full stand-up.
 
 A new pi process is what loads a package. `pi config` narrows which of its extensions and skills a machine loads.
+
+### Checking an npm light install
+
+`pi install npm:@brom95/pi-workbench` loads the extension and the skills, but it does not write the rules
+catalogue or the settings, and pi does not run package lifecycle scripts on install (docs/quickstart.md: "Pi does
+not require dependency lifecycle scripts for a normal npm installation") - so a postinstall hook cannot carry the
+stand-up either. A light install leaves the entry skills unopened. Run `/workbench_init` in the session to check
+the stand-up - the three settings, the rules catalogue in `MACHINE_RULES.md`, the entry skills - and see what is
+missing. To complete it, add the lines of `rules/skill-and-tool-rules.md` to `~/.pi/agent/MACHINE_RULES.md` and the
+three settings (`defaultTools`, `codemode.mode`, `codemode.inlineBudget`) to `~/.pi/agent/settings.json`, or run
+the installer from a clone for the full stand-up.
 
 ## What it needs
 

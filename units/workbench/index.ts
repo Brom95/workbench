@@ -5854,6 +5854,55 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 	const background = wireBackgroundWork(pi, deps, modeFromHarness(deps.sessionMode()));
 	for (const tool of buildTools(deps, work, modeFromHarness(deps.sessionMode()))) pi.registerTool(tool);
 	for (const tool of background.tools) pi.registerTool(tool);
+	// /workbench_init - the command a reader runs after an install to check the stand-up: settings, rules
+	// catalogue, entry skills. pi does not run lifecycle scripts on a package install (docs/quickstart.md: "Pi does
+	// not require dependency lifecycle scripts for a normal npm installation"), so this command carries the check.
+	const commandHost = pi as unknown as { registerCommand?: (name: string, def: unknown) => void };
+	if (typeof commandHost.registerCommand === "function") {
+		commandHost.registerCommand("workbench_init", {
+			description: "Check the workbench install: settings, rules catalogue, entry skills.",
+			handler: async (_args: unknown, ctx: any) => {
+				const home = deps.agentHome();
+				const lines: string[] = [];
+				let missing = 0;
+				try {
+					const settings = JSON.parse(deps.readFile(join(home, "settings.json")));
+					const dt = settings.defaultTools;
+					const okTools = Array.isArray(dt) && dt.length === 4 && dt[0] === "+codemode" && dt[1] === "+grep" && dt[2] === "+find" && dt[3] === "+ls";
+					lines.push("  defaultTools: " + (okTools ? "ok" : "MISSING " + JSON.stringify(dt)));
+					if (!okTools) missing += 1;
+					const cm = settings.codemode && settings.codemode.mode;
+					lines.push("  codemode.mode: " + (cm === "only" ? "ok" : "MISSING " + JSON.stringify(cm)));
+					if (cm !== "only") missing += 1;
+					const ib = settings.codemode && settings.codemode.inlineBudget;
+					lines.push("  codemode.inlineBudget: " + (ib === 0 ? "ok" : "MISSING " + JSON.stringify(ib)));
+					if (ib !== 0) missing += 1;
+				} catch (e) {
+					lines.push("  settings.json: cannot read (" + (e instanceof Error ? e.message : String(e)) + ")");
+					missing += 3;
+				}
+				try {
+					const rules = deps.readFile(join(home, "MACHINE_RULES.md"));
+					const has = rules.indexOf("working-with-code") >= 0;
+					lines.push("  rules catalogue (MACHINE_RULES.md): " + (has ? "ok" : "MISSING - no skill route lines"));
+					if (!has) missing += 1;
+				} catch {
+					lines.push("  MACHINE_RULES.md: cannot read");
+					missing += 1;
+				}
+				const skillRoots = [join(home, "skills"), join(deps.sourceRoot(), "skills"), join(home, "packages", "pi-workbench", "skills")];
+				for (const s of ["working-with-code", "openspec-entry", "place-the-instruction", "long-steps-go-to-the-background", "review-agent-tools"]) {
+					const ok = skillRoots.some((r) => existsSync(join(r, s, "SKILL.md")));
+					lines.push("  skill " + s + ": " + (ok ? "ok" : "MISSING"));
+					if (!ok) missing += 1;
+				}
+				const head = "workbench init: " + (missing === 0 ? "all checks pass" : missing + " missing");
+				const text = [head, ...lines].join("\n");
+				if (ctx && ctx.ui && typeof ctx.ui.notify === "function") ctx.ui.notify(text, missing === 0 ? "info" : "warning");
+				return { text };
+			},
+		});
+	}
 	// Row 3.7 of the-system-prompt-holds-rules-not-tool-or-skill-lists, on the reader's word of 2026-11-30: "Вместо
 	// объявления должен быть наш текст правил". The decision about which declarations leave the request can only ride a
 	// prepareLoadout hook of a tool in the active set (dist/core/agent-session.js:1253-1256, 1273-1290), so it rides a

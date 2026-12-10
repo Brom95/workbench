@@ -40,7 +40,10 @@ test("the package says the extension may be published, and names where it lives 
 	assert(typeof pkg.license === "string" && pkg.license !== "", `the package names no license: ${JSON.stringify(pkg.license)}`);
 	// The clone URL is the reader's to name: it is the GitHub repository his account holds, and this
 	// run does not invent one. What the package owes on its own is that it may be published at all.
-	assert(pkg.name === "pi-workbench", `the package names no publishable name: ${JSON.stringify(pkg.name)}`);
+	// The npm name may carry a scope (@brom95/pi-workbench) since the bare name is taken on the registry;
+	// what the package owes is a publishable name whose basename is pi-workbench.
+	const nameBase = typeof pkg.name === "string" ? pkg.name.replace(/^@[^/]+\//, "") : "";
+	assert(nameBase === "pi-workbench", `the package names no publishable name: ${JSON.stringify(pkg.name)}`);
 	assert(typeof pkg.pi === "object" && pkg.pi !== null && Array.isArray(pkg.pi.extensions), `the package names no pi extension entry for a stranger to install: ${JSON.stringify(pkg.pi)}`);
 });
 

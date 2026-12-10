@@ -58,7 +58,10 @@ RULES_SOURCE="${REPO_DIR}/rules/skill-and-tool-rules.md"
 RULES_RETIRE_SOURCE="${REPO_DIR}/rules/retired-rule-lines.md"
 MACHINE_RULES_FILE="${AGENT_DIR}/MACHINE_RULES.md"
 MANIFEST_NAME="$(sed -n 's/.*"name": "\([^"]*\)".*/\1/p' "${REPO_DIR}/package.json" | head -1)"
-if [[ "${MANIFEST_NAME}" != "${PACKAGE_NAME}" ]]; then
+# The npm name may carry a scope (@brom95/pi-workbench); the package directory this installer writes is the
+# unscoped basename, so the check compares the basename, not the full scoped name.
+MANIFEST_BASENAME="${MANIFEST_NAME#@*/}"
+if [[ "${MANIFEST_BASENAME}" != "${PACKAGE_NAME}" ]]; then
   printf "ERROR: %s declares the package name %s, and this installer writes %s\n" "${REPO_DIR}/package.json" "${MANIFEST_NAME:-nothing}" "${PACKAGE_NAME}" >&2
   exit 1
 fi
