@@ -78,6 +78,21 @@ full stand-up.
 
 A new pi process is what loads a package. `pi config` narrows which of its extensions and skills a machine loads.
 
+### Install methods
+
+| Method | Command | What it stands up |
+|---|---|---|
+| Full stand-up (clone) | `git clone https://github.com/Brom95/workbench && cd workbench && ./install-extension.sh` | package, declaration, rules catalogue, settings |
+| Light via git | `pi install git:github.com/Brom95/workbench` | extension + skills |
+| Light via a local clone | `pi install ./workbench` | extension + skills |
+| Light via npm | `pi install npm:@brom95/pi-workbench` | extension + skills |
+| Project-local | `pi install -l <source>` | extension + skills, in the project's `.pi/settings.json` |
+
+The full stand-up is the only one that writes the rules catalogue and the settings; every light method loads the
+extension and the skills and nothing else, so the entry skills stand unopened until `/workbench_init` reports what
+is missing and the reader adds the lines of `rules/skill-and-tool-rules.md` and the three settings by hand, or runs
+the installer from a clone.
+
 ### Checking an npm light install
 
 `pi install npm:@brom95/pi-workbench` loads the extension and the skills, but it does not write the rules
