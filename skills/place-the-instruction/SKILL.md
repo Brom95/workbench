@@ -95,6 +95,15 @@ The own body of an entry skill stands under 8 000 characters (measured 2026-12-0
 their own move into a child skill, which the entry names by the full path of its file, and the entry keeps the order
 and the route lines. A leaf skill is read once when a run opens it and stands outside the bound.
 
+## Building the graph
+
+When a rule or skill is added and it grows the graph - a rule gains a companion and moves under a
+meta-skill, meta-skills form a meta-category, or a skill stands reachable by more than one path - the graph is
+built and restructured through the skill at `~/.pi/agent/packages/pi-workbench/skills/build-the-skill-graph/SKILL.md`.
+It names the shape (depth, cycles carried by compaction, membership by more than one parent) and the growth
+moments that move a rule under a meta-skill, and the restructuring that moves the routes and the guards with the
+change.
+
 ## Where this skill ends
 
 It ends when the sentence is placed: the home it chose is named with the fact the choice was read from, and the

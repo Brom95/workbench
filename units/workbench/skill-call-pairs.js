@@ -12,6 +12,7 @@
 // stands in the code that reads it. It stands in this module rather than in the kernel module because
 // units/workbench/kernel-boundary.test.mjs keeps the kernel clear of the verbs of the tools this unit produced.
 export const SKILL_CALL_PAIRS = Object.freeze([
+	{ skill: "build-the-skill-graph", calls: ["read", "bash"] },
 	{ skill: "long-steps-go-to-the-background", calls: ["bg_start", "bg_status", "bg_take", "bg_stop"] },
 	{ skill: "openspec-entry", calls: ["openspec"] },
 	{ skill: "place-the-instruction", calls: ["agent_rules"] },

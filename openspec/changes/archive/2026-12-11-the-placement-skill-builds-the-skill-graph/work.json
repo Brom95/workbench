@@ -1,0 +1,30 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": { "files": ["skills/build-the-skill-graph/SKILL.md"], "notes": [] },
+    "2.1": { "files": ["skills/place-the-instruction/SKILL.md"], "notes": [] },
+    "3.1": { "files": ["skills/working-with-code/SKILL.md"], "notes": ["the installed copy is written by the installer with --force, not by the checkout"] },
+    "4.1": { "files": ["units/workbench/skill-call-pairs.js"], "notes": [] },
+    "5.1": { "files": [], "notes": ["the gate is the package's own: npm test (bun test --timeout 30000) and npm run typecheck (tsc -p tsconfig.json)"] }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-12",
+      "set_at": "2026-12-12T14:30:00Z",
+      "set_by": "the reader",
+      "reason": "Можешь делать изменение"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: Можешь делать изменение",
+      "at": "2026-12-12",
+      "set_at": "2026-12-12T14:30:00Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}
