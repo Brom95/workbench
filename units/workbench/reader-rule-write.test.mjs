@@ -1,11 +1,11 @@
 // Rows 1.1 and 1.3 of a-readers-message-becomes-work-or-a-rule, and row 3 of
 // the-analysis-run-and-the-readers-words-are-kernel-work.
 // A message the reader sends while a run is working has to land somewhere a later run can read: a row in an open
-// change, a rule in a rules file, or a new change proposal. This suite guards the middle of those three - the
-// writing tool appending a rule to the place the call's target names, creating the file when it does not hold
-// since the reader's word of 2026-11-27 that a comment about how the agent should behave is a rule and
-// belongs in the list - the capture reaching the machine's own rules file and reaching the request the run
-// is about to send.
+// change, a rule in a rules file, or a new change proposal. This suite guards the reader-message path of those
+// three - the capture reaching the machine's own rules file and reaching the request the run is about to send,
+// and a rule landing under a named project path. The agent_rules tool's own use cases - creating the file a
+// project does not have, refusing a rule the file already carries, refusing a call that names no target - are
+// guarded once, in rules-tool-writes-a-rule.test.mjs, so each use case stands in exactly one test.
 // Red first (2026-11-26, before the code): the writing tool answered
 //   «openspec_write: action is "artifact" or "row", not "rule"»
 // and wrote no file, and a call that left out `change` was refused outright: "Invalid input for openspec_write:
@@ -35,42 +35,6 @@ function writeTool(root) {
 }
 
 function body(res) { return (res.content || []).map((c) => String(c.text || "")).join("\n"); }
-
-test("the project target creates the rules file a project does not have and writes the sentence into it", async () => {
-	const root = scratch();
-	const res = await writeTool(root).execute("rr-1", { action: "write", target: "project", rule: RULE });
-	const text = body(res);
-	const path = join(root, "AGENTS.md");
-	assert(existsSync(path), "the call targeted the project and the project has no rules file to append to: " + text);
-	const written = readFileSync(path, "utf8");
-	assert(written.includes(RULE), "the sentence the reader wrote is not in the file the call named: " + written);
-	assert.equal((res.details || {}).wrote, true, "the answer says a rule was written: " + JSON.stringify(res.details));
-	rmSync(root, { recursive: true, force: true });
-});
-
-test("a rule the file already carries is refused and the file keeps one copy", async () => {
-	const root = scratch();
-	const tool = writeTool(root);
-	await tool.execute("rr-2a", { action: "write", target: "project", rule: RULE });
-	const again = await tool.execute("rr-2b", { action: "write", target: "project", rule: "  - " + RULE + "  " });
-	const text = body(again);
-	assert(/already/.test(text), "the second call repeats a rule the file carries and was accepted: " + text);
-	const written = readFileSync(join(root, "AGENTS.md"), "utf8");
-	const copies = written.split("\n").filter((l) => l.replace(/^\s*[-*]\s+/, "").replace(/\s+/g, " ").trim() === RULE).length;
-	assert.equal(copies, 1, "the rule was written twice into " + join(root, "AGENTS.md") + ": " + JSON.stringify(written));
-	assert.equal((again.details || {}).wrote, false, "the refusal says nothing was written: " + JSON.stringify(again.details));
-	rmSync(root, { recursive: true, force: true });
-});
-
-test("a rule call that names no target says which argument it wants and writes nothing", async () => {
-	const root = scratch();
-	const res = await writeTool(root).execute("rr-3", { action: "write", rule: RULE });
-	const text = body(res);
-	assert(/target/.test(text), "the refusal does not name the argument it needs: " + text);
-	assert(!existsSync(join(root, "AGENTS.md")), "a refused rule call wrote a file anyway: " + text);
-	assert.equal((res.details || {}).wrote, false, "the answer says nothing was written: " + JSON.stringify(res.details));
-	rmSync(root, { recursive: true, force: true });
-});
 
 test("a rule lands in the AGENTS.md of the project the path names under the root", async () => {
 	const root = scratch();
