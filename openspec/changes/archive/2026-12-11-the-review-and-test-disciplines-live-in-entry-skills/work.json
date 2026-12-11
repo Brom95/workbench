@@ -1,0 +1,68 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "skills/review-a-change/SKILL.md"
+      ],
+      "notes": []
+    },
+    "1.2": {
+      "files": [
+        "skills/test-driven/SKILL.md"
+      ],
+      "notes": []
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/skill-call-pairs.js",
+        "skills/review-a-change/SKILL.md",
+        "skills/test-driven/SKILL.md"
+      ],
+      "notes": []
+    },
+    "1.4": {
+      "files": [
+        "units/workbench/entry-skill-body-bound.test.mjs"
+      ],
+      "notes": []
+    },
+    "2.1": {
+      "files": [
+        "rules/skill-and-tool-rules.md"
+      ],
+      "notes": []
+    },
+    "2.2": {
+      "files": [
+        "rules/skill-and-tool-rules.md"
+      ],
+      "notes": [
+        "the live text ~/.pi/agent/MACHINE_RULES.md and the installed package are written by the installer, not by the checkout"
+      ]
+    },
+    "2.3": {
+      "files": [
+        "units/workbench/code-rules-stand-in-one-route.test.mjs"
+      ],
+      "notes": [
+        "the gate of row 3.1 surfaced this red: the test pins the catalog line count and the new route lines move it"
+      ]
+    },
+    "3.1": {
+      "files": [],
+      "notes": [
+        "the gate is the package's own: npm test (bun test --timeout 30000) and npm run typecheck (tsc -p tsconfig.json)"
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-12",
+      "set_at": "2026-12-12T13:00:00Z",
+      "set_by": "the reader",
+      "reason": "Хорошо, внедряй"
+    }
+  }
+}

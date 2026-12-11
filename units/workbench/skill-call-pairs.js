@@ -16,9 +16,11 @@ export const SKILL_CALL_PAIRS = Object.freeze([
 	{ skill: "openspec-entry", calls: ["openspec"] },
 	{ skill: "place-the-instruction", calls: ["agent_rules"] },
 	{ skill: "research-and-analysis", calls: ["web_search", "web_fetch", "read", "grep", "bash", "python"] },
+	{ skill: "review-a-change", calls: ["read", "grep", "bash", "python"] },
 	{ skill: "review-agent-tools", calls: [] },
 	{ skill: "review-agent-tool-description", calls: [] },
 	{ skill: "review-agent-tool-measurement", calls: ["agent_files", "restart_host"] },
+	{ skill: "test-driven", calls: ["read", "grep", "bash", "python"] },
 	{ skill: "working-with-code", calls: [] },
 ]);
 
