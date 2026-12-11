@@ -15,6 +15,7 @@ export const SKILL_CALL_PAIRS = Object.freeze([
 	{ skill: "long-steps-go-to-the-background", calls: ["bg_start", "bg_status", "bg_take", "bg_stop"] },
 	{ skill: "openspec-entry", calls: ["openspec"] },
 	{ skill: "place-the-instruction", calls: ["agent_rules"] },
+	{ skill: "research-and-analysis", calls: ["web_search", "web_fetch", "read", "grep", "bash", "python"] },
 	{ skill: "review-agent-tools", calls: [] },
 	{ skill: "review-agent-tool-description", calls: [] },
 	{ skill: "review-agent-tool-measurement", calls: ["agent_files", "restart_host"] },

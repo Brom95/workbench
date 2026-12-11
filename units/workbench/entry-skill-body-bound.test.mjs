@@ -11,7 +11,7 @@ import { ENTRY_SKILL_BODY_BOUND, entrySkillSplitsOf, skillsListedFor } from "./k
 const SKILLS_DIR = join(import.meta.dirname, "..", "..", "skills");
 // Row 2.7 of the-machine-rules-stand-as-a-catalogue: openspec-entry routes to the native stage skills and names
 // them by path, so the bound guards it beside the entries the rules name directly.
-const ENTRY_SKILLS = ["openspec-entry", "review-agent-tools", "place-the-instruction", "working-with-code", "long-steps-go-to-the-background"]; // rows 2.8 and 2.9 of the-machine-rules-stand-as-a-catalogue: a skill a route line of the machine rules text names is an entry the bound guards
+const ENTRY_SKILLS = ["openspec-entry", "review-agent-tools", "place-the-instruction", "working-with-code", "long-steps-go-to-the-background", "research-and-analysis"]; // rows 2.8 and 2.9 of the-machine-rules-stand-as-a-catalogue: a skill a route line of the machine rules text names is an entry the bound guards
 const source = { listDir: (dir) => (existsSync(dir) ? readdirSync(dir) : []), readFile: (path) => readFileSync(path, "utf8") };
 
 test("the bound is stated and the shipped entry skills stand under it (4.1)", () => {

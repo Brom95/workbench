@@ -37,3 +37,4 @@ agent cannot answer on its own - are his to write and are named nowhere here.
 - **The order of an OpenSpec change's steps.** Read the entry skill openspec-entry at `~/.pi/agent/packages/pi-workbench/skills/openspec-entry/SKILL.md` before the change is worked.
 - **A review of a tool this repository adds.** Work the review through the entry skill review-agent-tools at `~/.pi/agent/packages/pi-workbench/skills/review-agent-tools/SKILL.md` and follow it.
 - **An instruction that has to be placed.** Weigh the placement through the entry skill place-the-instruction at `~/.pi/agent/packages/pi-workbench/skills/place-the-instruction/SKILL.md` and follow its weighing.
+- **A question that needs evidence the run does not hold.** Open the entry skill research-and-analysis at `~/.pi/agent/packages/pi-workbench/skills/research-and-analysis/SKILL.md` and follow it.
