@@ -1530,26 +1530,6 @@ export function carriesRulesMark(text) {
 	return String(text || "").includes(RULES_MARK_OPEN);
 }
 
-// The summary this extension writes when a compaction folds a conversation. pi replaces the folded messages with
-// the summary it is handed (dist/core/extensions/types.d.ts SessionBeforeCompactResult), so the rules text has to
-// stand in the summary itself or it is gone from that moment on. What the compaction before this one remembered is
-// carried along: pi keeps the earlier summary in the preparation precisely so a repeat compaction does not lose it
-// (docs/compaction.md, repeated compilations).
-export function rulesCompactionSummary(deps, preparation, reason) {
-	const block = markedRulesBlock(deps);
-	if (block === "") { return null; }
-	const kept = preparation?.firstKeptEntryId;
-	const tokensBefore = preparation?.tokensBefore;
-	if (typeof kept !== "string" || kept === "" || typeof tokensBefore !== "number") { return null; }
-	const folded = Array.isArray(preparation.messagesToSummarize) ? preparation.messagesToSummarize.length : 0;
-	const earlier = String((preparation?.previousSummary) || "").replace(/\s+$/, "");
-	const summary = "Workbench rules block, carried across the compaction that folded " + folded
-		+ " earlier message(s) (" + String(reason || "unspecified") + "). It was written by the workbench extension,"
-		+ " read from the file named in it, and it is restated for every request the run goes on to send.\n\n" + block
-		+ (earlier === "" ? "" : `\n\nWhat the compaction before this one remembered:\n${earlier}`);
-	return { summary: summary, firstKeptEntryId: kept, tokensBefore: tokensBefore };
-}
-
 // A rules write retires the reading of the file it wrote, and so does the watch that stands on a rules text: the
 // next composition reads that file again. What a retirement keeps is the text and the moment it was read at - a
 // composition that reads the file again and finds the same text carries the moment it already carried, so the

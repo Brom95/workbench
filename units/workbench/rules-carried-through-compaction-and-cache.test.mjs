@@ -1,8 +1,11 @@
 // Rows 1.3 and 1.4 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives: a block that no longer matches the
-// held reading is not kept to save a prompt cache (the reader's word of 2026-11-29, 15:52), and a compaction carries
-// the marked block with the file it was read from and the moment of that reading, because pi's summary replaces
-// conversation text and a rule that lived only in a message is gone from that moment on
-// (docs/extensions.md, session_before_compact / session_compact).
+// held reading is not kept to save a prompt cache (the reader's word of 2026-11-29, 15:52), and the marked block is
+// carried through a compaction (docs/extensions.md, session_before_compact / session_compact).
+//
+// Rows 1.1-1.3 of compaction-leaves-the-summary-to-its-writer, on the reading of 2026-12-11: the extension offers no
+// compaction summary of its own - the summary stands as its writer wrote it, whether pi's summariser or a compaction
+// extension such as pi-vcc - because its stub won every compaction scanned on this machine and replaced the writer's
+// summary with a chain of copies of the block.
 //
 // Red first: at commit b381b53 the extension subscribes neither cache_warming_decision nor session_before_compact,
 // so a compaction leaves no rules block behind and a warming decision about a stale prompt is never answered.
@@ -74,7 +77,7 @@ test("a warming decision about a prompt whose rules moved is answered with a sto
 	assert(stopped && stopped.action === "stop", "a warming decision about a prompt whose rules text had moved was answered with " + JSON.stringify(stopped) + "; the reader's word is that an invalidated cache is the right cost");
 });
 
-test("the extension writes the compaction summary and the marked block stands in it", async () => {
+test("the extension answers a compaction with nothing, and the summary stands as its writer wrote it", async () => {
 	const f = host();
 	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
 	await f.fire("before_agent_start", { type: "before_agent_start", messageType: "user", prompt: "go", systemPrompt: "", systemPromptOptions: { sections: { machine_rules: "AN OLD RULE TEXT" }, contextFiles: [] } }, { cwd: SOURCE_ROOT });
@@ -87,14 +90,10 @@ test("the extension writes the compaction summary and the marked block stands in
 		previousSummary: "The earlier compaction remembered this.",
 		fileOps: {},
 	};
-	const out = (await f.fire("session_before_compact", { type: "session_before_compact", preparation, branchEntries: [], reason: "threshold", willRetry: false }, { cwd: SOURCE_ROOT })).find((answer) => answer && answer.compaction);
-	assert(out, "no compaction summary was offered: " + f.logs.filter((line) => /rules/.test(line)).slice(-2).join(" | "));
-	const summary = String(out.compaction.summary || "");
-	assert(summary.includes(MARK_OPEN), "the summary carries no marked rules block: " + summary.slice(0, 200));
-	assert(summary.includes(f.live), "the marked block does not name the rules file: " + summary.slice(0, 200));
-	assert(/read=\d{4}-\d{2}-\d{2}T/.test(summary), "the marked block names no moment of the reading: " + summary.slice(0, 200));
-	assert(summary.includes("The earlier compaction remembered this."), "the summary dropped what the compaction before this one remembered: " + summary.slice(0, 200));
-	assert(out.compaction.firstKeptEntryId === "kept-entry-1" && out.compaction.tokensBefore === 31000, "the summary changed the boundary pi prepared: " + JSON.stringify(out.compaction).slice(0, 200));
+	const answers = await f.fire("session_before_compact", { type: "session_before_compact", preparation, branchEntries: [], reason: "threshold", willRetry: false }, { cwd: SOURCE_ROOT });
+	const offered = answers.find((answer) => answer && answer.compaction);
+	assert(!offered, "the extension still offers a compaction summary of its own, which replaces the writer's summary: " + String((offered && offered.compaction && offered.compaction.summary) || "").slice(0, 200));
+	assert(answers.every((answer) => answer === undefined), "a handler answered the compaction hook with something other than nothing: " + JSON.stringify(answers).slice(0, 200));
 });
 
 test("a summary pi wrote is followed by the block as its own entry", async () => {
@@ -105,4 +104,22 @@ test("a summary pi wrote is followed by the block as its own entry", async () =>
 	assert(carried, "a compaction summary the extension did not write left the run with no rules block: " + JSON.stringify(f.sent).slice(0, 200));
 	assert(String(carried.message.customType || "").length > 0, "the injected entry names no customType of its own");
 	assert(carried.options && carried.options.triggerTurn === false, "the entry was injected in a way that starts a run: " + JSON.stringify(carried.options));
+});
+
+test("a summary an extension wrote without the block is followed by the block as its own entry", async () => {
+	const f = host();
+	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
+	await f.fire("session_compact", { type: "session_compact", compactionEntry: { summary: "[Files And Changes] the writer's own sections, with no rules in it" }, fromExtension: true, reason: "threshold", willRetry: false }, { cwd: SOURCE_ROOT, pi: { sendMessage: (message, options) => f.sent.push({ message, options }) } });
+	const carried = f.sent.find((entry) => String((entry.message && entry.message.content) || "").includes(MARK_OPEN));
+	assert(carried, "a compaction summary an extension wrote left the run with no rules block: " + JSON.stringify(f.sent).slice(0, 200));
+	assert(String(carried.message.customType || "").length > 0, "the injected entry names no customType of its own");
+	assert(carried.options && carried.options.triggerTurn === false, "the entry was injected in a way that starts a run: " + JSON.stringify(carried.options));
+});
+
+test("a summary that already carries the block is met with nothing", async () => {
+	const f = host();
+	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
+	const standing = MARK_OPEN + " file=" + f.live + " read=2026-12-11T00:00:00.000Z]]\n- **A rule that already stands.** Words a later run can verify.\n[[/pi-workbench:rules]]";
+	await f.fire("session_compact", { type: "session_compact", compactionEntry: { summary: "the writer's summary, and " + standing }, fromExtension: true, reason: "threshold", willRetry: false }, { cwd: SOURCE_ROOT, pi: { sendMessage: (message, options) => f.sent.push({ message, options }) } });
+	assert.equal(f.sent.length, 0, "a second copy of the block was injected after a summary that already carries it: " + JSON.stringify(f.sent).slice(0, 200));
 });

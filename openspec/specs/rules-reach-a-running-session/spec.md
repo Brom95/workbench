@@ -76,20 +76,6 @@ The workbench SHALL replace the rules block whenever the held rules text differs
 - **WHEN** a cache-warming decision arrives and the held rules text has moved since the last answer
 - **THEN** the answer stops the warming of that prompt instead of preserving the out-of-date text
 
-### Requirement: The rules block survives compaction with its origin named
-
-The workbench SHALL write the compaction summary of its own when a compaction happens, carrying the current marked rules block inside it and naming the rules file and the moment that text was read, and it SHALL carry forward the summary of the compaction before this one. When the summary came from pi rather than from the extension, the workbench SHALL put the marked block back as its own entry.
-
-#### Scenario: The extension's summary carries the block and the earlier summary
-
-- **WHEN** a compaction runs and the extension supplies the summary
-- **THEN** the summary holds the marked rules block with the file it was read from and the moment of that reading, and the summary written by the previous compaction stands in it too
-
-#### Scenario: A summary written by pi is followed by the block
-
-- **WHEN** a compaction finishes with a summary the extension did not write
-- **THEN** the marked rules block is put back as its own entry
-
 ### Requirement: The check says what it looked at
 
 The workbench SHALL count, for its rules check, the requests it examined, the requests where it added or replaced the block, and the requests where the block already stood right, and SHALL write those counts where a later run can read them.
@@ -279,3 +265,25 @@ builds is the block already standing in the run's prompt, and no request is rewr
 - **WHEN** a re-read answers a text different from the one the session held
 - **THEN** the marked block names the file and the new moment of that reading, and the next request is rewritten
   with it once
+
+### Requirement: The rules block rides after the compaction summary as its own entry
+
+The workbench SHALL NOT write the compaction summary: the summary stands as its writer wrote it, whether pi's
+summariser or a compaction extension. After a compaction finishes, when its saved summary holds no marked rules
+block, the workbench SHALL put the marked block back as its own entry, naming the rules file and the moment that
+text was read, whether the summary came from pi or from an extension.
+
+#### Scenario: A summary an extension wrote stands as it was
+
+- **WHEN** a compaction extension supplies the summary of a compaction
+- **THEN** the workbench answers `session_before_compact` with nothing, and the summary's own content stands in the session unchanged
+
+#### Scenario: A summary without the block is followed by the block as its own entry
+
+- **WHEN** a compaction finishes with a saved summary that holds no marked rules block, whether the summary came from pi or from an extension
+- **THEN** the marked block is put back as its own entry, it names the rules file and the moment of the reading, and it is injected without starting a run
+
+#### Scenario: A summary that carries the block is met with nothing
+
+- **WHEN** a compaction finishes with a saved summary that already carries the marked rules block
+- **THEN** no second entry is injected and no copy of the block is added to the summary

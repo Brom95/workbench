@@ -27,7 +27,7 @@ import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-p
 import { declarationCarrierTool } from "./declaration-carrier.js";
 import { journalAppend } from "./journal.js";
 import { createThoughtLoopGuard, DEFAULT_MIN_UNIT_CHARS, DEFAULT_MAX_RESTARTS, DEFAULT_FILLER_PHRASES, DEFAULT_FILLER_REPEATS } from "./thought-loop-guard.js";
-import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, rulesCompactionSummary, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
 /**
@@ -6190,30 +6190,25 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			deps.log("cache warming: the standing rules moved since the block this run was met with; the out-of-date prompt is not kept warm (cache_warming_decision answered stop)");
 			return { action: "stop" };
 		});
-		// Row 1.4 of the same change: the summary is written here rather than hoped for. pi's own summariser reads the
-		// conversation it is about to discard, and conversation text is where a message-injected rule used to live, so
-		// the block rides the summary; when the summary came from pi instead, the block goes back as its own entry
-		// through ctx.pi.sendMessage (docs/extensions.md, session_compact: pi's summariser is not invoked in this path).
-		pi.on("session_before_compact", async (event: any) => {
-			const compaction = rulesCompactionSummary(deps, event && event.preparation, event && event.reason);
-			if (!compaction) return undefined;
-			carriedBlock = markedRulesBlock(deps);
-			deps.log("rules carry: the compaction summary is written by the extension and carries " + compaction.summary.length + " characters with the marked rules block in it");
-			return { compaction: compaction };
-		});
+		// Rows 1.1-1.2 of compaction-leaves-the-summary-to-its-writer stand here instead of a subscription: no
+		// session_before_compact handler answers any more. The stub this change measured on 2026-12-11 won every
+		// compaction scanned on this machine and replaced the writer's summary - pi-vcc's structured summary among
+		// them - with a chain of copies of the block. The summary stands as its writer wrote it, and the carry below
+		// puts the block back after any summary that holds none, whoever wrote the summary (rows 2.1-2.2: the handler
+		// answers from the saved summary alone - the fromExtension skip left an extension's summary without the block,
+		// measured with pi-vcc on this machine, and the mark check is the whole answer).
 		pi.on("session_compact", async (event: any, ctx: any) => {
-			if (event && event.fromExtension) return undefined;
 			const block = markedRulesBlock(deps);
 			if (block === "") return undefined;
 			const carried = event && event.compactionEntry && carriesRulesMark(event.compactionEntry.summary);
 			if (carried) return undefined;
 			const host = ctx && ctx.pi;
 			if (!host || typeof host.sendMessage !== "function") {
-				deps.log("rules carry: the session hands no pi of its own, so the block cannot be injected after a summary written by pi");
+				deps.log("rules carry: the session hands no pi of its own, so the block cannot be injected after a summary that holds no block");
 				return undefined;
 			}
-			host.sendMessage({ customType: "workbench-rules", content: block, display: false, details: { reason: String((event && event.reason) || "compact"), injectedAfter: "a summary the extension did not write" } }, { triggerTurn: false });
-			deps.log("rules carry: a summary written by pi left no block behind, so " + block.length + " characters of standing rules were injected as their own entry");
+			host.sendMessage({ customType: "workbench-rules", content: block, display: false, details: { reason: String((event && event.reason) || "compact"), injectedAfter: "a compaction summary carrying no rules block" } }, { triggerTurn: false });
+			deps.log("rules carry: the compaction summary left no block behind, so " + block.length + " characters of standing rules were injected as their own entry");
 		});
 		pi.on("agent_end", async () => {
 			if (carrier.examined === 0) return;
