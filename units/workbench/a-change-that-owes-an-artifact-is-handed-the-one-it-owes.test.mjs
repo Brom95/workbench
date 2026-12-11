@@ -59,8 +59,8 @@ test("a change with an active goal and a checklist holding no row is handed the 
 		assert.match(String(got.entry.content), /openspec \{ action: "artifact", change: "owe-change", kind: "proposal"/, "the hand carries the call that writes the artifact it names: " + String(got.entry && got.entry.content).slice(0, 600));
 		assert.match(String(got.entry.content), /proposal\.md/, "and it names the file the artifact lives in: " + String(got.entry && got.entry.content).slice(0, 600));
 		const again = await hand(root, work);
-		assert.equal(again.kind, "end", "the owed artifact is handed once per change per session: " + again.kind + " - " + again.say);
-		assert.match(again.say, /the owed artifact was handed to this session/, "and the end names the hand it rests on: " + again.say);
+		assert.equal(again.kind, "continue", "the owed-artifact hand repeats at every settling until the artifact lands: " + again.kind + " - " + again.say);
+		assert.equal(again.entry && again.entry.customType, "openspec-work-owed-artifact", "and the hand is the owed artifact again: " + JSON.stringify(again.entry && again.entry.customType));
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
@@ -115,6 +115,21 @@ test("a change that holds its rows closed is handed the archive, not an artifact
 	try {
 		const got = await hand(root);
 		assert.equal(got.entry && got.entry.customType, "openspec-work-archive-change", "rows closed and nothing owed: the archive stands between the change and its end: " + JSON.stringify(got.entry && got.entry.customType));
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+// Row 2.2 of the-open-change-holds-the-run-until-it-is-archived: a change that holds no checklist and a record
+// holding no goal is an end that names the state it reads, not silence. Today the branch answers none in silence.
+test("a change with no checklist and no goal ends naming the missing checklist (2.2)", async () => {
+	const root = owedProject("fresh-no-goal", {
+		"proposal.md": "# Why\n\nThe change owes its checklist.\n\n## What changes\n\n- A requirement is added.\n",
+	}, null);
+	try {
+		const got = await hand(root);
+		assert.equal(got.kind, "end", "a change with no checklist and no goal is an end that names it, not silence: " + got.kind + " - " + got.say);
+		assert.match(got.say, /holds no tasks\.md/, "and the line names the missing checklist: " + got.say);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

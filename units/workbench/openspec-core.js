@@ -1364,20 +1364,23 @@ function goalReturned(prev, o, reason, holderFallback) {
 	};
 }
 
-// Row 3.1 of work-resumes-on-the-readers-word: the rest an agent declared on his own judgement is the one the
-// reader's word lifts, and the hand the record names is the whole criterion. A state the record says the reader
-// himself set, or one it cannot name a hand for, is kept: lifting it would speak over him. Answers with the state
-// that was cleared and the goal to write, or with the sentence that says why nothing moved.
+// Row 3.1 of work-resumes-on-the-readers-word, and row 3.2 of the-open-change-holds-the-run-until-it-is-archived:
+// the rest an agent declared on his own judgement is the one the reader's word lifts, and the hand the record names
+// is the whole criterion. A state the record says the reader himself set is kept: lifting it would speak over him.
+// A rest the record names no hand for is lifted too - a rest no hand can answer to cannot stand over the work when
+// he has spoken. Answers with the state that was cleared and the goal to write, or with the sentence that says why
+// nothing moved.
 function readersWordClears(goal, o) {
 	if (!goal) return { cleared: null, kept: "the record holds no goal state", goal: goal };
 	if (String(goal.state || "") === "active") return { cleared: null, kept: "the goal is already active", goal: goal };
 	const hand = String(goal.set_by || "");
 	const hands = ["agent"].concat((Array.isArray(o.agentHands) ? o.agentHands : []).map(function (x) { return String(x); }));
-	if (hand === "") return { cleared: null, kept: "the record names no hand for that " + goal.state + ", so his word does not speak over it", goal: goal };
-	if (!hands.includes(hand)) return { cleared: null, kept: "that state was set by " + hand + ", which is not an agent's hand", goal: goal };
+	// A rest set by a hand that is not the agent's stands - the record carries it as that hand's own act. A rest the
+	// record names no hand for, and one the agent set, both return under the reader's word.
+	if (hand !== "" && !hands.includes(hand)) return { cleared: null, kept: "that state was set by " + hand + ", which is not an agent's hand", goal: goal };
 	const cleared = { state: goal.state, reason: String(goal.reason || ""), set_by: hand, at: String(goal.at || ""), set_at: String(goal.set_at || ""), left_row: String(goal.left_row || "") };
 	return { cleared: cleared, kept: "", goal: goalReturned(goal, o, "returned to active by the reader's word: the record held " + goal.state
-		+ (cleared.reason ? " (" + cleared.reason + ")" : "") + " set by " + hand, goal.holder || "") };
+		+ (cleared.reason ? " (" + cleared.reason + ")" : "") + " set by " + (hand === "" ? "a hand this record does not name" : hand), goal.holder || "") };
 }
 
 function renderWork(current, op, rows) {

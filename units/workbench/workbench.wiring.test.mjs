@@ -1863,9 +1863,9 @@ test("at the boundary an open change with an open row asks for one further turn,
 });
 
 test("the ends of the pushing are the named ones, and each says which end it took (4.3)", async () => {
-	// Every row closed - the end that moved. Row 2.1-2.2 of the-machine-arms-the-goal-and-the-goal-carries-the-run
-	// put the archive between the closed checklist and the end: the first settling hands the step that clears the
-	// goal, and the end comes after that hand was made, naming it.
+	// Every row closed - the hand that repeats. Row 2.1-2.2 of the-open-change-holds-the-run-until-it-is-archived
+	// put the archive between the closed checklist and the run: the settling hands the step that clears the goal,
+	// and the hand repeats at every settling while the change stands open.
 	const closed = fakeDeps();
 	const closedWork = makeWorkState();
 	const closedRoot = workProject("closed-change", { tasks: WORK_TASKS.replace(/- \[ \] 1\.2/, "- [x] 1.2").replace(/- \[ \] 1\.3/, "- [x] 1.3").replace(/- \[ \] 1\.4/, "- [x] 1.4") });
@@ -1874,8 +1874,8 @@ test("the ends of the pushing are the named ones, and each says which end it too
 	assert.equal(one.entry.customType, "openspec-work-archive-change", "the archive is handed as the next step: " + one.say);
 	assert.match(one.say, /every row of this change is closed/i, "and the hand names the state of the checklist: " + one.say);
 	const after = await boundary(closed, closedWork, { project: closedRoot });
-	assert.equal(after.kind, "end");
-	assert.match(after.say, /the archive was handed to this session and the change still stands/, "the end that follows the hand names it: " + after.say);
+	assert.equal(after.kind, "continue", "the archive hand repeats at every settling while the change stands open: " + after.say);
+	assert.equal(after.entry.customType, "openspec-work-archive-change", "and the hand is the archive again: " + after.say);
 	// The goal of the change set to blocked with a reason.
 	const blockedGoal = fakeDeps();
 	const bg = workProject("bg-change", { work: { goal: { state: "blocked", reason: "the reader stopped it", at: "2026-11-15", holder: "s" } } });
@@ -2795,7 +2795,7 @@ test("a boundary where pi reports canContinue false is decided from the state of
 	assert.match(logged2, /openspec-work-loop: continue - .*every row of this change is closed/, "and says which step it handed: " + logged2);
 	assert.match(logged2, /canContinue false/, "with pi's flag named beside that decision: " + logged2);
 	const second = await handlers2.agent_before_settle({ type: "agent_before_settle", entries: [], continue: false, outcome: {}, context: { contextMessages: [], canContinue: false } }, { cwd: doneRoot });
-	assert.ok(second === undefined || !second.continue, "the next settling asks for nothing, because the hand was already made: " + JSON.stringify(second));
+	assert.ok(second && second.continue === true, "the archive hand repeats at every settling while the change stands open: " + JSON.stringify(second));
 	rmSync(root, { recursive: true, force: true });
 	rmSync(doneRoot, { recursive: true, force: true });
 });
@@ -2860,6 +2860,23 @@ test("the readers word clears a goal state the agent set (3.1)", async () => {
 	assert.match(text, /row 1\.2/, "and the row the goal was left on is offered again: " + text.slice(0, 500));
 	assert.match(text, /the trap sits in the fixture/, "with the context attached to that row: " + text.slice(0, 500));
 	assert.match(f.calls.log.join("\n"), /openspec-work-cleared: delta-change/, "and the journal says which run lifted it: " + f.calls.log.join("\n"));
+	rmSync(root, { recursive: true, force: true });
+});
+
+// Row 3.2 of the-open-change-holds-the-run-until-it-is-archived: the reader's answer sets the goal again over a
+// rest the record names no hand for - a rest no hand can answer to cannot stand over the work when he has spoken.
+test("the readers word lifts a rest the record names no hand for (3.2)", async () => {
+	const f = fakeDeps();
+	const root = workProject("handless-change", {
+		work: { goal: { state: "paused", reason: "the run settled into a pause no hand named", at: "2026-11-17", set_at: "2026-11-17T09:00:00Z" } },
+	});
+	const handlers = {};
+	activate({ registerTool: () => undefined, on: (name, h) => { handlers[name] = h; } }, f.deps);
+	await handlers.before_agent_start({ type: "before_agent_start", messageType: "user", prompt: "carry on" }, { cwd: root });
+
+	const rec = readWork(root, "handless-change");
+	assert.equal(rec.goal.state, "active", "the reader's word returns a rest no hand names to active: " + JSON.stringify(rec.goal));
+	assert.match(f.calls.log.join("\n"), /openspec-work-cleared: handless-change/, "and the journal names the rest that was lifted: " + f.calls.log.join("\n"));
 	rmSync(root, { recursive: true, force: true });
 });
 

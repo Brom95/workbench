@@ -46,19 +46,18 @@ function hand(root, work) {
 	return boundaryContinue(deps, work || makeWorkState())({ project: root, aborted: false, messages: [] });
 }
 
-// Row 2.2: the hand is made once. pi's docs warn that an unconditional `continue: true` "can create an endless
-// loop" (quoted at units/workbench/index.ts:1230), and pi itself sets no cap - dist/core/agent-session.js:1653-1668
-// re-checks canContinue and honours the handler. So the end of this pushing is a fact about the session: the
-// archive was named to this run, and the change still stands.
-test("the archive is handed once per change per session, and the next settling names that it was handed (2.2)", async () => {
+// Row 2.2 of the-open-change-holds-the-run-until-it-is-archived: the hand repeats at every settling while the
+// change stands open. The once-per-session guard that ended the pushing after one hand is the shape the reader
+// named - the agent takes the hand once, the run ends, and the change stands open with its goal armed.
+test("the archive hand repeats at every settling while the change stands open (2.2)", async () => {
 	const root = closedProject("nu-change", ACTIVE_GOAL);
 	const work = makeWorkState();
 	try {
 		const first = await hand(root, work);
 		assert.equal(first.kind, "continue", "the first settling hands the archive: " + first.kind + " - " + first.say);
 		const second = await hand(root, work);
-		assert.equal(second.kind, "end", "the second settling ends rather than handing the same archive again: " + second.kind + " - " + second.say);
-		assert.match(second.say, /the archive was handed to this session and the change still stands/, "and the end names the fact it rests on: " + second.say);
+		assert.equal(second.kind, "continue", "the second settling hands the archive again - the hand repeats until it lands: " + second.kind + " - " + second.say);
+		assert.equal(second.entry && second.entry.customType, "openspec-work-archive-change", "and the hand is the archive again: " + JSON.stringify(second.entry && second.entry.customType));
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

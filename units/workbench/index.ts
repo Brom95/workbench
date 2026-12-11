@@ -1383,26 +1383,26 @@ export function boundaryContinue(deps: Deps, work: WorkState) {
 			const owed = goal && goal.state === "active" ? core.owedArtifactOf(changeArtifacts(deps, join(changesDir(deps, root), change))) : null;
 			if (owed) {
 				const owedKey = root + "/" + change + "/" + owed.kind;
-				if (!work.owedOffered.includes(owedKey)) {
-					work.owedOffered.push(owedKey);
-					const owedContent = core.pushOwedArtifact({
-						change: change, owed: owed, goal: goal,
-						counts: { done: n.counts.done, open: n.counts.open, total: n.counts.total },
-						store: target.store, root: root,
-					});
-					return { kind: "continue", entry: { type: "custom_message", customType: "openspec-work-owed-artifact", content: owedContent, display: false }, say: change + " holds no row to work and owes " + owed.label + " at " + owed.file + " (named from " + target.source + ")" + rootNote(target) };
-				}
-				return { kind: "end", entry: null, say: change + ": the owed artifact was handed to this session and the change still holds no row - " + owed.label + " stands unwritten" + rootNote(target) };
+				const handed = work.owedOffered.includes(owedKey);
+				work.owedOffered.push(owedKey);
+				const owedContent = core.pushOwedArtifact({
+					change: change, owed: owed, goal: goal,
+					counts: { done: n.counts.done, open: n.counts.open, total: n.counts.total },
+					store: target.store, root: root,
+				});
+				return { kind: "continue", entry: { type: "custom_message", customType: "openspec-work-owed-artifact", content: owedContent, display: false }, say: change + " holds no row to work and owes " + owed.label + " at " + owed.file + (handed ? " - the hand was made before in this session and the change still holds no row" : "") + " (named from " + target.source + ")" + rootNote(target) };
 			}
-			if (tasksMissing) return { kind: "none", entry: null, say: "change " + change + " holds no tasks.md at " + tasksFile + ": the checklist is the work, and there is none to hand" + rootNote(target) };
+			if (tasksMissing) return { kind: "end", entry: null, say: change + " holds no tasks.md at " + tasksFile + ": the checklist is the work, and there is none to hand - the pushing ends naming the missing checklist" + rootNote(target) };
 		}
 		if (n.noOpen) {
-			// Rows 2.1-2.2: closed rows are not an end while the change still stands in openspec/changes - the
-			// archive is the step that clears its goal. It is handed once per change per session, and the next
-			// settling names that the hand was made: pi's own warning is that an unconditional continue "can
-			// create an endless loop", so the guard is a fact about this session, not a count of turns.
+			// Rows 2.1-2.2 of the-open-change-holds-the-run-until-it-is-archived: closed rows are not an end while
+			// the change still stands in openspec/changes - the archive is the step that clears its goal, and the
+			// hand repeats at every settling until the change is archived. The once-per-session guard that ended the
+			// pushing after one hand is the shape the reader named: the agent takes the hand once, the run ends, and
+			// the change stands open. The session keeps the fact of the hand, and the line names it when it repeats.
 			const key = root + "/" + change;
-			if (n.counts.total > 0 && !work.archiveOffered.includes(key)) {
+			if (n.counts.total > 0) {
+				const handed = work.archiveOffered.includes(key);
 				work.archiveOffered.push(key);
 				const closedCounts = core.shareOf(n.counts);
 				const archiveContent = core.pushArchiveHand({
@@ -1410,14 +1410,14 @@ export function boundaryContinue(deps: Deps, work: WorkState) {
 					counts: { done: n.counts.done, open: n.counts.open, total: n.counts.total, share: closedCounts.percent },
 					goal: goal, store: target.store, root: root,
 				});
-				return { kind: "continue", entry: { type: "custom_message", customType: "openspec-work-archive-change", content: archiveContent, display: false }, say: "every row of this change is closed (" + change + "): the archive is the step that clears its goal (named from " + target.source + ")" + rootNote(target) };
+				return { kind: "continue", entry: { type: "custom_message", customType: "openspec-work-archive-change", content: archiveContent, display: false }, say: "every row of this change is closed (" + change + "): the archive is the step that clears its goal (named from " + target.source + ")" + (handed ? " - the archive was handed before in this session and the change still stands" : "") + rootNote(target) };
 			}
-			return { kind: "end", entry: null, say: "every row of this change is closed (" + change + "): " + (work.archiveOffered.includes(key) ? "the archive was handed to this session and the change still stands" : "the change is done, and the archive is the run's own next step") + rootNote(target) };
+			return { kind: "end", entry: null, say: "every row of this change is closed (" + change + "): the change is done, and the archive is the run's own next step" + rootNote(target) };
 		}
 		if (n.noneActionable) {
 			return { kind: "end", entry: null, say: "no open row of the change is actionable: " + n.blocked.map((b: any) => b.id + " " + b.reason + " (" + b.whose + ")").join("; ") + rootNote(target) };
 		}
-		if (!n.row) return { kind: "none", entry: null, say: "no open row of " + change + " is handed: the checklist answered nothing" + rootNote(target) };
+		if (!n.row) return { kind: "end", entry: null, say: "no open row of " + change + " is handed: the checklist answered nothing - the pushing ends on that state" + rootNote(target) };
 		const counts = n.counts;
 		const share = core.shareOf(counts);
 		// A row handed again is the work moving: the archive hand this session already made for this change is

@@ -1,0 +1,24 @@
+{
+  "goal": null,
+  "tasks": {},
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-11",
+      "set_at": "2026-12-11T12:46:30Z",
+      "set_by": "the reader",
+      "reason": "На одобрение читателя от 2026-12-11: «Одобряю — работай» - план изменения the-open-change-holds-the-run-until-it-is-archived одобрен, цель выставляется на него."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: На одобрение читателя от 2026-12-11: «Одобряю — работай» - план изменения the-open-change-holds-the-run-until-it-is-archived одобрен, цель выставляется на него.",
+      "at": "2026-12-11",
+      "set_at": "2026-12-11T12:46:30Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a264fc-e4db-724e-ae12-71a9220dc543"
+    }
+  ]
+}
