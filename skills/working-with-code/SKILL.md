@@ -69,6 +69,8 @@ This file routes and opens nothing itself. Each line names the file the run open
 | A step in front of the run needs more time than one turn answers | `~/.pi/agent/packages/pi-workbench/skills/long-steps-go-to-the-background/SKILL.md` |
 | A report or a question goes to the reader while the work is in progress | `~/.pi/agent/RULES.md`, the reader's own rules text |
 | The code being written is a tool this repository adds to the agent's own session | `~/.pi/agent/packages/pi-workbench/skills/review-agent-tools/SKILL.md` |
+| The change is reviewed before it merges, or a diff or a pull request is read | `~/.pi/agent/packages/pi-workbench/skills/review-a-change/SKILL.md` |
+| A feature or a defect is worked test-first, or a test discipline is set for the work | `~/.pi/agent/packages/pi-workbench/skills/test-driven/SKILL.md` |
 | An instruction has to be placed - a rule the reader asked for, a behaviour of the machine, or a step of a procedure | `~/.pi/agent/packages/pi-workbench/skills/place-the-instruction/SKILL.md` |
 | A question is answered by a tool of this machine | the tool itself, asked through that tool rather than through the shell |
 

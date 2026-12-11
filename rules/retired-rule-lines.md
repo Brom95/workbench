@@ -3,7 +3,7 @@
 Each line below is a line a previous change wrote into the machine rules text and this checkout no longer
 carries. The `> ` prefix keeps it out of `named_rule_lines` in `install-extension.sh`, which reads only
 lines starting with `- `; the installer strips the prefix and removes the matching line from
-~/.pi/agent/MACHINE_RULES.md, byte for byte. Twenty lines stand here - the last the line offering the analysis of a finished run, retired by the-self-review-mechanism-is-removed because the skills that carried the analysis left the checkout with the mechanism, and before it the catalog line naming the old openspec entry skill, retired by openspec-procedure-lives-in-native-skills because the entry skill is openspec-entry and routes to the native stage skills: the codemode script line and the tool
+~/.pi/agent/MACHINE_RULES.md, byte for byte. Twenty-two lines stand here - the last the line offering the analysis of a finished run, retired by the-self-review-mechanism-is-removed because the skills that carried the analysis left the checkout with the mechanism, and before it the catalog line naming the old openspec entry skill, retired by openspec-procedure-lives-in-native-skills because the entry skill is openspec-entry and routes to the native stage skills: the codemode script line and the tool
 door line, retired by 2026-12-02-the-codemode-description-stands-in-the-rules-alone; the grown line about
 calling a tool, which 2026-12-02-one-finding-door-answers-a-wrong-or-missing-tool-call rewrote and
 2026-12-03-find-tool-three-results-ranked-by-declaration retired because it named one tool where the
@@ -11,7 +11,7 @@ finding answer now names up to three; and the line about calling a tool as it st
 text, retired by the-standing-prompt-carries-the-call-shape-when-codemode-stands because the shape of a
 call written from a script now stands in the standing text the machine composes; and the line routing an
 appeal to the reader to a shipped skill, retired by the-appeal-to-the-reader-leaves-the-shipped-package
-because how the reader is spoken to is his own rule and no machine text carries it. The six long catalog lines and the bridge-English line stand here too, retired by the-machine-rules-hold-only-what-binds-the-workbench: the catalog lines retold what each named skill's body already carries, and the bridge-English line does not bind the workbench.
+because how the reader is spoken to is his own rule and no machine text carries it. The six long catalog lines and the bridge-English line stand here too, retired by the-machine-rules-hold-only-what-binds-the-workbench: the catalog lines retold what each named skill's body already carries, and the bridge-English line does not bind the workbench. The two code sub-situation route lines (review-a-change and test-driven) moved under working-with-code join the record, retired by the-code-sub-situations-route-from-the-code-skill.
 
 > - every tool call a run makes goes through a codemode script: the script is an async function body with no file system, no network, no Node API and no timer, 
 > - a tool the run was not shown is reached through the door in the same script, cheapest call first: `await tools.find_tool({ query })` answers exactly one too
@@ -38,3 +38,5 @@ because how the reader is spoken to is his own rule and no machine text carries 
 > - **An instruction that has to be placed.** Weigh the placement through the entry skill place-the-instruction at `~/.pi/agent/packages/pi-workbench/skills/place-the-instruction/SKILL.md`, and follow its weighing: it names the home it chose with the fact the choice was read from, and says when the sentence belongs to a skill body instead of a rules text.
 > - **The order of an OpenSpec change's steps.** Read the entry skill openspec at `~/.pi/agent/packages/pi-workbench/skills/openspec/SKILL.md` before the change is worked.
 > - **A finished run of this machine.** Run the analysis through the entry skill session-harness-analysis at `~/.pi/agent/packages/pi-workbench/skills/session-harness-analysis/SKILL.md`, and only on the reader's word.
+> - **A change is reviewed before it merges.** Open the entry skill review-a-change at `~/.pi/agent/packages/pi-workbench/skills/review-a-change/SKILL.md` and follow it.
+> - **A feature or a defect is worked test-first.** Open the entry skill test-driven at `~/.pi/agent/packages/pi-workbench/skills/test-driven/SKILL.md` and follow it.

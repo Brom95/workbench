@@ -1,0 +1,31 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": { "files": ["rules/skill-and-tool-rules.md"], "notes": [] },
+    "1.2": { "files": ["rules/retired-rule-lines.md"], "notes": ["the live text ~/.pi/agent/MACHINE_RULES.md and the installed package are written by the installer with --force, not by the checkout"] },
+    "2.1": { "files": ["skills/working-with-code/SKILL.md"], "notes": [] },
+    "2.2": { "files": ["units/workbench/entry-skill-body-bound.test.mjs"], "notes": [] },
+    "3.1": { "files": ["units/workbench/code-rules-stand-in-one-route.test.mjs", "installer.test.mjs"], "notes": ["the gate of row 4.1 surfaced the retired count red in installer.test.mjs"] },
+    "4.1": { "files": [], "notes": ["the gate is the package's own: npm test (bun test --timeout 30000) and npm run typecheck (tsc -p tsconfig.json)"] }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-12",
+      "set_at": "2026-12-12T14:00:00Z",
+      "set_by": "the reader",
+      "reason": "Оба уходят под working-with-code"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: Оба уходят под working-with-code",
+      "at": "2026-12-12",
+      "set_at": "2026-12-12T14:00:00Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}

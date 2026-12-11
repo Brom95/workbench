@@ -164,7 +164,7 @@ test("no line of the list calls a tool, and the line the list dropped is named i
 	// shape of a call into the line about calling a tool. The installer matches a rule line byte for byte, so the
 	// grown line arrives as a new one and the line as it stood is retired by rules/retired-rule-lines.md - which is
 	// how the live text is left with one such line and not two.
-	assert.equal(retired.length, 20, "the checkout names " + retired.length + " retired rule lines where twenty are asked for: the five the file always carried, the six the list reworded itself, the seven the machine rules trimmed to what binds, the catalog line naming the old openspec entry skill, and the line offering the analysis of a finished run");
+	assert.equal(retired.length, 22, "the checkout names " + retired.length + " retired rule lines where twenty-two are asked for: the five the file always carried, the six the list reworded itself, the seven the machine rules trimmed to what binds, the catalog line naming the old openspec entry skill, the line offering the analysis of a finished run, and the two code sub-situation route lines moved under working-with-code");
 	for (const entry of retired) assert(!lines.includes(entry), "a line the checkout retires still stands in its own list: " + entry.slice(0, 80));
-	assert.equal(lines.length, 8, "the machine rules list carries " + lines.length + " rule lines where eight are asked for once the calling line, the appeal line and the line offering the analysis are retired: " + lines.map((entry) => entry.slice(0, 40)).join(" | "));
+	assert.equal(lines.length, 6, "the machine rules list carries " + lines.length + " rule lines where six are asked for once the calling line, the appeal line, the line offering the analysis and the two code sub-situation route lines (moved under working-with-code) are retired: " + lines.map((entry) => entry.slice(0, 40)).join(" | "));
 });
