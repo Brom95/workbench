@@ -27,7 +27,7 @@ import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-p
 import { declarationCarrierTool } from "./declaration-carrier.js";
 import { journalAppend } from "./journal.js";
 import { createThoughtLoopGuard, DEFAULT_MIN_UNIT_CHARS, DEFAULT_MAX_RESTARTS, DEFAULT_FILLER_PHRASES, DEFAULT_FILLER_REPEATS } from "./thought-loop-guard.js";
-import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSkillNamesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
 /**
@@ -5893,20 +5893,31 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 					lines.push("  settings.json: cannot read (" + (e instanceof Error ? e.message : String(e)) + ")");
 					missing += 3;
 				}
+				let rulesText = "";
+				let rulesRead = true;
 				try {
-					const rules = deps.readFile(join(home, "MACHINE_RULES.md"));
-					const has = rules.indexOf("working-with-code") >= 0;
-					lines.push("  rules catalogue (MACHINE_RULES.md): " + (has ? "ok" : "MISSING - no skill route lines"));
-					if (!has) missing += 1;
+					rulesText = String(deps.readFile(join(home, "MACHINE_RULES.md")));
 				} catch {
+					rulesRead = false;
+				}
+				// The entry skills the machine rules text itself names: each route line names the file a run opens, so
+				// the stand-up reads the skills the rules send a run to, not a list kept beside them. A check beside the
+				// rules drifts from them; a check that reads them cannot.
+				const named = routeSkillNamesOf(rulesText);
+				if (!rulesRead) {
 					lines.push("  MACHINE_RULES.md: cannot read");
 					missing += 1;
-				}
-				const skillRoots = [join(home, "skills"), join(deps.sourceRoot(), "skills"), join(home, "packages", "pi-workbench", "skills")];
-				for (const s of ["working-with-code", "openspec-entry", "place-the-instruction", "long-steps-go-to-the-background", "review-agent-tools"]) {
-					const ok = skillRoots.some((r) => existsSync(join(r, s, "SKILL.md")));
-					lines.push("  skill " + s + ": " + (ok ? "ok" : "MISSING"));
-					if (!ok) missing += 1;
+				} else if (named.length === 0) {
+					lines.push("  rules catalogue (MACHINE_RULES.md): MISSING - no skill route lines");
+					missing += 1;
+				} else {
+					lines.push("  rules catalogue (MACHINE_RULES.md): ok - " + named.length + " route lines");
+					const skillRoots = [join(home, "skills"), join(deps.sourceRoot(), "skills"), join(home, "packages", "pi-workbench", "skills")];
+					for (const s of named) {
+						const ok = skillRoots.some((r) => existsSync(join(r, s, "SKILL.md")));
+						lines.push("  skill " + s + ": " + (ok ? "ok" : "MISSING"));
+						if (!ok) missing += 1;
+					}
 				}
 				const head = "workbench init: " + (missing === 0 ? "all checks pass" : missing + " missing");
 				const text = [head, ...lines].join("\n");

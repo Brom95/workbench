@@ -242,6 +242,29 @@ test("an agent home with no rules file is given one carrying the named lines, an
 	assert(/rules: /.test(check.stdout), "the check says nothing about the named rule lines: " + check.stdout);
 	rmSync(s.dir, { recursive: true, force: true });
 });
+// The installer aligns with the structure of the skills: a route line sends a run to a skill the checkout must
+// ship. A route naming a skill the checkout does not hold is refused before anything is written, the same as a
+// route naming a skill by a bare name. Red first against the installer as it stood: the route was written and the
+// only refusal came later, for a file the fixture checkout did not hold, naming no skill.
+test("the installer refuses a route line naming a skill the checkout does not ship", () => {
+	const s = agentScratch();
+	const repo = mkdtempSync(join(tmpdir(), "workbench-repo-"));
+	writeFileSync(join(repo, "package.json"), '{\n  "name": "@brom95/pi-workbench",\n  "pi": { "extensions": ["./units/workbench/index.ts"], "skills": ["./skills"] }\n}\n');
+	mkdirSync(join(repo, "rules"), { recursive: true });
+	mkdirSync(join(repo, "skills"), { recursive: true });
+	writeFileSync(
+		join(repo, "rules", "skill-and-tool-rules.md"),
+		"- **A situation a run meets.** Open the entry skill ghost-skill at `~/.pi/agent/packages/pi-workbench/skills/ghost-skill/SKILL.md` and follow it.\n"
+	);
+	const ran = spawnSync("bash", [EXT_INSTALL, "--agent-dir", s.dir, "--repo-dir", repo, "--pi", s.stub], { encoding: "utf8" });
+	assert.notEqual(ran.status, 0, "a route naming a skill the checkout does not ship was installed: " + ran.stdout);
+	assert(String(ran.stdout + ran.stderr).includes("ghost-skill"), "the refusal does not name the skill the route points at: " + ran.stdout + ran.stderr);
+	const rulesFile = join(s.dir, "MACHINE_RULES.md");
+	assert(!existsSync(rulesFile) || !readFileSync(rulesFile, "utf8").includes("ghost-skill"), "the installer wrote the bad route into the machine rules text before refusing: " + (existsSync(rulesFile) ? readFileSync(rulesFile, "utf8") : ""));
+	rmSync(repo, { recursive: true, force: true });
+	rmSync(s.dir, { recursive: true, force: true });
+});
+
 // Row 3.5 of the-system-prompt-holds-rules-not-tool-or-skill-lists, on the reader's word of 2026-11-30 that the
 // settings are the installer's to write, read again by the-installer-keeps-built-in-tools-callable-from-a-script:
 // defaultTools decides which tools the session enables, so the install adds the script door with "+codemode" and

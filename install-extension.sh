@@ -172,6 +172,20 @@ route_lines_without_a_skill_path() {
   done < <(named_rule_lines)
 }
 
+# Row: align the installer with the structure of the skills - a route line sends a run to a skill the checkout must
+# ship. A line routing a run to a skill this checkout does not hold writes a route no run can follow; the install
+# refuses it before it writes anything, the same as a line naming a skill by a bare name.
+route_lines_naming_a_skill_not_shipped() {
+  local line name
+  while IFS= read -r line; do
+    [[ -z "${line}" ]] && continue
+    if [[ "${line}" =~ skills/([^/]+)/SKILL[.]md ]]; then
+      name="${BASH_REMATCH[1]}"
+      [[ -f "${REPO_DIR}/skills/${name}/SKILL.md" ]] || printf '%s\n' "${line}"
+    fi
+  done < <(named_rule_lines)
+}
+
 sha_of() { sha256sum "$1" | cut -d' ' -f1; }
 
 record_note() {
@@ -222,6 +236,11 @@ if [[ "${CHECK}" == 1 ]]; then
     printf '%-9s %s\n' "no path" "a named rule sends a run to a skill without naming the file a run opens"; bad=1
     while IFS= read -r line; do [[ -n "${line}" ]] && printf '          %s\n' "${line:0:110}"; done <<< "${routes_out}"
   fi
+  routes_not_shipped="$(route_lines_naming_a_skill_not_shipped)"
+  if [[ -n "${routes_not_shipped}" ]]; then
+    printf '%-9s %s\n' "no skill" "a named rule sends a run to a skill this checkout does not ship"; bad=1
+    while IFS= read -r line; do [[ -n "${line}" ]] && printf '          %s\n' "${line:0:110}"; done <<< "${routes_not_shipped}"
+  fi
   settings_check="$(node "${REPO_DIR}/install-settings.mjs" --agent-dir "${AGENT_DIR}" --check || true)"
   printf '%s\n' "${settings_check}"
   case "${settings_check}" in
@@ -237,6 +256,14 @@ while IFS= read -r line; do
   printf 'ERROR: a named rule sends a run to a skill without naming the file a run opens (%s):\n%s\n' "${RULES_SOURCE}" "${line}" >&2
   exit 1
 done < <(route_lines_without_a_skill_path)
+
+# A list whose route line sends a run to a skill this checkout does not ship writes a route no run can follow: the
+# install refuses it before it writes anything.
+while IFS= read -r line; do
+  [[ -z "${line}" ]] && continue
+  printf 'ERROR: a named rule sends a run to a skill this checkout does not ship (%s):\n%s\n' "${RULES_SOURCE}" "${line}" >&2
+  exit 1
+done < <(route_lines_naming_a_skill_not_shipped)
 
 for rel in "${SHIPPED[@]}"; do
   src="${REPO_DIR}/${rel}"; dest="${PKG}/${rel}"

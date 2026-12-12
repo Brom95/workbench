@@ -1076,6 +1076,23 @@ export function skillRoutesOf(rulesText, listed) {
 	return routes;
 }
 
+// The skill names a rules text routes a run to: each route line names the file the run opens under a skills
+// directory, so the name is the directory that path stands in. Read in the order the rules text names them, each
+// once. The stand-up check answers against this reading, so it reads the skills the rules name and not a list kept
+// beside them - a check beside the rules drifts from them, a check that reads them cannot.
+export function routeSkillNamesOf(rulesText) {
+	const names = [];
+	const seen = new Set();
+	for (const raw of String(rulesText || "").split("\n")) {
+		const line = String(raw).trim();
+		if (!/^(?:[-*]|\d+\.)/.test(line)) { continue; }
+		const found = line.match(/skills\/([^/]+)\/SKILL\.md/);
+		if (!found) { continue; }
+		if (!seen.has(found[1])) { seen.add(found[1]); names.push(found[1]); }
+	}
+	return names;
+}
+
 // The situation a route line names: its own words, cut where the skill it points at begins to be named.
 export function routeSituationOf(line) {
 	return String(line || "")
