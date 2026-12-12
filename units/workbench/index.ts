@@ -1484,30 +1484,34 @@ export function boundaryContinue(deps: Deps, work: WorkState) {
 // Row 7.3 of work-resumes-on-the-readers-word: a run that settles without the session naming a stop leaves a mark
 // in the record and the goal stays active. The prose is never censored - only the pretence that the work came to
 // rest by itself is refused. A run the reader stopped himself is his own act and owes no mark.
-function markUnannouncedEnd(deps: Deps, work: WorkState, facts: { project: string; aborted: boolean }): void {
-	if (facts.aborted || work.declaredRest) return;
+// Row 1 of the-goal-asks-an-interruption-reason-before-a-run-ends: the cap bounds the telling of an end
+// the session did not name per user turn, so a run that keeps ending without working is not carried forever.
+const UNFINISHED_TELL_CAP = 3;
+
+function markUnannouncedEnd(deps: Deps, work: WorkState, facts: { project: string; aborted: boolean }): { change: string; row: string } | null {
+	if (facts.aborted || work.declaredRest) return null;
 	const where = rootsForWork(deps, facts.project);
-	if (where.reason !== "") return;
+	if (where.reason !== "") return null;
 	// Row 1.2: the mark belongs to the change this session was working, in the root that holds it - a session
 	// above child roots used to reach no root at all and leave no mark.
 	const target = workTarget(deps, work.heldChange, where);
 	const root = target.root;
-	if (target.open.length === 0) return;
+	if (target.open.length === 0) return null;
 	const change = target.change || target.open[0];
 	let tasksText = "";
 	try {
 		tasksText = deps.readFile(tasksPath(deps, root, change));
 	}
 	catch {
-		return;
+		return null;
 	}
 	const file = recordPath(deps, root, change);
 	const recordText = readRecord(deps, file);
-	if (recordText === "") return;
+	if (recordText === "") return null;
 	const held = core.parseWork(recordText);
-	if (!held.goal || String(held.goal.state || "") !== "active") return;
+	if (!held.goal || String(held.goal.state || "") !== "active") return null;
 	const n = core.nextTask(tasksText, recordText);
-	if (n.noOpen) return;
+	if (n.noOpen) return null;
 	// SAFETY: the pure module answers with a refusal shape or with this whole shape, never a mix; the cast states
 	// which of the two the lines below read.
 	const written = core.renderWork(recordText, {
@@ -1516,12 +1520,15 @@ function markUnannouncedEnd(deps: Deps, work: WorkState, facts: { project: strin
 	}, core.parseTasks(tasksText)) as unknown as { error?: string; text?: string; unfinished?: { at: string; row: string } | null };
 	if (written.error || !written.text) {
 		deps.log("openspec-work-unfinished: " + change + " - the record refused the mark: " + (written.error || "no text came back"));
-		return;
+		return null;
 	}
 	deps.writeFile(file, written.text);
 	const mark = written.unfinished || { at: "", row: "" };
 	deps.log("openspec-work-unfinished: " + change + " - the run settled without naming a stop, at " + mark.at
 		+ (mark.row === "" ? "" : ", leaving row " + mark.row + " open") + "; the goal stays active");
+	// Row 1 of the-goal-asks-an-interruption-reason-before-a-run-ends: the mark names the change and the row
+	// it was left on, so the settle boundary tells the ending agent the work is not finished.
+	return { change: change, row: mark.row };
 }
 
 // Row 3.1 of work-resumes-on-the-readers-word: a rest the agent declared on his own judgement is the one the
@@ -6383,6 +6390,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		const loopGuard = createThoughtLoopGuard({ minUnitChars: deps.thoughtLoopMinUnitChars, maxRestarts: deps.thoughtLoopMaxRestarts, phrases: deps.thoughtLoopFillerPhrases, minRepeats: deps.thoughtLoopFillerRepeats });
 		let loopCut = false;
 		let loopSpent = false;
+		let unfinishedTells = 0;
 		// SAFETY: a host used to read the extension alone answers no ui; the call site checks at runtime, and a host
 		// that offers none keeps the journal line as its only reading.
 		const loopNotifyReader = (ctx: any, text: string) => {
@@ -6441,8 +6449,8 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			deps.log("thought-loop-restart: delivered the restart words after the cut (" + state.restarts + " of " + state.maxRestarts + ")");
 		});
 		// A new user turn and a new session clear the counter and the marks: the guard's budget stands per user turn.
-		pi.on("input", async () => { loopGuard.resetTurn(); loopCut = false; loopSpent = false; });
-		pi.on("session_start", async () => { loopGuard.resetTurn(); loopCut = false; loopSpent = false; });
+		pi.on("input", async () => { loopGuard.resetTurn(); loopCut = false; loopSpent = false; unfinishedTells = 0; });
+		pi.on("session_start", async () => { loopGuard.resetTurn(); loopCut = false; loopSpent = false; unfinishedTells = 0; });
 		pi.on("agent_settled", (event: any, ctx: any) => {
 			// The arrival line is written here too: agent_end reached, agent_before_settle not reached and
 			// agent_settled reached is the shape of a run pi ended as aborted, and it is only readable if all three
@@ -6450,7 +6458,27 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			deps.log("openspec-settle: agent_settled reached");
 			// Row 7.3 of work-resumes-on-the-readers-word: this is where a run is known to have ended without the
 			// session naming a stop, so it is where the mark belongs. The restart ask below is untouched by it.
-			markUnannouncedEnd(deps, work, { project: (ctx && ctx.cwd) || "", aborted: !!(event && event.aborted) });
+			const mark = markUnannouncedEnd(deps, work, { project: (ctx && ctx.cwd) || "", aborted: !!(event && event.aborted) });
+		// Row 1 of the-goal-asks-an-interruption-reason-before-a-run-ends, under the reader's word of
+		// 2026-12-12: the goal must not let a run end with open rows unless it names an interruption reason,
+		// and a report or an answer to the reader is not one. The mark of an end the session did not name
+		// now tells the ending agent too: the work is not finished, the row it was left on, and that ending
+		// owes an interruption reason. The tell is bounded per user turn so a run that keeps ending
+		// without working is not carried forever.
+		if (mark && unfinishedTells < UNFINISHED_TELL_CAP) {
+			unfinishedTells += 1;
+			const host = pi as unknown as { sendMessage?: (message: unknown, options: unknown) => void };
+			if (typeof host.sendMessage === "function") {
+				const words = "The work is not finished: row " + (mark.row || "?") + " is open under an active goal. A run does not end with open rows unless it names an interruption reason - a report or an answer to the reader is not one. Carry the work on from where it stopped.";
+				try {
+					host.sendMessage({ customType: "workbench-work-not-finished", content: words, display: true }, { triggerTurn: true, deliverAs: "followUp" });
+				} catch (err) {
+					deps.log("openspec-work-unfinished: the telling message could not be delivered: " + String(err));
+				}
+			} else {
+				deps.log("openspec-work-unfinished: this harness offers no sendMessage, so the ending agent was not told");
+			}
+		}
 			// Row 2.1 of bridge-tools-and-session-handoff: the armed host-restart ask used to make its one shutdown
 			// request here. The ask and its request now stand together in the bridge unit, which subscribes its own
 			// agent_settled handler for it; this handler keeps only the mark of an end the session did not name.
