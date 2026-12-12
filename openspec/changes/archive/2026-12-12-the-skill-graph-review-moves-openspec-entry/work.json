@@ -1,0 +1,68 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "skills/build-the-skill-graph/SKILL.md"
+      ],
+      "notes": []
+    },
+    "2.1": {
+      "files": [
+        "rules/skill-and-tool-rules.md"
+      ],
+      "notes": []
+    },
+    "2.2": {
+      "files": [
+        "rules/retired-rule-lines.md"
+      ],
+      "notes": [
+        "the live text ~/.pi/agent/MACHINE_RULES.md and the installed package are written by the installer with --force, not by the checkout"
+      ]
+    },
+    "3.1": {
+      "files": [
+        "skills/working-with-code/SKILL.md"
+      ],
+      "notes": [
+        "the routing row already stood; no row added"
+      ]
+    },
+    "4.1": {
+      "files": [
+        "units/workbench/code-rules-stand-in-one-route.test.mjs",
+        "installer.test.mjs"
+      ],
+      "notes": [
+        "openspec-entry stays in the guarded entry list because it routes to the native stage skills"
+      ]
+    },
+    "5.1": {
+      "files": [],
+      "notes": [
+        "the gate is the package's own: npm test (bun test --timeout 30000) and npm run typecheck (tsc -p tsconfig.json)"
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-12",
+      "set_at": "2026-12-12T04:30:00Z",
+      "set_by": "the reader",
+      "reason": "Делай все три"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: Делай все три",
+      "at": "2026-12-12",
+      "set_at": "2026-12-12T04:30:00Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 Each line below is a line a previous change wrote into the machine rules text and this checkout no longer
 carries. The `> ` prefix keeps it out of `named_rule_lines` in `install-extension.sh`, which reads only
 lines starting with `- `; the installer strips the prefix and removes the matching line from
-~/.pi/agent/MACHINE_RULES.md, byte for byte. Twenty-two lines stand here - the last the line offering the analysis of a finished run, retired by the-self-review-mechanism-is-removed because the skills that carried the analysis left the checkout with the mechanism, and before it the catalog line naming the old openspec entry skill, retired by openspec-procedure-lives-in-native-skills because the entry skill is openspec-entry and routes to the native stage skills: the codemode script line and the tool
+~/.pi/agent/MACHINE_RULES.md, byte for byte. Twenty-three lines stand here - the last the route line naming the order of an OpenSpec change's steps, retired by the-skill-graph-review-moves-openspec-entry because working an OpenSpec change is a step of code work and the graph's review moved it under working-with-code, and before it the line offering the analysis of a finished run, retired by the-self-review-mechanism-is-removed because the skills that carried the analysis left the checkout with the mechanism, and before it the catalog line naming the old openspec entry skill, retired by openspec-procedure-lives-in-native-skills because the entry skill is openspec-entry and routes to the native stage skills: the codemode script line and the tool
 door line, retired by 2026-12-02-the-codemode-description-stands-in-the-rules-alone; the grown line about
 calling a tool, which 2026-12-02-one-finding-door-answers-a-wrong-or-missing-tool-call rewrote and
 2026-12-03-find-tool-three-results-ranked-by-declaration retired because it named one tool where the
@@ -40,3 +40,4 @@ because how the reader is spoken to is his own rule and no machine text carries 
 > - **A finished run of this machine.** Run the analysis through the entry skill session-harness-analysis at `~/.pi/agent/packages/pi-workbench/skills/session-harness-analysis/SKILL.md`, and only on the reader's word.
 > - **A change is reviewed before it merges.** Open the entry skill review-a-change at `~/.pi/agent/packages/pi-workbench/skills/review-a-change/SKILL.md` and follow it.
 > - **A feature or a defect is worked test-first.** Open the entry skill test-driven at `~/.pi/agent/packages/pi-workbench/skills/test-driven/SKILL.md` and follow it.
+> - **The order of an OpenSpec change's steps.** Read the entry skill openspec-entry at `~/.pi/agent/packages/pi-workbench/skills/openspec-entry/SKILL.md` before the change is worked.
