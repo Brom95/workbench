@@ -1,7 +1,7 @@
 ---
 name: research-and-analysis
 disable-model-invocation: true
-description: A question that needs evidence the run does not hold - a fact of the world, a comparison before a decision, a claim to check, or material to analyze - is worked as an investigation with hypotheses before the search, sources read whole, and confidence from evidence. Use when the answer demands retrieval or analysis beyond what the run holds, or when a run is asked to investigate.
+description: A question whose answer rests on context the run does not hold - material it has to read, measure, run or search for, in a checkout, in a document or in the world - is worked as an investigation with hypotheses before the search, sources read whole, and confidence from evidence. Use when an answer owes reading, measuring or searching, or when a run is asked to investigate.
 license: MIT
 compatibility: Any project whose agent researches through tools of its own.
 metadata:
@@ -13,7 +13,7 @@ metadata:
 
 ## When this skill applies
 
-The answer the run owes rests on evidence it does not hold: a fact of the world - a version, a behavior, the state of documentation, the current state of a thing - a comparison of options before a decision, a claim to be checked, or material to be analyzed: a codebase, a log, a dataset, a document. A question a single search or one read would settle is not this work, and neither is a step that only runs an existing command.
+The answer the run owes rests on context the run does not hold: material it has to read, measure, run or search for - a fact of the world, a comparison read out of a checkout, a claim to be checked, a codebase, a log, a dataset or a document. The size of a question does not stand this work out: a comparison read from several files is this work as much as a fact of the world. What stands it out is work the reader named - a step that reads, measures or runs a file to carry out the work it was told to do and owes no answer of its own - and a step that only runs an existing command.
 
 ## What following it consists of
 
