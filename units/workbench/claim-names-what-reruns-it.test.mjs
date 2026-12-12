@@ -13,9 +13,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..", "..");
-// Row 2.10 of the-machine-rules-stand-as-a-catalogue: the standard a claim is carried by stands in the
-// measurement child the split named for it.
-const CHECKLIST = join(ROOT, "skills", "review-agent-tool-measurement", "SKILL.md");
+// Carried by the-tool-measurement-and-history-analysis-are-retired: the split that named the measurement child
+// is retired, and the standard stands in the review checklist itself.
+const CHECKLIST = join(ROOT, "skills", "review-agent-tools", "SKILL.md");
 // The change whose closed rows this reads was archived on 2026-12-02; its checklist stands in the archive now.
 const OWN_TASKS = join(ROOT, "openspec", "changes", "archive", "2026-12-02-the-machine-stops-measuring-its-runs", "tasks.md");
 

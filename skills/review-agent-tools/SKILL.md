@@ -9,7 +9,7 @@ license: MIT
 compatibility: Any project whose agent works through tools of its own. Nothing here needs a particular harness.
 metadata:
   author: brom
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # Reviewing a tool the agent uses
@@ -27,7 +27,7 @@ or a review of the tool surface is being written up.
 ## What following it consists of
 
 Take stock of what the session already used, judge every tool the review reaches - new or existing - against the
-checklist below, and name for each finding either the change to open or the measurement that would show it.
+checklist below, and name for each finding the change to open.
 
 ## The checklist
 
@@ -71,9 +71,13 @@ the same grounds.
    sentences look like prose and behave like guardrails.
 10. **Name the wrong move, not only the right one.** "A flag is not how you pass this - it is an argument of the
     call" prevents a class of mistakes a positive instruction does not.
-11. **Does the description carry the four parts, in words an agent can act on?** Work it through the description
-    skill named below: what the tool answers, the call it stands in for, which argument each action reads and
-    what that argument changes in the answer, and what the tool does not answer and where that belongs instead.
+11. **Does the description carry the four parts, in words an agent can act on?** What the tool answers, the call
+    it stands in for, which argument each action reads and what that argument changes in the answer, and what the
+    tool does not answer and where that belongs instead.
+
+A claim about this machine is carried by something the repository can re-run: a named test with its result, a
+file read back after the write, or a document with its address - one of these stands beside the claim. A finding
+nothing can re-run is stated as read off the shape of the code and named as such.
 
 ## What not to do
 
@@ -84,17 +88,7 @@ the same grounds.
 - Do not trust the agent's own account of why it chose a tool. Read the transcript and the counts; an agent
   omits more than it reports.
 
-## Which skill to open for which situation
-
-This file routes and opens nothing itself. Each line names the file the run opens.
-
-| The situation the run is in | Open |
-| --- | --- |
-| The description and the parameter names of a tool are written or judged | `~/.pi/agent/packages/pi-workbench/skills/review-agent-tool-description/SKILL.md` |
-| The finding needs the measurement that carries it, or the review reads what was measured before it | `~/.pi/agent/packages/pi-workbench/skills/review-agent-tool-measurement/SKILL.md` |
-
 ## Where this skill ends
 
-It ends when every finding names either the change to open or the measurement that would show the finding, and
-the record line says what the next review re-runs. A review that stops at adjectives ends nowhere. After that the
+It ends when every finding names the change to open, and the record line says what the next review re-runs. A review that stops at adjectives ends nowhere. After that the
 skill stops applying: a session building the tool it just reviewed follows the change it opened, not this file.

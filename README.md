@@ -116,7 +116,6 @@ there is no root here and names the paths it checked, and creates nothing.
 units/workbench/index.ts          the extension pi loads (the manifest names it; nothing else loads twice)
 units/workbench/*.js              the verb tables and support the entry point imports
 units/workbench/*.test.mjs        the suite, run with: bun test --timeout 30000
-units/gates/                     the development-only arms; the manifest does not declare them
 skills/                           the pipeline skills the package carries
 rules/                            the catalogue the installer writes, and the lines it retires
 openspec/                         this repository's own OpenSpec root

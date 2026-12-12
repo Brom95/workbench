@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+- The tool review stands as one skill: review-agent-tool-description and review-agent-tool-measurement are
+  retired, the standard that a claim stands on something re-runnable moves into review-agent-tools, and the
+  routing table to the removed branches is gone.
+- The development-only measurement harnesses are retired: the A/B arms over rule texts (units/gates/) and the
+  mutation measurement (mutate.mjs). Neither was named in the package manifest.
+
 ## [0.1.2] - 2026-12-12
 
 The machine's skill graph and the entry skills it routes to, and the standing shapes of a run.

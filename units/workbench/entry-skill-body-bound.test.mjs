@@ -26,7 +26,7 @@ test("the bound names an entry body that passes it and leaves a leaf alone (4.1)
 	const bodies = [
 		{ name: "openspec-entry", file: join(SKILLS_DIR, "openspec-entry", "SKILL.md"), characters: 9000 },
 		// review-agent-tools became an entry skill (row 2.9); the leaf in this fixture is one named only inside an entry skill.
-		{ name: "review-agent-tool-measurement", file: join(SKILLS_DIR, "review-agent-tool-measurement", "SKILL.md"), characters: 13121 },
+		{ name: "test-driven", file: join(SKILLS_DIR, "test-driven", "SKILL.md"), characters: 13121 },
 	];
 	const over = entrySkillSplitsOf(bodies, ENTRY_SKILLS, ENTRY_SKILL_BODY_BOUND);
 	assert.equal(over.length, 1, "the bound named " + over.length + " bodies where one is expected: " + JSON.stringify(over));
