@@ -1,7 +1,7 @@
 ---
 name: research-and-analysis
 disable-model-invocation: true
-description: A question that needs evidence the run does not hold - a fact of the world, a comparison before a decision, a claim to check, or material to analyze - is worked as an investigation with hypotheses before the search, sources read whole, and confidence from evidence. Use when the answer demands retrieval or analysis beyond what the run holds.
+description: A question that needs evidence the run does not hold - a fact of the world, a comparison before a decision, a claim to check, or material to analyze - is worked as an investigation with hypotheses before the search, sources read whole, and confidence from evidence. Use when the answer demands retrieval or analysis beyond what the run holds, or when a run is asked to investigate.
 license: MIT
 compatibility: Any project whose agent researches through tools of its own.
 metadata:
