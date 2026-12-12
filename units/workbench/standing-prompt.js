@@ -56,6 +56,17 @@ const CALL_SHAPE_LINES = [
 	"session was not shown is asked for with `await tools.find_tool({ query })`, which answers up to three tools that",
 	"fit the work or says that none fits.",
 	"",
+	// Row 2 of the-standing-text-says-the-run-does-not-see-all-tools, under the reader's words of 2026-12-12:
+	// «нужно пояснить агенту, что он не видит не все инструменты» - the reader saw a run refuse an internet
+	// search because it did not search for the tool, and several sessions in a row have ignored the wording
+	// beside it. The finding route names the call for a tool the session was not shown but nowhere states
+	// that the session's list is not the whole surface, so the run reads absence from its own list as
+	// absence of the tool. The sentence names no tool, carries no figure and adds no call span: the call
+	// shape stands once, and no composed standing text names a tool the session is not shown.
+	"The tools the session was shown are not all the tools the machine carries: a tool missing from the",
+	"session's list is not a tool the machine does not carry, and the finding answer is asked for it",
+	"before any refusal or a call the run remembers takes its place.",
+	"",
 	// Row 1.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills, on the reader's word of 2026-12-04
 	// that the base calls get a plain description of where they are used, with their arguments written in script
 	// form. The argument names are read off the declarations themselves (pi 1.8.0, dist/core/tools: grep
