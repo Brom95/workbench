@@ -2,23 +2,9 @@
 
 ## Purpose
 
-States what an investigation carries when a run owes an answer that rests on evidence it does not hold - a fact of the world, a comparison before a decision, a claim to check, or material to analyze. It names the order the investigation walks, the evidence invariants it keeps, the local material it reads and measures, and the stops that end it without invention, so that an answer is delivered with its bounded conclusion, its evidence, its confidence and its gaps.
+States what an investigation carries when a run owes an answer that rests on context the run does not hold - material it has to read, measure, run or search for, in a checkout, in a document or in the world. It names the order the investigation walks, the evidence invariants it keeps, the local material it reads and measures, and the stops that end it without invention, so that an answer is delivered with its bounded conclusion, its evidence, its confidence and its gaps.
 
 ## Requirements
-
-### Requirement: A question that needs evidence the run does not hold is worked as an investigation
-
-The machine SHALL carry an entry skill stating the order of an investigation: frame the question and its bounds, stand hypotheses and alternatives before the search, read the strongest sources whole, triangulate with independent origins and counter-evidence, and tie confidence to evidence and coverage. The order SHALL stand in the body of the skill the machine rules text routes to by the path a run opens.
-
-#### Scenario: A run is asked a question its memory cannot settle
-
-- **WHEN** a run owes an answer that rests on a fact of the world, a comparison before a decision, or a claim to check
-- **THEN** the run opens the entry skill the route line names and walks its order
-
-#### Scenario: A variant is accepted
-
-- **WHEN** the investigation weighs alternatives before a variant is accepted
-- **THEN** the alternatives were searched and read, not assumed
 
 ### Requirement: Evidence is read whole and counted once
 
@@ -56,3 +42,31 @@ The investigation SHALL stop, narrow its conclusion, or name what is missing whe
 
 - **WHEN** the investigation delivers
 - **THEN** the answer carries the bounded conclusion, the evidence, the confidence and the gaps
+
+### Requirement: An answer that owes context the run does not hold is worked as an investigation
+
+The machine SHALL carry an entry skill for an investigation, and the route line of the machine rules text SHALL name its situation as the context an answer owes - material the run has not read, measured, run or searched for, in a checkout, in a document or in the world - and not as kinds of evidence.
+
+#### Scenario: An answer rests on material the run has not read
+
+- **WHEN** a run owes an answer that rests on a comparison read from a checkout, a claim to check, or a fact of the world
+- **THEN** the run opens the entry skill the route line names and walks its order before it answers
+
+#### Scenario: A step reads a file to carry out the work the reader named
+
+- **WHEN** a step reads, measures or runs a file to carry out the work it was told to do and owes no answer of its own
+- **THEN** no investigation opens and the work goes on
+
+#### Scenario: A variant is accepted
+
+- **WHEN** the investigation weighs alternatives before a variant is accepted
+- **THEN** the alternatives were searched and read, not assumed
+
+### Requirement: The entry skill carries the order an investigation walks
+
+The entry skill the route line names SHALL state the order of the investigation: frame the question and its bounds, stand hypotheses and alternatives before the search, read the strongest sources whole, triangulate with independent origins and counter-evidence, and tie confidence to evidence and coverage.
+
+#### Scenario: The order is walked before an answer is written
+
+- **WHEN** a run opens the entry skill for an answer that owes context
+- **THEN** the order stands in the body it opens, and the rules text carries no copy of it
