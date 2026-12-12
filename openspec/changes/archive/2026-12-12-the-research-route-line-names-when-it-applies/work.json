@@ -1,0 +1,24 @@
+{
+  "goal": null,
+  "tasks": {},
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-12",
+      "set_at": "2026-12-12T04:58:42Z",
+      "set_by": "the reader",
+      "reason": "«запиши его более явно, чтобы не забывать использовать» — the reader's word on the research rule, and the tap «Открывать чейндж»"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: «запиши его более явно, чтобы не забывать использовать» — the reader's word on the research rule, and the tap «Открывать чейндж»",
+      "at": "2026-12-12",
+      "set_at": "2026-12-12T04:58:42Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}
