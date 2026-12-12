@@ -74,3 +74,14 @@ test("the answer of a rule write carries the count of rules the file now holds",
 	assert(said.includes("2"), "the written answer prints no rule count: " + said.slice(0, 400));
 	rmSync(root, { recursive: true, force: true });
 });
+
+test("a rule line carrying non-Latin script is refused and nothing is written", async () => {
+	const root = scratch();
+	const tool = rulesTool(root);
+	const res = await tool.execute("ar-5", { action: "write", target: "project", rule: "Правило пишется по-английски, а не по-русски." });
+	const said = body(res);
+	assert(/English/.test(said), "the refusal does not name the language the rule must stand in: " + said);
+	assert.equal((res.details || {}).wrote, false, "a refused non-Latin rule write reported a write: " + JSON.stringify(res.details));
+	assert(!existsSync(join(root, "AGENTS.md")), "a refused non-Latin rule write created a rules file anyway: " + said);
+	rmSync(root, { recursive: true, force: true });
+});

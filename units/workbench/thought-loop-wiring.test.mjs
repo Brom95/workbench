@@ -129,28 +129,33 @@ test("the bounds stand as settings of the unit, and the machine's values are rea
 		restarts: process.env.WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS,
 		phrases: process.env.WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES,
 		repeats: process.env.WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS,
+		declarations: process.env.WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES,
 	};
 	try {
 		delete process.env.WORKBENCH_THOUGHT_LOOP_MIN_UNIT;
 		delete process.env.WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS;
 		delete process.env.WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES;
 		delete process.env.WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS;
+		delete process.env.WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES;
 		const d = makeDeps({ stateFile: join(tmpdir(), "thought-loop-settings.json"), log: () => undefined });
 		assert.equal(d.thoughtLoopMinUnitChars, 100, "the default unit bound is not 100: " + String(d.thoughtLoopMinUnitChars));
 		assert.equal(d.thoughtLoopMaxRestarts, 2, "the default restart budget is not 2: " + String(d.thoughtLoopMaxRestarts));
 		assert.deepEqual(d.thoughtLoopFillerPhrases, ["let me do that"], "the default phrase list is not the phrase the reader named: " + JSON.stringify(d.thoughtLoopFillerPhrases));
 		assert.equal(d.thoughtLoopFillerRepeats, 3, "the default stall count is not 3: " + String(d.thoughtLoopFillerRepeats));
+		assert.deepEqual(d.thoughtLoopDeclarationPhrases, ["я застрял", "я зациклился", "going in circles", "stuck in a loop", "keep looping"], "the default declaration list is not the phrases the record names: " + JSON.stringify(d.thoughtLoopDeclarationPhrases));
 		process.env.WORKBENCH_THOUGHT_LOOP_MIN_UNIT = "250";
 		process.env.WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS = "5";
 		process.env.WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES = "let me pause, let me stop,";
 		process.env.WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS = "4";
+		process.env.WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES = "я застрял, going in circles,";
 		const d2 = makeDeps({ stateFile: join(tmpdir(), "thought-loop-settings.json"), log: () => undefined });
 		assert.equal(d2.thoughtLoopMinUnitChars, 250, "the named unit bound was not read: " + String(d2.thoughtLoopMinUnitChars));
 		assert.equal(d2.thoughtLoopMaxRestarts, 5, "the named restart budget was not read: " + String(d2.thoughtLoopMaxRestarts));
 		assert.deepEqual(d2.thoughtLoopFillerPhrases, ["let me pause", "let me stop"], "the named phrase list was not read: " + JSON.stringify(d2.thoughtLoopFillerPhrases));
 		assert.equal(d2.thoughtLoopFillerRepeats, 4, "the named stall count was not read: " + String(d2.thoughtLoopFillerRepeats));
+		assert.deepEqual(d2.thoughtLoopDeclarationPhrases, ["я застрял", "going in circles"], "the named declaration list was not read: " + JSON.stringify(d2.thoughtLoopDeclarationPhrases));
 	} finally {
-		for (const [name, value] of [["WORKBENCH_THOUGHT_LOOP_MIN_UNIT", saved.min], ["WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS", saved.restarts], ["WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES", saved.phrases], ["WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS", saved.repeats]]) {
+		for (const [name, value] of [["WORKBENCH_THOUGHT_LOOP_MIN_UNIT", saved.min], ["WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS", saved.restarts], ["WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES", saved.phrases], ["WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS", saved.repeats], ["WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES", saved.declarations]]) {
 			if (value === undefined) delete process.env[name]; else process.env[name] = value;
 		}
 	}
@@ -185,6 +190,33 @@ test("the phrase list a machine names reaches the guard", async () => {
 		assert.equal(h.aborts(), 1, "the configured phrase reaching its count was not cut: " + JSON.stringify(h.logs));
 	} finally {
 		delete process.env.WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES;
+	}
+});
+
+test("a declared stall cuts the generation at its first appearance", async () => {
+	const h = host();
+	await h.fire("message_start", { message: { role: "assistant", content: [] } });
+	await h.fire("message_update", { message: { role: "assistant", content: [{ type: "text", text: "Работа идёт по плану. Я застрял в выборе пути и дальше не двинусь." }] } }, h.streamCtx);
+	assert.equal(h.aborts(), 1, "the declared stall was not cut at its first appearance: " + JSON.stringify(h.logs));
+	const line = h.cutLines()[0];
+	assert.ok(/declared stall/.test(line), "the cut line does not name the declared stall: " + line);
+	assert.ok(/я застрял/.test(line), "the cut line does not name the declaration: " + line);
+	await h.fire("agent_settled", { aborted: true }, h.plainCtx);
+	assert.equal(h.restarts().length, 1, "no restart message was delivered after the declaration cut: " + JSON.stringify(h.logs));
+	const content = String(h.restarts()[0].message.content);
+	assert.ok(/declaration/.test(content), "the restart words do not name the declaration: " + content);
+	assert.ok(/я застрял/.test(content), "the restart words do not name the declaration phrase: " + content);
+});
+
+test("the declaration list a machine names reaches the guard", async () => {
+	process.env.WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES = "не двинусь";
+	try {
+		const h = host();
+		await h.fire("message_start", { message: { role: "assistant", content: [] } });
+		await h.fire("message_update", { message: { role: "assistant", content: [{ type: "text", text: "Решение принято. Дальше не двинусь." }] } }, h.streamCtx);
+		assert.equal(h.aborts(), 1, "the configured declaration phrase reaching its first appearance was not cut: " + JSON.stringify(h.logs));
+	} finally {
+		delete process.env.WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES;
 	}
 });
 

@@ -1,0 +1,24 @@
+{
+  "goal": null,
+  "tasks": {},
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-12",
+      "set_at": "2026-12-12T11:11:52Z",
+      "set_by": "the reader",
+      "reason": "все правила пусть пишутся по английски; правила к номеру привязывать это странно; делай"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: все правила пусть пишутся по английски; правила к номеру привязывать это странно; делай",
+      "at": "2026-12-12",
+      "set_at": "2026-12-12T11:11:52Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}

@@ -68,6 +68,36 @@ export function inspectThoughtFiller(text, opts) {
 	return { loop: false, filler: "", copies: 0, chars: 0 };
 }
 
+// The declaration phrases the reader's word of 2026-12-12 names and the record carries: the two the reader
+// named («я застрял», «я зациклился») and the three the English record carries (measured 2026-12-12 over 47
+// session files: "going in circles" 1,387 occurrences over 18 files, "stuck in a loop" 311 over 7, "keep
+// looping" 56 over 8). The scan answers at the first appearance - the reader's word: the cut stands at the
+// appearance, with no allowed count.
+export const DEFAULT_DECLARATION_PHRASES = ["я застрял", "я зациклился", "going in circles", "stuck in a loop", "keep looping"];
+
+// Count the configured declaration phrases over the whole block, case-insensitive and non-overlapping. The
+// first appearance of one phrase is the stall: the model's own declaration that it is stuck or looped. A
+// configured empty list stands the scan down; phrases the list does not name answer nothing.
+export function inspectThoughtDeclaration(text, opts) {
+	const phrases = Array.isArray(opts && opts.phrases) ? opts.phrases : DEFAULT_DECLARATION_PHRASES;
+	const lowered = String(text == null ? "" : text).toLowerCase();
+	let phrase = "";
+	let copies = 0;
+	for (const raw of phrases) {
+		const key = String(raw == null ? "" : raw).toLowerCase().replace(/\s+/g, " ").trim();
+		if (!key) continue;
+		let n = 0;
+		let at = lowered.indexOf(key);
+		while (at !== -1) {
+			n += 1;
+			at = lowered.indexOf(key, at + key.length);
+		}
+		if (n > copies) { phrase = key; copies = n; }
+	}
+	if (copies >= 1) return { loop: true, phrase, copies, chars: phrase.length * copies };
+	return { loop: false, phrase: "", copies: 0, chars: 0 };
+}
+
 // The guard state: the per-message accumulator over the text and thinking blocks, the per-user-turn cut counter
 // and the restart budget. feedBlocks takes the content blocks of the assistant message as pi streams them and
 // answers the first loop detection, or null. resetMessage clears the accumulator when a new assistant message
@@ -77,6 +107,7 @@ export function createThoughtLoopGuard(opts) {
 	const minUnitChars = Number(opts && opts.minUnitChars) > 0 ? Math.floor(Number(opts.minUnitChars)) : DEFAULT_MIN_UNIT_CHARS;
 	const fillerPhrases = Array.isArray(opts && opts.phrases) ? opts.phrases : DEFAULT_FILLER_PHRASES;
 	const fillerMinRepeats = Number(opts && opts.minRepeats) > 0 ? Math.floor(Number(opts.minRepeats)) : DEFAULT_FILLER_REPEATS;
+	const declarationPhrases = Array.isArray(opts && opts.declarationPhrases) ? opts.declarationPhrases : DEFAULT_DECLARATION_PHRASES;
 	const maxRestarts = Number(opts && opts.maxRestarts) >= 0 ? Math.floor(Number(opts.maxRestarts)) : DEFAULT_MAX_RESTARTS;
 	let accum = [];
 	let cuts = 0;
@@ -92,9 +123,11 @@ export function createThoughtLoopGuard(opts) {
 				else continue; // toolCall and every other block stand outside the watch
 				accum[i] = text;
 				const said = inspectThoughtTail(text, { minUnitChars });
-				if (said.loop) return { blockIndex: i, unit: said.unit, copies: said.copies, chars: said.chars };
+				if (said.loop) return { blockIndex: i, kind: "tail", unit: said.unit, copies: said.copies, chars: said.chars };
+				const declaration = inspectThoughtDeclaration(text, { phrases: declarationPhrases });
+				if (declaration.loop) return { blockIndex: i, kind: "declaration", unit: declaration.phrase, copies: declaration.copies, chars: declaration.chars };
 				const filler = inspectThoughtFiller(text, { phrases: fillerPhrases, minRepeats: fillerMinRepeats });
-				if (filler.loop) return { blockIndex: i, unit: filler.filler, copies: filler.copies, chars: filler.chars };
+				if (filler.loop) return { blockIndex: i, kind: "filler", unit: filler.filler, copies: filler.copies, chars: filler.chars };
 			}
 			return null;
 		},

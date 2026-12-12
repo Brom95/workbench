@@ -6,7 +6,7 @@
 // Run: bun test --timeout 30000 units/workbench/thought-loop-guard.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inspectThoughtTail, inspectThoughtFiller, createThoughtLoopGuard } from "./thought-loop-guard.js";
+import { inspectThoughtTail, inspectThoughtFiller, inspectThoughtDeclaration, createThoughtLoopGuard } from "./thought-loop-guard.js";
 
 // A unit past the bound with no repeat inside it: the answer names it whole.
 const UNIT = "I will read the file now and then write the answer in one pass; I will not stop to say the same thing again, because the work stands exactly where it stood and the reader waits for the result.";
@@ -112,4 +112,58 @@ test("the guard's feed answers a stall in a thinking block", () => {
 	const said = guard.feedBlocks([{ type: "thinking", thinking: "Let me do that. The work stands here. Let me do that. Let me do that." }]);
 	assert(said !== null, "the feed did not answer a stall in a thinking block: " + JSON.stringify(said));
 	assert(said.copies >= 3, "the feed did not count the stall copies: " + JSON.stringify(said));
+});
+
+// Row 1.1 of the-thought-that-declares-a-stall-is-cut: the declaration scan. A block carrying one declaration
+// phrase answers a stall at the first appearance - no allowed count; counting is case-insensitive; an empty list
+// stands the scan down; "I'm stuck waiting" alone answers nothing, the real state the history showed.
+// Written red first against the module as it stands.
+
+test("a block declaring a stall in the reader's language answers at the first appearance", () => {
+	const said = inspectThoughtDeclaration("Работа идёт по плану. Я застрял в выборе пути и дальше не двинусь.");
+	assert.equal(said.loop, true, "a block declaring a stall did not answer: " + JSON.stringify(said));
+	assert.equal(said.phrase, "я застрял", "the answer does not name the declaration: " + JSON.stringify(said));
+	assert.equal(said.copies, 1, "the answer does not count the first appearance: " + JSON.stringify(said));
+});
+
+test("a block carrying the reader's second phrase answers at the first appearance", () => {
+	const said = inspectThoughtDeclaration("Мой Владыка, я зациклился на поиске функции. Позвольте назвать блокер.");
+	assert.equal(said.loop, true, "a block declaring a loop did not answer: " + JSON.stringify(said));
+	assert.equal(said.phrase, "я зациклился", "the answer does not name the declaration: " + JSON.stringify(said));
+});
+
+test("the English declarations answer at the first appearance", () => {
+	const circles = inspectThoughtDeclaration("Actually - I keep going in circles. Let me make a firm decision and execute.");
+	assert.equal(circles.loop, true, "going in circles did not answer a stall: " + JSON.stringify(circles));
+	assert.equal(circles.phrase, "going in circles", "the answer does not name the declaration: " + JSON.stringify(circles));
+	const loopPhrase = inspectThoughtDeclaration("I realize I'm stuck in a loop. Let me just write the report and deliver it.");
+	assert.equal(loopPhrase.loop, true, "stuck in a loop did not answer a stall: " + JSON.stringify(loopPhrase));
+	const keepLooping = inspectThoughtDeclaration("I keep looping on deliberation instead of acting. Breaking out now by making the act.");
+	assert.equal(keepLooping.loop, true, "keep looping did not answer a stall: " + JSON.stringify(keepLooping));
+});
+
+test("counting stands case-insensitive", () => {
+	const said = inspectThoughtDeclaration("Я Застрял. Работа стоит. Я ЗАСТРЯЛ снова.");
+	assert.equal(said.loop, true, "the declaration in varied case did not answer a stall: " + JSON.stringify(said));
+	assert.equal(said.copies, 2, "the case-insensitive counting did not count two appearances: " + JSON.stringify(said));
+});
+
+test("an empty declaration list stands the scan down", () => {
+	const said = inspectThoughtDeclaration("Я застрял. I keep going in circles.", { phrases: [] });
+	assert.equal(said.loop, false, "an empty configured list answered a declaration: " + JSON.stringify(said));
+});
+
+test("a block carrying no declaration phrase answers nothing", () => {
+	const waiting = inspectThoughtDeclaration("I'm stuck waiting for the background job to land. The plan is read and the row is taken.");
+	assert.equal(waiting.loop, false, "the real state of a waiting job answered as a declared stall: " + JSON.stringify(waiting));
+	const varied = inspectThoughtDeclaration("First the plan is read, then the test is written, and the answer is measured before the row is closed.");
+	assert.equal(varied.loop, false, "varied narration answered as a declared stall: " + JSON.stringify(varied));
+});
+
+test("the guard's feed answers a declaration in a thinking block with its kind", () => {
+	const guard = createThoughtLoopGuard({});
+	const said = guard.feedBlocks([{ type: "thinking", thinking: "Так, работа идёт. Я застрял в середине шага и не двинусь." }]);
+	assert(said !== null, "the feed did not answer a declaration in a thinking block: " + JSON.stringify(said));
+	assert.equal(said.kind, "declaration", "the feed does not carry the detection's kind: " + JSON.stringify(said));
+	assert.equal(said.unit, "я застрял", "the feed does not name the declaration: " + JSON.stringify(said));
 });

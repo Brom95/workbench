@@ -26,8 +26,8 @@ import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, creat
 import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
 import { declarationCarrierTool } from "./declaration-carrier.js";
 import { journalAppend } from "./journal.js";
-import { createThoughtLoopGuard, DEFAULT_MIN_UNIT_CHARS, DEFAULT_MAX_RESTARTS, DEFAULT_FILLER_PHRASES, DEFAULT_FILLER_REPEATS } from "./thought-loop-guard.js";
-import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSkillNamesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
+import { createThoughtLoopGuard, DEFAULT_MIN_UNIT_CHARS, DEFAULT_MAX_RESTARTS, DEFAULT_FILLER_PHRASES, DEFAULT_FILLER_REPEATS, DEFAULT_DECLARATION_PHRASES } from "./thought-loop-guard.js";
+import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSkillNamesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, carriesNonLatinScript, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
 /**
@@ -177,6 +177,10 @@ export type Deps = {
 	 * empty one stands the scan down. */
 	thoughtLoopFillerPhrases: string[];
 	thoughtLoopFillerRepeats: number;
+	/** The declaration scan's phrase list (row 2.1 of the-thought-that-declares-a-stall-is-cut), read from the
+ * environment; the defaults stand in units/workbench/thought-loop-guard.js. An unset phrase setting answers
+ * the default list; a configured empty one stands the scan down. */
+thoughtLoopDeclarationPhrases: string[];
 	/** What the harness this process runs under says about its own tools (row 3.2 of agent-tool-surface-rework):
 	 * pi.getAllTools() and pi.getActiveTools(), narrowed to the three fields the counts need. The default answers
 	 * null, and a harness that says nothing is answered with a refusal rather than a number; activate() replaces this
@@ -444,6 +448,12 @@ export function defaultDeps(): Deps {
 			? DEFAULT_FILLER_PHRASES
 			: process.env.WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES.split(",").map((p) => p.trim()).filter((p) => p !== ""),
 		thoughtLoopFillerRepeats: envInt("WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS", DEFAULT_FILLER_REPEATS),
+		// The declaration list stands as configured beside the filler list: unset answers the default list; a
+// configured value splits on commas, trims and drops empty entries, so a list configured empty stands
+// the declaration scan down.
+		thoughtLoopDeclarationPhrases: process.env.WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES === undefined
+	? DEFAULT_DECLARATION_PHRASES
+	: process.env.WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES.split(",").map((p) => p.trim()).filter((p) => p !== ""),
 		sessionToolInventory: () => null,
 		sessionMode: () => "",
 		setDeclaredTools: () => false,
@@ -2560,37 +2570,17 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 // The calls that pay what a step owes, named by the tools that perform the step (rules-are-kept-by-reminders-at-
 // the-step, row 2.1). The kernel names the debt; the tool that carries it names the payment, because this file is
 // the half that owns the planning tools.
-const STEP_REMINDER_RULES_NAMED = 12;
-
-// The reminder line, with its price named (row 2.2). Rules are grouped by the action they govern so one line
-// says what the step owes once instead of once per rule; a group names at most STEP_REMINDER_RULES_NAMED of them,
-// and whatever the bound cannot carry is counted in the line that says so.
-function stepReminderLineOf(owed: { action: string; owes: string; rule: number }[]): string {
-	const byAction = new Map<string, { owes: string; rules: number[] }>();
+// The reminder line, with its price named (row 2.2). The line names the action the step performed, what the step
+// owes, and the call that pays it. It names no rule by its number: the number is an index into a moving text, and
+// the run is told what the step owes at the step, not asked to look the rule up. Every action the step reaches is
+// composed in, and no length bound cuts the line (row 5.1 of the-machine-stops-measuring-its-runs).
+function stepReminderLineOf(owed: { action: string; owes: string }[]): string {
+	const parts: string[] = [];
 	for (const entry of owed) {
-		const group = byAction.get(entry.action) || { owes: entry.owes, rules: [] };
-		group.rules.push(entry.rule);
-		byAction.set(entry.action, group);
+		const pays = STEP_PAYS[entry.action] || "the step's own tool";
+		parts.push(entry.action + ": " + entry.owes + " - paid by " + pays);
 	}
-	const parts: { rules: number[]; text: string }[] = [];
-	let cutRules = 0;
-	for (const entry of byAction.entries()) {
-		const action = entry[0];
-		const group = entry[1];
-		const named = group.rules.slice(0, STEP_REMINDER_RULES_NAMED);
-		const unnamed = group.rules.length - named.length;
-		cutRules += unnamed;
-		const pays = STEP_PAYS[action] || "the step's own tool";
-		const heading = named.length > 1 ? "rules " : "rule ";
-		const text = action + " (" + heading + named.join(", ") + "): " + group.owes + " - paid by " + pays;
-		parts.push({ rules: group.rules, text: text });
-	}
-	const head = STEP_REMINDER_MARK + " ";
-	// No length bound over the line (row 5.1 of the-machine-stops-measuring-its-runs): every group the step reaches
-	// is composed in, and the only thing a group leaves out is the rules past the twelve it names.
-	const compose = (kept: string[], leftOut: number) =>
-		head + kept.join("; ") + (leftOut > 0 ? " - " + String(leftOut) + " more rules named by their group rather than here." : ".");
-	return compose(parts.map((part) => part.text), cutRules);
+	return STEP_REMINDER_MARK + " " + parts.join("; ") + ".";
 }
 
 const STEP_PAYS: Record<string, string> = {
@@ -5580,6 +5570,10 @@ async function rulesWriteAnswer(deps: Deps, work: WorkState, params: Record<stri
 		// thing (the reader's word of 2026-12-05).
 		const ruleText = String(params.rule || "").trim();
 		if (ruleText === "") return textResult(toolName + ": the write needs the sentence to write - pass rule. Nothing was written.", { refused: true, wrote: false, missing: "rule" });
+		// The reader's word of 2026-12-12: «все правила пусть пишутся по английски». A rule line carrying non-Latin
+		// script is refused at the write, before a byte stands: the rules texts are English, and the vocabulary that
+		// matches a rule to a step is English words, so a non-English line names nothing and the reminder never reaches it.
+		if (carriesNonLatinScript(ruleText)) return textResult(toolName + ": a rule line is written in English - the rule this call would write carries non-Latin script (Cyrillic, the Japanese syllabaries, CJK, Arabic or Hangul) and is refused. Name the rule in English. Nothing was written.", { refused: true, wrote: false, missing: "english" });
 		const legacyFile = String(params.file || "").trim();
 		const target = String(params.target || "").trim();
 		const pathArg = String(params.path || "").trim();
@@ -6386,9 +6380,12 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// restarts it at the settle boundary with words saying the model looped, and bounds its own cuts per user
 		// turn. The reader's scope of 2026-12-09: text repetition only - tool calls stand outside the watch. The
 		// stall scan reads the phrase list and the allowed count the machine configures (row 2.1 of
-		// the-filler-scan-reads-a-configured-phrase-list).
-		const loopGuard = createThoughtLoopGuard({ minUnitChars: deps.thoughtLoopMinUnitChars, maxRestarts: deps.thoughtLoopMaxRestarts, phrases: deps.thoughtLoopFillerPhrases, minRepeats: deps.thoughtLoopFillerRepeats });
+		// the-filler-scan-reads-a-configured-phrase-list). The declaration scan cuts at the first appearance of
+		// a configured declaration phrase (row 2.1 of the-thought-that-declares-a-stall-is-cut).
+		const loopGuard = createThoughtLoopGuard({ minUnitChars: deps.thoughtLoopMinUnitChars, maxRestarts: deps.thoughtLoopMaxRestarts, phrases: deps.thoughtLoopFillerPhrases, minRepeats: deps.thoughtLoopFillerRepeats, declarationPhrases: deps.thoughtLoopDeclarationPhrases });
 		let loopCut = false;
+		let loopCutKind = "";
+		let loopCutPhrase = "";
 		let loopSpent = false;
 		let unfinishedTells = 0;
 		// SAFETY: a host used to read the extension alone answers no ui; the call site checks at runtime, and a host
@@ -6419,8 +6416,14 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			if (ctx && typeof ctx.abort === "function") {
 				ctx.abort();
 				loopCut = true;
+				loopCutKind = said.kind;
+				loopCutPhrase = said.unit;
 				loopGuard.noteCut();
-				deps.log("thought-loop-cut: cut the generation at block " + said.blockIndex + " after " + said.chars + " repeated characters in " + said.copies + " copies; cut " + state.cuts + " of " + state.maxRestarts + " stands for this turn");
+				if (said.kind === "declaration") {
+					deps.log("thought-loop-cut: cut the generation at block " + said.blockIndex + " on the declared stall «" + said.unit + "» (" + said.chars + " characters in " + said.copies + " appearances); cut " + state.cuts + " of " + state.maxRestarts + " stands for this turn");
+				} else {
+					deps.log("thought-loop-cut: cut the generation at block " + said.blockIndex + " after " + said.chars + " repeated characters in " + said.copies + " copies; cut " + state.cuts + " of " + state.maxRestarts + " stands for this turn");
+				}
 			} else {
 				deps.log("thought-loop-guard: the model looped but the host offers no ctx.abort; the cut was not made and the generation stands");
 			}
@@ -6431,7 +6434,9 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			if (!loopGuard.canRestart()) return;
 			loopGuard.noteRestart();
 			const state = loopGuard.state();
-			const words = "Your generation was cut by the workbench thought-loop guard: the assistant message repeated the same thought contiguously and the run was stopped. The cut text stands in the transcript; do not repeat it. Carry the work on from where it stopped in a new way; if a step keeps failing, name the blocker instead of trying it again.";
+			const words = loopCutKind === "declaration"
+				? "Your generation was cut by the workbench thought-loop guard: the assistant message carried the model's own declaration that it was stuck or looped («" + loopCutPhrase + "»), and the run was stopped. A declaration of a stall is not the work: carry on from where it stopped by taking the act that ends it, and do not re-emit the declaration."
+				: "Your generation was cut by the workbench thought-loop guard: the assistant message repeated the same thought contiguously and the run was stopped. The cut text stands in the transcript; do not repeat it. Carry the work on from where it stopped in a new way; if a step keeps failing, name the blocker instead of trying it again.";
 			// SAFETY: pi's host interface does not declare sendMessage yet (docs/extensions.md names it, and this
 			// file's own background delivery calls it through an any-typed host); the call site checks that it is a
 			// function before calling it, so the cast only describes what that check enforces.
@@ -6449,8 +6454,8 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			deps.log("thought-loop-restart: delivered the restart words after the cut (" + state.restarts + " of " + state.maxRestarts + ")");
 		});
 		// A new user turn and a new session clear the counter and the marks: the guard's budget stands per user turn.
-		pi.on("input", async () => { loopGuard.resetTurn(); loopCut = false; loopSpent = false; unfinishedTells = 0; });
-		pi.on("session_start", async () => { loopGuard.resetTurn(); loopCut = false; loopSpent = false; unfinishedTells = 0; });
+		pi.on("input", async () => { loopGuard.resetTurn(); loopCut = false; loopCutKind = ""; loopCutPhrase = ""; loopSpent = false; unfinishedTells = 0; });
+		pi.on("session_start", async () => { loopGuard.resetTurn(); loopCut = false; loopCutKind = ""; loopCutPhrase = ""; loopSpent = false; unfinishedTells = 0; });
 		pi.on("agent_settled", (event: any, ctx: any) => {
 			// The arrival line is written here too: agent_end reached, agent_before_settle not reached and
 			// agent_settled reached is the shape of a run pi ended as aborted, and it is only readable if all three

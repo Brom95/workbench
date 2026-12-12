@@ -75,3 +75,19 @@ test("a cut, its restart and a budget-spent reading stand as journal lines namin
 		assert.equal(line.indexOf("\n"), -1, "a journal line carries more than one line: " + JSON.stringify(line));
 	}
 });
+
+test("a declared stall cut stands as one journal line naming the act", async () => {
+	const h = host();
+	await h.fire("message_start", { message: { role: "assistant", content: [] } });
+	await h.fire("message_update", { message: { role: "assistant", content: [{ type: "text", text: "Работа идёт по плану. Я застрял в выборе пути и дальше не двинусь." }] } }, h.streamCtx);
+	await h.fire("agent_settled", { aborted: true }, h.plainCtx);
+
+	const cuts = h.logs.filter((line) => line.startsWith("thought-loop-cut:"));
+	const restarts = h.logs.filter((line) => line.startsWith("thought-loop-restart:"));
+	assert.equal(cuts.length, 1, "the declaration cut did not stand as one line: " + JSON.stringify(h.logs));
+	assert.ok(/declared stall «я застрял»/.test(cuts[0]), "the cut line does not name the declared stall: " + cuts[0]);
+	assert.equal(restarts.length, 1, "the restart did not stand as one line: " + JSON.stringify(h.logs));
+	for (const line of cuts.concat(restarts)) {
+		assert.equal(line.indexOf("\n"), -1, "a journal line carries more than one line: " + JSON.stringify(line));
+	}
+});

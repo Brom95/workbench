@@ -672,8 +672,8 @@ export const STEP_OWES = Object.freeze({
  *
  * @param {string} rulesText - the rules text this run works under, in the shape rulesListedOf reads.
  * @param {string[]} actions - the actions of the vocabulary this step performed.
- * @returns {{rule: number, action: string, owes: string}[]} one entry per rule and action it governs. A rule no
- *   action reaches is not named, and no entry quotes a rule's wording.
+ * @returns {{action: string, owes: string}[]} one entry per action a rule of the text governs, deduped by action. A
+ *   rule no action reaches is not named, and no entry quotes a rule's wording or names a rule by its number.
  */
 export function stepReminderOf(rulesText, actions) {
 	const rules = rulesListedOf(rulesText);
@@ -685,10 +685,9 @@ export function stepReminderOf(rulesText, actions) {
 		for (const action of wanted) {
 			const owes = STEP_OWES[action];
 			if (owes === undefined || !named.actions.includes(action)) { continue; }
-			const key = `${rule.number}:${action}`;
-			if (seen.has(key)) { continue; }
-			seen.add(key);
-			owed.push({ rule: rule.number, action: action, owes: owes });
+			if (seen.has(action)) { continue; }
+			seen.add(action);
+			owed.push({ action: action, owes: owes });
 		}
 	}
 	return owed;
@@ -737,6 +736,13 @@ const REPORT_MESSAGE_MIN_CHARACTERS = 700;
 // The scripts this reading calls non-English: Cyrillic, the Japanese syllabaries, CJK, Arabic, Hangul. Latin,
 // Greek and Cyrillic-adjacent Latin stay unflagged: the flag asks only about the script a file was written in.
 const NON_LATIN_SCRIPT = /[\u0400-\u04FF\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\u0600-\u06FF\uAC00-\uD7AF]/;
+
+// Whether a text carries a script this machine's rules do not stand in. The rules texts are written in English, so a
+// rule line carrying Cyrillic, the Japanese syllabaries, CJK, Arabic or Hangul is refused at the write. Exported so
+// the rules tool reads the same check the trace reading uses, rather than a second copy of the pattern.
+export function carriesNonLatinScript(text) {
+	return NON_LATIN_SCRIPT.test(String(text || ""));
+}
 
 const DOOR_OPEN = /\btools\.([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*\{/g;
 
