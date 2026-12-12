@@ -13,7 +13,7 @@ metadata:
 
 ## When this skill applies
 
-The answer the run owes rests on context the run does not hold: material it has to read, measure, run or search for - a fact of the world, a comparison read out of a checkout, a claim to be checked, a codebase, a log, a dataset or a document. The size of a question does not stand this work out: a comparison read from several files is this work as much as a fact of the world. What stands it out is work the reader named - a step that reads, measures or runs a file to carry out the work it was told to do and owes no answer of its own - and a step that only runs an existing command.
+The answer the run owes carries what the run read, measured, ran or searched for - a fact of the world, a comparison read out of a checkout, a claim to be checked, a codebase, a log, a dataset or a document. The size of a question does not stand this work out: a comparison read from several files is this work as much as a fact of the world. The run's reading of whether its material is held stands the work out no more than the size of the question does - a run does not read its own material as already held to pass this opening by. What stands it out is work the reader named - a step that reads, measures or runs a file to carry out the work it was told to do and owes no answer of its own - and a step that only runs an existing command.
 
 ## What following it consists of
 
