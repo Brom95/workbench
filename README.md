@@ -1,8 +1,13 @@
 # pi-workbench
 
-An overlay over pi that changes how the agent works inside it. It does not modify pi: the package installs into any
-pi installation through pi's own package surfaces - a manifest-declared extension and a directory of skills. What
-changes is the behaviour of the session that loads it.
+[![npm version](https://img.shields.io/npm/v/@brom95/pi-workbench.svg)](https://www.npmjs.com/package/@brom95/pi-workbench)
+[![license: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+An overlay over [pi](https://github.com/earendil-works/pi) that installs a working methodology into any pi
+session - a rules catalogue that routes each run to the skill that carries the procedure, an OpenSpec planning
+pipeline, guards over written work, background steps, and a journal - without modifying pi itself. The package is
+an overlay, not a replacement: not a fork of pi, not a harness of its own, not a bridge, not a persona, and not a
+sandbox. It installs into a pi you already run and changes what the session does inside it.
 
 The approach the package carries: **the rules stand as a catalogue of situations, and the skills carry the
 procedures.** A rule line names one situation the run meets and the one entry skill that carries it, by the full
@@ -14,19 +19,31 @@ This package is what fills that deferral.
 ## What you get
 
 - **The tool surface a run works through.** One OpenSpec tool - `openspec` - whose `action` carries every read
-  (changes, rows, status, linked, spec, validate, doctor), every write (artifact, row, requirement) and the work
-  record (close, next, state, ready, note, block, unblock, goal, approve); `agent_files` and `agent_rules` over the
-  machine's own installed surface, `agent_rules` being the one channel through which a run writes a rule at the
-  reader's word; `python` for an inline call; `find_tool` as the finding door for a tool the session was not shown;
-  and the background tools `bg_start`, `bg_status`, `bg_take`, `bg_stop` for a step that outlives one turn.
-- **The pipeline skills.** `working-with-code` is the entry router - the order a run walks before it writes, what
-  it must not cut for brevity, and the table that names which skill to open for which situation. Beside it: the
-  openspec stage skills, `long-steps-go-to-the-background` (a step that outlives one turn runs as a background
-  session of its own, read when it lands, never polled), `review-agent-tools` and `place-the-instruction`. The
-  skills stand as a tree: only the route lines reach the system prompt, and a skill body is opened on demand, so
-  the prompt does not grow with the catalogue. The OpenSpec work itself moves through the stages
-  `openspec-entry` routes - explore, propose, apply, sync, archive - each stage opening its native skill and the
-  `openspec` action that carries it.
+  (changes, rows, status, linked, spec, validate, doctor), every write (artifact, row, requirement), the work
+  record (close, next, state, ready, note, block, unblock, goal, approve), the change lifecycle (new, archive) and
+  the install and root questions (installed, update, stores, templates, init); `agent_files` and `agent_rules`
+  over the machine's own installed surface, `agent_rules` being the one channel through which a run writes a rule
+  at the reader's word; `python` for an inline call; `find_tool` as the finding door for a tool the session was
+  not shown; and the background tools `bg_start`, `bg_status`, `bg_take`, `bg_stop` for a step that outlives
+  one turn.
+- **The skill graph.** The skills stand as files the run opens by path, and the machine rules catalogue routes
+  them - one situation carries one entry skill, and the skills beside an entry skill are reached through the body
+  that names them:
+
+  | Skill | What it carries |
+  | --- | --- |
+  | `working-with-code` | the entry router for code work - the order a run walks before it writes, what it must not cut for brevity, and the table that names which skill to open for which situation |
+  | `openspec-entry` | the OpenSpec stages - explore, propose, apply, sync, archive - routed to the native stage skills `openspec update` generates |
+  | `long-steps-go-to-the-background` | a step that outlives one turn runs as a background session of its own, read when it lands, never polled |
+  | `review-agent-tools` | the review and writing standards a tool this repository adds to the agent's own session stands on |
+  | `review-a-change` | a change judged before it merges across correctness, readability, architecture, security and performance |
+  | `test-driven` | test-first work with lean tests - behavior through the public interface, one behavior per test, real code not mocks |
+  | `research-and-analysis` | the investigation order - hypotheses before the search, sources read whole, confidence from evidence, named stops |
+  | `place-the-instruction` | where a standing sentence belongs - a skill body, the machine rules text, the reader's own text |
+  | `build-the-skill-graph` | the procedure for building and growing the machine's skill graph |
+
+  Only the route lines reach the system prompt, and a skill body is opened on demand, so the prompt does not grow
+  with the catalogue.
 - **The rules lifecycle and the replaced prompt.** The machine reads two rules texts at the agent home - the
   reader's own `RULES.md` and the machine's `MACHINE_RULES.md` - and replaces the whole system prompt with a
   composed text that carries those rules and the codemode and tool-finding descriptions, and nothing else the
@@ -39,9 +56,56 @@ This package is what fills that deferral.
 - **The mode and the thought watch.** The machine runs in `codemode-only` by default - the script door and the
   finding tools stand for the run, and the plain tool surface does not - and the harness's mode decides which
   surface a session receives. Over the generated thought a loop guard stands: a block that repeats one unit
-  exactly, or re-emits one short intent phrase past a repeat bound, is cut and the run is told, so a stall that
-  never converges is stopped before it spends the turn.
+  exactly, a thought that re-emits a phrase from a configured list past its repeat bound, or a thought that
+  declares its own stall is cut and the run is told, so a stall that never converges is stopped before it spends
+  the turn.
 - **The journal and the standing measures.** Acts stand in a file, and the measures read the machine's own records.
+
+## A session under the workbench
+
+Nothing is typed to start it: a new pi process loads the package and the session stands differently.
+
+- The run is greeted with the composed text - the reader's rules, the machine's catalogue, and the script-door
+  description - and works through the script door: the plain tool surface does not stand for it.
+- A rule routes the run: code work opens `working-with-code`, a step that outlives one turn goes to the
+  background skill, and any research opens `research-and-analysis` before its first read or search.
+- OpenSpec work moves as a change through the actions of the one `openspec` tool:
+
+```text
+openspec { action: "changes" }                                    # every open change, its rows and its goal
+openspec { action: "ready", change: "my-change" }                 # the rows nobody can close yet
+openspec { action: "close", change: "my-change", row: "2.1",
+          evidence: "bun test: 747 pass, 0 fail" }                # a row closed on measured evidence
+```
+
+- An open change is the goal that carries the run: a run that ends with open rows under an active goal is told
+  the work is not finished, and only the archive clears it.
+- `/workbench_init` answers what the stand-up is missing - the three settings, the route lines, and the skill
+  files those lines name.
+
+## How it sits beside similar packages
+
+The ecosystem carries parts of what this package carries (a reading of December 2026):
+
+| Project | What it carries |
+| --- | --- |
+| [superpowers](https://github.com/obra/superpowers) | a full development methodology over composable skills, auto-triggered by a bootstrap instruction - installs on about fifteen harnesses, pi included |
+| [gentle-pi](https://github.com/bab321-AI/gentle-pi) | a senior-architect persona layer over pi: OpenSpec phase chains, subagent orchestration, strict TDD evidence and review guardrails |
+| [pi-setup](https://github.com/TopengDev/pi-setup) | a copied configuration rig - skills, rules, extensions and templates stood up on one machine |
+| [Spec Kit](https://github.com/github/spec-kit) | the planning process itself - constitution, spec, plan, tasks - across coding agents |
+| [OpenSpec](https://github.com/Fission-AI/OpenSpec) | the spec-driven CLI and skills that this package's `openspec` tool wraps |
+
+No single package found in this reading carries the whole set this one stands as: the catalogue that routes, the
+replaced prompt composed of the reader's and the machine's own rules and watched on disk, the pipeline whose open
+change holds the run until its archive, the guards over written work, the thought watch and the journal. That
+combination is the package.
+
+## Requirements
+
+- A build of pi that loads package-declared extensions.
+- `bun` for the tests and the standing measures; Node.js for the installer's settings script.
+- OpenSpec is not required for the extension to load: where a repository holds no OpenSpec root, the `openspec`
+  tool answers that there is no root here and names the paths it checked, and creates nothing.
 
 ## Install
 
@@ -51,71 +115,54 @@ Quick start - the full stand-up in one line:
 git clone https://github.com/Brom95/workbench && cd workbench && ./install-extension.sh
 ```
 
-Full install - the one that stands the whole machine up (package, declaration, rules catalogue, settings):
-
-```bash
-git clone https://github.com/Brom95/workbench && cd workbench
-./install-extension.sh            # add --check to answer without writing
-```
-
 The installer copies the shipped bytes into `<agent home>/packages/pi-workbench` - the manifest, the unit's
-sources and the skills the manifest declares - declares the installed package to the harness, retires a declaration
-that still resolves to a checkout, ensures the catalogue rule lines in `MACHINE_RULES.md`, and ensures the three
-settings the script door stands on (`install-settings.mjs`, reported by the same run). An install over an edited
-copy is refused without `--force`.
+sources and the skills the manifest declares - declares the installed package to the harness, retires a
+declaration that still resolves to a checkout, ensures the catalogue rule lines in `MACHINE_RULES.md`, and
+ensures the three settings the script door stands on (`install-settings.mjs`, reported by the same run). Add
+`--check` to answer installed / differs / missing and write nothing. An install over an edited copy is refused
+without `--force`.
 
-Light install - loads the extension and the skills, and nothing else:
+Light installs load the extension and the skills, and nothing else:
 
-```bash
-pi install git:github.com/Brom95/workbench    # or: pi install ./workbench
-pi install npm:@brom95/pi-workbench           # the npm package, once published
-```
+| Method | Command |
+| --- | --- |
+| from GitHub | `pi install git:github.com/Brom95/workbench` |
+| from a local clone | `pi install ./workbench` |
+| from npm | `pi install npm:@brom95/pi-workbench` |
+| project-local | `pi install -l <source>` |
 
 A light install does not write the rules catalogue and does not touch settings: without the catalogue lines the
-entry skills stand unopened, because a rule - not the model's choice - is what sends the run to them. Add the lines
-of `rules/skill-and-tool-rules.md` to `~/.pi/agent/MACHINE_RULES.md` by hand, or run the installer above for the
-full stand-up.
+entry skills stand unopened, because a rule - not the model's choice - is what sends the run to them. Complete one
+by adding the lines of `rules/skill-and-tool-rules.md` to `~/.pi/agent/MACHINE_RULES.md` and the three settings
+below to `~/.pi/agent/settings.json` - or run the installer from a clone. Pi does not run package lifecycle
+scripts on install, so no install hook can carry the stand-up in its place.
+
+Check a stand-up in the session with `/workbench_init`: it answers against the rules catalogue itself - the three
+settings, the route lines the machine rules text carries, and the skill files those lines name.
 
 A new pi process is what loads a package. `pi config` narrows which of its extensions and skills a machine loads.
 
-### Install methods
+## Settings
 
-| Method | Command | What it stands up |
-|---|---|---|
-| Full stand-up (clone) | `git clone https://github.com/Brom95/workbench && cd workbench && ./install-extension.sh` | package, declaration, rules catalogue, settings |
-| Light via git | `pi install git:github.com/Brom95/workbench` | extension + skills |
-| Light via a local clone | `pi install ./workbench` | extension + skills |
-| Light via npm | `pi install npm:@brom95/pi-workbench` | extension + skills |
-| Project-local | `pi install -l <source>` | extension + skills, in the project's `.pi/settings.json` |
+The full stand-up ensures three settings in `~/.pi/agent/settings.json`, and `/workbench_init` checks them:
 
-The full stand-up is the only one that writes the rules catalogue and the settings; every light method loads the
-extension and the skills and nothing else, so the entry skills stand unopened until `/workbench_init` reports what
-is missing and the reader adds the lines of `rules/skill-and-tool-rules.md` and the three settings by hand, or runs
-the installer from a clone.
+| Setting | Value |
+| --- | --- |
+| `defaultTools` | `["+codemode", "+grep", "+find", "+ls"]` |
+| `codemode.mode` | `"only"` |
+| `codemode.inlineBudget` | `0` |
 
-### Checking an npm light install
+These are the settings the script door stands on. The extension reads the machine it is loaded into and names no
+repository of its own: the agent home resolves from the machine - `PI_AGENT_HOME` when the operator sets it,
+otherwise `.pi/agent` under the current user's home directory - and a reading that cannot resolve it refuses,
+naming the path it looked for and what stood there.
 
-`pi install npm:@brom95/pi-workbench` loads the extension and the skills, but it does not write the rules
-catalogue or the settings, and pi does not run package lifecycle scripts on install (docs/quickstart.md: "Pi does
-not require dependency lifecycle scripts for a normal npm installation") - so a postinstall hook cannot carry the
-stand-up either. A light install leaves the entry skills unopened. Run `/workbench_init` in the session to check
-the stand-up - the three settings, the rules catalogue in `MACHINE_RULES.md`, the entry skills - and see what is
-missing. To complete it, add the lines of `rules/skill-and-tool-rules.md` to `~/.pi/agent/MACHINE_RULES.md` and the
-three settings (`defaultTools`, `codemode.mode`, `codemode.inlineBudget`) to `~/.pi/agent/settings.json`, or run
-the installer from a clone for the full stand-up.
-
-## What it needs
-
-A build of pi that loads package-declared extensions, and `bun` for the tests and the standing measures. OpenSpec
-is not required for the extension to load: where a repository holds no OpenSpec root, `openspec_read` answers that
-there is no root here and names the paths it checked, and creates nothing.
-
-## Layout
+## Layout and development
 
 ```text
 units/workbench/index.ts          the extension pi loads (the manifest names it; nothing else loads twice)
 units/workbench/*.js              the verb tables and support the entry point imports
-units/workbench/*.test.mjs        the suite, run with: bun test --timeout 30000
+units/workbench/*.test.mjs        the suite
 skills/                           the pipeline skills the package carries
 rules/                            the catalogue the installer writes, and the lines it retires
 openspec/                         this repository's own OpenSpec root
@@ -123,15 +170,18 @@ install-extension.sh              the full stand-up
 install-settings.mjs              the three settings the script door stands on
 ```
 
-## Running it on another machine
+Two commands run the tree's own gates:
 
-The extension is written for any project and any build of pi: it names no repository of its own, needs no bridge,
-and reads the machine it is loaded into. Every reading of a session record resolves the agent home from the machine
-- `PI_AGENT_HOME` when the operator sets it, otherwise `.pi/agent` under the current user's home directory - and
-refuses naming the path it looked for and what stood there.
+```bash
+bun test --timeout 30000 --path-ignore-patterns 'scratch/**'   # the suite
+bun run typecheck                                               # tsc over the tree
+```
 
-## What a publication does not promise
+## License and changelog
 
-No bridge, no project, no personal paths, and no rules text: the standing rules the extension composes are shipped
-in the extension, and a machine's own rules file stays the operator's file. The package carries `"license": "MIT"`
-and the repository carries the matching `LICENSE`.
+MIT - the package carries `"license": "MIT"` and the repository carries the matching `LICENSE`. The versions
+stand in `CHANGELOG.md`; the package publishes to npm as `@brom95/pi-workbench` and the pi package catalog lists
+it at [pi.dev/packages/@brom95/pi-workbench](https://pi.dev/packages/@brom95/pi-workbench).
+
+What the package does not carry: no bridge, no project, no personal paths, and no rules text - the standing rules
+the extension composes are shipped in the extension, and a machine's own rules file stays the operator's file.

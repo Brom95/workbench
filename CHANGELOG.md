@@ -1,7 +1,14 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.3] - 2026-12-13
 
+The README stands as the competitive pitch, the manifest description carries the same words, and the tool review
+stands as one skill.
+
+- The README carries the badges, the one-line pitch and the positioning ("an overlay, not a replacement"), a
+  session example with the openspec calls, the comparison table beside superpowers, gentle-pi, pi-setup, Spec Kit
+  and OpenSpec, the settings table and the development gates. The package description carries the same pitch and
+  drops the retired "post-run analysis" wording.
 - The tool review stands as one skill: review-agent-tool-description and review-agent-tool-measurement are
   retired, the standard that a claim stands on something re-runnable moves into review-agent-tools, and the
   routing table to the removed branches is gone.
