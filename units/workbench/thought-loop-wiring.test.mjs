@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { Worker } from "node:worker_threads";
 import { makeDeps, default as activate } from "./index.ts";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
@@ -17,6 +18,11 @@ const SOURCE_ROOT = join(HERE, "..", "..");
 // A unit past the bound with no repeat inside it: the streamed tail repeats it exactly, twice.
 const UNIT = "I will read the file now and then write the answer in one pass; I will not stop to say the same thing again, because the work stands exactly where it stood and the reader waits for the result.";
 const LOOP_TEXT = "The guard reads the message as it streams. " + UNIT + UNIT;
+
+// A chain of short natural-language sentences circling one object: eight sentences, four distinct, the unique
+// share under the repetition ratio. No unit past the unit bound repeats, so the tail scan stands quiet and the
+// chain scan answers the run as a chain.
+const CHAIN_TEXT = "let me check the file. let me check the file. let me check the file. let me look again. let me look again. let me review this. let me review this. let me confirm.";
 
 function host() {
 	const dataHome = mkdtempSync(join(tmpdir(), "thought-loop-data-"));
@@ -42,13 +48,17 @@ function host() {
 		getActiveTools: () => ["codemode"],
 		setActiveTools: () => undefined,
 	};
-	activate(pi, deps);
-	const fire = async (name, event, ctx) => { for (const h of handlers[name] || []) await h(event || {}, ctx || { cwd: SOURCE_ROOT }); };
+	const handle = activate(pi, deps);
+	const scanner = handle.scanner;
+	const fire = async (name, event, ctx) => {
+		for (const h of handlers[name] || []) await h(event || {}, ctx || { cwd: SOURCE_ROOT });
+		if (name === "message_update") await new Promise((resolve) => { scanner.once("message", resolve); });
+	};
 	const streamCtx = { cwd: SOURCE_ROOT, abort: () => { aborts += 1; }, ui: { notify: (text, kind) => notified.push({ text, kind }) } };
 	const plainCtx = { cwd: SOURCE_ROOT };
 	const cutLines = () => logs.filter((line) => line.startsWith("thought-loop-cut:"));
 	const restarts = () => sent.filter((entry) => String(entry.message.customType) === "workbench-thought-loop-cut");
-	return { logs, sent, notified, fire, streamCtx, plainCtx, aborts: () => aborts, cutLines, restarts };
+	return { logs, sent, notified, fire, streamCtx, plainCtx, scanner, aborts: () => aborts, cutLines, restarts };
 }
 
 async function oneLoop(h) {
@@ -72,11 +82,13 @@ test("the restart names the loop and starts the run again", async () => {
 	assert.equal(h.restarts().length, 1, "no restart message was delivered: " + JSON.stringify(h.logs));
 	const entry = h.restarts()[0];
 	assert.ok(/loop/i.test(String(entry.message.content)), "the restart does not say the model looped: " + String(entry.message.content));
+	const content = String(entry.message.content);
+	assert.ok(/answer/.test(content) && /exit/.test(content), "the restart does not demand an answer or an exit: " + content);
 	assert.equal(entry.options.triggerTurn, true, "the restart does not start the run again");
 	assert.equal(entry.options.deliverAs, "followUp", "the restart does not wait for the run to end");
 });
 
-test("the budget spent cuts nothing and restarts nothing, and the reader is told", async () => {
+test("the budget spent cuts once, tells the model once, and tells the reader", async () => {
 	const h = host();
 	await oneLoop(h);
 	await h.fire("agent_settled", { aborted: true }, h.plainCtx);
@@ -85,13 +97,21 @@ test("the budget spent cuts nothing and restarts nothing, and the reader is told
 	assert.equal(h.aborts(), 2, "the budget of cuts was spent and a third cut was made");
 	assert.equal(h.restarts().length, 2, "the budget of restarts was spent and a third restart was delivered");
 	await oneLoop(h);
-	assert.equal(h.aborts(), 2, "the generation was cut after the restarts were spent");
-	assert.equal(h.restarts().length, 2, "a restart was delivered after the restarts were spent");
+	assert.equal(h.aborts(), 3, "the spent-budget loop was not cut once: " + JSON.stringify(h.logs));
+	assert.equal(h.restarts().length, 2, "a normal restart was delivered for the spent-budget loop: " + JSON.stringify(h.logs));
 	const spent = h.logs.filter((line) => line.includes("budget spent"));
 	assert.equal(spent.length >= 1, true, "the budget-spent reading did not stand in the journal: " + JSON.stringify(h.logs));
 	assert.equal(h.notified.length >= 1, true, "the reader was not told: " + JSON.stringify(h.logs));
 	await h.fire("agent_settled", { aborted: true }, h.plainCtx);
-	assert.equal(h.restarts().length, 2, "a restart was delivered after the restarts were spent");
+	const told = h.sent.filter((entry) => String(entry.message.customType) === "workbench-thought-loop-spent");
+	assert.equal(told.length, 1, "the spent-budget demand was not delivered once: " + JSON.stringify(h.logs));
+	const content = String(told[0].message.content);
+	assert.ok(/answer/.test(content) && /exit/.test(content), "the spent-budget demand does not demand an answer or an exit: " + content);
+	await oneLoop(h);
+	assert.equal(h.aborts(), 3, "a loop after the telling was cut: " + JSON.stringify(h.logs));
+	assert.equal(h.restarts().length, 2, "a restart was delivered after the telling: " + JSON.stringify(h.logs));
+	const toldAgain = h.sent.filter((entry) => String(entry.message.customType) === "workbench-thought-loop-spent");
+	assert.equal(toldAgain.length, 1, "the spent-budget demand was delivered twice: " + JSON.stringify(h.logs));
 });
 
 test("an input or a session start resets the counter", async () => {
@@ -130,6 +150,9 @@ test("the bounds stand as settings of the unit, and the machine's values are rea
 		phrases: process.env.WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES,
 		repeats: process.env.WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS,
 		declarations: process.env.WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES,
+		shortChars: process.env.WORKBENCH_THOUGHT_LOOP_SHORT_CHARS,
+		chainMin: process.env.WORKBENCH_THOUGHT_LOOP_CHAIN_MIN,
+		chainMaxRatio: process.env.WORKBENCH_THOUGHT_LOOP_CHAIN_MAX_RATIO,
 	};
 	try {
 		delete process.env.WORKBENCH_THOUGHT_LOOP_MIN_UNIT;
@@ -137,25 +160,37 @@ test("the bounds stand as settings of the unit, and the machine's values are rea
 		delete process.env.WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES;
 		delete process.env.WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS;
 		delete process.env.WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES;
+		delete process.env.WORKBENCH_THOUGHT_LOOP_SHORT_CHARS;
+		delete process.env.WORKBENCH_THOUGHT_LOOP_CHAIN_MIN;
+		delete process.env.WORKBENCH_THOUGHT_LOOP_CHAIN_MAX_RATIO;
 		const d = makeDeps({ stateFile: join(tmpdir(), "thought-loop-settings.json"), log: () => undefined });
 		assert.equal(d.thoughtLoopMinUnitChars, 100, "the default unit bound is not 100: " + String(d.thoughtLoopMinUnitChars));
 		assert.equal(d.thoughtLoopMaxRestarts, 2, "the default restart budget is not 2: " + String(d.thoughtLoopMaxRestarts));
 		assert.deepEqual(d.thoughtLoopFillerPhrases, ["let me do that"], "the default phrase list is not the phrase the reader named: " + JSON.stringify(d.thoughtLoopFillerPhrases));
 		assert.equal(d.thoughtLoopFillerRepeats, 3, "the default stall count is not 3: " + String(d.thoughtLoopFillerRepeats));
 		assert.deepEqual(d.thoughtLoopDeclarationPhrases, ["я застрял", "я зациклился", "going in circles", "stuck in a loop", "keep looping"], "the default declaration list is not the phrases the record names: " + JSON.stringify(d.thoughtLoopDeclarationPhrases));
+		assert.equal(d.thoughtLoopShortChars, 90, "the default short-sentence bound is not 90: " + String(d.thoughtLoopShortChars));
+		assert.equal(d.thoughtLoopChainMin, 8, "the default chain length is not 8: " + String(d.thoughtLoopChainMin));
+		assert.equal(d.thoughtLoopChainMaxRatio, 0.7, "the default repetition ratio is not 0.7: " + String(d.thoughtLoopChainMaxRatio));
 		process.env.WORKBENCH_THOUGHT_LOOP_MIN_UNIT = "250";
 		process.env.WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS = "5";
 		process.env.WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES = "let me pause, let me stop,";
 		process.env.WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS = "4";
 		process.env.WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES = "я застрял, going in circles,";
+		process.env.WORKBENCH_THOUGHT_LOOP_SHORT_CHARS = "120";
+		process.env.WORKBENCH_THOUGHT_LOOP_CHAIN_MIN = "5";
+		process.env.WORKBENCH_THOUGHT_LOOP_CHAIN_MAX_RATIO = "0.5";
 		const d2 = makeDeps({ stateFile: join(tmpdir(), "thought-loop-settings.json"), log: () => undefined });
 		assert.equal(d2.thoughtLoopMinUnitChars, 250, "the named unit bound was not read: " + String(d2.thoughtLoopMinUnitChars));
 		assert.equal(d2.thoughtLoopMaxRestarts, 5, "the named restart budget was not read: " + String(d2.thoughtLoopMaxRestarts));
 		assert.deepEqual(d2.thoughtLoopFillerPhrases, ["let me pause", "let me stop"], "the named phrase list was not read: " + JSON.stringify(d2.thoughtLoopFillerPhrases));
 		assert.equal(d2.thoughtLoopFillerRepeats, 4, "the named stall count was not read: " + String(d2.thoughtLoopFillerRepeats));
 		assert.deepEqual(d2.thoughtLoopDeclarationPhrases, ["я застрял", "going in circles"], "the named declaration list was not read: " + JSON.stringify(d2.thoughtLoopDeclarationPhrases));
+		assert.equal(d2.thoughtLoopShortChars, 120, "the named short-sentence bound was not read: " + String(d2.thoughtLoopShortChars));
+		assert.equal(d2.thoughtLoopChainMin, 5, "the named chain length was not read: " + String(d2.thoughtLoopChainMin));
+		assert.equal(d2.thoughtLoopChainMaxRatio, 0.5, "the named repetition ratio was not read: " + String(d2.thoughtLoopChainMaxRatio));
 	} finally {
-		for (const [name, value] of [["WORKBENCH_THOUGHT_LOOP_MIN_UNIT", saved.min], ["WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS", saved.restarts], ["WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES", saved.phrases], ["WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS", saved.repeats], ["WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES", saved.declarations]]) {
+		for (const [name, value] of [["WORKBENCH_THOUGHT_LOOP_MIN_UNIT", saved.min], ["WORKBENCH_THOUGHT_LOOP_MAX_RESTARTS", saved.restarts], ["WORKBENCH_THOUGHT_LOOP_FILLER_PHRASES", saved.phrases], ["WORKBENCH_THOUGHT_LOOP_FILLER_REPEATS", saved.repeats], ["WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES", saved.declarations], ["WORKBENCH_THOUGHT_LOOP_SHORT_CHARS", saved.shortChars], ["WORKBENCH_THOUGHT_LOOP_CHAIN_MIN", saved.chainMin], ["WORKBENCH_THOUGHT_LOOP_CHAIN_MAX_RATIO", saved.chainMaxRatio]]) {
 			if (value === undefined) delete process.env[name]; else process.env[name] = value;
 		}
 	}
@@ -206,6 +241,7 @@ test("a declared stall cuts the generation at its first appearance", async () =>
 	const content = String(h.restarts()[0].message.content);
 	assert.ok(/declaration/.test(content), "the restart words do not name the declaration: " + content);
 	assert.ok(/я застрял/.test(content), "the restart words do not name the declaration phrase: " + content);
+	assert.ok(/answer/.test(content) && /exit/.test(content), "the declaration restart does not demand an answer or an exit: " + content);
 });
 
 test("the declaration list a machine names reaches the guard", async () => {
@@ -218,5 +254,33 @@ test("the declaration list a machine names reaches the guard", async () => {
 	} finally {
 		delete process.env.WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES;
 	}
+});
+
+test("a chain of short low-entropy sentences ends with the generation cut", async () => {
+	const h = host();
+	await h.fire("message_start", { message: { role: "assistant", content: [] } });
+	await h.fire("message_update", { message: { role: "assistant", content: [{ type: "text", text: CHAIN_TEXT }] } }, h.streamCtx);
+	assert.equal(h.aborts(), 1, "the chain was not cut: " + JSON.stringify(h.logs));
+	assert.equal(h.cutLines().length, 1, "the cut did not stand as one journal line: " + JSON.stringify(h.logs));
+	const line = h.cutLines()[0];
+	assert.ok(line.includes("short sentences"), "the cut line does not name the chain: " + line);
+	assert.ok(line.includes("characters"), "the cut line does not name the repeated characters: " + line);
+	await h.fire("agent_settled", { aborted: true }, h.plainCtx);
+	assert.equal(h.restarts().length, 1, "no restart message was delivered after the chain cut: " + JSON.stringify(h.logs));
+	const entry = h.restarts()[0];
+	const content = String(entry.message.content);
+	assert.ok(/short low-entropy sentences/.test(content), "the restart words do not name the chain: " + content);
+	assert.ok(/answer/.test(content) && /exit/.test(content), "the chain restart does not demand an answer or an exit: " + content);
+	assert.equal(entry.options.triggerTurn, true, "the restart does not start the run again");
+	assert.equal(entry.options.deliverAs, "followUp", "the restart does not wait for the run to end");
+});
+
+test("the scan runs off the generation path in its own thread", async () => {
+	const h = host();
+	assert.ok(h.scanner instanceof Worker, "the scan does not run in its own worker thread");
+	await h.fire("message_start", { message: { role: "assistant", content: [] } });
+	await h.fire("message_update", { message: { role: "assistant", content: [{ type: "text", text: LOOP_TEXT }] } }, h.streamCtx);
+	assert.equal(h.aborts(), 1, "the cut did not land on the worker's answer: " + JSON.stringify(h.logs));
+	assert.equal(h.cutLines().length, 1, "the cut did not stand as one journal line: " + JSON.stringify(h.logs));
 });
 

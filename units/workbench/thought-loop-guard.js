@@ -98,6 +98,54 @@ export function inspectThoughtDeclaration(text, opts) {
 	return { loop: false, phrase: "", copies: 0, chars: 0 };
 }
 
+// The chain scan: the reader's word of 2026-12-14 names the loop as a set of short sentences with low entropy.
+// The scan takes the recent tail of the block, keeps the short natural-language sentences, and answers a loop
+// when the chain reaches the chain length and the unique share of those sentences stands at or under the
+// repetition ratio - the sentences circling one object instead of carrying new material. The short-sentence
+// length, the chain length and the repetition ratio stand in the environment, as the guard's other bounds do;
+// a configured chain length of zero stands the scan down, as an empty phrase list stands the configured scans
+// down. Code fragments and lists stand out of the count: a sentence past the length, one starting off a letter,
+// one under two words, or one that is not mostly letters and spaces is not a sentence of the chain.
+export const DEFAULT_SHORT_CHARS = 90;
+export const DEFAULT_CHAIN_MIN = 8;
+export const DEFAULT_CHAIN_MAX_RATIO = 0.7;
+
+const CHAIN_LETTER_RE = /^\p{L}/u;
+const CHAIN_PLAIN_RE = /[\p{L}\p{Z}]/u;
+
+export function inspectThoughtShortRun(text, opts) {
+	const shortChars = Number(opts && opts.shortChars) > 0 ? Math.floor(Number(opts.shortChars)) : DEFAULT_SHORT_CHARS;
+	const chainMin = Number(opts && opts.chainMin) >= 0 ? Math.floor(Number(opts.chainMin)) : DEFAULT_CHAIN_MIN;
+	const maxRatio = Number(opts && opts.maxRatio) >= 0 && Number(opts.maxRatio) <= 1 ? Number(opts.maxRatio) : DEFAULT_CHAIN_MAX_RATIO;
+	if (chainMin <= 0) return { loop: false, count: 0, uniqueShare: 0, chars: 0, unit: "" };
+	const whole = String(text == null ? "" : text);
+	const window = whole.length > INSPECTION_WINDOW_CHARS ? whole.slice(whole.length - INSPECTION_WINDOW_CHARS) : whole;
+	const shorts = [];
+	for (const part of window.split(/[.!?\n]+/)) {
+		const s = part.trim();
+		if (!s || s.length > shortChars || !CHAIN_LETTER_RE.test(s)) continue;
+		if (s.split(/\s+/).length < 2) continue;
+		let plain = 0;
+		for (const ch of s) if (CHAIN_PLAIN_RE.test(ch)) plain++;
+		if (plain / s.length <= 0.8) continue;
+		shorts.push(s.toLowerCase().replace(/\s+/g, " ").trim());
+	}
+	const count = shorts.length;
+	if (count < chainMin) return { loop: false, count, uniqueShare: 0, chars: 0, unit: "" };
+	const freq = new Map();
+	let unit = "";
+	let best = 0;
+	for (const s of shorts) {
+		const c = (freq.get(s) || 0) + 1;
+		freq.set(s, c);
+		if (c > best) { best = c; unit = s; }
+	}
+	const uniqueShare = freq.size / count;
+	const chars = shorts.reduce((sum, s) => sum + s.length, 0);
+	if (uniqueShare <= maxRatio) return { loop: true, count, uniqueShare, chars, unit };
+	return { loop: false, count, uniqueShare, chars: 0, unit: "" };
+}
+
 // The guard state: the per-message accumulator over the text and thinking blocks, the per-user-turn cut counter
 // and the restart budget. feedBlocks takes the content blocks of the assistant message as pi streams them and
 // answers the first loop detection, or null. resetMessage clears the accumulator when a new assistant message
@@ -109,6 +157,9 @@ export function createThoughtLoopGuard(opts) {
 	const fillerMinRepeats = Number(opts && opts.minRepeats) > 0 ? Math.floor(Number(opts.minRepeats)) : DEFAULT_FILLER_REPEATS;
 	const declarationPhrases = Array.isArray(opts && opts.declarationPhrases) ? opts.declarationPhrases : DEFAULT_DECLARATION_PHRASES;
 	const maxRestarts = Number(opts && opts.maxRestarts) >= 0 ? Math.floor(Number(opts.maxRestarts)) : DEFAULT_MAX_RESTARTS;
+	const shortChars = Number(opts && opts.shortChars) > 0 ? Math.floor(Number(opts.shortChars)) : DEFAULT_SHORT_CHARS;
+	const chainMin = Number(opts && opts.chainMin) >= 0 ? Math.floor(Number(opts.chainMin)) : DEFAULT_CHAIN_MIN;
+	const chainMaxRatio = Number(opts && opts.maxRatio) >= 0 && Number(opts.maxRatio) <= 1 ? Number(opts.maxRatio) : DEFAULT_CHAIN_MAX_RATIO;
 	let accum = [];
 	let cuts = 0;
 	let restarts = 0;
@@ -124,6 +175,8 @@ export function createThoughtLoopGuard(opts) {
 				accum[i] = text;
 				const said = inspectThoughtTail(text, { minUnitChars });
 				if (said.loop) return { blockIndex: i, kind: "tail", unit: said.unit, copies: said.copies, chars: said.chars };
+				const chain = inspectThoughtShortRun(text, { shortChars, chainMin, maxRatio: chainMaxRatio });
+				if (chain.loop) return { blockIndex: i, kind: "chain", unit: chain.unit, copies: chain.count, chars: chain.chars };
 				const declaration = inspectThoughtDeclaration(text, { phrases: declarationPhrases });
 				if (declaration.loop) return { blockIndex: i, kind: "declaration", unit: declaration.phrase, copies: declaration.copies, chars: declaration.chars };
 				const filler = inspectThoughtFiller(text, { phrases: fillerPhrases, minRepeats: fillerMinRepeats });

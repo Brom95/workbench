@@ -1,0 +1,76 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/thought-loop-wiring.test.mjs"
+      ],
+      "notes": []
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/thought-loop-wiring.test.mjs"
+      ],
+      "notes": []
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/thought-loop-wiring.test.mjs"
+      ],
+      "notes": []
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/thought-loop-wiring.test.mjs"
+      ],
+      "notes": []
+    },
+    "2.3": {
+      "files": [
+        "units/workbench/thought-loop-journal.test.mjs"
+      ],
+      "notes": []
+    },
+    "3.1": {
+      "files": [],
+      "notes": [
+        "The session records stand under the agent home; the journal's cut lines stand in ~/.pi/agent/journal/workbench-<day>.log. The 2026-12-12 change measured the same records and its finding stands in its proposal: the scan follows what the record names."
+      ]
+    },
+    "3.2": {
+      "files": [
+        "units/workbench/thought-loop-guard.js",
+        "units/workbench/thought-loop-guard.test.mjs"
+      ],
+      "notes": []
+    },
+    "4.1": {
+      "files": [],
+      "notes": [
+        "The gate runs after rows 1.1-3.2 land; both readings are quoted in the row's evidence."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-14",
+      "set_at": "2026-12-14T12:49:52Z",
+      "set_by": "the reader",
+      "reason": "«Надо найти зацикливания в мыслях, прерывать зацикленные мысли и требовать ответа или выхода из цикла»; на вопрос об усилении требования и обнаружении он ответил: «Сразу два»."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: «Надо найти зацикливания в мыслях, прерывать зацикленные мысли и требовать ответа или выхода из цикла»; на вопрос об усилении требования и обнаружении он ответил: «Сразу два».",
+      "at": "2026-12-14",
+      "set_at": "2026-12-14T12:49:52Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}

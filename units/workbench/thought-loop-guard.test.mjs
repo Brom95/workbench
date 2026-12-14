@@ -6,7 +6,7 @@
 // Run: bun test --timeout 30000 units/workbench/thought-loop-guard.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inspectThoughtTail, inspectThoughtFiller, inspectThoughtDeclaration, createThoughtLoopGuard } from "./thought-loop-guard.js";
+import { inspectThoughtTail, inspectThoughtFiller, inspectThoughtDeclaration, inspectThoughtShortRun, createThoughtLoopGuard } from "./thought-loop-guard.js";
 
 // A unit past the bound with no repeat inside it: the answer names it whole.
 const UNIT = "I will read the file now and then write the answer in one pass; I will not stop to say the same thing again, because the work stands exactly where it stood and the reader waits for the result.";
@@ -166,4 +166,44 @@ test("the guard's feed answers a declaration in a thinking block with its kind",
 	assert(said !== null, "the feed did not answer a declaration in a thinking block: " + JSON.stringify(said));
 	assert.equal(said.kind, "declaration", "the feed does not carry the detection's kind: " + JSON.stringify(said));
 	assert.equal(said.unit, "я застрял", "the feed does not name the declaration: " + JSON.stringify(said));
+});
+
+// Row 1.1 of the-short-sentence-chain-is-cut: the chain scan. A recent tail carrying a chain of short
+// natural-language sentences at the chain length with a unique share under the repetition ratio answers a loop;
+// a chain below the length answers nothing; varied prose carrying new material answers nothing; a configured
+// chain length of zero stands the scan down; the feed answers the detection with its kind. Written red first
+// against the module as it stands - inspectThoughtShortRun does not exist yet.
+
+const CHAIN = "Let me reconsider the plan. Let me look at the file. Let me check the test. Let me read the bounds. Let me reconsider the plan. Let me look at the file. Let me check the test. Let me read the bounds.";
+
+test("a chain of short sentences at the chain length answers a loop", () => {
+	const said = inspectThoughtShortRun(CHAIN);
+	assert.equal(said.loop, true, "a chain of short sentences did not answer a loop: " + JSON.stringify(said));
+	assert.equal(said.count, 8, "the chain scan did not count the chain's sentences: " + JSON.stringify(said));
+	assert.ok(said.uniqueShare <= 0.7, "the chain's unique share stands over the repetition ratio: " + JSON.stringify(said));
+});
+
+test("a chain below the chain length answers nothing", () => {
+	const below = "Let me reconsider the plan. Let me look at the file. Let me reconsider the plan. Let me look at the file. Let me reconsider the plan.";
+	const said = inspectThoughtShortRun(below);
+	assert.equal(said.loop, false, "a chain below the chain length answered as a loop: " + JSON.stringify(said));
+});
+
+test("varied prose carrying new material answers nothing", () => {
+	const varied = "First the plan names the module. Then the tests are written against its shape. The bounds stand in the environment. The journal names the act in one line. The row is closed with its measured evidence. The archive syncs the spec whole. The gate runs the whole suite. The typecheck prints nothing at all. The work moves in small steps. Each step stands on the one before it.";
+	const said = inspectThoughtShortRun(varied);
+	assert.equal(said.loop, false, "varied prose carrying new material answered as a loop: " + JSON.stringify(said));
+});
+
+test("a configured chain length of zero stands the scan down", () => {
+	const said = inspectThoughtShortRun(CHAIN, { chainMin: 0 });
+	assert.equal(said.loop, false, "a configured chain length of zero answered as a loop: " + JSON.stringify(said));
+});
+
+test("the guard's feed answers a chain in a thinking block with its kind", () => {
+	const guard = createThoughtLoopGuard({});
+	const feedChain = "Let me reconsider the plan. Let me look at the file. Let me check the test. Let me read the bounds. Let me look at the file. Let me reconsider the plan. Let me check the test. The answer stands here now.";
+	const said = guard.feedBlocks([{ type: "thinking", thinking: feedChain }]);
+	assert(said !== null, "the feed did not answer a chain in a thinking block: " + JSON.stringify(said));
+	assert.equal(said.kind, "chain", "the feed does not carry the chain's kind: " + JSON.stringify(said));
 });

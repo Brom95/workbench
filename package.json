@@ -1,6 +1,6 @@
 {
   "name": "@brom95/pi-workbench",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -21,6 +21,7 @@
     "units/workbench/skill-call-pairs.js",
     "units/workbench/standing-prompt.js",
     "units/workbench/thought-loop-guard.js",
+    "units/workbench/thought-loop-scanner.worker.js",
     "units/workbench/unit-support-core.js",
     "skills",
     "README.md",

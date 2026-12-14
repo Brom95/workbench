@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.4] - 2026-12-14
+
+The thought-loop guard cuts the chain of short low-entropy sentences, the scans run off the generation path in their own thread, and a cut demands an answer or an exit.
+
+- The chain scan: the guard cuts the generation when a chain of short natural-language sentences (eight or more by
+  default, unique share at or under 0.7) forms in the recent tail of a block - before the model declares the stall.
+  The bounds (short-sentence length, chain length, repetition ratio) read from the environment; a chain length of
+  zero stands the scan down.
+- The scans run in their own worker thread, off the generation path: the wiring posts each block, the worker answers
+  the first detection, and the cut lands on that answer.
+- The words after a cut demand an answer to the reader or an exit from the loop by a named act; a loop after the
+  restart budget is spent is cut once and told once.
+- The installer ships the scanner worker beside the guard.
+
 ## [0.1.3] - 2026-12-13
 
 The README stands as the competitive pitch, the manifest description carries the same words, and the tool review

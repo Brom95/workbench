@@ -18,6 +18,7 @@ import { get } from "node:https";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Worker } from "node:worker_threads";
 // Tool discovery for the finding answer: BM25 search, name resolution, signature rendering and a catalog-group
 // view, based on pi's discovery logic (@earendil-works/pi-codemode, packages/codemode/src/, v1.9.0, MIT).
 import { searchTools, renderSignature, findTools, groupView, type DiscoveryEntry } from "./discovery.js";
@@ -26,7 +27,7 @@ import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, creat
 import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
 import { declarationCarrierTool } from "./declaration-carrier.js";
 import { journalAppend } from "./journal.js";
-import { createThoughtLoopGuard, DEFAULT_MIN_UNIT_CHARS, DEFAULT_MAX_RESTARTS, DEFAULT_FILLER_PHRASES, DEFAULT_FILLER_REPEATS, DEFAULT_DECLARATION_PHRASES } from "./thought-loop-guard.js";
+import { createThoughtLoopGuard, DEFAULT_MIN_UNIT_CHARS, DEFAULT_MAX_RESTARTS, DEFAULT_FILLER_PHRASES, DEFAULT_FILLER_REPEATS, DEFAULT_DECLARATION_PHRASES, DEFAULT_SHORT_CHARS, DEFAULT_CHAIN_MIN, DEFAULT_CHAIN_MAX_RATIO } from "./thought-loop-guard.js";
 import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSkillNamesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, carriesNonLatinScript, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
@@ -180,7 +181,14 @@ export type Deps = {
 	/** The declaration scan's phrase list (row 2.1 of the-thought-that-declares-a-stall-is-cut), read from the
  * environment; the defaults stand in units/workbench/thought-loop-guard.js. An unset phrase setting answers
  * the default list; a configured empty one stands the scan down. */
-thoughtLoopDeclarationPhrases: string[];
+	thoughtLoopDeclarationPhrases: string[];
+	/** The chain scan's bounds (row 2.1 of the-short-sentence-chain-is-cut), read from the environment; the
+	 * defaults stand in units/workbench/thought-loop-guard.js. The short-sentence length reads as a positive whole
+	 * number; the chain length reads as a whole number that may stand at zero, and a zero stands the scan down; the
+	 * repetition ratio reads as a fraction. */
+	thoughtLoopShortChars: number;
+	thoughtLoopChainMin: number;
+	thoughtLoopChainMaxRatio: number;
 	/** What the harness this process runs under says about its own tools (row 3.2 of agent-tool-surface-rework):
 	 * pi.getAllTools() and pi.getActiveTools(), narrowed to the three fields the counts need. The default answers
 	 * null, and a harness that says nothing is answered with a refusal rather than a number; activate() replaces this
@@ -454,6 +462,15 @@ export function defaultDeps(): Deps {
 		thoughtLoopDeclarationPhrases: process.env.WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES === undefined
 	? DEFAULT_DECLARATION_PHRASES
 	: process.env.WORKBENCH_THOUGHT_LOOP_DECLARATION_PHRASES.split(",").map((p) => p.trim()).filter((p) => p !== ""),
+		thoughtLoopShortChars: envInt("WORKBENCH_THOUGHT_LOOP_SHORT_CHARS", DEFAULT_SHORT_CHARS),
+		// The chain length reads as a whole number that may stand at zero; a zero stands the chain scan down, as an
+		// empty phrase list stands the configured scans down. The repetition ratio reads as a fraction.
+		thoughtLoopChainMin: process.env.WORKBENCH_THOUGHT_LOOP_CHAIN_MIN === undefined || !Number.isFinite(Number(process.env.WORKBENCH_THOUGHT_LOOP_CHAIN_MIN))
+			? DEFAULT_CHAIN_MIN
+			: Math.max(0, Math.trunc(Number(process.env.WORKBENCH_THOUGHT_LOOP_CHAIN_MIN))),
+		thoughtLoopChainMaxRatio: process.env.WORKBENCH_THOUGHT_LOOP_CHAIN_MAX_RATIO === undefined || !Number.isFinite(Number(process.env.WORKBENCH_THOUGHT_LOOP_CHAIN_MAX_RATIO))
+			? DEFAULT_CHAIN_MAX_RATIO
+			: Number(process.env.WORKBENCH_THOUGHT_LOOP_CHAIN_MAX_RATIO),
 		sessionToolInventory: () => null,
 		sessionMode: () => "",
 		setDeclaredTools: () => false,
@@ -5829,6 +5846,11 @@ function countsLine(change: string, c: { open: number; done: number; total: numb
 
 export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 	const deps = makeDeps(injected);
+	// The guard's scans run in a worker thread, off the generation path: the streaming handler posts each block
+	// and answers nothing, the worker scans it and answers the first detection, and the cut lands on that answer.
+	const loopScanner = new Worker(new URL("./thought-loop-scanner.worker.js", import.meta.url), { workerData: { minUnitChars: deps.thoughtLoopMinUnitChars, maxRestarts: deps.thoughtLoopMaxRestarts, phrases: deps.thoughtLoopFillerPhrases, minRepeats: deps.thoughtLoopFillerRepeats, declarationPhrases: deps.thoughtLoopDeclarationPhrases, shortChars: deps.thoughtLoopShortChars, chainMin: deps.thoughtLoopChainMin, maxRatio: deps.thoughtLoopChainMaxRatio } });
+	loopScanner.unref();
+	let lastLoopCtx: any = null;
 	// One session's memory of which change it is working on: the work tool writes it, the loop at the settle
 	// boundary reads it, and the two cannot disagree about which change a run concerns.
 	const work = makeWorkState();
@@ -6381,12 +6403,14 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// turn. The reader's scope of 2026-12-09: text repetition only - tool calls stand outside the watch. The
 		// stall scan reads the phrase list and the allowed count the machine configures (row 2.1 of
 		// the-filler-scan-reads-a-configured-phrase-list). The declaration scan cuts at the first appearance of
-		// a configured declaration phrase (row 2.1 of the-thought-that-declares-a-stall-is-cut).
-		const loopGuard = createThoughtLoopGuard({ minUnitChars: deps.thoughtLoopMinUnitChars, maxRestarts: deps.thoughtLoopMaxRestarts, phrases: deps.thoughtLoopFillerPhrases, minRepeats: deps.thoughtLoopFillerRepeats, declarationPhrases: deps.thoughtLoopDeclarationPhrases });
+		// a configured declaration phrase (row 2.1 of the-thought-that-declares-a-stall-is-cut). The chain scan cuts
+		// at a run of short natural-language sentences below the repetition ratio (row 2.1 of the-short-sentence-chain-is-cut).
+		const loopGuard = createThoughtLoopGuard({ minUnitChars: deps.thoughtLoopMinUnitChars, maxRestarts: deps.thoughtLoopMaxRestarts, phrases: deps.thoughtLoopFillerPhrases, minRepeats: deps.thoughtLoopFillerRepeats, declarationPhrases: deps.thoughtLoopDeclarationPhrases, shortChars: deps.thoughtLoopShortChars, chainMin: deps.thoughtLoopChainMin, maxRatio: deps.thoughtLoopChainMaxRatio });
 		let loopCut = false;
 		let loopCutKind = "";
 		let loopCutPhrase = "";
 		let loopSpent = false;
+		let loopTold = false;
 		let unfinishedTells = 0;
 		// SAFETY: a host used to read the extension alone answers no ui; the call site checks at runtime, and a host
 		// that offers none keeps the journal line as its only reading.
@@ -6400,15 +6424,45 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		});
 		pi.on("message_update", async (event: any, ctx: any) => {
 			if (!event || !event.message || event.message.role !== "assistant") return;
-			// The cut is already standing, or this turn's budget is spent: nothing is answered again.
-			if (loopCut || loopSpent) return;
-			const said = loopGuard.feedBlocks(event.message.content);
-			if (!said) return;
+			// The scan stands in the worker thread: the handler posts the block and answers nothing, so the generation
+			// runs while the worker scans it. The cut lands on the worker's answer, which carries the first detection.
+			lastLoopCtx = ctx;
+			loopScanner.postMessage({ content: event.message.content });
+		});
+		// The cut stands on the worker's answer: the detection names the kind and the unit, the budget bounds the
+		// guard's own cuts, and the restart words travel at the settle boundary as before.
+		const handleDetection = (said: any) => {
+			const ctx = lastLoopCtx;
 			const state = loopGuard.state();
 			if (!loopGuard.canRestart()) {
+				// The budget is spent: the loop is cut once and the model is told once to answer the
+				// reader or leave the loop; a loop after the telling answers nothing and the run stands
+				// with the reader's word.
 				loopSpent = true;
-				deps.log("thought-loop-guard: the model looped again with the restart budget spent (" + state.restarts + " of " + state.maxRestarts + "); no cut and no restart; the reader's word is asked");
-				loopNotifyReader(ctx, "the model looped again and the workbench restart budget is spent; the run stands and the reader's word is asked");
+				loopTold = true;
+				if (ctx && typeof ctx.abort === "function") {
+					ctx.abort();
+					loopCut = true;
+					loopCutKind = "spent";
+					loopCutPhrase = said.unit;
+					loopGuard.noteCut();
+					deps.log("thought-loop-cut: cut the generation at block " + said.blockIndex + " with the restart budget spent (" + state.restarts + " of " + state.maxRestarts + "); the model owes an answer or an exit from the loop");
+				} else {
+					deps.log("thought-loop-guard: the model looped again with the restart budget spent (" + state.restarts + " of " + state.maxRestarts + ") but the host offers no ctx.abort; the cut was not made and the generation stands");
+				}
+				const spentHost = pi as unknown as { sendMessage?: (message: unknown, options: unknown) => void };
+				if (typeof spentHost.sendMessage === "function") {
+					const words = "The workbench thought-loop guard met the model looping again with the restart budget spent: the run's cuts are spent. The model owes the reader an answer or an exit from the loop: give an answer to the reader, or leave the loop by a named act - a different approach, a named blocker, or a finished answer.";
+					try {
+						spentHost.sendMessage({ customType: "workbench-thought-loop-spent", content: words, display: true }, { triggerTurn: true, deliverAs: "followUp" });
+						deps.log("thought-loop-spent: delivered the spent-budget demand after the cut (" + state.restarts + " of " + state.maxRestarts + ")");
+					} catch (err) {
+						deps.log("thought-loop-guard: the spent-budget demand could not be delivered: " + String(err));
+					}
+				} else {
+					deps.log("thought-loop-guard: this harness offers no sendMessage, so the spent-budget demand was not delivered");
+				}
+				loopNotifyReader(ctx, "the model looped again and the workbench restart budget is spent; the generation was cut once, the model owes an answer or an exit from the loop, and the run stands with the reader's word");
 				return;
 			}
 			// SAFETY: this file's host type does not declare abort on the event context, and an old pi answers none;
@@ -6421,13 +6475,23 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 				loopGuard.noteCut();
 				if (said.kind === "declaration") {
 					deps.log("thought-loop-cut: cut the generation at block " + said.blockIndex + " on the declared stall «" + said.unit + "» (" + said.chars + " characters in " + said.copies + " appearances); cut " + state.cuts + " of " + state.maxRestarts + " stands for this turn");
+				} else if (said.kind === "chain") {
+					deps.log("thought-loop-cut: cut the generation at block " + said.blockIndex + " after " + said.chars + " characters chained in " + said.copies + " short sentences; cut " + state.cuts + " of " + state.maxRestarts + " stands for this turn");
 				} else {
 					deps.log("thought-loop-cut: cut the generation at block " + said.blockIndex + " after " + said.chars + " repeated characters in " + said.copies + " copies; cut " + state.cuts + " of " + state.maxRestarts + " stands for this turn");
 				}
 			} else {
 				deps.log("thought-loop-guard: the model looped but the host offers no ctx.abort; the cut was not made and the generation stands");
 			}
+		};
+		loopScanner.on("message", (said: any) => {
+			if (!said) return;
+			// The cut is already standing, or the telling stands: nothing is answered again.
+			if (loopCut || (loopSpent && loopTold)) return;
+				handleDetection(said);
 		});
+		// The session that ends ends the worker too: the scan thread stands only while the session runs.
+		pi.on("session_shutdown", () => { try { loopScanner.terminate(); } catch { /* the worker was already down */ } });
 		pi.on("agent_settled", async (_event: any, _ctx: any) => {
 			if (!loopCut) return;
 			loopCut = false;
@@ -6435,8 +6499,10 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			loopGuard.noteRestart();
 			const state = loopGuard.state();
 			const words = loopCutKind === "declaration"
-				? "Your generation was cut by the workbench thought-loop guard: the assistant message carried the model's own declaration that it was stuck or looped («" + loopCutPhrase + "»), and the run was stopped. A declaration of a stall is not the work: carry on from where it stopped by taking the act that ends it, and do not re-emit the declaration."
-				: "Your generation was cut by the workbench thought-loop guard: the assistant message repeated the same thought contiguously and the run was stopped. The cut text stands in the transcript; do not repeat it. Carry the work on from where it stopped in a new way; if a step keeps failing, name the blocker instead of trying it again.";
+				? "Your generation was cut by the workbench thought-loop guard: the assistant message carried the model's own declaration that it was stuck or looped («" + loopCutPhrase + "»), and the run was stopped. A declaration of a stall is not the work: the model owes the reader an answer or an exit from the loop - take the act that ends it, an answer to the reader, a different approach or a named blocker, and do not re-emit the declaration."
+				: loopCutKind === "chain"
+					? "Your generation was cut by the workbench thought-loop guard: the assistant message chained short low-entropy sentences instead of converging and the run was stopped. The cut text stands in the transcript; do not repeat it. The model owes the reader an answer or an exit from the loop: give an answer to the reader, or leave the loop by a named act - a different approach, a named blocker, or a finished answer."
+				: "Your generation was cut by the workbench thought-loop guard: the assistant message repeated the same thought contiguously and the run was stopped. The cut text stands in the transcript; do not repeat it. The model owes the reader an answer or an exit from the loop: give an answer to the reader, or leave the loop by a named act - a different approach, a named blocker, or a finished answer.";
 			// SAFETY: pi's host interface does not declare sendMessage yet (docs/extensions.md names it, and this
 			// file's own background delivery calls it through an any-typed host); the call site checks that it is a
 			// function before calling it, so the cast only describes what that check enforces.
@@ -6454,8 +6520,8 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			deps.log("thought-loop-restart: delivered the restart words after the cut (" + state.restarts + " of " + state.maxRestarts + ")");
 		});
 		// A new user turn and a new session clear the counter and the marks: the guard's budget stands per user turn.
-		pi.on("input", async () => { loopGuard.resetTurn(); loopCut = false; loopCutKind = ""; loopCutPhrase = ""; loopSpent = false; unfinishedTells = 0; });
-		pi.on("session_start", async () => { loopGuard.resetTurn(); loopCut = false; loopCutKind = ""; loopCutPhrase = ""; loopSpent = false; unfinishedTells = 0; });
+		pi.on("input", async () => { loopGuard.resetTurn(); loopCut = false; loopCutKind = ""; loopCutPhrase = ""; loopSpent = false; loopTold = false; unfinishedTells = 0; });
+		pi.on("session_start", async () => { loopGuard.resetTurn(); loopCut = false; loopCutKind = ""; loopCutPhrase = ""; loopSpent = false; loopTold = false; unfinishedTells = 0; });
 		pi.on("agent_settled", (event: any, ctx: any) => {
 			// The arrival line is written here too: agent_end reached, agent_before_settle not reached and
 			// agent_settled reached is the shape of a run pi ended as aborted, and it is only readable if all three
@@ -6489,6 +6555,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// agent_settled handler for it; this handler keeps only the mark of an end the session did not name.
 		});
 	}
+	return { scanner: loopScanner };
 }
 
 // Row 3.2 of enforced-drafts-and-mechanical-tool-choice: a text search aimed at source files. The cost is counted by
