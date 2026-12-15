@@ -88,18 +88,18 @@ test("a cut, its restart and the spent-budget acts stand as journal lines naming
 	}
 });
 
-test("a chain cut stands as one journal line naming the act", async () => {
+test("the chain stand as one arming line and one stall line naming the act", async () => {
 	const h = host();
 	await h.fire("message_start", { message: { role: "assistant", content: [] } });
 	await h.fire("message_update", { message: { role: "assistant", content: [{ type: "text", text: CHAIN_TEXT }] } }, h.streamCtx);
-	await h.fire("agent_settled", { aborted: true }, h.plainCtx);
+	await h.fire("agent_settled", { aborted: false }, h.plainCtx);
 
-	const cuts = h.logs.filter((line) => line.startsWith("thought-loop-cut:"));
-	const restarts = h.logs.filter((line) => line.startsWith("thought-loop-restart:"));
-	assert.equal(cuts.length, 1, "the chain cut did not stand as one line: " + JSON.stringify(h.logs));
-	assert.ok(/block \d+ after \d+ characters chained in \d+ short sentences/.test(cuts[0]), "the cut line does not name the chain act: " + cuts[0]);
-	assert.equal(restarts.length, 1, "the restart did not stand as one line: " + JSON.stringify(h.logs));
-	for (const line of cuts.concat(restarts)) {
+	const armed = h.logs.filter((line) => line.startsWith("thought-loop-chain:"));
+	const stalls = h.logs.filter((line) => line.startsWith("thought-loop-stall:"));
+	assert.equal(armed.length, 1, "the arming did not stand as one line: " + JSON.stringify(h.logs));
+	assert.ok(/block \d+ after \d+ characters chained in \d+ short sentences/.test(armed[0]), "the arming line does not name the chain act: " + armed[0]);
+	assert.equal(stalls.length, 1, "the stall did not stand as one line: " + JSON.stringify(h.logs));
+	for (const line of armed.concat(stalls)) {
 		assert.equal(line.indexOf("\n"), -1, "a journal line carries more than one line: " + JSON.stringify(line));
 	}
 });

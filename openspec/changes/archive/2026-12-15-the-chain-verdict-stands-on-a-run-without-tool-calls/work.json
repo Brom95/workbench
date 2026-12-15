@@ -1,0 +1,24 @@
+{
+  "goal": null,
+  "tasks": {},
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-15",
+      "set_at": "2026-12-15T13:13:30Z",
+      "set_by": "the reader",
+      "reason": "«Давай попробуем все твои предложения» of 2026-12-15 - after the measured reading: the chain scan cut productive work 12:03-12:25 UTC (4629 characters chained in 116 short sentences while the turn carried tool calls), the reader said «Снова работа встала», and the three improvements named to him - the deferred chain verdict, the structural signal, the measurement - were all accepted by his word"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: «Давай попробуем все твои предложения» of 2026-12-15 - after the measured reading: the chain scan cut productive work 12:03-12:25 UTC (4629 characters chained in 116 short sentences while the turn carried tool calls), the reader said «Снова работа встала», and the three improvements named to him - the deferred chain verdict, the structural signal, the measurement - were all accepted by his word",
+      "at": "2026-12-15",
+      "set_at": "2026-12-15T13:13:30Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}

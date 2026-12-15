@@ -227,23 +227,68 @@ test("the phrase list a machine names reaches the guard", async () => {
 	}
 });
 
-test("a chain of short low-entropy sentences ends with the generation cut", async () => {
+// Rows 1.1-1.3 of the-chain-verdict-stands-on-a-run-without-tool-calls: the chain detection arms a suspect and cuts
+// nothing at detection; the verdict stands at the settle on the shape of the run - a run carrying a tool call clears
+// the suspect, and a run settling with none is the stall the restart path travels.
+test("a chain of short low-entropy sentences arms the suspect and cuts nothing", async () => {
 	const h = host();
 	await h.fire("message_start", { message: { role: "assistant", content: [] } });
 	await h.fire("message_update", { message: { role: "assistant", content: [{ type: "text", text: CHAIN_TEXT }] } }, h.streamCtx);
-	assert.equal(h.aborts(), 1, "the chain was not cut: " + JSON.stringify(h.logs));
-	assert.equal(h.cutLines().length, 1, "the cut did not stand as one journal line: " + JSON.stringify(h.logs));
-	const line = h.cutLines()[0];
-	assert.ok(line.includes("short sentences"), "the cut line does not name the chain: " + line);
-	assert.ok(line.includes("characters"), "the cut line does not name the repeated characters: " + line);
-	await h.fire("agent_settled", { aborted: true }, h.plainCtx);
-	assert.equal(h.restarts().length, 1, "no restart message was delivered after the chain cut: " + JSON.stringify(h.logs));
+	assert.equal(h.aborts(), 0, "the chain was cut at detection; the verdict stands at the settle: " + JSON.stringify(h.logs));
+	assert.equal(h.cutLines().length, 0, "a cut line stands although the chain cuts nothing at detection");
+	const armed = h.logs.filter((line) => line.startsWith("thought-loop-chain:"));
+	assert.equal(armed.length, 1, "the arming did not stand as one journal line: " + JSON.stringify(h.logs));
+	assert.ok(/chain suspect armed/.test(armed[0]), "the arming line does not name the suspect: " + armed[0]);
+	assert.ok(/characters chained in \d+ short sentences/.test(armed[0]), "the arming line does not name the chain act: " + armed[0]);
+});
+
+test("a run carrying a tool call clears the chain suspect", async () => {
+	const h = host();
+	await h.fire("message_start", { message: { role: "assistant", content: [] } });
+	await h.fire("message_update", { message: { role: "assistant", content: [{ type: "text", text: CHAIN_TEXT }] } }, h.streamCtx);
+	await h.fire("message_update", { message: { role: "assistant", content: [{ type: "toolCall", name: "bash", arguments: {} }] } }, h.streamCtx);
+	await h.fire("agent_settled", { aborted: false }, h.plainCtx);
+	assert.equal(h.restarts().length, 0, "the tool-carrying run was answered as a stall: " + JSON.stringify(h.logs));
+	assert.equal(h.aborts(), 0, "the tool-carrying run was cut: " + JSON.stringify(h.logs));
+	const cleared = h.logs.filter((line) => line.includes("cleared the chain suspect"));
+	assert.equal(cleared.length, 1, "the clearing did not stand in the journal: " + JSON.stringify(h.logs));
+});
+
+test("a settle without a tool call stands the stall verdict", async () => {
+	const h = host();
+	await h.fire("message_start", { message: { role: "assistant", content: [] } });
+	await h.fire("message_update", { message: { role: "assistant", content: [{ type: "text", text: CHAIN_TEXT }] } }, h.streamCtx);
+	await h.fire("agent_settled", { aborted: false }, h.plainCtx);
+	assert.equal(h.restarts().length, 1, "the stall did not restart the run: " + JSON.stringify(h.logs));
 	const entry = h.restarts()[0];
 	const content = String(entry.message.content);
-	assert.ok(/short low-entropy sentences/.test(content), "the restart words do not name the chain: " + content);
-	assert.ok(/answer/.test(content) && /exit/.test(content), "the chain restart does not demand an answer or an exit: " + content);
-	assert.equal(entry.options.triggerTurn, true, "the restart does not start the run again");
-	assert.equal(entry.options.deliverAs, "followUp", "the restart does not wait for the run to end");
+	assert.ok(/short low-entropy sentences/.test(content), "the stall words do not name the chain: " + content);
+	assert.ok(/no tool call/.test(content), "the stall words do not name the missing tool call: " + content);
+	assert.ok(/answer/.test(content) && /exit/.test(content), "the stall does not demand an answer or an exit: " + content);
+	assert.equal(entry.options.triggerTurn, true, "the stall does not start the run again");
+	assert.equal(entry.options.deliverAs, "followUp", "the stall does not wait for the run to end");
+	assert.equal(h.level(), "off", "the thinking was not turned off for the stall restart: " + JSON.stringify(h.thinkingCalls));
+	const stalled = h.logs.filter((line) => line.startsWith("thought-loop-stall:"));
+	assert.equal(stalled.length, 1, "the stall did not stand as one journal line: " + JSON.stringify(h.logs));
+	await h.fire("agent_settled", { aborted: false }, h.plainCtx);
+	assert.equal(h.level(), "medium", "the thinking was not turned back on at the answer run's settle: " + JSON.stringify(h.thinkingCalls));
+});
+
+test("the stall verdicts count against the restart budget", async () => {
+	const h = host();
+	const stallOnce = async () => {
+		await h.fire("message_start", { message: { role: "assistant", content: [] } });
+		await h.fire("message_update", { message: { role: "assistant", content: [{ type: "text", text: CHAIN_TEXT }] } }, h.streamCtx);
+		await h.fire("agent_settled", { aborted: false }, h.plainCtx);
+	};
+	await stallOnce();
+	await stallOnce();
+	assert.equal(h.restarts().length, 2, "the two stalls did not each restart: " + JSON.stringify(h.logs));
+	await stallOnce();
+	assert.equal(h.restarts().length, 2, "a third stall was restarted although the budget stands spent: " + JSON.stringify(h.logs));
+	const told = h.sent.filter((entry) => String(entry.message.customType) === "workbench-thought-loop-spent");
+	assert.equal(told.length, 1, "the spent-budget demand was not delivered once: " + JSON.stringify(h.logs));
+	assert.equal(h.notified.length >= 1, true, "the reader was not told: " + JSON.stringify(h.logs));
 });
 
 test("the scan runs off the generation path in its own thread", async () => {

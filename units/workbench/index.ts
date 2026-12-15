@@ -6417,6 +6417,11 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		let loopSpent = false;
 		let loopTold = false;
 		let unfinishedTells = 0;
+		// The chain verdict of the-chain-verdict-stands-on-a-run-without-tool-calls: the chain detection arms a
+		// suspect and cuts nothing at detection; the verdict stands at the settle on the shape of the run - a run
+		// that carried a tool call clears the suspect, and a run settling with none is the stall the restart path travels.
+		let chainSuspect: any = null;
+		let runToolCalls = false;
 		// The thinking-off push to the answer: a cut turns the session's thinking off so the restart generates the
 		// answer instead of re-entering the thinking that looped, and the level is turned back on at the answer run's
 		// settle. suspended stands for the thinking being off, pendingRestore waits for that settle.
@@ -6474,6 +6479,9 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		});
 		pi.on("message_update", async (event: any, ctx: any) => {
 			if (!event || !event.message || event.message.role !== "assistant") return;
+			// The run's tool calls are tracked beside the scan: the chain verdict stands on them at the settle.
+			const streamed = Array.isArray(event.message.content) ? event.message.content : [];
+			for (const block of streamed) if (block && block.type === "toolCall") runToolCalls = true;
 			// The scan stands in the worker thread: the handler posts the block and answers nothing, so the generation
 			// runs while the worker scans it. The cut lands on the worker's answer, which carries the first detection.
 			lastLoopCtx = ctx;
@@ -6537,7 +6545,14 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			if (!said) return;
 			// The cut is already standing, or the telling stands: nothing is answered again.
 			if (loopCut || (loopSpent && loopTold)) return;
-				handleDetection(said);
+			if (said.kind === "chain") {
+				// The chain verdict stands at the settle on the shape of the run: the detection arms the suspect and
+				// cuts nothing at detection.
+				chainSuspect = said;
+				deps.log("thought-loop-chain: the chain suspect armed at block " + said.blockIndex + " after " + said.chars + " characters chained in " + said.copies + " short sentences; the verdict stands at the settle on the shape of the run");
+				return;
+			}
+			handleDetection(said);
 		});
 		// The session that ends ends the worker too: the scan thread stands only while the session runs.
 		pi.on("session_shutdown", () => { try { loopScanner.terminate(); } catch { /* the worker was already down */ } });
@@ -6549,7 +6564,50 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 				pendingRestore = false;
 				restoreThinking();
 			}
-			if (!loopCut) return;
+			// The chain verdict stands here, on the shape of the run: the suspect a run armed clears when the run
+			// carried a tool call, and the stall the restart path travels when the run settled with none.
+			if (!loopCut && chainSuspect) {
+				const said = chainSuspect;
+				chainSuspect = null;
+				if (runToolCalls) {
+					deps.log("thought-loop-chain: the run's tool call cleared the chain suspect armed at block " + said.blockIndex + "; the deliberation stands");
+				} else if (!loopGuard.canRestart()) {
+					// The budget is spent: the stall tells the model once and the reader once. The generation having
+					// ended, the stall cuts nothing.
+					loopSpent = true;
+					loopTold = true;
+					const spentState = loopGuard.state();
+					deps.log("thought-loop-stall: the run settled with no tool call and the chain suspect standing (" + said.chars + " characters chained in " + said.copies + " short sentences), and the restart budget is spent (" + spentState.restarts + " of " + spentState.maxRestarts + "); the model owes an answer or an exit from the loop");
+					const spentHost = pi as unknown as { sendMessage?: (message: unknown, options: unknown) => void };
+					if (typeof spentHost.sendMessage === "function") {
+						const spentWords = "The workbench thought-loop guard met the run ending with a chain of short low-entropy sentences and no tool call, and the restart budget is spent: the model owes the reader an answer or an exit from the loop: give an answer to the reader, or leave the loop by a named act - a different approach, a named blocker, or a finished answer.";
+						try {
+							spentHost.sendMessage({ customType: "workbench-thought-loop-spent", content: spentWords, display: true }, { triggerTurn: true, deliverAs: "followUp" });
+							deps.log("thought-loop-spent: delivered the spent-budget demand for the stall (" + spentState.restarts + " of " + spentState.maxRestarts + ")");
+						} catch (err) {
+							deps.log("thought-loop-guard: the spent-budget demand could not be delivered: " + String(err));
+						}
+					} else {
+						deps.log("thought-loop-guard: this harness offers no sendMessage, so the spent-budget demand was not delivered");
+					}
+					loopNotifyReader(lastLoopCtx, "the run settled with a chain suspect and no tool call, the restart budget is spent; the model owes an answer or an exit from the loop, and the run stands with the reader's word");
+					runToolCalls = false;
+					return;
+				} else {
+					// The stall verdict: the generation has ended, so nothing is cut. The restart path travels it -
+					// the thinking turns off so the restart run generates the answer, the words demand the answer, and
+					// the level is turned back on at that run's settle.
+					suspendThinking();
+					runToolCalls = false;
+					loopCut = true;
+					loopCutKind = "chain-stall";
+					deps.log("thought-loop-stall: the run settled with no tool call and the chain suspect standing (" + said.chars + " characters chained in " + said.copies + " short sentences); the stall verdict restarts the run");
+				}
+			}
+			if (!loopCut) {
+				runToolCalls = false;
+				return;
+			}
 			loopCut = false;
 			if (!loopGuard.canRestart()) {
 				// No restart follows, so no answer run will turn the thinking back on: restore it here.
@@ -6560,7 +6618,9 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			const state = loopGuard.state();
 			const words = loopCutKind === "chain"
 				? "Your generation was cut by the workbench thought-loop guard: the assistant message chained short low-entropy sentences instead of converging and the run was stopped. The cut text stands in the transcript; do not repeat it. The model owes the reader an answer or an exit from the loop: give an answer to the reader, or leave the loop by a named act - a different approach, a named blocker, or a finished answer."
-				: "Your generation was cut by the workbench thought-loop guard: the assistant message repeated the same thought contiguously and the run was stopped. The cut text stands in the transcript; do not repeat it. The model owes the reader an answer or an exit from the loop: give an answer to the reader, or leave the loop by a named act - a different approach, a named blocker, or a finished answer.";
+				: loopCutKind === "chain-stall"
+					? "Your run ended with a chain of short low-entropy sentences and no tool call: the workbench thought-loop guard met a run that stood still instead of working. The text stands in the transcript; do not repeat it. The model owes the reader an answer or an exit from the loop: give an answer to the reader, or leave the loop by a named act - a different approach, a named blocker, or a finished answer."
+					: "Your generation was cut by the workbench thought-loop guard: the assistant message repeated the same thought contiguously and the run was stopped. The cut text stands in the transcript; do not repeat it. The model owes the reader an answer or an exit from the loop: give an answer to the reader, or leave the loop by a named act - a different approach, a named blocker, or a finished answer.";
 			// SAFETY: pi's host interface does not declare sendMessage yet (docs/extensions.md names it, and this
 			// file's own background delivery calls it through an any-typed host); the call site checks that it is a
 			// function before calling it, so the cast only describes what that check enforces.
@@ -6583,8 +6643,8 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		});
 		// A new user turn and a new session clear the counter and the marks: the guard's budget stands per user turn.
 		// A thinking left off by a cut whose answer run never settled is turned back on here, so it is never left off.
-		pi.on("input", async () => { loopGuard.resetTurn(); loopCut = false; loopCutKind = ""; loopSpent = false; loopTold = false; unfinishedTells = 0; pendingRestore = false; restoreThinking(); });
-		pi.on("session_start", async () => { loopGuard.resetTurn(); loopCut = false; loopCutKind = ""; loopSpent = false; loopTold = false; unfinishedTells = 0; pendingRestore = false; restoreThinking(); });
+		pi.on("input", async () => { loopGuard.resetTurn(); loopCut = false; loopCutKind = ""; loopSpent = false; loopTold = false; unfinishedTells = 0; chainSuspect = null; runToolCalls = false; pendingRestore = false; restoreThinking(); });
+		pi.on("session_start", async () => { loopGuard.resetTurn(); loopCut = false; loopCutKind = ""; loopSpent = false; loopTold = false; unfinishedTells = 0; chainSuspect = null; runToolCalls = false; pendingRestore = false; restoreThinking(); });
 		pi.on("agent_settled", (event: any, ctx: any) => {
 			// The arrival line is written here too: agent_end reached, agent_before_settle not reached and
 			// agent_settled reached is the shape of a run pi ended as aborted, and it is only readable if all three
