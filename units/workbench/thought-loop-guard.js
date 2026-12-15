@@ -127,9 +127,9 @@ export function inspectThoughtShortRun(text, opts) {
 // The stopword list stands out of the count so the share measures content, not grammar. Bounds stand in the
 // environment as the guard's other bounds do; a configured window of zero stands the scan down.
 export const DEFAULT_SIGNATURE_WINDOW = 4;
-export const DEFAULT_SIGNATURE_MIN_REPEATS = 3;
-export const DEFAULT_SIGNATURE_MAX_SIMILARITY = 0.75;
-export const DEFAULT_SIGNATURE_MAX_UNIQUE_SHARE = 0.4;
+export const DEFAULT_SIGNATURE_MIN_REPEATS = 4;
+export const DEFAULT_SIGNATURE_MAX_SIMILARITY = 0.85;
+export const DEFAULT_SIGNATURE_MAX_UNIQUE_SHARE = 0.3;
 
 const SIGNATURE_STOPWORDS = new Set([
 	"и","в","во","не","что","он","она","оно","они","мы","вы","я","с","со","как","а","то","от","по","за","из","у",
