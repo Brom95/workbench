@@ -20,6 +20,11 @@ opened on demand, so the prompt does not grow with the catalogue. Pi ships the p
 extensions - and defers, on purpose, the standing of behaviour across a long session; this package is what fills
 that deferral.
 
+We store procedures, not memory: a run needs no memory if it knows how to act. The facts live in artifacts - the
+openspec notes, the journal, the rules texts, the commits - and the skills and rules carry the procedure to find
+them. The standing conventions live in `AGENTS.md` at the root of a checkout: a run references them and reads
+them, and the replaced prompt injects none of them.
+
 On the core sit the working layers: the OpenSpec planning pipeline whose open change holds the run until its
 archive, guards over written work, background steps, the thought watch and the journal. They are layers, not the
 core: the package loads without an OpenSpec root and the standing context still stands.
