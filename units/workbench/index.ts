@@ -6417,11 +6417,56 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		let loopSpent = false;
 		let loopTold = false;
 		let unfinishedTells = 0;
+		// The thinking-off push to the answer: a cut turns the session's thinking off so the restart generates the
+		// answer instead of re-entering the thinking that looped, and the level is turned back on at the answer run's
+		// settle. suspended stands for the thinking being off, pendingRestore waits for that settle.
+		let thinkingSuspended = false;
+		let savedThinkingLevel = "";
+		let pendingRestore = false;
 		// SAFETY: a host used to read the extension alone answers no ui; the call site checks at runtime, and a host
 		// that offers none keeps the journal line as its only reading.
 		const loopNotifyReader = (ctx: any, text: string) => {
 			if (ctx && ctx.ui && typeof ctx.ui.notify === "function") {
 				try { ctx.ui.notify(text, "warning"); } catch { /* the notice was refused; the journal line stands */ }
+			}
+		};
+		// SAFETY: the host type does not declare the thinking-level control (docs/extensions.md names
+		// pi.getThinkingLevel and pi.setThinkingLevel); each call site checks that it is a function before calling it, so
+		// a host that offers none stands the turn off and the restore as no-ops and keeps the journal line. The turn off
+		// stands only when the level can be read back, so the restore always names the level the session stood at.
+		const suspendThinking = () => {
+			// The thinking is already off and its level stands saved: a cut before the restore does not save the "off"
+			// over the level the session stood at, so the restore always names the real one.
+			if (thinkingSuspended) return;
+			const host = pi as unknown as { getThinkingLevel?: () => string; setThinkingLevel?: (level: string) => void };
+			if (typeof host.getThinkingLevel !== "function" || typeof host.setThinkingLevel !== "function") {
+				deps.log("thought-loop-guard: this harness offers no thinking-level control, so the thinking stands for the restart");
+				return;
+			}
+			let level = "";
+			try { level = String(host.getThinkingLevel() || ""); } catch { level = ""; }
+			try {
+				host.setThinkingLevel("off");
+				savedThinkingLevel = level;
+				thinkingSuspended = true;
+				deps.log("thought-loop-guard: the thinking is turned off so the restart generates the answer; it is turned back on at the answer run's settle");
+			} catch (err) {
+				deps.log("thought-loop-guard: the thinking could not be turned off: " + String(err));
+			}
+		};
+		const restoreThinking = () => {
+			if (!thinkingSuspended) return;
+			thinkingSuspended = false;
+			const host = pi as unknown as { setThinkingLevel?: (level: string) => void };
+			if (typeof host.setThinkingLevel !== "function") {
+				deps.log("thought-loop-guard: this harness offers no setThinkingLevel, so the thinking was not turned back on");
+				return;
+			}
+			try {
+				host.setThinkingLevel(savedThinkingLevel);
+				deps.log("thought-loop-restart: the thinking level is turned back on after the answer");
+			} catch (err) {
+				deps.log("thought-loop-guard: the thinking level could not be turned back on: " + String(err));
 			}
 		};
 		pi.on("message_start", async (event: any) => {
@@ -6472,6 +6517,9 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// SAFETY: this file's host type does not declare abort on the event context, and an old pi answers none;
 			// the call site checks at runtime, and a host that offers none keeps the journal line.
 			if (ctx && typeof ctx.abort === "function") {
+				// The thinking is turned off at the cut, so the restart generates the answer instead of re-entering the
+				// thinking that looped; the level is turned back on at the answer run's settle.
+				suspendThinking();
 				ctx.abort();
 				loopCut = true;
 				loopCutKind = said.kind;
@@ -6494,9 +6542,20 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// The session that ends ends the worker too: the scan thread stands only while the session runs.
 		pi.on("session_shutdown", () => { try { loopScanner.terminate(); } catch { /* the worker was already down */ } });
 		pi.on("agent_settled", async (_event: any, _ctx: any) => {
+			// The answer run settled after a cut turned the thinking off: turn it back on, so the session returns to its
+			// own thinking. This stands before the cut check, because the cut run's settle delivered the restart and this
+			// settle is the answer run's.
+			if (pendingRestore) {
+				pendingRestore = false;
+				restoreThinking();
+			}
 			if (!loopCut) return;
 			loopCut = false;
-			if (!loopGuard.canRestart()) return;
+			if (!loopGuard.canRestart()) {
+				// No restart follows, so no answer run will turn the thinking back on: restore it here.
+				restoreThinking();
+				return;
+			}
 			loopGuard.noteRestart();
 			const state = loopGuard.state();
 			const words = loopCutKind === "chain"
@@ -6508,19 +6567,24 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			const host = pi as unknown as { sendMessage?: (message: unknown, options: unknown) => void };
 			if (typeof host.sendMessage !== "function") {
 				deps.log("thought-loop-guard: this harness offers no sendMessage, so the restart words were not delivered");
+				restoreThinking();
 				return;
 			}
 			try {
 				host.sendMessage({ customType: "workbench-thought-loop-cut", content: words, display: true }, { triggerTurn: true, deliverAs: "followUp" });
 			} catch (err) {
 				deps.log("thought-loop-guard: the restart message could not be delivered: " + String(err));
+				restoreThinking();
 				return;
 			}
+			// The restart triggers the answer run; its settle turns the thinking back on.
+			pendingRestore = true;
 			deps.log("thought-loop-restart: delivered the restart words after the cut (" + state.restarts + " of " + state.maxRestarts + ")");
 		});
 		// A new user turn and a new session clear the counter and the marks: the guard's budget stands per user turn.
-		pi.on("input", async () => { loopGuard.resetTurn(); loopCut = false; loopCutKind = ""; loopSpent = false; loopTold = false; unfinishedTells = 0; });
-		pi.on("session_start", async () => { loopGuard.resetTurn(); loopCut = false; loopCutKind = ""; loopSpent = false; loopTold = false; unfinishedTells = 0; });
+		// A thinking left off by a cut whose answer run never settled is turned back on here, so it is never left off.
+		pi.on("input", async () => { loopGuard.resetTurn(); loopCut = false; loopCutKind = ""; loopSpent = false; loopTold = false; unfinishedTells = 0; pendingRestore = false; restoreThinking(); });
+		pi.on("session_start", async () => { loopGuard.resetTurn(); loopCut = false; loopCutKind = ""; loopSpent = false; loopTold = false; unfinishedTells = 0; pendingRestore = false; restoreThinking(); });
 		pi.on("agent_settled", (event: any, ctx: any) => {
 			// The arrival line is written here too: agent_end reached, agent_before_settle not reached and
 			// agent_settled reached is the shape of a run pi ended as aborted, and it is only readable if all three

@@ -50,12 +50,17 @@ The guard SHALL cut the generation at the moment of detection, so the repeated t
 
 ### Requirement: The cut generation restarts with words saying the model looped
 
-After a cut, the guard SHALL send the model words saying its generation was cut because the model repeated the same thought, SHALL demand an answer or an exit from the loop - the model gives an answer to the reader, or it leaves the loop by a named act: a different approach, a named blocker, or a finished answer - and SHALL start the run again so the work continues. The demand stands for every kind of detection: tail, filler, chain and signature.
+After a cut, the guard SHALL send the model words saying its generation was cut because the model repeated the same thought, SHALL demand an answer to the reader rather than naming a row of work, SHALL turn the session's thinking off so the restart generates the answer instead of re-entering the thinking that looped, and SHALL start the run again so the answer is produced. The demand stands for every kind of detection: tail, filler, chain and signature.
 
 #### Scenario: The restart names the loop
 
 - **WHEN** a generation was cut by the guard and its restart budget stands
-- **THEN** the model receives words saying it looped, the words demand an answer to the reader or an exit from the loop, the run starts again, and the model carries the work on with an answer or with an exit
+- **THEN** the model receives words saying it looped, the words demand an answer to the reader, the session's thinking is turned off, the run starts again, and the answer is generated without the thinking that looped
+
+#### Scenario: The thinking level is turned back on after the answer
+
+- **WHEN** the run that follows the cut settles
+- **THEN** the session's thinking level is turned back on to the level it stood at before the cut
 
 ### Requirement: The guard's restarts are bounded per user turn
 

@@ -31,6 +31,8 @@ function host() {
 	const sent = [];
 	const notified = [];
 	let aborts = 0;
+	let thinkingLevel = "medium";
+	const thinkingCalls = [];
 	const deps = makeDeps({
 		cwd: () => SOURCE_ROOT,
 		log: (line) => logs.push(String(line)),
@@ -47,6 +49,8 @@ function host() {
 		getAllTools: () => [{ name: "codemode", exposure: "model-only" }],
 		getActiveTools: () => ["codemode"],
 		setActiveTools: () => undefined,
+		getThinkingLevel: () => thinkingLevel,
+		setThinkingLevel: (level) => { thinkingCalls.push(level); thinkingLevel = level; },
 	};
 	const handle = activate(pi, deps);
 	const scanner = handle.scanner;
@@ -58,7 +62,7 @@ function host() {
 	const plainCtx = { cwd: SOURCE_ROOT };
 	const cutLines = () => logs.filter((line) => line.startsWith("thought-loop-cut:"));
 	const restarts = () => sent.filter((entry) => String(entry.message.customType) === "workbench-thought-loop-cut");
-	return { logs, sent, notified, fire, streamCtx, plainCtx, scanner, aborts: () => aborts, cutLines, restarts };
+	return { logs, sent, notified, fire, streamCtx, plainCtx, scanner, aborts: () => aborts, cutLines, restarts, thinkingCalls, level: () => thinkingLevel };
 }
 
 async function oneLoop(h) {
@@ -249,5 +253,33 @@ test("the scan runs off the generation path in its own thread", async () => {
 	await h.fire("message_update", { message: { role: "assistant", content: [{ type: "text", text: LOOP_TEXT }] } }, h.streamCtx);
 	assert.equal(h.aborts(), 1, "the cut did not land on the worker's answer: " + JSON.stringify(h.logs));
 	assert.equal(h.cutLines().length, 1, "the cut did not stand as one journal line: " + JSON.stringify(h.logs));
+});
+
+// Row 1.1 of the-loop-cut-ends-thinking-and-pushes-the-answer: a cut turns the session's thinking off so the
+// restart generates the answer instead of re-entering the thinking that looped, and the restart words demand the
+// answer to the reader rather than naming a row of work.
+test("a cut turns the thinking off and the restart demands the answer", async () => {
+	const h = host();
+	await oneLoop(h);
+	assert.equal(h.level(), "off", "the thinking was not turned off at the cut: " + JSON.stringify(h.logs));
+	assert.equal(h.thinkingCalls.includes("off"), true, "the thinking was not turned off: " + JSON.stringify(h.thinkingCalls));
+	await h.fire("agent_settled", { aborted: true }, h.plainCtx);
+	assert.equal(h.restarts().length, 1, "no restart message was delivered: " + JSON.stringify(h.logs));
+	const content = String(h.restarts()[0].message.content);
+	assert.ok(/answer/.test(content), "the restart does not demand an answer: " + content);
+	assert.ok(!/owes row|work it next/.test(content), "the restart names a row of work: " + content);
+});
+
+// Row 1.2: the thinking level is turned back on at the settle of the run that followed the cut, so the session
+// returns to the thinking it stood at before the cut. The turn off stands until that settle and no sooner.
+test("the thinking level is turned back on at the answer run's settle", async () => {
+	const h = host();
+	await oneLoop(h);
+	assert.equal(h.level(), "off", "the thinking was not turned off at the cut");
+	await h.fire("agent_settled", { aborted: true }, h.plainCtx);
+	assert.equal(h.level(), "off", "the thinking was turned back on before the answer run settled");
+	await h.fire("agent_settled", { aborted: false }, h.plainCtx);
+	assert.equal(h.level(), "medium", "the thinking was not turned back on to its level after the answer: " + JSON.stringify(h.thinkingCalls));
+	assert.deepEqual(h.thinkingCalls, ["off", "medium"], "the thinking off and the restore did not stand in order: " + JSON.stringify(h.thinkingCalls));
 });
 
