@@ -28,6 +28,11 @@ On the core sit the working layers: the OpenSpec planning pipeline whose open ch
 archive, guards over written work, background steps, the thought watch and the journal. They are layers, not the
 core: the package loads without an OpenSpec root and the standing context still stands.
 
+The thought watch carries three scans over the model's own generation: the tail (exact repetition), the chain (low
+entropy of short runs) and the signature scan over circling thoughts - a sliding window of sentence signatures
+measuring each sentence against the window before it, the degeneration signal of arXiv:1904.09751. Every cut lands
+in the journal.
+
 ## How the rules stand
 
 Two texts at the agent home - the reader's own `RULES.md` and the machine's `MACHINE_RULES.md` - and a replaced

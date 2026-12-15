@@ -27,7 +27,7 @@ import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, creat
 import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
 import { declarationCarrierTool } from "./declaration-carrier.js";
 import { journalAppend } from "./journal.js";
-import { createThoughtLoopGuard, DEFAULT_MIN_UNIT_CHARS, DEFAULT_MAX_RESTARTS, DEFAULT_FILLER_PHRASES, DEFAULT_FILLER_REPEATS, DEFAULT_SHORT_CHARS, DEFAULT_CHAIN_MIN, DEFAULT_CHAIN_MAX_RATIO } from "./thought-loop-guard.js";
+import { createThoughtLoopGuard, DEFAULT_MIN_UNIT_CHARS, DEFAULT_MAX_RESTARTS, DEFAULT_FILLER_PHRASES, DEFAULT_FILLER_REPEATS, DEFAULT_SHORT_CHARS, DEFAULT_CHAIN_MIN, DEFAULT_CHAIN_MAX_RATIO, DEFAULT_SIGNATURE_WINDOW, DEFAULT_SIGNATURE_MIN_REPEATS, DEFAULT_SIGNATURE_MAX_SIMILARITY, DEFAULT_SIGNATURE_MAX_UNIQUE_SHARE } from "./thought-loop-guard.js";
 import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSkillNamesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, carriesNonLatinScript, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
@@ -185,6 +185,10 @@ export type Deps = {
 	thoughtLoopShortChars: number;
 	thoughtLoopChainMin: number;
 	thoughtLoopChainMaxRatio: number;
+	thoughtLoopSignatureWindow: number;
+	thoughtLoopSignatureMinRepeats: number;
+	thoughtLoopSignatureMaxSimilarity: number;
+	thoughtLoopSignatureMaxUniqueShare: number;
 	/** What the harness this process runs under says about its own tools (row 3.2 of agent-tool-surface-rework):
 	 * pi.getAllTools() and pi.getActiveTools(), narrowed to the three fields the counts need. The default answers
 	 * null, and a harness that says nothing is answered with a refusal rather than a number; activate() replaces this
@@ -461,6 +465,17 @@ export function defaultDeps(): Deps {
 		thoughtLoopChainMaxRatio: process.env.WORKBENCH_THOUGHT_LOOP_CHAIN_MAX_RATIO === undefined || !Number.isFinite(Number(process.env.WORKBENCH_THOUGHT_LOOP_CHAIN_MAX_RATIO))
 			? DEFAULT_CHAIN_MAX_RATIO
 			: Number(process.env.WORKBENCH_THOUGHT_LOOP_CHAIN_MAX_RATIO),
+		// The signature scan's bounds: the window of sentences may stand at zero and stand the scan down, as the
+		// chain length does; the similarity and the unique share read as fractions. (Row 2.1 of the guard's spec,
+		// the circling scan of arXiv:1904.09751.)
+		thoughtLoopSignatureWindow: envInt("WORKBENCH_THOUGHT_LOOP_SIGNATURE_WINDOW", DEFAULT_SIGNATURE_WINDOW),
+		thoughtLoopSignatureMinRepeats: envInt("WORKBENCH_THOUGHT_LOOP_SIGNATURE_MIN_REPEATS", DEFAULT_SIGNATURE_MIN_REPEATS),
+		thoughtLoopSignatureMaxSimilarity: process.env.WORKBENCH_THOUGHT_LOOP_SIGNATURE_MAX_SIMILARITY === undefined || !Number.isFinite(Number(process.env.WORKBENCH_THOUGHT_LOOP_SIGNATURE_MAX_SIMILARITY))
+			? DEFAULT_SIGNATURE_MAX_SIMILARITY
+			: Number(process.env.WORKBENCH_THOUGHT_LOOP_SIGNATURE_MAX_SIMILARITY),
+		thoughtLoopSignatureMaxUniqueShare: process.env.WORKBENCH_THOUGHT_LOOP_SIGNATURE_MAX_UNIQUE_SHARE === undefined || !Number.isFinite(Number(process.env.WORKBENCH_THOUGHT_LOOP_SIGNATURE_MAX_UNIQUE_SHARE))
+			? DEFAULT_SIGNATURE_MAX_UNIQUE_SHARE
+			: Number(process.env.WORKBENCH_THOUGHT_LOOP_SIGNATURE_MAX_UNIQUE_SHARE),
 		sessionToolInventory: () => null,
 		sessionMode: () => "",
 		setDeclaredTools: () => false,
@@ -5838,7 +5853,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 	const deps = makeDeps(injected);
 	// The guard's scans run in a worker thread, off the generation path: the streaming handler posts each block
 	// and answers nothing, the worker scans it and answers the first detection, and the cut lands on that answer.
-	const loopScanner = new Worker(new URL("./thought-loop-scanner.worker.js", import.meta.url), { workerData: { minUnitChars: deps.thoughtLoopMinUnitChars, maxRestarts: deps.thoughtLoopMaxRestarts, phrases: deps.thoughtLoopFillerPhrases, minRepeats: deps.thoughtLoopFillerRepeats, shortChars: deps.thoughtLoopShortChars, chainMin: deps.thoughtLoopChainMin, maxRatio: deps.thoughtLoopChainMaxRatio } });
+	const loopScanner = new Worker(new URL("./thought-loop-scanner.worker.js", import.meta.url), { workerData: { minUnitChars: deps.thoughtLoopMinUnitChars, maxRestarts: deps.thoughtLoopMaxRestarts, phrases: deps.thoughtLoopFillerPhrases, minRepeats: deps.thoughtLoopFillerRepeats, shortChars: deps.thoughtLoopShortChars, chainMin: deps.thoughtLoopChainMin, maxRatio: deps.thoughtLoopChainMaxRatio, signatureWindow: deps.thoughtLoopSignatureWindow, signatureMinRepeats: deps.thoughtLoopSignatureMinRepeats, signatureMaxSimilarity: deps.thoughtLoopSignatureMaxSimilarity, signatureMaxUniqueShare: deps.thoughtLoopSignatureMaxUniqueShare } });
 	loopScanner.unref();
 	let lastLoopCtx: any = null;
 	// One session's memory of which change it is working on: the work tool writes it, the loop at the settle
@@ -6394,7 +6409,9 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// stall scan reads the phrase list and the allowed count the machine configures (row 2.1 of
 		// the-filler-scan-reads-a-configured-phrase-list). The chain scan cuts
 		// at a run of short natural-language sentences below the repetition ratio (row 2.1 of the-short-sentence-chain-is-cut).
-		const loopGuard = createThoughtLoopGuard({ minUnitChars: deps.thoughtLoopMinUnitChars, maxRestarts: deps.thoughtLoopMaxRestarts, phrases: deps.thoughtLoopFillerPhrases, minRepeats: deps.thoughtLoopFillerRepeats, shortChars: deps.thoughtLoopShortChars, chainMin: deps.thoughtLoopChainMin, maxRatio: deps.thoughtLoopChainMaxRatio });
+		// The signature scan cuts at a run of repeating sentences carrying the tail's own content (row 2.1 of the
+		// guard's spec, the degeneration signal of arXiv:1904.09751).
+		const loopGuard = createThoughtLoopGuard({ minUnitChars: deps.thoughtLoopMinUnitChars, maxRestarts: deps.thoughtLoopMaxRestarts, phrases: deps.thoughtLoopFillerPhrases, minRepeats: deps.thoughtLoopFillerRepeats, shortChars: deps.thoughtLoopShortChars, chainMin: deps.thoughtLoopChainMin, maxRatio: deps.thoughtLoopChainMaxRatio, signatureWindow: deps.thoughtLoopSignatureWindow, signatureMinRepeats: deps.thoughtLoopSignatureMinRepeats, signatureMaxSimilarity: deps.thoughtLoopSignatureMaxSimilarity, signatureMaxUniqueShare: deps.thoughtLoopSignatureMaxUniqueShare });
 		let loopCut = false;
 		let loopCutKind = "";
 		let loopSpent = false;

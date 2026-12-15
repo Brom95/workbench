@@ -25,6 +25,20 @@ The guard SHALL watch the assistant message while it streams - its text and thin
 - **WHEN** the model issues the same tool call with the same arguments again
 - **THEN** the guard does not act, because its watch stands over the generated text only
 
+### Requirement: A circling of one thought across light paraphrase is detected
+
+The guard SHALL detect a circling in the tail of the generated thought when a run of sentences at or over the run length each repeats the content the tail already carries, the run reaching the last sentence and the unique share of the tail's content tokens standing at or under its bound. The sentence's content tokens stand at or over the similarity bound against the union of the window before it. The scan stands on the degeneration signal of arXiv:1904.09751.
+
+#### Scenario: The tail circles one thought
+
+- **WHEN** the tail carries a run of sentences at or over the run length whose content tokens stand at or over the similarity bound against the window before them, the run reaching the last sentence, and the unique share stands at or under its bound
+- **THEN** the guard answers that the generation circles
+
+#### Scenario: Working prose carrying new material answers nothing
+
+- **WHEN** the tail carries prose in which each sentence brings new material - paths, numbers, findings - so the run of repeating sentences does not reach the run length
+- **THEN** the guard answers nothing and the generation runs on
+
 ### Requirement: A detected loop cuts the generation
 
 The guard SHALL cut the generation at the moment of detection, so the repeated text does not run to its end, and SHALL NOT wait for the message to finish or rewrite its text mid-stream.
@@ -36,7 +50,7 @@ The guard SHALL cut the generation at the moment of detection, so the repeated t
 
 ### Requirement: The cut generation restarts with words saying the model looped
 
-After a cut, the guard SHALL send the model words saying its generation was cut because the model repeated the same thought, SHALL demand an answer or an exit from the loop - the model gives an answer to the reader, or it leaves the loop by a named act: a different approach, a named blocker, or a finished answer - and SHALL start the run again so the work continues. The demand stands for every kind of detection: tail, filler and chain.
+After a cut, the guard SHALL send the model words saying its generation was cut because the model repeated the same thought, SHALL demand an answer or an exit from the loop - the model gives an answer to the reader, or it leaves the loop by a named act: a different approach, a named blocker, or a finished answer - and SHALL start the run again so the work continues. The demand stands for every kind of detection: tail, filler, chain and signature.
 
 #### Scenario: The restart names the loop
 

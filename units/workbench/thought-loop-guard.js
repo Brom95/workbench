@@ -116,6 +116,102 @@ export function inspectThoughtShortRun(text, opts) {
 	return { loop: false, count, uniqueShare, chars: 0, unit: "" };
 }
 
+
+// The signature scan: the reader's word of 2026-12-15 names the loop as a thought circling one object with light
+// paraphrase - the sentences reuse one pool of content words instead of carrying new material. The scan stands on
+// the degeneration signal of arXiv:1904.09751 (Holtzman et al., "The Curious Case of Neural Text Degeneration":
+// repetition is the degeneration mode of peaked decoding): a sliding window of sentence signatures over the tail
+// block, each sentence measured against the union of the window before it: a sentence at or over the similarity
+// bound repeats the content the tail already carries. A run of repeats at or over the run length that reaches the
+// last sentence, with the unique share of the tail's content tokens at or under its bound, is the circling.
+// The stopword list stands out of the count so the share measures content, not grammar. Bounds stand in the
+// environment as the guard's other bounds do; a configured window of zero stands the scan down.
+export const DEFAULT_SIGNATURE_WINDOW = 4;
+export const DEFAULT_SIGNATURE_MIN_REPEATS = 3;
+export const DEFAULT_SIGNATURE_MAX_SIMILARITY = 0.75;
+export const DEFAULT_SIGNATURE_MAX_UNIQUE_SHARE = 0.4;
+
+const SIGNATURE_STOPWORDS = new Set([
+	"и","в","во","не","что","он","она","оно","они","мы","вы","я","с","со","как","а","то","от","по","за","из","у",
+	"уже","для","но","или","если","бы","же","ли","чтобы","может","могут","быть","меня","себя","ещё","еще","очень",
+	"можно","нельзя","нужно","всего","когда","где","этот","эта","эти","тот","та","те","здесь","там","все","всё",
+	"ничего","нет","да","один","два","после","до","над","под","при","без","более","больше","свой","мой","твоя",
+	"наш","ваш","его","ее","её","это","так","ни","ну","именно","почти","совсем","только","лишь","есть","был",
+	"была","было","были","будет","будут","который","которую","которого","потому","сам","сама","сами","себе","им",
+	"них","него","нее","тоже","также","о","об","к","ко","the","a","an","and","or","but","if","then","than","that",
+	"this","these","those","of","in","on","at","to","for","with","by","from","as","is","are","was","were","be",
+	"been","being","it","its","they","them","their","we","our","you","your","i","me","my","not","no","do","does",
+	"did","have","has","had","will","would","can","could","should","may","might","must","about","into","over",
+	"again","once","here","there","when","where","why","how","all","any","both","each","few","more","most","other",
+	"some","such","only","own","same","so","too","very","just","now","also","because","after","before","out","up",
+	"down","one","what","which","who","whom",
+]);
+
+// The content tokens of one sentence: lowercase, words of two letters or more, the stopword list out. The tokens
+// are the signature the windows carry and compare.
+function signatureTokensOf(sentence) {
+	const words = sentence.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || [];
+	const tokens = [];
+	for (const w of words) if (!SIGNATURE_STOPWORDS.has(w)) tokens.push(w);
+	return tokens;
+}
+
+// Inspect the tail of one text for the circling of one thought: the sliding window of sentence signatures over the
+// tail block, the adjacent windows compared by the inclusion of their content-token sets, the unique share of the
+// tail's content tokens over the whole window. The answer names the run's numbers: the sentences, the overlapping
+// pairs, the unique share and the most frequent content token. A text under two windows answers nothing.
+export function inspectThoughtSignature(text, opts) {
+	const windowSize = Number(opts && opts.signatureWindow) >= 0 ? Math.floor(Number(opts.signatureWindow)) : DEFAULT_SIGNATURE_WINDOW;
+	const minRepeats = Number(opts && opts.minRepeats) >= 0 ? Math.floor(Number(opts.minRepeats)) : DEFAULT_SIGNATURE_MIN_REPEATS;
+	const maxSimilarity = Number(opts && opts.maxSimilarity) >= 0 && Number(opts.maxSimilarity) <= 1 ? Number(opts.maxSimilarity) : DEFAULT_SIGNATURE_MAX_SIMILARITY;
+	const maxUniqueShare = Number(opts && opts.maxUniqueShare) >= 0 && Number(opts.maxUniqueShare) <= 1 ? Number(opts.maxUniqueShare) : DEFAULT_SIGNATURE_MAX_UNIQUE_SHARE;
+	const quiet = { loop: false, count: 0, repeats: 0, uniqueShare: 0, chars: 0, unit: "" };
+	if (windowSize <= 0 || minRepeats <= 0) return quiet;
+	const whole = String(text == null ? "" : text);
+	const window = whole.length > INSPECTION_WINDOW_CHARS ? whole.slice(whole.length - INSPECTION_WINDOW_CHARS) : whole;
+	const sentences = [];
+	for (const part of window.split(/[.!?\n]+/)) {
+		const s = part.trim();
+		if (!s || !CHAIN_LETTER_RE.test(s)) continue;
+		if (s.split(/\s+/).length < 2) continue;
+		let plain = 0;
+		for (const ch of s) if (CHAIN_PLAIN_RE.test(ch)) plain++;
+		if (plain / s.length <= 0.8) continue;
+		const tokens = signatureTokensOf(s);
+		if (tokens.length < 2) continue;
+		sentences.push({ s, tokens });
+	}
+	const need = windowSize + minRepeats;
+	if (sentences.length < need) return { loop: false, count: sentences.length, repeats: 0, uniqueShare: 0, chars: 0, unit: "" };
+	const repeats = [];
+	for (let i = windowSize; i < sentences.length; i++) {
+		const known = new Set();
+		for (let j = i - windowSize; j < i; j++) for (const t of sentences[j].tokens) known.add(t);
+		let carried = 0;
+		for (const t of sentences[i].tokens) if (known.has(t)) carried++;
+		const similarity = sentences[i].tokens.length > 0 ? carried / sentences[i].tokens.length : 0;
+		repeats.push(similarity >= maxSimilarity);
+	}
+	let run = 0;
+	for (let i = repeats.length - 1; i >= 0 && repeats[i]; i--) run++;
+	const freq = new Map();
+	let unit = "";
+	let best = 0;
+	let total = 0;
+	for (const row of sentences) {
+		for (const t of row.tokens) {
+			total++;
+			const c = (freq.get(t) || 0) + 1;
+			freq.set(t, c);
+			if (c > best) { best = c; unit = t; }
+		}
+	}
+	const uniqueShare = total > 0 ? freq.size / total : 0;
+	const chars = sentences.reduce((sum, row) => sum + row.s.length, 0);
+	if (run >= minRepeats && uniqueShare <= maxUniqueShare) return { loop: true, count: sentences.length, repeats: run, uniqueShare, chars, unit };
+	return { loop: false, count: sentences.length, repeats: run, uniqueShare, chars: 0, unit: "" };
+}
+
 // The guard state: the per-message accumulator over the text and thinking blocks, the per-user-turn cut counter
 // and the restart budget. feedBlocks takes the content blocks of the assistant message as pi streams them and
 // answers the first loop detection, or null. resetMessage clears the accumulator when a new assistant message
@@ -129,6 +225,10 @@ export function createThoughtLoopGuard(opts) {
 	const shortChars = Number(opts && opts.shortChars) > 0 ? Math.floor(Number(opts.shortChars)) : DEFAULT_SHORT_CHARS;
 	const chainMin = Number(opts && opts.chainMin) >= 0 ? Math.floor(Number(opts.chainMin)) : DEFAULT_CHAIN_MIN;
 	const chainMaxRatio = Number(opts && opts.maxRatio) >= 0 && Number(opts.maxRatio) <= 1 ? Number(opts.maxRatio) : DEFAULT_CHAIN_MAX_RATIO;
+	const signatureWindow = Number(opts && opts.signatureWindow) > 0 ? Math.floor(Number(opts.signatureWindow)) : DEFAULT_SIGNATURE_WINDOW;
+	const signatureMinRepeats = Number(opts && opts.signatureMinRepeats) > 0 ? Math.floor(Number(opts.signatureMinRepeats)) : DEFAULT_SIGNATURE_MIN_REPEATS;
+	const signatureMaxSimilarity = Number(opts && opts.signatureMaxSimilarity) >= 0 && Number(opts.signatureMaxSimilarity) <= 1 ? Number(opts.signatureMaxSimilarity) : DEFAULT_SIGNATURE_MAX_SIMILARITY;
+	const signatureMaxUniqueShare = Number(opts && opts.signatureMaxUniqueShare) >= 0 && Number(opts.signatureMaxUniqueShare) <= 1 ? Number(opts.signatureMaxUniqueShare) : DEFAULT_SIGNATURE_MAX_UNIQUE_SHARE;
 	let accum = [];
 	let cuts = 0;
 	let restarts = 0;
@@ -146,6 +246,8 @@ export function createThoughtLoopGuard(opts) {
 				if (said.loop) return { blockIndex: i, kind: "tail", unit: said.unit, copies: said.copies, chars: said.chars };
 				const chain = inspectThoughtShortRun(text, { shortChars, chainMin, maxRatio: chainMaxRatio });
 				if (chain.loop) return { blockIndex: i, kind: "chain", unit: chain.unit, copies: chain.count, chars: chain.chars };
+				const sig = inspectThoughtSignature(text, { signatureWindow, minRepeats: signatureMinRepeats, maxSimilarity: signatureMaxSimilarity, maxUniqueShare: signatureMaxUniqueShare });
+				if (sig.loop) return { blockIndex: i, kind: "signature", unit: sig.unit, copies: sig.count, chars: sig.chars };
 				const filler = inspectThoughtFiller(text, { phrases: fillerPhrases, minRepeats: fillerMinRepeats });
 				if (filler.loop) return { blockIndex: i, kind: "filler", unit: filler.filler, copies: filler.copies, chars: filler.chars };
 			}

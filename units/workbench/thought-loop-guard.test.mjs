@@ -6,7 +6,7 @@
 // Run: bun test --timeout 30000 units/workbench/thought-loop-guard.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inspectThoughtTail, inspectThoughtFiller, inspectThoughtShortRun, createThoughtLoopGuard } from "./thought-loop-guard.js";
+import { inspectThoughtTail, inspectThoughtFiller, inspectThoughtShortRun, inspectThoughtSignature, createThoughtLoopGuard } from "./thought-loop-guard.js";
 
 // A unit past the bound with no repeat inside it: the answer names it whole.
 const UNIT = "I will read the file now and then write the answer in one pass; I will not stop to say the same thing again, because the work stands exactly where it stood and the reader waits for the result.";
@@ -152,4 +152,82 @@ test("the guard's feed answers a chain in a thinking block with its kind", () =>
 	const said = guard.feedBlocks([{ type: "thinking", thinking: feedChain }]);
 	assert(said !== null, "the feed did not answer a chain in a thinking block: " + JSON.stringify(said));
 	assert.equal(said.kind, "chain", "the feed does not carry the chain's kind: " + JSON.stringify(said));
+});
+
+// The signature scan: the reader's word of 2026-12-15 names the loop as a thought circling one object with light
+// paraphrase - the sliding window of sentence signatures with the entropy of the window's tokens, the n-gram
+// entropy signal of arXiv:2605.26670. A chain of long sentences reusing one pool of content words answers a
+// loop; varied prose carrying new material answers nothing; a text under two windows answers nothing; a
+// configured window of zero stands the scan down; the guard's feed answers the circling with its kind.
+const SIG_POOL = [
+	"Страж рубит фразу, которую модель цитирует в разборе, потому что слон стоит посреди обсуждения.",
+	"Модель цитирует фразу в разборе, и страж рубит фразу посреди обсуждения.",
+	"В разборе модель цитирует фразу, а страж рубит фразу, слон стоит посреди обсуждения.",
+	"Слон стоит посреди обсуждения, страж рубит фразу, которую модель цитирует в разборе.",
+	"Фразу в разборе цитирует модель, страж рубит фразу, слон стоит посреди обсуждения.",
+	"Модель цитирует фразу, страж рубит фразу, обсуждение стоит посреди разбора и слона.",
+	"Страж рубит фразу модели, модель цитирует фразу разбора, слон стоит посреди обсуждения.",
+	"Обсуждение стоит посреди слона, модель цитирует фразу, страж рубит фразу разбора.",
+	"Фразу цитирует модель, слон стоит посреди обсуждения, страж рубит фразу разбора.",
+	"Страж рубит фразу, модель цитирует фразу, слон стоит посреди обсуждения разбора.",
+];
+const SIG_VARIED = [
+	"Первым делом план называет модуль и его границы в репозитории.",
+	"Затем тесты пишутся против формы, которую держит спецификация.",
+	"Пороги стоят в окружении и читаются при старте воркера.",
+	"Журнал называет акт одной строкой с временем и видом.",
+	"Ряд закрывается измеренным свидетельством в отчёте.",
+	"Архив синхронизирует спецификацию целиком и без потерь.",
+	"Ворота гоняют весь набор тестов перед коммитом.",
+	"Типизация печатает ничего и закрывает ход молча.",
+	"Работа движется малыми шагами, каждый опирается на предыдущий.",
+	"Итог собирается в один коммит с мерилом в сообщении.",
+];
+
+test("a chain of circling sentences with light paraphrase answers loop", () => {
+	const said = inspectThoughtSignature(SIG_POOL.join(" "));
+	assert.equal(said.loop, true, "a circling chain with light paraphrase did not answer loop: " + JSON.stringify(said));
+	assert(said.repeats >= 3, "the answer does not count the repeating run at the tail: " + JSON.stringify(said));
+	assert(said.uniqueShare <= 0.4, "the answer's unique share stands above the bound: " + JSON.stringify(said));
+});
+
+test("varied prose carrying new material answers nothing", () => {
+	const said = inspectThoughtSignature(SIG_VARIED.join(" "));
+	assert.equal(said.loop, false, "varied prose answered as a circling loop: " + JSON.stringify(said));
+});
+
+test("a text under two windows answers nothing", () => {
+	const said = inspectThoughtSignature(SIG_POOL.slice(0, 3).join(" "));
+	assert.equal(said.loop, false, "a text under two windows answered as a loop: " + JSON.stringify(said));
+});
+
+test("a configured window of zero stands the scan down", () => {
+	const said = inspectThoughtSignature(SIG_POOL.join(" "), { signatureWindow: 0 });
+	assert.equal(said.loop, false, "a configured window of zero answered as a loop: " + JSON.stringify(said));
+});
+
+// The measurement of 2026-12-15 over the session corpus: technical prose reuses one domain vocabulary and must
+// not fire, because each window carries new material - paths, numbers, findings. The novelty of the windows is the
+// discriminator: a circling window adds almost nothing, a working window adds details.
+const TECH_FIXED_VOCAB = [
+	"The game directory lives under the Steam compatdata prefix for the app id 1551980 on the second library.",
+	"The crash log points at a context switch timeout with the Xid error 109 on the NVIDIA channel.",
+	"Proton reads the dxvk configuration from the game directory for DXVK and not from vkd3d at all.",
+	"journalctl shows the segfault line from yesterday with the process name GameThread and channel 0xd.",
+	"The steamrt64 process exits after two seconds and the logger flushes its file before the edit.",
+	"VKD3D_LOG_LEVEL comes out through the environment and the verification uses journalctl for the Xid.",
+	"The chrome runtime starts with the user data directory under the debian installation config.",
+	"The valve client build id and the steamid stand in the process list of the main steam process.",
+];
+
+test("technical prose with fixed vocabulary but new material per window answers nothing", () => {
+	const said = inspectThoughtSignature(TECH_FIXED_VOCAB.join(" "));
+	assert.equal(said.loop, false, "technical prose with new material per window answered as a circling loop: " + JSON.stringify(said));
+});
+
+test("the guard's feed answers a circling block with its kind", () => {
+	const guard = createThoughtLoopGuard({});
+	const said = guard.feedBlocks([{ type: "thinking", thinking: SIG_POOL.join(" ") }]);
+	assert(said !== null, "the feed did not answer a circling block: " + JSON.stringify(said));
+	assert.equal(said.kind, "signature", "the feed does not carry the signature's kind: " + JSON.stringify(said));
 });
