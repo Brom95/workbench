@@ -3,29 +3,32 @@
 [![npm version](https://img.shields.io/npm/v/@brom95/pi-workbench.svg)](https://www.npmjs.com/package/@brom95/pi-workbench)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-An overlay over [pi](https://github.com/earendil-works/pi) that installs a working methodology into any pi
-session - a rules catalogue that routes each run to the skill that carries the procedure, an OpenSpec planning
-pipeline, guards over written work, background steps, and a journal - without modifying pi itself. The package is
-an overlay, not a replacement: not a fork of pi, not a harness of its own, not a bridge, not a persona, and not a
-sandbox. It installs into a pi you already run and changes what the session does inside it.
+A long pi session forgets. Rules drift mid-run, facts decided earlier drop out of what the run reads, and the
+standing context is left to the model's attention - the part that loses the middle of a long prompt first. This
+package is an overlay over [pi](https://github.com/earendil-works/pi) that makes the standing context something
+the machine manages, without modifying pi itself. It is an overlay, not a replacement: not a fork of pi, not a
+harness of its own, not a bridge, not a persona, and not a sandbox. It installs into a pi you already run and
+changes what the session does inside it.
 
-The approach the package carries: **the rules stand as a catalogue of situations, and the skills carry the
-procedures.** A rule line names one situation the run meets and the one entry skill that carries it, by the full
-path of the file the run opens. The procedures live in the skill bodies and move through a change; the rules text
-holds no procedure and never grows one. Pi ships the primitives - codemode, skills, extensions - and defers, on
-purpose, the methodology, the standing of behaviour across a long session, background steps, and self-measurement.
-This package is what fills that deferral.
+The core is two pieces: **the rules stand as a catalogue of situations, and the skills carry the procedures.**
+A rule line names one situation the run meets and the one entry skill that carries it, by the full path of the
+file the run opens. The procedures live in the skill bodies and move through a change; the rules text holds no
+procedure and never grows one. The rules are watched on disk - hot reload: an edit reaches the running session
+through the payload patch without a restart, the block is carried through compaction and re-sent on events - and
+the skill graph stays a tree the catalogue routes: only the route lines reach the system prompt, and a body is
+opened on demand, so the prompt does not grow with the catalogue. Pi ships the primitives - codemode, skills,
+extensions - and defers, on purpose, the standing of behaviour across a long session; this package is what fills
+that deferral.
+
+On the core sit the working layers: the OpenSpec planning pipeline whose open change holds the run until its
+archive, guards over written work, background steps, the thought watch and the journal. They are layers, not the
+core: the package loads without an OpenSpec root and the standing context still stands.
 
 ## What you get
 
-- **The tool surface a run works through.** One OpenSpec tool - `openspec` - whose `action` carries every read
-  (changes, rows, status, linked, spec, validate, doctor), every write (artifact, row, requirement), the work
-  record (close, next, state, ready, note, block, unblock, goal, approve), the change lifecycle (new, archive) and
-  the install and root questions (installed, update, stores, templates, init); `agent_files` and `agent_rules`
-  over the machine's own installed surface, `agent_rules` being the one channel through which a run writes a rule
-  at the reader's word; `python` for an inline call; `find_tool` as the finding door for a tool the session was
-  not shown; and the background tools `bg_start`, `bg_status`, `bg_take`, `bg_stop` for a step that outlives
-  one turn.
+The core stands first: the skill graph and the rules lifecycle manage the standing context. The tool surface
+carries them, and the guards, the mode and the journal are the working layers on top.
+
 - **The skill graph.** The skills stand as files the run opens by path, and the machine rules catalogue routes
   them - one situation carries one entry skill, and the skills beside an entry skill are reached through the body
   that names them:
@@ -48,9 +51,17 @@ This package is what fills that deferral.
   reader's own `RULES.md` and the machine's `MACHINE_RULES.md` - and replaces the whole system prompt with a
   composed text that carries those rules and the codemode and tool-finding descriptions, and nothing else the
   harness would contribute. One live text is compiled to one file, carried through compaction and re-sent on
-  events, and watched on disk: an edit reaches the running session through the payload patch, a line an install no
-  longer ships is retired by name, and a line that names a skill without the file a run opens is refused before
+  events, and watched on disk - hot reload: an edit reaches the running session through the payload patch
+  without a restart, a line an install no longer ships is retired by name, and a line that names a skill without the file a run opens is refused before
   anything is written. The reader's own rules text is never written by the installer.
+- **The tool surface a run works through.** One OpenSpec tool - `openspec` - whose `action` carries every read
+  (changes, rows, status, linked, spec, validate, doctor), every write (artifact, row, requirement), the work
+  record (close, next, state, ready, note, block, unblock, goal, approve), the change lifecycle (new, archive) and
+  the install and root questions (installed, update, stores, templates, init); `agent_files` and `agent_rules`
+  over the machine's own installed surface, `agent_rules` being the one channel through which a run writes a rule
+  at the reader's word; `python` for an inline call; `find_tool` as the finding door for a tool the session was
+  not shown; and the background tools `bg_start`, `bg_status`, `bg_take`, `bg_stop` for a step that outlives
+  one turn.
 - **The guards over written work.** A rule text refused at the wrong home, an artifact collapse caught at the
   write, whole-file edit calls, and the route a skill's body names held to the file it names.
 - **The mode and the thought watch.** The machine runs in `codemode-only` by default - the script door and the
@@ -95,10 +106,10 @@ The ecosystem carries parts of what this package carries (a reading of December 
 | [Spec Kit](https://github.com/github/spec-kit) | the planning process itself - constitution, spec, plan, tasks - across coding agents |
 | [OpenSpec](https://github.com/Fission-AI/OpenSpec) | the spec-driven CLI and skills that this package's `openspec` tool wraps |
 
-No single package found in this reading carries the whole set this one stands as: the catalogue that routes, the
-replaced prompt composed of the reader's and the machine's own rules and watched on disk, the pipeline whose open
-change holds the run until its archive, the guards over written work, the thought watch and the journal. That
-combination is the package.
+No single package found in this reading carries the core this one stands as: the catalogue that routes, the
+replaced prompt composed of the reader's and the machine's own rules and watched on disk, and the skill tree the
+catalogue routes with its bodies opened on demand. The working layers come with it - the pipeline whose open
+change holds the run until its archive, the guards over written work, the thought watch and the journal.
 
 ## Requirements
 

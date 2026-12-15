@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.5] - 2026-12-15
+
+The README leads with the problem and marks the core: the standing context the machine manages - rules watched on disk and the skill tree the catalogue routes - with the working layers named as sitting on it.
+
+- The opening names the pain first: a long session forgets, rules drift mid-run, and the standing context is left to the model's attention.
+- The core is marked in two pieces: the rules lifecycle, watched on disk - hot reload: an edit reaches the running session through the payload patch without a restart - and the skill graph the catalogue routes with its bodies opened on demand.
+- The OpenSpec pipeline, guards, background steps, the thought watch and the journal are named as working layers on the core, not the core.
+- The manifest description carries the same words.
+
 ## [0.1.4] - 2026-12-14
 
 The thought-loop guard cuts the chain of short low-entropy sentences, the scans run off the generation path in their own thread, and a cut demands an answer or an exit.
