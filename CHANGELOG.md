@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.6] - 2026-12-15
+
+The thought-loop guard gains the signature scan over circling thoughts, the declaration scan comes out, and the scan's signal stands on the degeneration literature.
+
+- The signature scan: a sliding window of sentence signatures over the tail, each sentence measured against the union of the window before it; a run of repeats reaching the last sentence, with the tail's unique share at or under its bound, cuts the generation. Measured over the session corpus: 50 hits of 13004 blocks, every example a true loop; fixed-vocabulary technical prose answers nothing.
+- The declaration scan comes out under the reader's word: a literal-phrase trigger fires on the explanation of the guard itself - the elephant trap.
+- The bounds stand in the environment (WORKBENCH_THOUGHT_LOOP_SIGNATURE_WINDOW, _MIN_REPEATS, _MAX_SIMILARITY, _MAX_UNIQUE_SHARE); a window of zero stands the scan down.
+- The signal cites arXiv:1904.09751 (Holtzman et al., "The Curious Case of Neural Text Degeneration") in the code, the spec and the README.
+- The suite runs 751 pass 0 fail across 116 files and tsc is clean.
+
 ## [0.1.5] - 2026-12-15
 
 The README leads with the problem and marks the core: the standing context the machine manages - rules watched on disk and the skill tree the catalogue routes - with the working layers named as sitting on it.
