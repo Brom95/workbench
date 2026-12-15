@@ -1,0 +1,51 @@
+# How the rules stand
+
+The machine reads two rules texts at the agent home and replaces the whole system prompt with a composed text
+that carries them and the codemode and tool-finding descriptions, and nothing else the harness would contribute.
+
+## The two texts
+
+- The reader's own `RULES.md` at the agent home - his situations, his wording, the order he is asked in. The
+  installer never writes it.
+- The machine's `MACHINE_RULES.md` - the catalogue of the situations a run meets, and the lines stating how a run
+  calls a tool. The installer writes it from `rules/skill-and-tool-rules.md` and retires by name the lines it no
+  longer ships (`rules/retired-rule-lines.md`).
+
+## The catalogue shape
+
+The list is a catalogue of the situations a run meets, not a store of procedures: a line names one situation and
+the one entry skill that carries it, by the full path of the file the run opens. One situation carries one entry
+skill; the skills under an entry skill are named by its own body with their paths - never by a second rule line.
+A line stating the steps of a procedure the named body already carries is not written in the rules: it stands in
+that body, and the body moves through a change.
+
+The built-in rules the installer writes carry five situations:
+
+- **Writing code** - `working-with-code`: the order a run walks before it writes, what it must not cut for
+  brevity, and the table that names which skill to open for which situation.
+- **A step that needs more time than one turn answers** - `long-steps-go-to-the-background`: the step runs as a
+  background session of its own, read when it lands, never polled.
+- **A review of a tool this repository adds** - `review-agent-tools`: the review and writing standards the tool
+  stands on.
+- **An instruction that has to be placed** - `place-the-instruction`: the weighing of where a standing sentence
+  belongs.
+- **Any research the run works** - `research-and-analysis`: the investigation order - hypotheses before the
+  search, sources read whole, confidence from evidence, named stops.
+
+Beside the catalogue the machine text carries the lines a run needs at the step of calling a tool: the bounds of
+the script the call is made from, the call that reads a file, and the finding answer for a tool the session was
+not shown. The tools a script can reach are not listed there - the finding answer names the one that fits the
+work.
+
+## The lifecycle
+
+One live text is compiled to one file, carried through compaction and re-sent on events, and watched on disk -
+hot reload: an edit reaches the running session through the payload patch without a restart. A line an install no
+longer ships is retired by name; a line that names a skill without the file a run opens is refused before
+anything is written. A rules text refused at the wrong home is refused at the write.
+
+## Writing a rule
+
+`agent_rules` is the one channel through which a run writes a rule at the reader's word. The target is `machine`,
+`user` or `project`: the machine text, the reader's own text, or the AGENTS.md of the project the path names. A
+rule is written whole, once, and a text that already carries it is refused.
