@@ -144,15 +144,6 @@ The machine rules text SHALL carry its catalogue and SHALL carry no rule line ab
 - **WHEN** a run reads the machine rules text at the start of its session
 - **THEN** it finds the catalogue lines and no line stating how to write a call from a script or how to find a tool, and the shape such a call is written in stands in the standing text the run is greeted with
 
-### Requirement: A line that reaches a skill names the act it reaches it for
-
-A catalogue line naming a skill file SHALL say what the run has to do, and the check that reads the list the installer writes from SHALL fail naming every such line that names the file and stops there.
-
-#### Scenario: A rule line names a path and stops there
-
-- **WHEN** the check reads `rules/skill-and-tool-rules.md` and finds a line reaching a `SKILL.md` path that says only where the skill stands
-- **THEN** it fails naming that line and the situation it is for, and quotes the line it read
-
 ### Requirement: The call-shape part states how a result is printed and how a text search is written
 
 The call-shape part a script-writing run is greeted with SHALL state that a call's answer is a value the script prints, read with serialization rather than a plain string conversion, and that a search for text a script carries is written with the literal flag of the search call rather than as a pattern. The two sentences SHALL name no tool the session is not shown and SHALL be read by the guard over the composed text like every other word of the part.

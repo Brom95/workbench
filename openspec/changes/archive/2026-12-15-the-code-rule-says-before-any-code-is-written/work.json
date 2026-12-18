@@ -1,0 +1,24 @@
+{
+  "goal": null,
+  "tasks": {},
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-15",
+      "set_at": "2026-12-15T16:06:50Z",
+      "set_by": "the reader",
+      "reason": "расширяй текущий change и удаляй все. тестировать структуру прозы это тоже бред (слово читателя, 2026-12-15)"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: расширяй текущий change и удаляй все. тестировать структуру прозы это тоже бред (слово читателя, 2026-12-15)",
+      "at": "2026-12-15",
+      "set_at": "2026-12-15T16:06:50Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a279c9-2be1-7293-8b05-13c526a34327"
+    }
+  ]
+}

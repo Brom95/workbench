@@ -32,7 +32,7 @@ agent cannot answer on its own - are his to write and are named nowhere here.
 
 ## The catalogue
 
-- **Writing code.** Open the entry skill working-with-code at `~/.pi/agent/packages/pi-workbench/skills/working-with-code/SKILL.md` and follow it.
+- **Writing code.** Open the entry skill working-with-code at `~/.pi/agent/packages/pi-workbench/skills/working-with-code/SKILL.md` and follow it from its first step - the need, what this codebase already holds, the standard library and the platform, an installed dependency, one readable line - before any code is written; the run does not read the situation as already held to pass the opening by.
 - **A step that needs more time than one turn answers.** Open the entry skill long-steps-go-to-the-background at `~/.pi/agent/packages/pi-workbench/skills/long-steps-go-to-the-background/SKILL.md` and follow it.
 - **A review of a tool this repository adds.** Work the review through the entry skill review-agent-tools at `~/.pi/agent/packages/pi-workbench/skills/review-agent-tools/SKILL.md` and follow it.
 - **An instruction that has to be placed.** Weigh the placement through the entry skill place-the-instruction at `~/.pi/agent/packages/pi-workbench/skills/place-the-instruction/SKILL.md` and follow its weighing.
