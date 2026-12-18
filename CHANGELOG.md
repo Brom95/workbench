@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.9] - 2026-12-18
+
+The repl door carries a persistent package directory, and the two changes that followed the door's wiring land with it: the guarded write mechanism comes out at the reader's ruling, and the standing text teaches the cell the processes it holds.
+
+- the-repl-door-carries-a-persistent-env-directory: the runtime carried $REPL_ENV - the vendored core resolves bare specifiers against the directory's node_modules ahead of the project's - but defaultDeps() named no provider and the live door ran with the mechanism disabled. The provider now stands: one directory under the agent home, `<agentHome>/repl-env`, shared by every repl session; a package installed there outlives the REPL's resets and imports bare from any cell. The standing text's repl variant names it in one sentence, the built-in variant stays byte-identical, and the live probe (scratch/repl-env-live-probe.mjs) imports a package through two runtime instances.
+- the-repl-guard-comes-out: the guarded write mechanism leaves the child whole - the virtual fs modules, the guard_call protocol and the guarded roots go, and a cell's fs imports answer with node's own modules as upstream's child does. The measurement of 2026-12-19 (scratch/repl-guard-probe.mjs) showed the mechanism covered only the async half; the reader's ruling - take the guard out - follows pi's upstream stance, which ships no sandbox.
+- the-cell-holds-its-own-processes: the standing text's repl variant gains the held-process paragraph - a process the cell spawns stands in a variable the REPL keeps between calls, a reset clears the held processes with its notice, and the wiring a held process needs is named as one pattern. Measured in the live session (scratch/repl-held-process-pattern.mjs) before the text stood.
+- The suite runs 760 pass 0 fail across 124 files and tsc is clean.
+
 ## [0.1.8] - 2026-12-18
 
 The repl door reaches a session that actually runs: the workbench's own codemode tool is put up where the mode is answerable, stands in the set the harness declares, and a repl run that writes its call as text is answered inside the run.

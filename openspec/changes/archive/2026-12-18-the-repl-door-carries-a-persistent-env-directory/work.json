@@ -1,0 +1,42 @@
+{
+  "goal": null,
+  "tasks": {},
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T19:11:21Z",
+      "set_by": "the reader",
+      "reason": "The reader answered the explore reading with «отлично, делай» on 2026-12-18, naming the wiring of $REPL_ENV - where the directory lives and the provider for deps.replEnvDir - as the work to do."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: The reader answered the explore reading with «отлично, делай» on 2026-12-18, naming the wiring of $REPL_ENV - where the directory lives and the provider for deps.replEnvDir - as the work to do.",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T19:11:21Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a28a8b-14ea-76a7-a25b-58bb74d23a6a"
+    },
+    {
+      "state": "paused",
+      "reason": "All five rows are closed and the gate is green, but the reader's word on archiving has not been given yet: the run asked him on 2026-12-18 whether to install the extension for a live check and to archive and commit, and repo convention lands the archive under his word. The goal is taken back up on his answer.",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T19:15:04Z",
+      "set_by": "agent",
+      "left_row": "",
+      "holder": "01a28a8b-14ea-76a7-a25b-58bb74d23a6a"
+    },
+    {
+      "state": "active",
+      "reason": "returned to active by the reader's word: the record held paused (All five rows are closed and the gate is green, but the reader's word on archiving has not been given yet: the run asked him on 2026-12-18 whether to install the extension for a live check and to archive and commit, and repo convention lands the archive under his word. The goal is taken back up on his answer.) set by agent",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T19:15:35Z",
+      "set_by": "agent",
+      "left_row": "",
+      "holder": "01a28a8b-14ea-76a7-a25b-58bb74d23a6a"
+    }
+  ]
+}

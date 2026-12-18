@@ -290,6 +290,10 @@ function defaultPythonInterpreter(): { program: string; version: string } | null
 }
 
 export function defaultDeps(): Deps {
+	// Row 1.1 of the-repl-door-carries-a-persistent-env-directory: the REPL's persistent package directory
+	// ($REPL_ENV) stands under the agent home - the machine's one directory, shared by every repl session.
+	// The runtime's own constructor stands the directory and its package.json up on the first repl call.
+	const agentHomeOf = () => process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
 	return {
 		// The journal stands in a file the operator reads. The process streams belong to the client that
 		// draws with them: pi in fullscreen rebinds stdout to raw stderr, so a journaled line written
@@ -301,7 +305,8 @@ export function defaultDeps(): Deps {
 		runProgram: runProgram,
 		cwd: () => process.cwd(),
 		dataHome: () => process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
-		agentHome: () => process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"),
+		agentHome: agentHomeOf,
+		replEnvDir: () => join(agentHomeOf(), "repl-env"),
 
 		sourceRoot: () => WORKBENCH_SOURCE_ROOT,
 		readFile: (p) => readFileSync(p, "utf8"),
@@ -1959,7 +1964,7 @@ function wireBackgroundWork(pi: any, deps: Deps, mode: string) {
 // codemode - the name pi's built-in answers under, which the installer's -builtin:codemode extensions entry disables
 // while the mode is repl - running the script in the vendored persistent REPL. The runtime is one instance per
 // session, spawned on the first call, its state standing between the calls of the session. The tool bridge that
-// carries a cell's tools.* calls to the host, the reset bounds and the guarded write door are the rows that follow.
+// carries a cell's tools.* calls to the host and the reset bounds are the rows that follow.
 function replDoorTool(deps: Deps) {
 	let runtime: NodeReplRuntime | null = null;
 	let runtimeCwd: string | undefined;
@@ -1980,24 +1985,9 @@ function replDoorTool(deps: Deps) {
 				: "REPL environment configuration changed"
 			: undefined;
 		if (runtime && !runtime.closed) runtime.close();
-		// Row 3.1 of the-repl-door-is-wired-and-the-run-reaches-it: the workbench's guarded write door under the
-		// REPL. The agent's home holds the machine's own rules and configuration - a write there is answered by
-		// agent_rules and the workbench's tools, not by a cell of the REPL - so the door hands the runtime the agent's
-		// home as a guarded root and a guard that refuses a cell's filesystem mutation under it. The runtime enforces
-		// the refusal live and the file stands as it was (repl-guards.test.mjs measures that under node); this is the
-		// workbench's decision of what the guard refuses.
-		const agentHome = deps.agentHome();
 		const options: NodeReplRuntimeOptions = {
 			cwd: targetCwd,
 			envDir: targetEnvDir,
-			guardedRoots: [agentHome],
-			guard: (request): { ok: true } | { ok: false; reason: string } => {
-				const home = resolve(agentHome);
-				const under = (p: string) => p === home || p.startsWith(home + "/") || p.startsWith(home + "\\");
-				return request.paths.some(under)
-					? { ok: false, reason: "the agent's home (" + home + ") holds the machine's own rules and configuration - a write there belongs to agent_rules, not to a REPL cell. The write is refused and the file stands as it was." }
-					: { ok: true };
-			},
 		};
 		runtime = deps.replRuntimeFactory ? deps.replRuntimeFactory(options) : new NodeReplRuntime(options);
 		runtimeCwd = targetCwd;
@@ -2009,7 +1999,7 @@ function replDoorTool(deps: Deps) {
 		label: "codemode",
 		// Row 4.1 of the-repl-door-is-wired-and-the-run-reaches-it: the door's own description is composed from the
 		// standing text's repl variant - the same reading the standing prompt composes, so there is no second copy of
-		// the rule - and it names the call shape, the memory bound, the timeout and the direct-versus-guarded split.
+		// the rule - and it names the call shape, the memory bound and the per-cell timeout.
 		description: standingCallShapeTextOf(deps),
 		exposure: "model-only",
 		// The snippet and the guidelines are what put the door into the system prompt's tool list, and without them the

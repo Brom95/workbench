@@ -9,7 +9,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire, registerHooks } from "node:module";
 import { homedir } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { join, resolve } from "node:path";
 import repl from "node:repl";
 import { PassThrough } from "node:stream";
 import { pathToFileURL } from "node:url";
@@ -24,71 +24,6 @@ const MAX_IMAGES_PER_CELL = 16;
 const MAX_TOTAL_IMAGE_BYTES = 64 * 1024 * 1024;
 const CELL_REFERRER_RE = /\/pi-repl-cell-\d+\.mjs$/;
 
-// The guarded write path (row 1.2 of a-repl-door-the-codemode-block-names): filesystem mutations a cell makes
-// under a root the parent guards are decided by the parent before they run. The roots arrive in the environment
-// the parent spawns the child with; a mutation outside every root runs as upstream does. The decision rides the
-// same IPC channel as a host call, and the cell's finish settles any decision left outstanding.
-const GUARDED_ROOTS = (() => {
-	const raw = process.env.REPL_GUARDED_ROOTS;
-	if (!raw) return [];
-	try {
-		const list = JSON.parse(raw);
-		return Array.isArray(list) ? list.map((p) => resolve(String(p))) : [];
-	} catch {
-		return [];
-	}
-})();
-
-function isGuardedPath(target) {
-	const resolved = resolve(target);
-	return GUARDED_ROOTS.some((root) => resolved === root || resolved.startsWith(root + sep));
-}
-
-const VIRTUAL_FS_URL = "repl-virtual:fs";
-const VIRTUAL_FSP_URL = "repl-virtual:fs-promises";
-const GUARDED_OPS = {
-	writeFile: [0],
-	appendFile: [0],
-	mkdir: [0],
-	mkdtemp: [0],
-	rm: [0],
-	rmdir: [0],
-	unlink: [0],
-	rename: [0, 1],
-	copyFile: [0, 1],
-	cp: [0, 1],
-	truncate: [0],
-	chmod: [0],
-	chown: [0],
-	utimes: [0],
-};
-
-const GUARDED_FSP_SOURCE = `
-import realFsp from "node:fs/promises";
-import { resolve as resolvePath } from "node:path";
-const request = globalThis.__replGuardRequest;
-const OPS = ${JSON.stringify(GUARDED_OPS)};
-const wrapped = {};
-for (const [name, idx] of Object.entries(OPS)) {
-	const fn = realFsp[name];
-	if (typeof fn !== "function") continue;
-	wrapped[name] = (...args) => Promise.resolve(request(name, idx.map((i) => resolvePath(String(args[i]))))).then((decision) => {
-		if (decision && decision.ok === false) throw new Error(decision.reason);
-		return fn(...args);
-	});
-}
-export * from "node:fs/promises";
-${Object.keys(GUARDED_OPS).map((name) => `export const ${name} = wrapped.${name};`).join("\n")}
-export default { ...realFsp, ...wrapped };
-`;
-
-const GUARDED_FS_SOURCE = `
-import realFs from "node:fs";
-import guardedFsp from "${VIRTUAL_FSP_URL}";
-export * from "node:fs";
-export const promises = guardedFsp;
-export default { ...realFs, promises: guardedFsp };
-`;
 const INSPECT_OPTIONS = { depth: 8, maxArrayLength: null, maxStringLength: null, colors: false };
 const IMAGE_HINT =
 	'image() expects a local file path, Buffer/Uint8Array, base64 data: URL, { image_url }, or { type: "image", data, mimeType }';
@@ -448,9 +383,6 @@ function getCwdImportReferrers() {
 
 registerHooks({
 	resolve(specifier, context, nextResolve) {
-		if (specifier === VIRTUAL_FS_URL || specifier === VIRTUAL_FSP_URL) {
-			return { url: specifier, shortCircuit: true };
-		}
 		const parentURL = context.parentURL;
 		if (
 			!parentURL ||
@@ -469,14 +401,6 @@ registerHooks({
 			parentURL === cellImportParent ||
 			CELL_REFERRER_RE.test(parentURL)
 		) {
-			if (
-				specifier === "fs" ||
-				specifier === "node:fs" ||
-				specifier === "fs/promises" ||
-				specifier === "node:fs/promises"
-			) {
-				return { url: specifier.endsWith("promises") ? VIRTUAL_FSP_URL : VIRTUAL_FS_URL, shortCircuit: true };
-			}
 			if (envImportParent && isBareSpecifier(specifier)) {
 				try {
 					return nextResolve(specifier, { ...context, parentURL: envImportParent });
@@ -489,15 +413,12 @@ registerHooks({
 		return nextResolve(specifier, context);
 	},
 	load(url, context, nextLoad) {
-		if (url === VIRTUAL_FS_URL) return { format: "module", source: GUARDED_FS_SOURCE, shortCircuit: true };
-		if (url === VIRTUAL_FSP_URL) return { format: "module", source: GUARDED_FSP_SOURCE, shortCircuit: true };
 		return nextLoad(url, context);
 	},
 });
 
 const evalFn = replServer.eval.bind(replServer);
 let nextHostCallId = 1;
-let nextGuardCallId = 1;
 let cachedCatalog = {
 	toolIdentifiers: [],
 	toolNameSet: new Set(),
@@ -678,24 +599,6 @@ defineToolGlobals(replServer.context, {
 	invokeHost,
 });
 
-// The decision channel of the guarded write path: a wrapped mutation under a guarded root asks the parent, and
-// the parent's answer lets it run or refuses it. A path outside every guarded root answers null, and the
-// mutation runs local as upstream does.
-globalThis.__replGuardRequest = async function (op, paths) {
-	const span = scope.getStore();
-	if (!span) return null;
-	const guarded = paths.filter(isGuardedPath);
-	if (guarded.length === 0) return null;
-	if (span.settled) {
-		throw new Error("Node REPL cell has already finished; guarded filesystem calls cannot run outside an active cell");
-	}
-	const callId = nextGuardCallId++;
-	return new Promise((resolveCall, rejectCall) => {
-		span.pendingGuardCalls.set(callId, { resolveCall, rejectCall });
-		sendIpc({ type: "guard_call", cellId: span.cellId, callId, op, paths: guarded });
-	});
-};
-
 // Node <=25.8 routes REPL runtime errors through _domain; Node 25.9+ uses options.handleError above.
 replServer._domain?.removeAllListeners?.("error");
 replServer._domain?.on("error", onRuntimeError);
@@ -734,7 +637,6 @@ function handleExecute({ cellId, code, hasBridge, catalog, pendingNamespaces }) 
 		namespaceCache: new Map(),
 		callers: new Map(),
 		pendingHostCalls: new Map(),
-		pendingGuardCalls: new Map(),
 		pendingTextParts: [],
 		pendingTextChars: 0,
 		flushHandle: undefined,
@@ -754,10 +656,6 @@ function handleExecute({ cellId, code, hasBridge, catalog, pendingNamespaces }) 
 				pending.reject(new Error("Node REPL cell finished before tool call completed"));
 			}
 			span.pendingHostCalls.clear();
-			for (const pending of span.pendingGuardCalls.values()) {
-				pending.rejectCall(new Error("Node REPL cell finished before the filesystem guard answered"));
-			}
-			span.pendingGuardCalls.clear();
 			try {
 				sendIpc({ type: "done", cellId, rssBytes: process.memoryUsage.rss(), ok: !error, ...(error ? { error: formatReplError(error) } : {}) });
 			} catch (renderFailure) {
@@ -806,15 +704,6 @@ function handleHostReply({ cellId, callId, ok, value, error }) {
 	pending.reject(err);
 }
 
-function handleGuardReply({ cellId, callId, ok, reason }) {
-	const span = activeSpan;
-	if (!span || span.cellId !== cellId) return;
-	const pending = span.pendingGuardCalls.get(callId);
-	if (!pending) return;
-	span.pendingGuardCalls.delete(callId);
-	pending.resolveCall(ok ? { ok: true } : { ok: false, reason: reason || "the guard refused the call without a reason" });
-}
-
 function handleCancel({ cellId, error }) {
 	const span = activeSpan;
 	if (!span || span.cellId !== cellId || span.settled) return;
@@ -830,7 +719,6 @@ process.on("message", (message) => {
 	if (message.type === "execute") handleExecute(message);
 	else if (message.type === "cancel") handleCancel(message);
 	else if (message.type === "host_reply") handleHostReply(message);
-	else if (message.type === "guard_reply") handleGuardReply(message);
 	else if (message.type === "shutdown") {
 		replServer.close();
 		input.end();

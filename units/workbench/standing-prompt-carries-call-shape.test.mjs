@@ -151,20 +151,21 @@ test("the composed part states a search for text a script carries is written wit
 	assert(part.includes("literal flag"), "the part does not state the literal search: " + part.slice(-400));
 });
 // Row 3.1 of a-repl-door-the-codemode-block-names, decision 4: the standing text gains the repl variant of the
-// door description - the call shape, the memory bound and its reset notice, the per-cell timeout, and the
-// direct-versus-guarded split - while a session on on or only sees the description it sees today. Every sentence
+// door description - the call shape, the memory bound and its reset notice, the per-cell timeout - while a session
+// on on or only sees the description it sees today. The guarded write mechanism came out with
+// the-repl-guard-comes-out (the reader's ruling of 2026-12-19), and the variant names no guarded surface. Every sentence
 // of the variant is measured in the vendored core the door runs on: the cell's captured console (node-repl-child.mjs
 // - the context's console arrives over IPC in exact call order, and the value a cell ends on carries no answer),
 // the discovery globals (tools-proxy.mjs, DISCOVERY_GLOBALS), the 512 MiB bound (repl-memory.ts,
 // DEFAULT_MAX_MEMORY_MIB), the 300 s cell timeout (node-repl.ts, DEFAULT_CELL_TIMEOUT_SECONDS, and the timeout
-// answer names the bound and says the REPL state was preserved) and the guarded split (row 1.2).
+// answer names the bound and says the REPL state was preserved).
 //
 // Red first: composeStandingPrompt knows no repl variant - a repl session is met with the built-in door's
 // description, whose envelope (one async call, 256 MB, @options bounds) misdescribes the door it runs under.
 
 const REPL_DOOR_MARK = "REPL door";
 
-test("a repl session is met with the repl door's description: call shape, memory bound, timeout and the split (3.1)", async () => {
+test("a repl session is met with the repl door's description: call shape, memory bound and timeout (3.1)", async () => {
 	const { text } = await composedOn("repl");
 	const at = text.indexOf(REPL_DOOR_MARK);
 	assert.notEqual(at, -1, "no repl door description was composed for a repl session: " + text.slice(0, 300));
@@ -174,8 +175,7 @@ test("a repl session is met with the repl door's description: call shape, memory
 	assert(part.includes("512 MiB"), `the repl door's description does not carry the memory bound: ${part.slice(0, 400)}`);
 	assert(/reset/.test(part), `the repl door's description does not carry the reset: ${part.slice(0, 400)}`);
 	assert(part.includes("300 s"), `the repl door's description does not carry the per-cell timeout: ${part.slice(0, 400)}`);
-	assert(/guard/.test(part), `the repl door's description does not carry the guarded split: ${part.slice(0, 400)}`);
-	assert(part.includes("not intercepted"), `the repl door's description does not name the residual the guards do not hold: ${part.slice(0, 400)}`);
+	assert(!/guard/i.test(part), `the repl door's description names a guarded surface that came out with the-repl-guard-comes-out: ${part.slice(0, 400)}`);
 });
 
 test("the repl session is met with the built-in door's envelope nowhere in its text (3.1)", async () => {
@@ -183,6 +183,22 @@ test("the repl session is met with the built-in door's envelope nowhere in its t
 	for (const mark of ["256 MB", "@options", "body of one async call", "text(value)"]) {
 		assert(!text.includes(mark), `the repl greeting carries the built-in door's ${mark}: ` + text.slice(0, 400));
 	}
+});
+
+// Row 1.1 of the-cell-holds-its-own-processes: the cell's own reach is stateful, and the teaching stands in the
+// repl text alone - a built-in codemode script runs stateless per call in the QuickJS sandbox, with no process
+// surface. The measurement the sentences rest on stands in scratch/repl-held-process-pattern.mjs.
+
+test("a repl session is taught that a process the cell spawns stands between calls (1.1)", async () => {
+	const { text } = await composedOn("repl");
+	assert(text.includes("stands in a variable the REPL keeps between"), `the repl greeting does not teach the held-process capacity: ` + text.slice(0, 400));
+	assert(text.includes("a marker written after each command"), `the repl greeting does not name the wiring a held process needs: ` + text.slice(0, 400));
+	assert(text.includes("A reset clears the"), `the repl greeting does not say what a reset does to the held processes: ` + text.slice(0, 400));
+});
+
+test("an only session is taught nothing of the held processes (1.1)", async () => {
+	const { text } = await composedOn("only");
+	assert(!text.includes("stands in a variable the REPL keeps"), `an only session was taught the held-process capacity: ` + text.slice(0, 400));
 });
 
 test("the repl session keeps the call discipline the machine's scripts write from (3.1)", async () => {

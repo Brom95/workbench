@@ -86,13 +86,6 @@ export interface NodeReplRuntimeOptions {
 	defaultTimeout?: number | null;
 	maxMemoryMiB?: number;
 	maxViewChars?: number;
-	/**
-	 * Absolute paths the guards watch: filesystem mutations a cell makes under them are decided by `guard`
-	 * before they run (row 1.2 of a-repl-door-the-codemode-block-names). Omit or leave empty for no guard.
-	 */
-	guardedRoots?: readonly string[];
-	/** The guard itself: {ok:true} lets the mutation run; {ok:false, reason} refuses it and the file stands. */
-	guard?: (request: { op: string; paths: string[] }) => { ok: true } | { ok: false; reason: string } | Promise<{ ok: true } | { ok: false; reason: string }>;
 	/** Called when the REPL child process exits unexpectedly while idle between cells. */
 	onUnexpectedExit?: (reason: string) => void;
 }
@@ -134,13 +127,6 @@ type ChildMessage =
 			name?: string;
 			global?: DiscoveryGlobal;
 			args?: unknown;
-	  }
-	| {
-			type: "guard_call";
-			cellId: number;
-			callId: number;
-			op: string;
-			paths: string[];
 	  }
 	| { type: "done"; cellId: number; rssBytes: number; ok: boolean; error?: string };
 
@@ -319,8 +305,6 @@ export class NodeReplRuntime {
 
 	private readonly _ownsOutputDir: boolean;
 	private _onUnexpectedExit?: (reason: string) => void;
-	private readonly _guardedRoots: readonly string[];
-	private readonly _guard?: (request: { op: string; paths: string[] }) => { ok: true } | { ok: false; reason: string } | Promise<{ ok: true } | { ok: false; reason: string }>;
 	private _child: ChildProcess | undefined;
 	private _childStderrTail = "";
 	private _activeCell: ActiveCell | undefined;
@@ -346,8 +330,6 @@ export class NodeReplRuntime {
 			options.defaultTimeout === undefined ? DEFAULT_CELL_TIMEOUT_SECONDS : options.defaultTimeout;
 		this.maxViewChars = options.maxViewChars ?? DEFAULT_MAX_VIEW_CHARS;
 		this._onUnexpectedExit = options.onUnexpectedExit;
-		this._guardedRoots = (options.guardedRoots ?? []).map((p) => resolve(p));
-		this._guard = options.guard;
 		registerExitCleanup();
 	}
 
@@ -379,11 +361,6 @@ export class NodeReplRuntime {
 			childEnv.REPL_ENV = this.envDir;
 		} else {
 			delete childEnv.REPL_ENV;
-		}
-		if (this._guardedRoots.length > 0) {
-			childEnv.REPL_GUARDED_ROOTS = JSON.stringify(this._guardedRoots);
-		} else {
-			delete childEnv.REPL_GUARDED_ROOTS;
 		}
 		// bun's IPC channel drops every message the child sends while the channel is opened with node's
 		// "advanced" serialization (measured 2026-12-18: under a bun parent the execute message draws no answer,
@@ -523,34 +500,6 @@ export class NodeReplRuntime {
 			}
 		} else if (message.type === "host_call") {
 			void this._dispatchHostCall(active, message);
-		} else if (message.type === "guard_call") {
-			void this._dispatchGuardCall(active, message);
-		}
-	}
-
-	/**
-	 * One guarded filesystem mutation's decision (row 1.2 of a-repl-door-the-codemode-block-names): the workbench's
-	 * guard answers before the child's wrapped call runs; a refusal reaches the cell as an error and the file
-	 * stands as it was. Without a guard the mutation runs.
-	 */
-	private async _dispatchGuardCall(
-		active: ActiveCell,
-		message: Extract<ChildMessage, { type: "guard_call" }>,
-	): Promise<void> {
-		const { cellId, callId, op, paths } = message;
-		const reply = (payload: { ok: true } | { ok: false; reason: string }) => {
-			if (this._activeCell !== active || active.settled || !active.child.connected) return;
-			try {
-				active.child.send({ type: "guard_reply", cellId, callId, ...payload });
-			} catch {
-				/* Child already closed. */
-			}
-		};
-		try {
-			const decision = this._guard ? await this._guard({ op, paths }) : { ok: true as const };
-			reply(decision.ok ? { ok: true } : { ok: false, reason: decision.reason });
-		} catch (error) {
-			reply({ ok: false, reason: `the guard failed: ${error instanceof Error ? error.message : String(error)}` });
 		}
 	}
 

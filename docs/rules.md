@@ -3,9 +3,8 @@
 The machine reads two rules texts at the agent home and replaces the whole system prompt with a composed text
 that carries them and the codemode and tool-finding descriptions, and nothing else the harness would contribute.
 Under the `repl` mode the codemode description the composed text carries is the repl door's own: the call shape as
-a cell of a persistent REPL, the memory bound and its reset notice, the per-cell timeout, and the split between
-the direct surface and the guarded doors - one reading, the text the standing prompt composes and the door's own
-description is filled from.
+a cell of a persistent REPL, the memory bound and its reset notice and the per-cell timeout - one reading, the
+text the standing prompt composes and the door's own description is filled from.
 
 ## The two texts
 

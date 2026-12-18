@@ -3,8 +3,8 @@
 ## Purpose
 
 The repl mode of the codemode block and the door it hands a session: one tool named `codemode` running the script
-in a persistent REPL, with the state, the bounds and the guarded writes that door stands on. The requirements below
-stand the mode in the settings, the isolated child the REPL keeps its state in, the guarded doors a write passes,
+in a persistent REPL, with the state and the bounds that door stands on. The requirements below stand the mode in
+the settings, the isolated child the REPL keeps its state in, the door's description the standing text carries,
 and the workbench readings that report the session's mode from it.
 
 ## Requirements
@@ -54,23 +54,6 @@ with a notice that names the reason. One call SHALL be bounded by a timeout the 
 
 - **WHEN** a call pushes the REPL over its memory bound
 - **THEN** the REPL is reset, the answer carries the notice, and the next call runs in a fresh REPL
-
-### Requirement: Writes from the REPL pass through the guarded doors
-
-A write to the repository from inside the REPL SHALL pass through the workbench's guarded write doors; the REPL's
-direct surface SHALL be limited to what the door description names. The door description SHALL say what the REPL
-reaches directly and what routes through a guarded call.
-
-#### Scenario: The script writes a file the guards watch
-
-- **WHEN** a REPL call writes to a path under a guarded root
-- **THEN** the write passes the guard like any other written call, and a refusal leaves the file unchanged
-
-#### Scenario: The door description carries the shape
-
-- **WHEN** the standing text is read against a repl session
-- **THEN** it carries the repl door's description: the call shape, the memory bound, the timeout, and the split
-  between the direct surface and the guarded doors
 
 ### Requirement: The workbench's readings recognize the repl mode
 
@@ -186,3 +169,64 @@ the script reaches it in, and SHALL name no form for a name the session's script
 - **WHEN** a written call names a tool through the dotted shape the doors teach or the underscored shape the bridge's
   protocol writes
 - **THEN** both read as the same tool, and the answer names its form
+
+### Requirement: The standing text carries the repl door's description
+
+The composed text a repl session is greeted with SHALL name the door's call shape, its memory bound and its
+per-cell timeout, and SHALL name no guarded write surface: the description promises what the runtime holds. The
+door's own description stands filled from the same reading, so no second copy of the shape exists.
+
+#### Scenario: A repl session reads its door's description
+
+- **WHEN** the standing text is composed for a repl session
+- **THEN** it names the call shape, the memory bound and the per-cell timeout, and carries no sentence promising a
+  guarded surface
+
+#### Scenario: The door's description is filled from the same reading
+
+- **WHEN** the codemode door under repl composes its own description
+- **THEN** it carries the same sentences the standing text carries for the door
+
+### Requirement: The standing text teaches the cell to hold its own processes
+
+The composed text a repl session is greeted with SHALL teach that a process the cell spawns - a shell, an
+interpreter, a worker - stands in a variable the REPL keeps between calls, SHALL say a reset clears the held
+processes with its notice, and SHALL name the wiring a held process needs as one pattern. The built-in door's
+variant carries no such teaching: a built-in codemode script runs stateless per call in the sandbox.
+
+#### Scenario: A repl session reads the teaching
+
+- **WHEN** the standing text is composed for a repl session
+- **THEN** it names the held-process capacity, the reset's clearing of it, and the wiring pattern
+
+#### Scenario: A built-in session is taught nothing of it
+
+- **WHEN** the standing text is composed for an on or only session
+- **THEN** it carries no sentence teaching the held-process capacity
+
+### Requirement: The REPL carries a persistent package directory
+
+A repl session's door SHALL run its REPL with one persistent env directory under the agent home, and a package
+installed into that directory SHALL stand across the REPL's resets and across sessions, importing bare from the
+cell. The standing text's repl variant SHALL name the directory in one sentence; the built-in door's variant
+SHALL carry no such sentence.
+
+#### Scenario: The default deps name the directory
+
+- **WHEN** the default deps are read for a repl session
+- **THEN** the env directory provider answers one directory under the agent home
+
+#### Scenario: A package installed under the directory outlives the REPL
+
+- **WHEN** a cell installs a package under the env directory, the REPL resets, and a fresh REPL imports the package
+- **THEN** the import resolves from the env directory and the cell receives the package's own export
+
+#### Scenario: A repl session reads the teaching
+
+- **WHEN** the standing text is composed for a repl session
+- **THEN** it names the env directory and that packages installed under it stand across resets and sessions
+
+#### Scenario: A built-in session is taught nothing of it
+
+- **WHEN** the standing text is composed for an on or only session
+- **THEN** it carries no sentence naming the env directory

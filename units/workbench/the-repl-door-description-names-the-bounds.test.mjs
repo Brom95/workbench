@@ -1,13 +1,15 @@
 // Row 4.1 of the-repl-door-is-wired-and-the-run-reaches-it: the door's description is composed from the standing
-// text's repl variant and names the call shape, the memory bound, the timeout and the split between the direct
-// surface and the guarded doors.
+// text's repl variant and names the call shape, the memory bound and the timeout. The guarded write mechanism came
+// out with the-repl-guard-comes-out (the reader's ruling of 2026-12-19), and the description names no guarded
+// surface.
 //
 // Red first: the door carried a static description that named a memory bound and a timeout but neither their
-// values (512 MiB, 300 s) nor the guarded split, so reading the bound out of the description failed while the
-// description was unwired. Green: the description is the standing text's repl variant, which names each of them.
+// values (512 MiB, 300 s), so reading the bound out of the description failed while the description was unwired.
+// Green: the description is the standing text's repl variant, which names each of them.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeDeps, default as activate } from "./index.ts";
+import { callShapePartOf } from "./standing-prompt.js";
 
 function hostFixture(mode) {
 	const registered = [];
@@ -22,7 +24,7 @@ function hostFixture(mode) {
 	return { pi, registered };
 }
 
-test("the door's description is the standing text's repl variant and names the bound, the timeout and the split", () => {
+test("the door's description is the standing text's repl variant and names the bound, the timeout and the call shape", () => {
 	const f = hostFixture("repl");
 	activate(f.pi, makeDeps({ log: () => {} }));
 	const door = f.registered.find((tool) => tool.name === "codemode");
@@ -31,7 +33,17 @@ test("the door's description is the standing text's repl variant and names the b
 	const head = JSON.stringify(description.slice(0, 160));
 	assert.ok(description.includes("512 MiB"), "the door's description does not name the memory bound: " + head);
 	assert.ok(description.includes("300 s"), "the door's description does not name the timeout: " + head);
-	assert.ok(description.includes("guarded"), "the door's description does not name the direct/guarded split: " + head);
+	assert.ok(!/guard/i.test(description), "the door's description names a guarded surface that came out with the-repl-guard-comes-out: " + head);
 	assert.ok(description.includes("persistent REPL"), "the door's description does not name the call shape: " + head);
+	// Row 2.1 of the-repl-door-carries-a-persistent-env-directory: the repl variant names the persistent package
+	// directory the child exports as $REPL_ENV.
+	assert.ok(description.includes("$REPL_ENV"), "the door's description does not name the env directory: " + head);
 	if (typeof door.close === "function") door.close();
+});
+
+// Row 2.1 of the-repl-door-carries-a-persistent-env-directory: the built-in variant stays byte-identical - the
+// built-in door runs stateless per call and carries no env directory, so it is taught none.
+test("the built-in variant of the door text carries no env-directory sentence", () => {
+	const builtin = callShapePartOf();
+	assert.ok(!builtin.includes("$REPL_ENV"), "the built-in variant grew an env-directory sentence: " + JSON.stringify(builtin.slice(0, 200)));
 });

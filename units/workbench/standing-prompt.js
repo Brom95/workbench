@@ -175,8 +175,7 @@ const CALL_DISCIPLINE_LINES = [
 // - the context's console arrives over IPC in exact call order, and the value a cell ends on carries no answer),
 // the discovery globals (tools-proxy.mjs, DISCOVERY_GLOBALS), the memory bound and its reset notice
 // (repl-memory.ts, DEFAULT_MAX_MEMORY_MIB, and design decision 5), the per-cell timeout (node-repl.ts,
-// DEFAULT_CELL_TIMEOUT_SECONDS - the timeout answer names the bound and says the REPL state was preserved) and
-// the guarded split (row 1.2 of this change).
+// DEFAULT_CELL_TIMEOUT_SECONDS - the timeout answer names the bound and says the REPL state was preserved).
 const REPL_DOOR_LINES = [
 	// The opening names the door and its input before anything about the cell's interior. pi's built-in codemode
 	// description opens the same way - "Run JavaScript in a sandbox: the input is the raw body of an async function
@@ -225,11 +224,20 @@ const REPL_DOOR_LINES = [
 	"One call is bounded by its own timeout or 300 s by default; the bound that stops a call answers as cut, names",
 	"the timeout, and says the REPL kept the state the cell reached.",
 	"",
-	"The split between the direct surface and the guarded doors: a cell's import of fs or fs/promises answers with",
-	"a module whose mutation calls pass through the workbench's guard before they run - under a guarded root a",
-	"refusal leaves the file as it was, while reads and mutations outside every guarded root run directly. The",
-	"synchronous filesystem API and require(\"fs\") are not intercepted, and child_process carries the bash call's",
-	"exposure: logged and bounded, not blocked.",
+	// The held-process paragraph (the-cell-holds-its-own-processes): the cell's own reach is stateful - measured
+	// 2026-12-19 in the live session, scratch/repl-held-process-pattern.mjs: a shell spawned in a cell variable
+	// stood across two door calls with its directory, its exported environment and a background job alive. The
+	// sentence teaches the capacity and names the wiring a held process needs; no tool surface ships with it.
+	"A process the cell spawns - a shell, an interpreter, a worker - stands in a variable the REPL keeps between",
+	"calls: a later cell reads it back, with the directory, environment and jobs it carried. A reset clears the",
+	"held processes with its notice. The wiring a held process needs is one pattern:",
+	"a marker written after each command, a timeout around the wait, and a buffer read back whole.",
+	"",
+	// The env-directory sentence (the-repl-door-carries-a-persistent-env-directory): the machine's one persistent
+	// package directory stands under the agent home and the child exports it as $REPL_ENV (node-repl-child.mjs);
+	// bare specifiers resolve against its node_modules ahead of the project's (the child's registerHooks resolve).
+	"A package the cell installs under `$REPL_ENV` - the session's persistent package directory - stands across",
+	"the REPL's resets and across sessions, and imports bare from any cell.",
 ];
 
 const REPL_CALL_SHAPE_LINES = [...REPL_DOOR_LINES, ...CALL_DISCIPLINE_LINES];

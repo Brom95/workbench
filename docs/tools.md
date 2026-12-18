@@ -4,8 +4,10 @@ The machine runs in `codemode-only` by default - the script door and the finding
 plain tool surface does not. The harness's mode decides which surface a session receives. `on` and `only` hand the
 session the built-in script door; `repl` hands it the workbench's own door under the same name - a persistent REPL
 whose cell state survives between the calls of the session, bounded by a memory bound (512 MiB by default) and a
-per-cell timeout (300 s by default), with file mutations under a guarded root passing the workbench's guard before
-they run. While the mode is `repl` the built-in codemode stands disabled and the installer keeps the two settings
+per-cell timeout (300 s by default). The cell's own reach is stateful: a process the cell spawns - a shell, an
+interpreter, a worker - stands in a variable the REPL keeps between calls, and the standing text teaches the
+pattern. The REPL carries one persistent package directory under the agent home (`$REPL_ENV`): a package
+installed there stands across resets and sessions and imports bare from the cell. While the mode is `repl` the built-in codemode stands disabled and the installer keeps the two settings
 in step: the extensions carry `-builtin:codemode` while the mode is repl and the entry leaves when it does not.
 
 - `codemode` - the script door: every piece of work arrives through a call the script writes. Its own description
