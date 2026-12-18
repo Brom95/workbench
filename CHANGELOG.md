@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.7] - 2026-12-18
+
+The thought-loop guard comes out whole under the reader's word «Удаляем из pi-workbench loop guard, он не эффективен и не работает»: the watch over the model's own generation stood removed, scans, cut, restart and all.
+
+- The tail, signature, filler/stall and chain scans, the cut and restart path, the thinking-off turn, the per-turn budget and the guard's journal lines leave with the pure module (units/workbench/thought-loop-guard.js) and the scanner worker (units/workbench/thought-loop-scanner.worker.js), the five files that carried them and the wiring that drove them in activate().
+- The eleven WORKBENCH_THOUGHT_LOOP_* settings leave; no other unit or document read them.
+- activate() builds no worker and returns no { scanner }; the unfinished-work tell of the-goal-asks-an-interruption-reason-before-a-run-ends keeps its counter and its per-user-turn reset.
+- The manifest and the installer ship two files fewer; the capability spec openspec/specs/thought-loop-guard/spec.md stands removed with the change's archive.
+- The suite runs 712 pass 0 fail across 111 files and tsc is clean; the retired-count guard of installer.test.mjs moves to twenty-eight with the code rule line the-code-rule-says-before-any-code-is-written retired.
+
 ## [0.1.6] - 2026-12-15
 
 The thought-loop guard gains the signature scan over circling thoughts, the declaration scan comes out, and the scan's signal stands on the degeneration literature.

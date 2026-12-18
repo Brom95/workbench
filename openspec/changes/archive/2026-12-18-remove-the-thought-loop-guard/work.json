@@ -1,0 +1,24 @@
+{
+  "goal": null,
+  "tasks": {},
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T08:08:30Z",
+      "set_by": "the reader",
+      "reason": "Удаляем из pi-workbench loop guard, он не эффективен и не работает"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: Удаляем из pi-workbench loop guard, он не эффективен и не работает",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T08:08:30Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}
