@@ -1,0 +1,24 @@
+{
+  "goal": null,
+  "tasks": {},
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T19:32:12Z",
+      "set_by": "the reader",
+      "reason": "The reader answered the queue proposal with «давай очередь» on 2026-12-18: a second call of the session waits for the running cell instead of being refused, the limits stand on each call and the shared state stands unbroken."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: The reader answered the queue proposal with «давай очередь» on 2026-12-18: a second call of the session waits for the running cell instead of being refused, the limits stand on each call and the shared state stands unbroken.",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T19:32:12Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}

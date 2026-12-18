@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.10] - 2026-12-18
+
+The repl door answers a second call of the session by waiting for the first: the calls of one turn run one after the other in the same REPL instead of the second meeting a refusal.
+
+- the-repl-door-queues-a-second-call: the runtime answered a call that arrived while another cell ran with the refusal "Another Node REPL cell is already executing..." - measured 2026-12-18 in the reader's live session, where the run's own first pass met it. The session's cells now chain in a FIFO queue: a queued call starts in the same REPL when the active cell settles, seeing the state that call left, and its timeout is armed inside its own start, so it is cut for its execution and never for the wait. The busy refusal left with the queue, close() leaves a waiting call the closed-runtime error, and the standing text's repl variant names the queueing in one sentence while the built-in variant stays byte-identical.
+- The suite runs 762 pass 0 fail across 125 files and tsc is clean.
+
 ## [0.1.9] - 2026-12-18
 
 The repl door carries a persistent package directory, and the two changes that followed the door's wiring land with it: the guarded write mechanism comes out at the reader's ruling, and the standing text teaches the cell the processes it holds.

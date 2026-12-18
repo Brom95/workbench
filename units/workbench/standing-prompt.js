@@ -217,6 +217,10 @@ const REPL_DOOR_LINES = [
 	"The REPL holds global variables across the session - a variable, a function or an import a cell declares once",
 	"stands in every cell after - and several steps combine in one cell, a loop or a value handed from one to the",
 	"next, instead of a fresh call per step. The work stands in one place, reaching the host tools through `tools`.",
+	// The queueing sentence (the-repl-door-queues-a-second-call): the runtime chains the session's cells, so two
+	// calls of one turn run one after the other in the same REPL instead of the second meeting the busy refusal.
+	"The calls of one turn run one after the other in the same REPL: a second call waits for the first and both see",
+	"the state the first left.",
 	"",
 	"The REPL keeps a memory bound of 512 MiB by default, settable in the codemode block. A call that pushes the",
 	"REPL over its bound resets it: the answer carries the notice naming the reason, and the next call runs in a",

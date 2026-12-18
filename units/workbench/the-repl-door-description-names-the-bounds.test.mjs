@@ -38,6 +38,9 @@ test("the door's description is the standing text's repl variant and names the b
 	// Row 2.1 of the-repl-door-carries-a-persistent-env-directory: the repl variant names the persistent package
 	// directory the child exports as $REPL_ENV.
 	assert.ok(description.includes("$REPL_ENV"), "the door's description does not name the env directory: " + head);
+	// Row 2.1 of the-repl-door-queues-a-second-call: the repl variant names the queueing - the calls of one turn
+	// run one after the other in the same REPL.
+	assert.ok(description.includes("run one after the other in the same REPL"), "the door's description does not name the queueing: " + head);
 	if (typeof door.close === "function") door.close();
 });
 
@@ -46,4 +49,7 @@ test("the door's description is the standing text's repl variant and names the b
 test("the built-in variant of the door text carries no env-directory sentence", () => {
 	const builtin = callShapePartOf();
 	assert.ok(!builtin.includes("$REPL_ENV"), "the built-in variant grew an env-directory sentence: " + JSON.stringify(builtin.slice(0, 200)));
+	// Row 2.1 of the-repl-door-queues-a-second-call: the built-in door's calls are stateless and never meet a
+	// running cell, so it is taught no queueing.
+	assert.ok(!builtin.includes("run one after the other in the same REPL"), "the built-in variant grew a queueing sentence: " + JSON.stringify(builtin.slice(0, 200)));
 });

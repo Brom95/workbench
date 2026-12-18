@@ -308,6 +308,9 @@ export class NodeReplRuntime {
 	private _child: ChildProcess | undefined;
 	private _childStderrTail = "";
 	private _activeCell: ActiveCell | undefined;
+	// Row 1.1 of the-repl-door-queues-a-second-call: the session's queue - one FIFO chain of cell starts. The
+	// tail swallows both answers, so a failed cell never breaks the chain.
+	private _queueTail: Promise<unknown> = Promise.resolve();
 	private _nextCellId = 1;
 	private _hasExecuted = false;
 	private _syncedCatalogId: number | undefined;
@@ -566,7 +569,10 @@ export class NodeReplRuntime {
 		}
 	}
 
-	/** Execute one JavaScript cell. Rejects concurrent calls while another cell is running. */
+	/** Execute one JavaScript cell. A call that arrives while the session's REPL runs another cell joins the
+	 * session's queue and starts in the same REPL when the active cell settles, seeing the state that cell left
+	 * (row 1.1 of the-repl-door-queues-a-second-call): the busy refusal left with the queue, and each call's
+	 * timeout is armed inside the start, so a queued call is cut for its own execution and never for the wait. */
 	execute(code: string, options: NodeReplExecuteOptions = {}): Promise<NodeReplExecuteResult> {
 		if (this.closed) return Promise.reject(new Error("Node REPL runtime is closed"));
 		if (typeof code !== "string") return Promise.reject(new TypeError("Node REPL code must be a string"));
@@ -574,16 +580,15 @@ export class NodeReplRuntime {
 		const cellId = this._nextCellId++;
 		const id = options.id ?? `cell-${cellId}`;
 
-		if (this._activeCell && !this._activeCell.settled) {
-			const errMsg =
-				"Another Node REPL cell is already executing. Wait for the current cell to finish before invoking codemode again.";
-			return Promise.resolve({
-				content: [{ type: "text", text: errMsg }],
-				details: { id, calls: [], error: errMsg, aborted: false, timedOut: false, truncated: false, busy: true },
-				isError: true,
-			});
-		}
+		const start = this._queueTail.then(
+			() => this._startCell(code, options, cellId, id),
+			() => this._startCell(code, options, cellId, id),
+		);
+		this._queueTail = start.then(() => undefined, () => undefined);
+		return start;
+	}
 
+	private _startCell(code: string, options: NodeReplExecuteOptions, cellId: number, id: string): Promise<NodeReplExecuteResult> {
 		const timeoutMs = resolveTimeoutMs(options.timeoutMs, this.defaultTimeout);
 		const maxViewChars = options.maxViewChars ?? this.maxViewChars;
 		const { signal, toolBridge, imageOptions } = options;
