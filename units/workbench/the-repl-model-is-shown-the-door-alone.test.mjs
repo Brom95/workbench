@@ -1,6 +1,9 @@
 // Row 1.3 of the-repl-door-is-wired-and-the-run-reaches-it: under mode repl the model is shown the door alone -
 // the declarations of the direct surface leave the model's request, and the tools stay reachable through the
-// door's nested calls. Design decision 6, on the reader's tap «Да, спрятать всё».
+// door's nested calls. Design decision 6 stands on the reader's tap of 2026-12-18, which answers yes to hiding
+// every declaration but the door's; his words stand in the change's own record under openspec/changes/, the one
+// place this repository keeps the reader's language as he wrote it (row 1.1 of the-repositories-hold-no-russian-
+// except-data-under-test).
 //
 // The mechanism stands in the declaration carrier: its prepareLoadout hides every declaration but codemode's, and
 // a hook that hides a declaration leaves the tool active and callable through the script door. Under repl codemode
