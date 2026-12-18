@@ -225,8 +225,12 @@ const REPL_DOOR_LINES = [
 	"The REPL keeps a memory bound of 512 MiB by default, settable in the codemode block. A call that pushes the",
 	"REPL over its bound resets it: the answer carries the notice naming the reason, and the next call runs in a",
 	"fresh REPL. The working directory changing and the environment configuration changing reset it the same way.",
-	"One call is bounded by its own timeout or 300 s by default; the bound that stops a call answers as cut, names",
-	"the timeout, and says the REPL kept the state the cell reached.",
+	// Row 2.1 of the-codemode-door-honours-the-options-line: "its own timeout" becomes reachable with the door's
+	// reading of the cell's first-line marker, so the paragraph names the way to it - a cell that waits for the
+	// user names its wait. The built-in variant carries the built-in door's own marker teaching and stays as it is.
+	"One call is bounded by its own timeout or 300 s by default: a cell that waits - a question held for the user -",
+	"names its wait on its first line, `// @options: {\"timeout_ms\": 86400000}`, the one field this door carries.",
+	"The bound that stops a call answers as cut, names the timeout, and says the REPL kept the state the cell reached.",
 	"",
 	// The held-process paragraph (the-cell-holds-its-own-processes): the cell's own reach is stateful - measured
 	// 2026-12-19 in the live session, scratch/repl-held-process-pattern.mjs: a shell spawned in a cell variable

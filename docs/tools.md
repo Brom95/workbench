@@ -5,7 +5,8 @@ plain tool surface does not. The harness's mode decides which surface a session 
 session the built-in script door; `repl` hands it the workbench's own door under the same name - a persistent REPL
 whose cell state survives between the calls of the session, bounded by a memory bound (512 MiB by default) and a
 per-cell timeout (300 s by default). The calls of one turn run one after the other in the same REPL: a second call
-waits for the first instead of meeting a refusal. The cell's own reach is stateful: a process the cell spawns - a shell, an
+waits for the first instead of meeting a refusal. A cell that waits names its wait: its first line carries
+`// @options: {"timeout_ms": N}`, the one field the door carries of the options line. The cell's own reach is stateful: a process the cell spawns - a shell, an
 interpreter, a worker - stands in a variable the REPL keeps between calls, and the standing text teaches the
 pattern. The REPL carries one persistent package directory under the agent home (`$REPL_ENV`): a package
 installed there stands across resets and sessions and imports bare from the cell. While the mode is `repl` the built-in codemode stands disabled and the installer keeps the two settings

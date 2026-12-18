@@ -26,6 +26,7 @@ import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, creat
 import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
 import { KEEP_DECLARED, declarationCarrierTool } from "./declaration-carrier.js";
 import { journalAppend } from "./journal.js";
+import { cellOptionsOf } from "./cell-options.js";
 import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSkillNamesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, carriesNonLatinScript, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
@@ -2029,10 +2030,26 @@ function replDoorTool(deps: Deps) {
 			ctx?: { executeTool: (name: string, args: unknown, opts?: unknown) => Promise<any> },
 		) => {
 			const code = String((params as { code?: unknown } | null | undefined)?.code ?? "");
+			// Row 1.1 of the-codemode-door-honours-the-options-line: the cell's own first-line marker reaches the
+			// runtime's per-call timeout. A marker the door cannot honour answers the refusal and runs no cell - a
+			// bound the call cannot read is worse than no bound.
+			const cellOptions = cellOptionsOf(code);
+			if (!cellOptions.ok) {
+				const refusal = `workbench: ${cellOptions.error}. The cell ran nothing.`;
+				return {
+					content: [{ type: "text" as const, text: refusal }],
+					details: { error: cellOptions.error },
+					isError: true,
+				};
+			}
 			// SAFETY: the bridge comes from the untyped .js module; the vendored runtime reads it as ReplToolBridge.
 			const toolBridge: any = ctx ? makeReplToolBridge({ toolCallId, ctx, deps, signal, onUpdate }) : undefined;
 			const ensured = ensureRuntime();
-			const result = await ensured.runtime.execute(code, { signal, toolBridge });
+			const result = await ensured.runtime.execute(code, {
+				signal,
+				toolBridge,
+				...(cellOptions.options?.timeoutMs !== undefined ? { timeoutMs: cellOptions.options.timeoutMs } : {}),
+			});
 			if (!ensured.resetReason) return result;
 			// The reset's answer: a notice naming the reason rides with the call's result, the way the runtime's own
 			// memory-bound reset answers with one.

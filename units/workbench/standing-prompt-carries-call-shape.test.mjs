@@ -180,7 +180,10 @@ test("a repl session is met with the repl door's description: call shape, memory
 
 test("the repl session is met with the built-in door's envelope nowhere in its text (3.1)", async () => {
 	const { text } = await composedOn("repl");
-	for (const mark of ["256 MB", "@options", "body of one async call", "text(value)"]) {
+	// "@options" left this list with the-codemode-door-honours-the-options-line (row 2.1): the marker is no longer
+	// the built-in door's alone - the repl door teaches its own timeout_ms reading of it. The built-in envelope's
+	// marks that stay exclusive are the ones below, among them the output field the repl door refuses by name.
+	for (const mark of ["256 MB", "max_output_tokens", "body of one async call", "text(value)"]) {
 		assert(!text.includes(mark), `the repl greeting carries the built-in door's ${mark}: ` + text.slice(0, 400));
 	}
 });

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.11] - 2026-12-18
+
+The codemode door honours the cell's options line: a cell that waits names its wait.
+
+- the-codemode-door-honours-the-options-line: the door handed the runtime no timeout and the cell could not save itself - a question held for the user was cut at the default 300 s, the timer living in the parent while the child's protocol knows only output, host_call and done. The door now reads the cell's first line: a `// @options:` marker's `timeout_ms` - the shape pi's codemode source format carries, narrowed to the one field this door honours - reaches the runtime's per-call timeout. A marker naming another door's field, carrying malformed JSON, or carrying a timeout outside a positive integer up to the runtime's bound answers a refusal that names the marker's shape and runs no cell. The standing text's repl variant teaches the marker beside the bound it names, the built-in variant stays byte-identical, and the "@options" mark left the built-in-envelope guard as the marker is no longer that door's alone.
+- The suite runs 767 pass 0 fail across 127 files and tsc is clean.
+
 ## [0.1.10] - 2026-12-18
 
 The repl door answers a second call of the session by waiting for the first: the calls of one turn run one after the other in the same REPL instead of the second meeting a refusal.

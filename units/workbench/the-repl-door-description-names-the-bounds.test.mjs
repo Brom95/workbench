@@ -41,6 +41,10 @@ test("the door's description is the standing text's repl variant and names the b
 	// Row 2.1 of the-repl-door-queues-a-second-call: the repl variant names the queueing - the calls of one turn
 	// run one after the other in the same REPL.
 	assert.ok(description.includes("run one after the other in the same REPL"), "the door's description does not name the queueing: " + head);
+	// Row 2.1 of the-codemode-door-honours-the-options-line: the repl variant teaches the first-line marker - the
+	// way to name the call's own timeout.
+	assert.ok(description.includes("// @options:"), "the door's description does not teach the options marker: " + head);
+	assert.ok(description.includes("timeout_ms"), "the door's description does not name the marker's field: " + head);
 	if (typeof door.close === "function") door.close();
 });
 
@@ -52,4 +56,7 @@ test("the built-in variant of the door text carries no env-directory sentence", 
 	// Row 2.1 of the-repl-door-queues-a-second-call: the built-in door's calls are stateless and never meet a
 	// running cell, so it is taught no queueing.
 	assert.ok(!builtin.includes("run one after the other in the same REPL"), "the built-in variant grew a queueing sentence: " + JSON.stringify(builtin.slice(0, 200)));
+	// Row 2.1 of the-codemode-door-honours-the-options-line: the repl door's waiting sentence stays out of the
+	// built-in variant, which carries the built-in door's own marker teaching and grows nothing of this door's.
+	assert.ok(!builtin.includes("the one field this door carries"), "the built-in variant grew the repl door's marker sentence: " + JSON.stringify(builtin.slice(0, 200)));
 });

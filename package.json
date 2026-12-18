@@ -1,6 +1,6 @@
 {
   "name": "@brom95/pi-workbench",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -17,6 +17,7 @@
     "units/workbench/declaration-carrier.js",
     "units/workbench/journal.js",
     "units/workbench/kernel.js",
+    "units/workbench/cell-options.js",
     "units/workbench/openspec-core.js",
     "units/workbench/skill-call-pairs.js",
     "units/workbench/standing-prompt.js",
