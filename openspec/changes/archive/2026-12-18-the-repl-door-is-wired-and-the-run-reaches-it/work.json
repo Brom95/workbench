@@ -1,0 +1,83 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Register the codemode door tool under mode repl only; under on/only leave pi's built-in standing. Red first: a test that the tool is registered under repl and not under on/only fails while no registration exists."
+      ]
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The bridge's getToolCaller runs the nested call through ctx.executeTool; discover reads the session's tool inventory. Red first: a test that a cell's tools.read reaches a host tool fails while the bridge is unwired."
+      ]
+    },
+    "1.3": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/declaration-carrier.js"
+      ],
+      "notes": [
+        "The declaration carrier's prepareLoadout hides every declaration but codemode's; under repl codemode is the REPL door, so the model is shown the door alone. Measure that a repl session's loadout carries the door's declaration alone with the direct tools' hidden, and that a hidden tool stays reachable through the door; close any declaration that escapes under repl."
+      ]
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Spawn the runtime on the session's first call; keep state across turns. Red first: a test that a value defined in one call is read in a later call fails while the runtime is unsponed."
+      ]
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "Reset on cwd change, env change, memory bound; each reset answered with a reason-naming notice; each call bounded by a timeout. Red first: a test that a cwd change resets the REPL fails while the reset is unwired."
+      ]
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "guardedRoots + the guard callback route mutations through the guarded write door; a refusal leaves the file byte-identical. Red first: a test that a refused write leaves the file unchanged fails while the door passes no guardedRoots."
+      ]
+    },
+    "4.1": {
+      "files": [
+        "units/workbench/standing-prompt.js",
+        "units/workbench/index.ts"
+      ],
+      "notes": [
+        "The door's description is composed from the standing text's repl variant; it names the call shape, memory bound, timeout, direct/guarded split. Red first: a test that the door description names the bound fails while the description is unwired."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T11:23:56Z",
+      "set_by": "the reader",
+      "reason": "Встроенный codemode отключается только в режиме repl; для режима repl нужно подготовить минимально необходимый для работы набор инструкций, как это сейчас сделано с codemode. На вопрос о границе он выбрал «Дверь + инструкции»: подключить инструмент codemode, который запускает REPL, плюс его описание и инструкции."
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: Встроенный codemode отключается только в режиме repl; для режима repl нужно подготовить минимально необходимый для работы набор инструкций, как это сейчас сделано с codemode. На вопрос о границе он выбрал «Дверь + инструкции»: подключить инструмент codemode, который запускает REPL, плюс его описание и инструкции.",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T11:23:56Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}

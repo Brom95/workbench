@@ -1,6 +1,6 @@
 // Row 1.1 of rules-are-kept-by-reminders-at-the-step: a change whose own writing names no reading beyond its
 // checkout still gets its row closed, and the tool's answer says what is missing. The reader's word of 2026-11-30,
-// taken through the question dialog, is «Убрать»: the refusal added to openspec_close the same day is taken out,
+// taken through the question dialog, is «remove»: the refusal added to openspec_close the same day is taken out,
 // and the fact travels as a line in the answer. Every file this test writes is planted under a scratch root; the
 // live rules file of this machine is named nowhere in it.
 //

@@ -80,6 +80,12 @@ collect_shipped() {
   if [[ -d "${REPO_DIR}/skills" ]]; then
     while IFS= read -r rel; do out+=("skills/${rel#./}"); done < <(cd "${REPO_DIR}/skills" && find . -type f | sort)
   fi
+  # Row 1.1 of the-repl-door-is-wired-and-the-run-reaches-it: the door a repl session is handed runs the vendored
+  # REPL, so the installed copy carries the runtime under units/workbench/repl/ - the same bytes this checkout ships,
+  # the child process the runtime spawns sitting beside the module that spawns it.
+  if [[ -d "${REPO_DIR}/units/workbench/repl" ]]; then
+    while IFS= read -r rel; do out+=("units/workbench/repl/${rel#./}"); done < <(cd "${REPO_DIR}/units/workbench/repl" && find . -type f | sort)
+  fi
   # Row 1.2 of the-machine-stops-measuring-its-runs: the unit registers no measure tool, so the package carries no
   # measure directory. What an installed copy holds under measure/ is retired by name further down this file.
   printf '%s\n' "${out[@]}"
@@ -126,7 +132,7 @@ retired_rule_lines() {
 }
 
 # Row 1.2 of the-codemode-description-stands-in-the-rules-alone, on the reader's word of 2026-12-02 that the tool
-# catalog and the shell name leave the standing text ("bash уходит из правил"): a retired line is taken out of the
+# catalog and the shell name leave the standing text ("bash leaves the rules"): a retired line is taken out of the
 # live machine rules text, every other line of that text keeping its bytes and its place. The reader's own rules
 # text is never opened here.
 retire_rule_lines() {

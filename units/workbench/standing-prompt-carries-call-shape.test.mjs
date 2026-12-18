@@ -150,3 +150,53 @@ test("the composed part states a search for text a script carries is written wit
 	const part = text.slice(at);
 	assert(part.includes("literal flag"), "the part does not state the literal search: " + part.slice(-400));
 });
+// Row 3.1 of a-repl-door-the-codemode-block-names, decision 4: the standing text gains the repl variant of the
+// door description - the call shape, the memory bound and its reset notice, the per-cell timeout, and the
+// direct-versus-guarded split - while a session on on or only sees the description it sees today. Every sentence
+// of the variant is measured in the vendored core the door runs on: the cell's captured console (node-repl-child.mjs
+// - the context's console arrives over IPC in exact call order, and the value a cell ends on carries no answer),
+// the discovery globals (tools-proxy.mjs, DISCOVERY_GLOBALS), the 512 MiB bound (repl-memory.ts,
+// DEFAULT_MAX_MEMORY_MIB), the 300 s cell timeout (node-repl.ts, DEFAULT_CELL_TIMEOUT_SECONDS, and the timeout
+// answer names the bound and says the REPL state was preserved) and the guarded split (row 1.2).
+//
+// Red first: composeStandingPrompt knows no repl variant - a repl session is met with the built-in door's
+// description, whose envelope (one async call, 256 MB, @options bounds) misdescribes the door it runs under.
+
+const REPL_DOOR_MARK = "REPL door";
+
+test("a repl session is met with the repl door's description: call shape, memory bound, timeout and the split (3.1)", async () => {
+	const { text } = await composedOn("repl");
+	const at = text.indexOf(REPL_DOOR_MARK);
+	assert.notEqual(at, -1, "no repl door description was composed for a repl session: " + text.slice(0, 300));
+	const part = text.slice(at);
+	assert(/cell/.test(part) && /persistent/.test(part), `the repl door's call shape does not name the cell and the persistent REPL: ${part.slice(0, 400)}`);
+	assert(part.includes("top-level await"), `the repl door's description does not carry top-level await: ${part.slice(0, 400)}`);
+	assert(part.includes("512 MiB"), `the repl door's description does not carry the memory bound: ${part.slice(0, 400)}`);
+	assert(/reset/.test(part), `the repl door's description does not carry the reset: ${part.slice(0, 400)}`);
+	assert(part.includes("300 s"), `the repl door's description does not carry the per-cell timeout: ${part.slice(0, 400)}`);
+	assert(/guard/.test(part), `the repl door's description does not carry the guarded split: ${part.slice(0, 400)}`);
+	assert(part.includes("not intercepted"), `the repl door's description does not name the residual the guards do not hold: ${part.slice(0, 400)}`);
+});
+
+test("the repl session is met with the built-in door's envelope nowhere in its text (3.1)", async () => {
+	const { text } = await composedOn("repl");
+	for (const mark of ["256 MB", "@options", "body of one async call", "text(value)"]) {
+		assert(!text.includes(mark), `the repl greeting carries the built-in door's ${mark}: ` + text.slice(0, 400));
+	}
+});
+
+test("the repl session keeps the call discipline the machine's scripts write from (3.1)", async () => {
+	const { text } = await composedOn("repl");
+	assert(text.includes(CALL_SHAPE_MARK), "the repl greeting carries no call-shape part: " + text.slice(0, 300));
+	for (const mark of ["tools.<name>", "literal flag", "[object Object]"]) {
+		assert(text.includes(mark), `the repl greeting dropped the discipline's ${mark}: ` + text.slice(0, 300));
+	}
+});
+
+test("an only session sees the description it sees today: the built-in envelope stands and no repl door part (3.1)", async () => {
+	const { text } = await composedOn("only");
+	assert.equal(text.indexOf(REPL_DOOR_MARK), -1, "an only session was met with the repl door part: " + text.slice(0, 300));
+	for (const mark of ["256 MB", "@options", "body of one async call"]) {
+		assert(text.includes(mark), `the only session lost the built-in door's ${mark}: ` + text.slice(0, 300));
+	}
+});

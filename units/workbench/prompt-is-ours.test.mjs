@@ -1,6 +1,6 @@
 // Row 3.2 of the-system-prompt-holds-rules-not-tool-or-skill-lists, under the reader's words of 2026-11-30:
-// "Мы заменяем промпт целиком. Я хочу, чтобы агент знал только те правила, что мы ему сообщим" and "Самое главное,
-// у нас должно быть описание использование codemode и описание поиска нужных инструментов". The machine composes
+// "We replace the prompt whole; I want the agent to know only the rules we tell it" and "the most important thing:
+// we must have a description of using codemode and of finding the right tools". The machine composes
 // its own text and sets it as the forced prompt (docs/extensions.md: "Returning systemPrompt, or setting
 // forceSystemPrompt, replaces the whole prompt for the run ... the session transcript keeps recording the
 // structured sections"), and the test asks the harness's own builder what such a run is greeted with. The second
@@ -129,9 +129,9 @@ test("the machine sets its own text as the whole prompt, and the harness's build
 	console.log(`composed prompt: ${options.forceSystemPrompt.length} characters, rules text ${FIXTURE_RULES.length}`);
 });
 
-// Row 1.1 of the-standing-text-holds-only-rules-and-machine-rules, on the reader's words of 2026-12-01: "Системный
-// промпт должен состоять только из rules и machine rules, всё, что сейчас описывается за их пределами, должно быть
-// либо удалено, либо превращено в правила". The section marks quoted below are copied from the standing text a run
+// Row 1.1 of the-standing-text-holds-only-rules-and-machine-rules, on the reader's words of 2026-12-01: "The system
+// prompt must consist of only the rules and the machine rules; everything described outside them must be either
+// removed or turned into rules". The section marks quoted below are copied from the standing text a run
 // of this machine is greeted with today.
 test("the composed text carries no section of its own beside the rules blocks (1.1)", async () => {
 	const options = promptOptions();
@@ -174,8 +174,8 @@ test("with no rules text to compose the machine forces nothing, and the harness'
 	assert(String(sections.cwd).includes(SOURCE_ROOT), `the rollback shape lost the working directory: ${String(sections.cwd)}`);
 });
 
-// Row 3.7 of the-system-prompt-holds-rules-not-tool-or-skill-lists, on the reader's words of 2026-11-30: "Вместо
-// объявления должен быть наш текст правил" and his word for the mechanism - a carrier of the prepareLoadout hook.
+// Row 3.7 of the-system-prompt-holds-rules-not-tool-or-skill-lists, on the reader's words of 2026-11-30: "instead of the
+// declaration there must be our rules text" and his word for the mechanism - a carrier of the prepareLoadout hook.
 // The harness fills _hiddenDeclarations only from prepareLoadout hooks (dist/core/agent-session.js:1273-1290) and
 // overwrites options.hiddenTools with that set (agent-session.js:1379, 1397), so the decision has to stand on a tool
 // in the active set (agent-session.js:1253-1256). A hidden declaration leaves the tool active and callable, which is

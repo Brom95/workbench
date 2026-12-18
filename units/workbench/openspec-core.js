@@ -1084,8 +1084,8 @@ const WORK_FILE = "work.json";
 const GOAL_STATES = ["active", "blocked", "paused", "interrupted"];
 
 // Row 1.2 of the-explore-approval-carries-the-change-to-its-archive: the reader's word of 2026-12-03
-// («После одобрения explore работа должна продолжаться до архивации без подтверждений и завершаться
-// самостоятельной архивацией») - one word, at the explore, and the change is worked to its archive without another
+// («after the explore approval the work continues to its archive without confirmations and ends
+// with its own archiving») - one word, at the explore, and the change is worked to its archive without another
 // confirmation. The record therefore carries his approval of ONE stage: explore, the reading he judges, which is also
 // the word that arms the goal. The propose approval is retired; a call naming it is refused naming the stage his word
 // clears. apply is not approved as a stage of its own either - it is worked row by row once his word stands on the

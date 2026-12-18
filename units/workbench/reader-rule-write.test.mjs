@@ -100,8 +100,8 @@ test("a rule written during a run reaches the reader's rules text and the reques
 });
 
 // Row 1.1 of a-changed-rules-file-rebuilds-context-and-prompt, on the reader's word of 2026-12-01:
-// «изменение файла правил ... не должно уведомлять агента, но должно пересобрать контекст и системный
-// промпт». The rule still reaches the request about to leave - the case above guards that - and nothing about
+// «a change of a rules file ... must not notify the agent, but must rebuild the context and the system
+// prompt». The rule still reaches the request about to leave - the case above guards that - and nothing about
 // the move is written into the session.
 test("a rule the run wrote is not announced to the run at its settle boundary", async () => {
 	const mach = runMachine();

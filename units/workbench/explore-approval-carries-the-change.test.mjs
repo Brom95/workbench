@@ -1,6 +1,6 @@
 // Rows 1.1-1.3 of openspec/changes/the-explore-approval-carries-the-change-to-its-archive. The reader's word of
-// 2026-12-03 («После одобрения explore работа должна продолжаться до архивации без подтверждений и завершаться
-// самостоятельной архивацией», and the same word tapped over the options of that explore: one word on the explore)
+// 2026-12-03 («after the explore approval the work continues to its archive without confirmations and ends
+// with its own archiving», and the same word tapped over the options of that explore: one word on the explore)
 // retires the propose approval, so one approval of his carries a change from its artifacts through its rows to its archive.
 //
 // The file stands in place of openspec/changes/mastery-question-pipeline/units/work-goal-approval.test.mjs; the cases

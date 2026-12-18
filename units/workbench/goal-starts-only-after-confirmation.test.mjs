@@ -1,5 +1,5 @@
 // Rows 1.1-1.2 of the-goal-starts-only-after-confirmation-of-the-change. The reader's word of 2026-12-09:
-// «Цель стартует только после подтверждения изменения» - the goal starts only after his confirmation of the
+// «the goal starts only after the change is confirmed» - the goal starts only after his confirmation of the
 // change, so the close of a row is held until that word lands. A change whose record holds no approval of its
 // explore stage is not closed: the refusal names explore and the call that carries his word, and nothing is
 // written. A change carrying his word closes as it does today.

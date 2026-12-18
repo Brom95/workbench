@@ -32,10 +32,13 @@ function hostFixture(mode) {
 	const handlers = {};
 	const seen = { declared: [], setActiveTools: 0 };
 	let declared = ["codemode", "tool_search"];
-	const registered = TOOLS.map((name) => ({ name, exposure: "deferred", sourceInfo: { path: SRC } })).concat([
-		{ name: "codemode", exposure: "model-only", sourceInfo: { path: "builtin:codemode" } },
-		{ name: "tool_search", exposure: "direct", sourceInfo: { path: "builtin:tool-search" } },
-	]);
+	// Row 2.2 of a-repl-door-the-codemode-block-names: under repl the built-in codemode stands disabled (the
+	// extensions entry -builtin:codemode), so the registered list carries no builtin codemode - the fixture is shaped
+	// as the real session stands.
+	const registered = TOOLS.map((name) => ({ name, exposure: "deferred", sourceInfo: { path: SRC } })).concat(
+		mode === "repl" ? [] : [{ name: "codemode", exposure: "model-only", sourceInfo: { path: "builtin:codemode" } }],
+		[{ name: "tool_search", exposure: "direct", sourceInfo: { path: "builtin:tool-search" } }],
+	);
 	const pi = {
 		registerTool: () => undefined,
 		on: (name, handler) => {
@@ -176,6 +179,39 @@ test("a refused change to the declared set is said as a refusal, with the call n
 	assert(!/was withdrawn from/.test(line), `the message claims a withdrawal the declared set contradicts: ${JSON.stringify(line)}`);
 });
 
+// Row 2.2 of a-repl-door-the-codemode-block-names, carried to the declared set. Under `only` the declared name
+// comes from pi's own codemode extension; under repl the installer takes that extension out, so nothing but this
+// repository puts its door into the set the harness hands the model. Measured 2026-12-18, four repl sessions carried
+// one system record whose `toolsAdded` named 23 tools and no `codemode` - the door was registered and its
+// description read, and there was nothing for a model to call, so every session answered in prose and no REPL
+// child started. The fixture above starts its declared set with the door in it, which is how the real session does
+// not, so this one carries the shape that was measured.
+test("a repl session's declared set is handed the workbench's own door", async () => {
+	const f = hostFixture("repl");
+	// The measured shape: the harness declares the direct tools and no script door at all.
+	f.pi.setActiveTools(["read", "bash", "edit", "write", "grep", "find", "ls"]);
+	activate(f.pi, makeDeps({ log: () => {} }));
+	await startRuns(f, 1);
+	const last = f.seen.declared[f.seen.declared.length - 1] || [];
+	assert(
+		last.includes("codemode"),
+		"the run started without the workbench's door standing in the declared set the harness hands the model: " + JSON.stringify(last),
+	);
+});
+
+test("a repl session whose harness answers no setActiveTools says the door was not declared", async () => {
+	const f = hostFixture("repl");
+	f.pi.setActiveTools(["read", "bash", "edit", "write"]);
+	delete f.pi.setActiveTools;
+	const lines = [];
+	activate(f.pi, makeDeps({ log: (l) => lines.push(l) }));
+	await startRuns(f, 1);
+	assert(
+		lines.some((l) => /repl-door-declared:.*answers no setActiveTools/.test(l)),
+		"a host that cannot change the declared set was left unmentioned, so a session without a callable door reads silent: " + JSON.stringify(lines),
+	);
+});
+
 test("a successful withdrawal names a declared set without the call (2.1)", async () => {
 	const f = hostFixture("only");
 	activate(f.pi, makeDeps({ log: () => {} }));
@@ -184,6 +220,20 @@ test("a successful withdrawal names a declared set without the call (2.1)", asyn
 	const line = body.split("\n").find((l) => /finding call tool_search was withdrawn/.test(l)) || "";
 	assert(line, `the withdrawal succeeded and the message does not claim it: ${JSON.stringify(body.slice(0, 200))}`);
 	assert(/do not name tool_search/.test(line), `the message claims the withdrawal without saying the declared set no longer names the call: ${JSON.stringify(line)}`);
+});
+
+// Row 2.2 of a-repl-door-the-codemode-block-names: the mode notice reads the value repl and reports the session's
+// mode from it. The REPL door makes every tool callable from a script, so the finding call stands withdrawn here
+// too, and the message names the mode the session actually runs under.
+test("a repl run is handed its mode and reported as repl (2.2)", async () => {
+	const f = hostFixture("repl");
+	activate(f.pi, makeDeps({ log: () => {} }));
+	const handed = await startRuns(f, 1);
+	const notice = modeMessages(handed)[0];
+	assert(notice, `no mode message was handed at the start of a repl run; the run was handed: ${JSON.stringify(handed.map((m) => m.customType))}`);
+	assert.strictEqual(notice.details && notice.details.mode, "repl", `the repl session is not reported as repl: ${JSON.stringify(notice.details)}`);
+	assert(f.seen.setActiveTools >= 1, "the harness was never asked to change the declared set, so the model-side finding call stayed where it was under repl");
+	assert(!f.seen.declared[0].includes("tool_search"), `the declared set handed to the harness still carries tool_search under repl: ${JSON.stringify(f.seen.declared[0])}`);
 });
 
 test("a session of another mode is handed no mode message and keeps the finding call declared", async () => {

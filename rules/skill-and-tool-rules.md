@@ -10,7 +10,7 @@ goes into them through `agent_rules`.
 ## The shape of the list
 
 The list is a catalogue of the situations a run meets, not a store of procedures (the reader's word of 2026-12-02:
-«Правила должны стать верхнеуровневым каталогом, который говорит какие навыки читать в каких ситуациях»; the same
+«the rules must become a top-level catalogue that says which skills to read in which situations»; the same
 shape is asked for the reader's own text). A line names one situation and the one entry skill that carries it, by
 the full path of the file the run opens under `~/.pi/agent/packages/pi-workbench/skills/<skill>/SKILL.md`. One
 situation carries one entry skill; the skills under an entry skill are named by its own body with their paths -
@@ -22,8 +22,8 @@ Beside the catalogue the machine text carries one line a run needs at the step o
 the script the call is made from, the call that reads a file, and the finding answer for a tool the session was not
 shown. A run makes a call of that shape every step, and a shape it has to look up is a shape it guesses at. The
 tools a script can reach are not listed there - the finding answer names the one that fits the work, and a shell
-step that found nothing names the finding answer back (the reader's words of 2026-12-02: «убираем каталог
-инструментов полностью из правил», «bash уходит из правил», «без ограничений по инструментам», which set rules
+step that found nothing names the finding answer back (the reader's words of 2026-12-02: «we take the tool
+catalog out of the rules entirely», «bash leaves the rules», «no restriction by tools», which set rules
 and left every tool callable). Lines an earlier change wrote into the live text and this list no longer carries are
 named in `rules/retired-rule-lines.md`, which `install-extension.sh` reads to take them out.
 
@@ -36,4 +36,4 @@ agent cannot answer on its own - are his to write and are named nowhere here.
 - **A step that needs more time than one turn answers.** Open the entry skill long-steps-go-to-the-background at `~/.pi/agent/packages/pi-workbench/skills/long-steps-go-to-the-background/SKILL.md` and follow it.
 - **A review of a tool this repository adds.** Work the review through the entry skill review-agent-tools at `~/.pi/agent/packages/pi-workbench/skills/review-agent-tools/SKILL.md` and follow it.
 - **An instruction that has to be placed.** Weigh the placement through the entry skill place-the-instruction at `~/.pi/agent/packages/pi-workbench/skills/place-the-instruction/SKILL.md` and follow its weighing.
-- **Any research the run works - a search, a read, a measurement or a run it does, for an answer it owes or for a decision it makes, material in a checkout, in a document or in the world.** Open the entry skill research-and-analysis at `~/.pi/agent/packages/pi-workbench/skills/research-and-analysis/SKILL.md` and follow it from its first step - the framing, the hypotheses and the search - before the search or reading begins; the run does not read its own material as already held to pass the opening by.
+- **Any research the run works - a search, a read, a measurement or a run it does, for an answer it owes or for a decision it makes, material in a checkout, in a document or in the world.** Open the entry skill research-and-analysis at `~/.pi/agent/packages/pi-workbench/skills/research-and-analysis/SKILL.md` and follow it from its first step - the framing, the hypotheses and the search - before the search or reading begins; the run does not read its own material as already held to pass the opening by, and a judgement of how a tool behaves rests on the tool run, not on its declaration alone.

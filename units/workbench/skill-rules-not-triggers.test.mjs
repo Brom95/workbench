@@ -1,6 +1,6 @@
 // Rows 1.6 and 1.7 of rules-are-complied-with-and-reconciled-at-every-boundary, under the reader's words of
-// 2026-11-30: "От тригеров отказываемся" and "Можешь внедрить правила, для уже существующих навыков, только
-// правила должны быть короткими и лаконичными". The machine computes no situation for a skill and carries no body
+// 2026-11-30: "we give up on triggers" and "you may put rules in for already existing skills, but the
+// rules must be short and terse". The machine computes no situation for a skill and carries no body
 // for one - the seven situations the trigger vocabulary named are met without any body being handed. What puts a
 // skill in front of a run instead is a rule of the reader's own rules text naming it by name: the run is told
 // which skill a rule names, the body is never carried, and the characters of that body are counted once, at the

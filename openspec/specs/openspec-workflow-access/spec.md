@@ -1048,7 +1048,7 @@ that gap, the files it read for one, and the calls that would pay it.
 
 A refusal of the openspec tool this repository registers for change work SHALL name what was refused and what the
 call left out, and SHALL stop there. The reader's
-word of 2026-12-01 - «Мы отменяем надзор и измерения и советы» - withdraws the advice half: a refusal SHALL NOT
+word of 2026-12-01 - «we cancel the watch, the measurements and the advice» - withdraws the advice half: a refusal SHALL NOT
 carry a sentence about what the caller should do next, and SHALL NOT quote an accepted call for a later call to
 copy.
 

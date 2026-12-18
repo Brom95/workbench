@@ -1,7 +1,7 @@
 // units/workbench/standing-prompt.js - the standing text a run of this machine is greeted with, whole.
 // Row 3.2 of the-system-prompt-holds-rules-not-tool-or-skill-lists, under the reader's words of 2026-11-30:
-// "Мы заменяем промпт целиком. Я хочу, чтобы агент знал только те правила, что мы ему сообщим" and "Самое главное,
-// у нас должно быть описание использование codemode и описание поиска нужных инструментов". The composed text is
+// "We replace the prompt whole; I want the agent to know only the rules we tell it" and "the most important thing:
+// we must have a description of using codemode and of finding the right tools". The composed text is
 // handed to the harness as its forced prompt (docs/extensions.md, before_agent_start: "Returning systemPrompt, or
 // setting forceSystemPrompt, replaces the whole prompt for the run: every provider receives the forced text as its
 // leading system prompt (a cache miss when it changes), and the session transcript keeps recording the structured
@@ -57,7 +57,7 @@ const CALL_SHAPE_LINES = [
 	"fit the work or says that none fits.",
 	"",
 	// Row 2 of the-standing-text-says-the-run-does-not-see-all-tools, under the reader's words of 2026-12-12:
-	// «нужно пояснить агенту, что он не видит не все инструменты» - the reader saw a run refuse an internet
+	// «the agent must be told that it does not see all the tools» - the reader saw a run refuse an internet
 	// search because it did not search for the tool, and several sessions in a row have ignored the wording
 	// beside it. The finding route names the call for a tool the session was not shown but nowhere states
 	// that the session's list is not the whole surface, so the run reads absence from its own list as
@@ -88,6 +88,16 @@ const CALL_SHAPE_LINES = [
 	"Ask it before the work is written another way: any piece of work goes through that finding answer first, and",
 	"only after it says no tool fits does the run take the shell or a name it remembers.",
 	"",
+	// Row 2.2 of the-finding-door-reads-cyrillic-and-the-door-names-its-globals, on the reader's review of the codemode
+	// docs of 2026-12-18: the part named the calls and no global, so a run read the door as tool calls only and never
+	// reached for the text and image outputs, the console block, the exit or the store/load pair a script holds. The
+	// lines name no call span: a global is no tools. span, and the call-span guard keeps reading the nine spans.
+	"Alongside the calls, the script holds the globals this door gives every script. `text(value)` and a top-level",
+	"`return` are the way an answer comes back - only what travels through them reaches the model. `console.log(...)`",
+	"collects in one block after the rest. `image(value)` adds an image to the answer and names the temp file each",
+	"image is saved to. `exit()` ends the script. `store(key, value)` and `load(key)` keep a small JSON value across",
+	"the scripts of this session, for what a later script of the run must still hold.",
+	"", 
 	// Row 1.1 of the-call-shape-holds-the-habits-the-session-paid-for, on the reader's word of 2026-12-05 that the
 	// description of codemode is this machine's and both habits stand: the session of that day paid a re-run for a
 	// result printed by a plain string conversion - read as [object Object] - and for a text search written as a
@@ -101,23 +111,141 @@ const CALL_SHAPE_LINES = [
 	"A call that is malformed, refused for its arguments, or read as the wrong kind raises an error, and the text of",
 	"that error is what the script continues from - it names the shape that broke or the arguments the tool accepts.",
 	"A call the script never awaited is lost, and one still running when the script ends is aborted.",
-	"",
+	// Row 2.2 of the same change: what a failed script leaves behind - the partial output stands, the calls made are
+	// not undone, and Promise.allSettled() is the reading that keeps the answers of the calls that succeed.
+	"A script that fails keeps its partial output, and the calls it already made are not undone; `Promise.allSettled()`",
+	"keeps the answers of the calls that succeed.",
+	"", 
 	"A call's answer is a value the script prints: it is read with `JSON.stringify(...)` so its shape is read whole,",
 	"because a plain string conversion of an object answer prints [object Object] and the script reads nothing of",
 	"the answer it paid for.",
 	"",
 	"A long answer goes to a file the script writes, and the call carries the path it wrote. The script states its",
-	"own bounds on its first line: `// @options: {\"max_output_tokens\": 10000, \"timeout_ms\": 60000}`."
+	"own bounds on its first line: `// @options: {\"max_output_tokens\": 10000, \"timeout_ms\": 60000}`. `max_output_tokens`",
+	// Row 2.2 of the same change: the bounds the line carries - the output default with the cut a long answer takes
+	// and the temp file it keeps its full text in, and the timeout as the hard deadline it is, unset by default.
+	"stands at 10000 by default: an answer longer than it keeps its head and its tail, and the full text goes to a",
+	"temp file the answer names. `timeout_ms` is a hard deadline for the whole script, the wait for a free worker",
+	"included, and is unset by default - work that runs long sets no short deadline on it.",
+	"",
+	// Row 2.2 of the same change: the memory bound and the door that runs no script inside a script, both stated in
+	// the docs page of 2026-12-18 and named nowhere in the part before it.
+	"The script holds 256 MB of memory and cannot run another script through this door; large data is written to a",
+	"file with a call rather than held in the script."
 ];
 
-export function callShapePartOf() {
-	return CALL_SHAPE_HEADING + "\n\n" + CALL_SHAPE_LINES.join("\n");
+// Row 3.1 of a-repl-door-the-codemode-block-names, decision 4: the door envelope is door-specific - what the body
+// of a call is, which globals the door gives, what bounds it holds - while the call discipline (the shape a call
+// takes, the base calls, the habits the session paid for) stands under both doors. The envelope blocks are cut
+// from the one CALL_SHAPE_LINES array by the lines that open them, so every line keeps its one copy and the
+// built-in door's text is byte for byte what it was; the repl variant composes the repl envelope beside the same
+// discipline. A session on on or only sees the description it sees today.
+function callShapeLineOpening(prefix) {
+	const index = CALL_SHAPE_LINES.findIndex((line) => line.startsWith(prefix));
+	if (index === -1) {
+		throw new Error("standing prompt: the call-shape lines hold no line opening with " + JSON.stringify(prefix));
+	}
+	return index;
+}
+
+// The index just past the blank line that closes the block opened at start: a block not closed by a blank line
+// is a drift this reading refuses rather than composes over.
+function callShapeBlockEnd(start) {
+	if (CALL_SHAPE_LINES[start + 1] !== "") {
+		throw new Error("standing prompt: the call-shape block at line " + start + " is not closed by a blank line");
+	}
+	return start + 2;
+}
+
+// Each block end anchors on the block's last line - the blank line that closes the block stands after it.
+const callShapeBodyEnd = callShapeBlockEnd(callShapeLineOpening("`await tools.read("));
+const callShapeGlobalsStart = callShapeLineOpening("Alongside the calls");
+const callShapeGlobalsEnd = callShapeBlockEnd(callShapeLineOpening("the scripts of this session"));
+const callShapeBoundsStart = callShapeLineOpening("A long answer goes to a file");
+
+// The discipline is what the envelope leaves out: the lines between the body paragraph and the globals paragraph,
+// and the lines between the globals paragraph and the bounds paragraph.
+const CALL_DISCIPLINE_LINES = [
+	...CALL_SHAPE_LINES.slice(callShapeBodyEnd, callShapeGlobalsStart),
+	...CALL_SHAPE_LINES.slice(callShapeGlobalsEnd, callShapeBoundsStart),
+];
+
+// Row 3.1 of a-repl-door-the-codemode-block-names, decision 4: the repl variant of the door description. Every
+// sentence is measured in the vendored core the door runs on: the cell and its captured console (node-repl-child.mjs
+// - the context's console arrives over IPC in exact call order, and the value a cell ends on carries no answer),
+// the discovery globals (tools-proxy.mjs, DISCOVERY_GLOBALS), the memory bound and its reset notice
+// (repl-memory.ts, DEFAULT_MAX_MEMORY_MIB, and design decision 5), the per-cell timeout (node-repl.ts,
+// DEFAULT_CELL_TIMEOUT_SECONDS - the timeout answer names the bound and says the REPL state was preserved) and
+// the guarded split (row 1.2 of this change).
+const REPL_DOOR_LINES = [
+	// The opening names the door and its input before anything about the cell's interior. pi's built-in codemode
+	// description opens the same way - "Run JavaScript in a sandbox: the input is the raw body of an async function
+	// (not JSON, no code fence)" - and names the tool and its parameter. This variant used to open inside the cell,
+	// so a run reading it wrote `await tools.bash(...)` as a call of the session instead of as the body of one:
+	// measured 2026-12-18 in the session that found this, where four calls were sent under that name and the harness
+	// answered each that no tool of that name stands declared.
+	// "the raw body" is not borrowed from the built-in's opening: there the input IS the body of an async function
+	// and `return` answers, while a cell here is not wrapped in one and a top-level `return` is a syntax error
+	// (measured 2026-12-18: `return 41+1` throws Illegal return statement out of the vendored child). So the cell
+	// is named as what it is and the answer is what the cell prints, the way the paragraph below already says.
+	"This tool is the session's script door and answers under the name `codemode`, whose one parameter `code` takes the",
+	"raw JavaScript source of a single cell - not JSON and no code fence. The cell is not wrapped in a function, so a",
+	"top-level `return` is a syntax error. The calls written below are written inside that source and are not tool calls",
+	"of the session. This machine's REPL door runs that source as a cell in a persistent REPL: the REPL stands between the",
+	"calls of the session, a later call reads the value an earlier call defined and no re-declaration is needed, a name a",
+	"cell declared stands declared in the cells that follow - re-declaring it is an error, so each cell names its",
+	"own - and top-level await stands. The answer comes back as what the cell prints: the REPL captures the console",
+	"in exact call order, and a value a cell ends on carries no answer of its own.",
+	"",
+	// Measured 2026-12-18, two fresh sessions run through `pi -p` against the description above: asked for the
+	// working directory and the node version, and asked to print this door's own description, both sent a call named
+	// `tools.bash` and `tools.codemode`. Neither was refused for a wrong argument - both named a tool that is not
+	// declared, because the only tool declared in such a session is this one (measured in the same pass: a fresh
+	// session answers that its declared tools are `codemode`, and one quotes the 512 MiB bound and the `code`
+	// parameter out of this text, so the text reaches the model and the model still writes the shape below). So the
+	// shape is denied by name where the model meets it, and the one callable name stands in its place.
+	"No tool of this session is named `tools.bash`, `tools.read` or `tools.codemode`: a name of that shape is not",
+	"declared here and a call of it reaches nothing. The one tool this session declares is `codemode`, and every tool",
+	"of the session is reached from inside its cell, never from the request itself.",
+	"",
+	"Beside the calls the REPL holds the globals every cell gets: `tools` calls the host tools by name and",
+	"`ALL_TOOLS` lists the whole surface; the discovery globals `api`, `searchTools`, `describeTool` and",
+	"`describeNamespace`, answering from the catalog the host synced: a tool the session was not shown is asked for",
+	"through them - `await searchTools(...)` searches the catalog and `await api(\"name\")` shows the API a name may",
+	"mean - before any refusal or a call the run remembers takes its place.",
+	"",
+	"An ordinary tool call is one operation and keeps nothing: the next starts clean, with no memory of the last.",
+	"The REPL holds global variables across the session - a variable, a function or an import a cell declares once",
+	"stands in every cell after - and several steps combine in one cell, a loop or a value handed from one to the",
+	"next, instead of a fresh call per step. The work stands in one place, reaching the host tools through `tools`.",
+	"",
+	"The REPL keeps a memory bound of 512 MiB by default, settable in the codemode block. A call that pushes the",
+	"REPL over its bound resets it: the answer carries the notice naming the reason, and the next call runs in a",
+	"fresh REPL. The working directory changing and the environment configuration changing reset it the same way.",
+	"One call is bounded by its own timeout or 300 s by default; the bound that stops a call answers as cut, names",
+	"the timeout, and says the REPL kept the state the cell reached.",
+	"",
+	"The split between the direct surface and the guarded doors: a cell's import of fs or fs/promises answers with",
+	"a module whose mutation calls pass through the workbench's guard before they run - under a guarded root a",
+	"refusal leaves the file as it was, while reads and mutations outside every guarded root run directly. The",
+	"synchronous filesystem API and require(\"fs\") are not intercepted, and child_process carries the bash call's",
+	"exposure: logged and bounded, not blocked.",
+];
+
+const REPL_CALL_SHAPE_LINES = [...REPL_DOOR_LINES, ...CALL_DISCIPLINE_LINES];
+
+export function callShapePartOf(door = "builtin") {
+	const lines = door === "repl" ? REPL_CALL_SHAPE_LINES : CALL_SHAPE_LINES;
+	return CALL_SHAPE_HEADING + "\n\n" + lines.join("\n");
 }
 
 // Row 3.1 of the-standing-prompt-carries-the-call-shape-when-codemode-stands: the text the script door's own
 // description is filled from is the same text the standing prompt composes - one reading, no second copy of the rule.
+// Row 3.1 of a-repl-door-the-codemode-block-names: under repl the door's own description is the repl variant.
 export function standingCallShapeTextOf(deps) {
-	return callShapeReadingOf(deps).scriptCall ? callShapePartOf() : "";
+	const reading = callShapeReadingOf(deps);
+	if (!reading.scriptCall) return "";
+	return reading.raw === "repl" ? callShapePartOf("repl") : callShapePartOf();
 }
 
 // Row 1.2: the mode reading the composition is allowed to write a call-shape part from. An empty answer from the
@@ -209,16 +337,19 @@ export function standingPromptReplacement(deps) {
 		// SCRIPT_ONLY_MODE, units/workbench/index.ts:3378).
 		const mode = callShapeReadingOf(deps);
 		const scriptCallMode = mode.scriptCall;
+		// Row 3.1 of a-repl-door-the-codemode-block-names: the door the session runs under names the description -
+		// a repl session is met with the repl variant of the door description (decision 4).
+		const door = mode.raw === "repl" ? "repl" : "builtin";
 		const text = composeStandingPrompt({
 			rulesText: [rulesBlock, machineBlock].filter((block) => block !== "").join("\n\n"),
-			callShapeText: scriptCallMode ? callShapePartOf() : "",
+			callShapeText: scriptCallMode ? callShapePartOf(door) : "",
 			cwd: options.cwd,
 		});
 		// Row 1.3 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the part names the machine's base
 		// calls, and the composition weighs them against the calls this process reports. The text a run is greeted with
 		// is left as written - a prompt that changed with the tool surface would be a different prompt for every
 		// session, paid as a cache miss on every request - and the mismatch is named in the machine's own log.
-		if (scriptCallMode) weighBaseCallsAgainstTheProcess(deps, callShapePartOf());
+		if (scriptCallMode) weighBaseCallsAgainstTheProcess(deps, callShapePartOf(door));
 		if (!scriptCallMode) {
 			deps.log("standing prompt: no call-shape part composed - " + (mode.held ? "the host reports " + JSON.stringify(mode.raw) + ", not the mode a run writes its calls from a script in" : "the host answered nothing about its own tool mode, and the machine does not guess one"));
 		}

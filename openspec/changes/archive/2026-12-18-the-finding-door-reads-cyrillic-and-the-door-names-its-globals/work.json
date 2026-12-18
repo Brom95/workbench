@@ -1,0 +1,68 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/finding-answer-reads-cyrillic.test.mjs"
+      ],
+      "notes": []
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/discovery.ts"
+      ],
+      "notes": []
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/script-door-names-its-globals.test.mjs"
+      ],
+      "notes": []
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/standing-prompt.js"
+      ],
+      "notes": []
+    },
+    "3.1": {
+      "files": [
+        "skills/research-and-analysis/SKILL.md"
+      ],
+      "notes": []
+    },
+    "3.2": {
+      "files": [
+        "rules/skill-and-tool-rules.md"
+      ],
+      "notes": []
+    },
+    "4.1": {
+      "files": [
+        "install-extension.sh"
+      ],
+      "notes": []
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T08:27:50Z",
+      "set_by": "the reader",
+      "reason": "Оформляй и заодно поправь правила и навыки отвечающие за исследования, чтобы мне в следующий раз не пришлось самому следить, что ты капнул достаточно глубоко"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: Оформляй и заодно поправь правила и навыки отвечающие за исследования, чтобы мне в следующий раз не пришлось самому следить, что ты капнул достаточно глубоко",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T08:27:50Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}

@@ -43,14 +43,16 @@ function stem(term: string): string {
 	return term;
 }
 
-/** Lowercase, split on non-alphanumerics, drop stop words, stem - pi's tokenize, ASCII-only (no segmenter). */
+/** Lowercase, split on anything that is no letter or digit of any script, drop stop words, stem - pi's tokenize
+ * with the cut made script-agnostic (row 1.2 of the-finding-door-reads-cyrillic-and-the-door-names-its-globals); no
+ * segmenter: stemming stays English-only, and a Cyrillic question ranks what its own terms match. */
 export function tokenize(text: string): string[] {
 	const normalized = String(text || "")
 		.normalize("NFC")
 		.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
 		.replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
 		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, " ");
+		.replace(/[^\p{L}\p{N}]+/gu, " ");
 	return normalized
 		.split(" ")
 		.filter((word) => word.length > 0 && !STOP_WORDS.has(word))

@@ -1,6 +1,6 @@
 // Row 1 of the-goal-asks-an-interruption-reason-before-a-run-ends, under the reader's word of 2026-12-12:
-// «goal должен не давать заканчивать ран, если только явно не указана причина прерывания работы и отчёт такой
-// причиной не является… goal должен явно писать агенту, что работа ещё не окончена». Red first: the mark of an
+// «the goal must not let a run end unless an interruption reason is explicitly given and the report is not
+// such a reason… the goal must tell the ending agent explicitly that the work is not yet finished». Red first: the mark of an
 // unannounced end is spent by the next run, and the ending agent is told nothing at the moment it ends.
 //
 // Run: bun test --timeout 30000 units/workbench/goal-tells-the-ending-agent.test.mjs
@@ -40,7 +40,7 @@ test("a run that ends with open rows under an active goal tells the ending agent
 	}
 	const told = sent.map((s) => String((s.message && s.message.content) || "")).join("\n");
 	assert.ok(sent.length > 0, "the ending agent is told nothing: the mark is spent by the next run and no message reaches the run that ended; sent: " + JSON.stringify(sent) + " | logs: " + logs.join(" | "));
-	assert.match(told, /not finished|не окончена/i, "the message tells the ending agent the work is not finished: " + told.slice(0, 400));
+	assert.match(told, /not finished/i, "the message tells the ending agent the work is not finished: " + told.slice(0, 400));
 	assert.match(told, /1\.2/, "the message names the open row the run was left on: " + told.slice(0, 400));
 	rmSync(root, { recursive: true, force: true });
 });

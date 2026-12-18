@@ -158,7 +158,7 @@ test("an empty directory a retired name leaves behind is removed, and a declared
 
 
 // Rows 1.1-1.2 of the-workbench-installer-writes-its-skill-and-tool-rules, under the reader's word of 2026-11-30:
-// "Написание правил, связанных с навыками и инструментами привязанным к workbench нужно включить в инсталятор".
+// "the rules for the workbench's skills and tools must be included in the installer".
 // The installer writes the rule lines the checkout names for the workbench's own skills and tools into the agent
 // home's one rules file, adds only what is missing, says the counts it added and the counts that already stood,
 // and touches no other line of that file.
@@ -195,9 +195,9 @@ test("the installer writes the named skill and tool rules into the machine rules
 
 
 // Row 3.1 of the-system-prompt-holds-rules-not-tool-or-skill-lists, under the reader's word of 2026-11-30:
-// "Самое главное, у нас должно быть описание использование codemode и описание поиска нужных инструментов.
-// Минимально необходимые для работы правила должны быть записаны в RULES.MD целиком как есть (без них инструмент
-// не найдет read)". Row 2.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands moved the
+// "the most important thing: we must have a description of using codemode and a description of finding the right tools.
+// the minimum rules needed to work must be recorded in RULES.MD whole and as they are (without them a tool
+// would not find read)". Row 2.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands moved the
 // words about calling a tool out of the rule lines the installer copies and into the part the standing prompt
 // composes, so what stands here is the other half of the same claim: the named lines carry no such line, no second
 // finding call, no tool list and no shell name, and the words do reach the run - through the composed part.
@@ -209,7 +209,7 @@ test("the named rules carry no call-shape line, and the standing prompt composes
 	const extra = named.filter((l) => /searchTools|describeTool|ALL_TOOLS|`bash`/.test(l));
 	assert.deepEqual(extra, [], "the named rules name a second finding call, a tool list or the shell beside the one finding answer: " + extra.map((l) => l.slice(0, 80)).join(" | "));
 	const bare = named.filter((l) => /`(read|bash|edit|write)`/.test(l));
-	assert.deepEqual(bare, [], "a named rule prints a tool of the script as a bare name, where the reader's word of 2026-12-02 keeps the tool list out of the standing text (bash уходит из правил): " + bare.map((l) => l.slice(0, 80)).join(" | "));
+	assert.deepEqual(bare, [], "a named rule prints a tool of the script as a bare name, where the reader's word of 2026-12-02 keeps the tool list out of the standing text (bash leaves the rules): " + bare.map((l) => l.slice(0, 80)).join(" | "));
 	// The words the retired rule line held stand in the part the standing prompt composes for a script-call session.
 	const part = callShapePartOf();
 	for (const piece of ["await tools.<name>({ ...args })", 'await tools.read({ path: "src/app.ts" })', "// @options:", "await tools.find_tool({ query })", "no file system, no network, no timer and no Node API"]) {
@@ -226,8 +226,8 @@ test("the named rules carry no call-shape line, and the standing prompt composes
 });
 
 // The guard 'a named rule says where the reader's rules live and how they are written' stood here and is taken out
-// on the reader's word of 2026-12-02: «Удаляй, мы теперь пишем тесты только под use case, а не обкладываем все
-// гардами». The fact it read - where your rules live and which tool writes them - stands in that tool's own
+// on the reader's word of 2026-12-02: «remove it; from now on we write tests only for the use case, we do not fence everything off
+// with guards». The fact it read - where your rules live and which tool writes them - stands in that tool's own
 // declaration, which every request carries, and no line of the rules text repeats it.
 
 test("an agent home with no rules file is given one carrying the named lines, and the check says what stands (1.2)", () => {
@@ -362,11 +362,11 @@ test("a named rule that sends a run to a skill names that skill's file, and a li
 });
 
 // Row 1.2 of 2026-12-02-the-codemode-description-stands-in-the-rules-alone, on the reader's word of 2026-12-02
-// that the tool catalog and the shell name leave the standing text ("bash уходит из правил"). The installer only
+// that the tool catalog and the shell name leave the standing text ("bash leaves the rules"). The installer only
 // appended until this row (ensure_rule_lines, install-extension.sh); the checkout now names the lines it retires in
 // rules/retired-rule-lines.md, and the install takes them out of the live text and says the count. Every line the
 // list does not name - the reader's own words included - keeps its bytes and its place.
-// Row 5.1 of the-finding-tool-ranks-the-tools-the-script-reports, on the reader's word of 2026-12-02 ("Чини здесь"),
+// Row 5.1 of the-finding-tool-ranks-the-tools-the-script-reports, on the reader's word of 2026-12-02 ("fix it here"),
 // re-cuts the count this guard tripwires: 2026-12-03-find-tool-three-results-ranked-by-declaration retired a third
 // line - the line about calling a tool as it stood after the ask-first step grew into it - and left this guard
 // asking for two. Row 2.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands retires that
@@ -416,4 +416,77 @@ test("the installer retires a retired line that stands as the last line of the l
 	const after = readFileSync(rulesFile, "utf8").split("\n");
 	assert(after.indexOf(target) === -1, "a retired line standing last in the live text was left standing: " + target.slice(0, 80));
 	rmSync(s.dir, { recursive: true, force: true });
+});
+
+// Row 2.1 of a-repl-door-the-codemode-block-names: the installer keeps the mode and the built-in in step. Pi
+// resolves any codemode.mode it does not know to its default (dist/extensions/codemode/index.js:14), so while the
+// mode is repl the built-in codemode stands disabled by the extensions entry -builtin:codemode, and when the mode
+// leaves repl that one entry leaves. The reader's own extensions entries stand byte for byte.
+//   bun test --timeout 30000 installer.test.mjs
+//
+// Red first: the installer overwrote codemode.mode "repl" with "only" and knew nothing of the extensions entry.
+
+function runSettings(agentDir, args) {
+	return spawnSync("node", [join(HERE, "install-settings.mjs"), "--agent-dir", agentDir].concat(args || []), { encoding: "utf8" });
+}
+
+test("the installer stands a repl mode and disables the built-in codemode beside it (2.1)", () => {
+	const dir = mkdtempSync(join(tmpdir(), "workbench-settings-"));
+	try {
+		const settingsFile = join(dir, "settings.json");
+		writeFileSync(settingsFile, JSON.stringify({
+			extensions: ["-builtin:tool-search", "my-own-extension"],
+			codemode: { mode: "repl", inlineBudget: 0 },
+			customSetting: { keep: true },
+		}, null, 2));
+		const ran = runSettings(dir);
+		assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+		const after = JSON.parse(readFileSync(settingsFile, "utf8"));
+		assert.deepEqual(after.extensions, ["-builtin:tool-search", "my-own-extension", "-builtin:codemode"], "the reader's extensions entries did not stand byte for byte: " + JSON.stringify(after.extensions));
+		assert.equal(after.codemode.mode, "repl", "the installer overwrote the repl mode: " + JSON.stringify(after.codemode));
+		assert.deepEqual(after.customSetting, { keep: true }, "a setting the reader wrote did not stand: " + JSON.stringify(after.customSetting));
+		const check = runSettings(dir, ["--check"]);
+		assert.equal(check.status, 0, "--check refused what the install left standing: " + check.stdout);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("the installer removes the built-in disabling when the mode leaves repl (2.1)", () => {
+	const dir = mkdtempSync(join(tmpdir(), "workbench-settings-"));
+	try {
+		const settingsFile = join(dir, "settings.json");
+		writeFileSync(settingsFile, JSON.stringify({
+			extensions: ["-builtin:codemode", "-builtin:tool-search", "my-own"],
+			codemode: { mode: "only", inlineBudget: 0 },
+		}, null, 2));
+		const ran = runSettings(dir);
+		assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+		const after = JSON.parse(readFileSync(settingsFile, "utf8"));
+		assert.deepEqual(after.extensions, ["-builtin:tool-search", "my-own"], "the disabling entry did not leave while the reader's entries stood: " + JSON.stringify(after.extensions));
+		const check = runSettings(dir, ["--check"]);
+		assert.equal(check.status, 0, "--check refused what the install left standing: " + check.stdout);
+
+		// When the entry is all the array held, the key leaves with it.
+		writeFileSync(settingsFile, JSON.stringify({ extensions: ["-builtin:codemode"], codemode: { mode: "only" } }));
+		assert.equal(runSettings(dir).status, 0);
+		const emptied = JSON.parse(readFileSync(settingsFile, "utf8"));
+		assert.equal("extensions" in emptied, false, "an emptied extensions array stood as a key: " + JSON.stringify(emptied));
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("the installer writes the machine's mode when the block stands none or a wrong one (2.1)", () => {
+	const dir = mkdtempSync(join(tmpdir(), "workbench-settings-"));
+	try {
+		const settingsFile = join(dir, "settings.json");
+		writeFileSync(settingsFile, JSON.stringify({ extensions: ["my-own"], codemode: { mode: "foo", inlineBudget: 0 } }));
+		assert.equal(runSettings(dir).status, 0);
+		const after = JSON.parse(readFileSync(settingsFile, "utf8"));
+		assert.equal(after.codemode.mode, "only", "a wrong mode was not written over: " + JSON.stringify(after.codemode));
+		assert.deepEqual(after.extensions, ["my-own"], "the extensions array was touched while the mode stood no repl: " + JSON.stringify(after.extensions));
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 });

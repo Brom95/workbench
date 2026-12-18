@@ -1,6 +1,6 @@
 // Row 1.4 of guards-declare-instead-of-refusing: every guard in this family read against the reader rule of
-// 2026-11-20 («Мы вообще не должны блокировать вызов инструмента на нашей стороне… значит мы не правильно
-// объявили эти инструменты или неправильно рассказали о них модели»). What each one does after that reading is
+// 2026-11-20 («we must not block a tool call on our side at all… which means we declared these tools wrongly or
+// told the model about them wrongly»). What each one does after that reading is
 // stated here, guard by guard: the shell pointer of the OpenSpec questions runs the call and carries its advice
 // with the result; the row-tick guard still refuses, because what it demands - the evidence under the row - is
 // something the same call can carry, and it no longer lets a byte-identical repeat through; the marker guard

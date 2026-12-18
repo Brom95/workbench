@@ -214,6 +214,11 @@ test("and it subscribes to the events its guards and its settle probe need", () 
 			"before_agent_start",
 			"before_agent_start",
 			"before_agent_start",
+			// The fifth is the door's own: a live host has not initialised its runtime while an extension is loading,
+			// so the mode a repl session runs under is not answerable at that moment and the door is put up on the first
+			// run instead. Measured 2026-12-18: gating the registration on the mode read at load left every live session
+			// with no script door at all, because that reading came back empty and the gate stood closed for the session.
+			"before_agent_start",
 			"before_provider_request",
 			"cache_warming_decision",
 			"context",
@@ -3014,9 +3019,9 @@ test("a rest left standing names the check that left it (4.3)", async () => {
 	rmSync(quiet, { recursive: true, force: true });
 });
 
-// Row 7.5 of work-resumes-on-the-readers-word: the reader's words of 2026-11-17 - "Доклад состояния это не причина для
-// прерывания. Прерывание возможно только в следствии неразрешимых вопросов или когда ты плохо отработал на этапе
-// explore и теперь компенсируешь это в ходе работ." The sentence being replaced is the guidance this extension itself
+// Row 7.5 of work-resumes-on-the-readers-word: the reader's words of 2026-11-17 - "a status report is not a reason for
+// interruption; interruption is possible only because of unresolvable questions or because you worked poorly in the
+// explore stage and now make up for it during the work." The sentence being replaced is the guidance this extension itself
 // injects (workbench.ts:1641), and the misuse it licensed is measured: at 11:31 the session wrote an `interrupted`
 // goal whose reason was a report, and the loop spent four minutes not pushing at three open rows.
 test("the interruption state owes a question or an explore miss (7.5)", () => {

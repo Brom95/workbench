@@ -19,8 +19,8 @@ import { buildTools, makeDeps, default as activate } from "./index.ts";
 // Row 1.3 of the-workbench-extension-installs-on-any-machine: the machine's own rules text is not part of what
 // this repository ships, so these guards read only the instruction files the checkout carries. The live rules text
 // is guarded by the live-rig-check reading (since removed with the measure directory), which names the path it looked at and fails when it is missing.
-// The pibot unit's rules file was removed on the reader's word of 2026-12-02 («Удали без изменения, он просто
-// не нужен»); these guards read the instruction files the checkout still carries.
+// The pibot unit's rules file was removed on the reader's word of 2026-12-02 («remove it without change, it is simply
+// not needed»); these guards read the instruction files the checkout still carries.
 // Row 1.3: a session also reads the description of every tool it is offered and the message written at its
 // start. Text there is copied by the session the same way the rules are, so the same word test reads them.
 const TOOL_NAME_WORDS = [/\bdoors?\b/i];

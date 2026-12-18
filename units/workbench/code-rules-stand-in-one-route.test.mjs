@@ -142,8 +142,8 @@ test("the standing text a run is greeted with carries the code route with its pa
 });
 
 // Row 1.1 of 2026-12-02-the-codemode-description-stands-in-the-rules-alone, on the reader's words of 2026-12-02
-// that took the tool catalog and the shell name out of the standing text («убираем каталог инструментов полностью
-// из правил», «bash уходит из правил», «без ограничений по инструментам»). The step of calling a tool stands in
+// that took the tool catalog and the shell name out of the standing text («we take the tool catalog out
+// of the rules entirely», «bash leaves the rules», «no restriction by tools»). The step of calling a tool stands in
 // one line: the bounds of the script, the call that reads a file, and the finding answer. The lines the list no
 // longer carries are named in rules/retired-rule-lines.md so the installer can take them out of the live text.
 test("no line of the list calls a tool, and the line the list dropped is named in the retired record", () => {

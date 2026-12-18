@@ -17,7 +17,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 // The tool set a run of this machine reports, with the shapes its own declarations carry (describeTool answers
 // these for the foreign names on this machine).
 // Row 3.1 of the-codemode-description-stands-in-the-rules-alone, on the reader's word of 2026-12-02:
-// «Инструмент поиска инструментов должен также возвращать описание инструмента, т.е. мы должны избавиться от
+// «the tool-search tool must also return the tool's description - that is, we must get rid of
 // describeTool». The description below is the shape a declaration of this machine carries beside the argument
 // names, and the answer has to carry it so that reading it is enough to decide whether to call the tool.
 const REPORTED = [
@@ -167,8 +167,8 @@ test("the answer that would cross its own bound names the candidate it left out 
 });
 
 // Row 1.1 of the-finding-tool-ranks-the-tools-the-script-reports, on the reader's word of 2026-12-02:
-// «Надо сделать стандартные инструменты read, write, edit, bash обнаруживаемыми через поиск» and «Использовать bash
-// это нормально и приемлемо». The fixture is the tool set as this machine reported it in the session record
+// «the standard tools read, write, edit and bash must be made discoverable through search» and «using bash
+// is fine and acceptable». The fixture is the tool set as this machine reported it in the session record
 // sessions/--<masked-session-dir>--/2026-12-02T19-29-32-494Z_01a2383b-cb4d-7061-9177-280bd87b9fa2.jsonl:
 // the script's own ALL_TOOLS answer named 38 tools, among them read, write, edit and bash, and describeTool answered
 // the four descriptions quoted below in that run. Measured in the same record: tools.find_tool for "read the contents
@@ -255,8 +255,8 @@ test("the answer that finds no fitting tool names bash and the tools it reached 
 	assert(named.length > 0, `the no-fit answer names none of the tools the reported set holds: ${text.slice(0, 240)}`);
 });
 
-// Row 1.1 of the-rule-tool-is-findable-and-named-in-its-skill, on the reader's word of 2026-12-05: «Если оно в
-// правилах уже есть, то надо сделать доступным через поиск». The rules tool the skills already name is reached by
+// Row 1.1 of the-rule-tool-is-findable-and-named-in-its-skill, on the reader's word of 2026-12-05: «if it already stands in the
+// rules, it must be made reachable through search». The rules tool the skills already name is reached by
 // the work it answers once a catalog group carries it - measured before the group stood: the same query answered
 // write, edit and grep live, and agent_rules was named nowhere.
 test("the finding answer names the rules tool for the work of writing a standing rule (1.1)", () => {

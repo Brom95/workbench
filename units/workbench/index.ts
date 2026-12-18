@@ -24,7 +24,7 @@ import { searchTools, renderSignature, findTools, groupView, type DiscoveryEntry
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
-import { declarationCarrierTool } from "./declaration-carrier.js";
+import { KEEP_DECLARED, declarationCarrierTool } from "./declaration-carrier.js";
 import { journalAppend } from "./journal.js";
 import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSkillNamesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, carriesNonLatinScript, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
@@ -59,6 +59,8 @@ export function rulesTextsOf(deps: Deps): { reader: string; machine: string; oth
 // accepted host restart leaves behind, the mode word the exposure rule answers for, and the reading of which copy
 // of this surface the answering process loaded.
 import { DEFAULT_SELF_RESTART_WINDOW_MS, SCRIPT_ONLY_MODE, agentSurfaceInfo, envInt, modeFromHarness, restartMarkerFileOf, runProcess, runProgram, textResult } from "./unit-support-core.js";
+import { NodeReplRuntime, type NodeReplRuntimeOptions } from "./repl/node-repl.js";
+import { makeReplToolBridge } from "./repl/repl-tool-bridge.js";
 
 
 export type RunResult = {
@@ -90,6 +92,12 @@ export type Deps = {
 	runProgram: (argv: string[], timeoutMs: number, signal?: AbortSignal, cwd?: string) => Promise<RunResult>;
 	/** The directory the calling process works in, when it has one. */
 	cwd: () => string;
+	/** The REPL runtime the codemode door spawns for its session. Injectable so a measurement can drive the door's
+	 * lifecycle and its resets without a live child process; left unset, the door spawns the real NodeReplRuntime. */
+	replRuntimeFactory?: (options: NodeReplRuntimeOptions) => NodeReplRuntime;
+	/** The environment directory ($REPL_ENV) the session's REPL runs with, when one is named. The door reads it on
+	 * every call and resets the REPL when it moves, the way it does for the working directory. */
+	replEnvDir?: () => string | undefined;
 	/** The data home the installed extension keeps what it produces for itself in - its live rules text among it. */
 	dataHome: () => string;
 	/** The home the machine keeps its settings, packages and skills in - where the live rules text stands (row 1.1 of the-rules-file-is-one-file-in-the-agent-home). */
@@ -1342,7 +1350,7 @@ export function boundaryContinue(deps: Deps, work: WorkState) {
 		}
 		const recordText = readRecord(deps, recordFile);
 		// Row 2.1-2.2 of the-goal-starts-only-after-confirmation-of-the-change: the reader's word of 2026-12-09
-		// («Цель стартует только после подтверждения изменения») holds the push behind his confirmation. A change whose
+		// («the goal starts only after the change is confirmed») holds the push behind his confirmation. A change whose
 		// record holds no approval of its explore stage is not pushed: the end names the change and the missing
 		// confirmation, and no row of it is handed and no goal armed on it.
 		const recorded = core.parseWork(recordText);
@@ -1945,6 +1953,121 @@ function wireBackgroundWork(pi: any, deps: Deps, mode: string) {
 	// Row 3.1: the session that ends ends what it started, once, and a later ask names it ended.
 	subscribe("session_shutdown", () => { queue.end("the session ended"); });
 	return { queue, tools };
+}
+
+// Row 1.1 of the-repl-door-is-wired-and-the-run-reaches-it: the door a repl session is handed. One tool named
+// codemode - the name pi's built-in answers under, which the installer's -builtin:codemode extensions entry disables
+// while the mode is repl - running the script in the vendored persistent REPL. The runtime is one instance per
+// session, spawned on the first call, its state standing between the calls of the session. The tool bridge that
+// carries a cell's tools.* calls to the host, the reset bounds and the guarded write door are the rows that follow.
+function replDoorTool(deps: Deps) {
+	let runtime: NodeReplRuntime | null = null;
+	let runtimeCwd: string | undefined;
+	let runtimeEnvDir: string | undefined;
+	// The session's one runtime, kept across its turns - until the session's working directory or its environment
+	// configuration moves. Every call reads its cwd and env dir and sets them beside the running REPL's; when either
+	// has moved, the running runtime is closed and a fresh one stands in its place, and the reason comes back with
+	// the call's answer as a notice naming it.
+	const ensureRuntime = (): { runtime: NodeReplRuntime; resetReason: string | undefined } => {
+		const targetCwd = deps.cwd();
+		const targetEnvDir = deps.replEnvDir ? deps.replEnvDir() : undefined;
+		if (runtime && !runtime.closed && runtimeCwd === targetCwd && runtimeEnvDir === targetEnvDir) {
+			return { runtime, resetReason: undefined };
+		}
+		const resetReason = runtime
+			? runtimeCwd !== targetCwd
+				? "working directory changed"
+				: "REPL environment configuration changed"
+			: undefined;
+		if (runtime && !runtime.closed) runtime.close();
+		// Row 3.1 of the-repl-door-is-wired-and-the-run-reaches-it: the workbench's guarded write door under the
+		// REPL. The agent's home holds the machine's own rules and configuration - a write there is answered by
+		// agent_rules and the workbench's tools, not by a cell of the REPL - so the door hands the runtime the agent's
+		// home as a guarded root and a guard that refuses a cell's filesystem mutation under it. The runtime enforces
+		// the refusal live and the file stands as it was (repl-guards.test.mjs measures that under node); this is the
+		// workbench's decision of what the guard refuses.
+		const agentHome = deps.agentHome();
+		const options: NodeReplRuntimeOptions = {
+			cwd: targetCwd,
+			envDir: targetEnvDir,
+			guardedRoots: [agentHome],
+			guard: (request): { ok: true } | { ok: false; reason: string } => {
+				const home = resolve(agentHome);
+				const under = (p: string) => p === home || p.startsWith(home + "/") || p.startsWith(home + "\\");
+				return request.paths.some(under)
+					? { ok: false, reason: "the agent's home (" + home + ") holds the machine's own rules and configuration - a write there belongs to agent_rules, not to a REPL cell. The write is refused and the file stands as it was." }
+					: { ok: true };
+			},
+		};
+		runtime = deps.replRuntimeFactory ? deps.replRuntimeFactory(options) : new NodeReplRuntime(options);
+		runtimeCwd = targetCwd;
+		runtimeEnvDir = targetEnvDir;
+		return { runtime, resetReason };
+	};
+	return {
+		name: "codemode",
+		label: "codemode",
+		// Row 4.1 of the-repl-door-is-wired-and-the-run-reaches-it: the door's own description is composed from the
+		// standing text's repl variant - the same reading the standing prompt composes, so there is no second copy of
+		// the rule - and it names the call shape, the memory bound, the timeout and the direct-versus-guarded split.
+		description: standingCallShapeTextOf(deps),
+		exposure: "model-only",
+		// The snippet and the guidelines are what put the door into the system prompt's tool list, and without them the
+		// door is invisible there. pi builds that section from the tools that carry a snippet alone
+		// (dist/core/system-prompt.js:89-90: `declaredTools.filter((name) => !!toolSnippets[name])`, and `(none)` when
+		// the list comes back empty), and a repl session declares this door and nothing else - measured 2026-12-18,
+		// the carrier hid 24 declarations and `codemode` was the one left standing. So with no snippet the session was
+		// told `<tools>(none)</tools>` while holding one callable tool, and it answered by writing the call as prose:
+		// measured in the same pass, two fresh sessions sent `tools.bash` and `tools.codemode` as text with no toolCall
+		// block in the transcript at all. pi's own door carries both fields (dist/extensions/codemode/tool.js:142-143),
+		// so this is the same stand under the same name, in the words of this door.
+		promptSnippet: "Run JavaScript in the session's persistent REPL; the host tools are called from inside the cell",
+		promptGuidelines: [
+			"This session declares no tool but codemode: a host tool is reached only from inside a cell, as `await tools.<name>({ ...args })`, and a call of that shape written as a tool of the session reaches nothing.",
+			"Use codemode to batch independent tool calls (Promise.allSettled), chain them, or filter large output, instead of many separate calls.",
+		],
+		parameters: {
+			type: "object",
+			properties: { code: { type: "string", description: "Raw JavaScript source." } },
+			required: ["code"],
+		},
+		execute: async (
+			toolCallId: string,
+			params: unknown,
+			signal?: AbortSignal,
+			onUpdate?: (update: any) => void,
+			ctx?: { executeTool: (name: string, args: unknown, opts?: unknown) => Promise<any> },
+		) => {
+			const code = String((params as { code?: unknown } | null | undefined)?.code ?? "");
+			// SAFETY: the bridge comes from the untyped .js module; the vendored runtime reads it as ReplToolBridge.
+			const toolBridge: any = ctx ? makeReplToolBridge({ toolCallId, ctx, deps, signal, onUpdate }) : undefined;
+			const ensured = ensureRuntime();
+			const result = await ensured.runtime.execute(code, { signal, toolBridge });
+			if (!ensured.resetReason) return result;
+			// The reset's answer: a notice naming the reason rides with the call's result, the way the runtime's own
+			// memory-bound reset answers with one.
+			const notice = {
+				type: "text" as const,
+				text: `[REPL state reset: ${ensured.resetReason}. Previous in-memory variables, functions, and imports were cleared; this call ran in a fresh REPL.]`,
+			};
+			return {
+				...result,
+				content: [notice, ...(result.content || [])],
+				details: { ...(result.details || {}), replReset: true, replResetReason: ensured.resetReason },
+			};
+		},
+		// The door holds the session's one runtime across its turns; closing it ends the child the
+		// REPL lives in and releases the temp dirs it owns. This is the seam the measurement closes through, and the
+		// way a session's end would let the runtime go.
+		close: () => {
+			if (runtime) {
+				runtime.close();
+				runtime = null;
+			}
+			runtimeCwd = undefined;
+			runtimeEnvDir = undefined;
+		},
+	};
 }
 
 export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: string = SCRIPT_ONLY_MODE) {
@@ -2587,7 +2710,7 @@ const STEP_PAYS: Record<string, string> = {
 				return textResult("openspec_close: no tasks.md for change " + JSON.stringify(change) + " at " + file, { refused: true, file: file });
 			}
 			// Row 1.1-1.2 of the-goal-starts-only-after-confirmation-of-the-change: the reader's word of 2026-12-09
-			// («Цель стартует только после подтверждения изменения») holds the close of a row behind his confirmation.
+			// («the goal starts only after the change is confirmed») holds the close of a row behind his confirmation.
 			// A change whose record holds no approval of its explore stage is not closed: the refusal names explore and
 			// the call that carries his word, and nothing is written.
 			const staged = core.parseWork(readRecord(deps, recordPath(deps, where.root, change)));
@@ -2855,7 +2978,7 @@ const STEP_PAYS: Record<string, string> = {
 				}
 				if (name === "archive") return textResult('openspec_change: "archive" names the directory finished changes move into, so it is not a change name.', { refused: true, created: false });
 				// Rows 1.1-1.2 of the-change-opens-only-after-his-word-on-the-explore: the reader's word of 2026-12-05
-				// («Изменение создается только после того, как пользователь одобрил выводы сделанные в explore шаге») moves
+				// («a change is created only after the user has approved the findings made in the explore step») moves
 				// the gate from the artifacts to the change itself: the creation call carries his word - whose names the hand
 				// and reason his words - and the record the opening writes is born holding the explore approval with the goal
 				// armed under his hand. An explore that owes no change asks for no word and creates nothing.
@@ -2920,7 +3043,7 @@ const STEP_PAYS: Record<string, string> = {
 			}
 			if (action === "archive") {
 				// Row 2.1-2.2 of the-goal-starts-only-after-confirmation-of-the-change: the reader's word of 2026-12-09
-				// («Цель стартует только после подтверждения изменения») holds the archive behind his confirmation. A change
+				// («the goal starts only after the change is confirmed») holds the archive behind his confirmation. A change
 				// whose record holds no approval of its explore stage is not moved: the refusal names explore and the call
 				// that carries his word, and nothing runs and nothing moved.
 				const staged = core.parseWork(readRecord(deps, recordPath(deps, where.root, name)));
@@ -4297,8 +4420,8 @@ export const TOOL_SHAPE_EXCEPTIONS: Record<string, string> = {
 // that adds it.
 export const TOOL_CATALOG: CatalogGroup[] = [
 	// Rows 3.2 of the-finding-tool-ranks-the-tools-the-script-reports, on the reader's word of 2026-12-02:
-	// «Надо сделать стандартные инструменты read, write, edit, bash обнаруживаемыми через поиск» and «bash для
-	// листинга директории подходит больше питона». These four calls belong to the script tool the harness ships, and
+	// «the standard tools read, write, edit and bash must be made discoverable through search» and «bash for
+	// directory listing - python suits better». These four calls belong to the script tool the harness ships, and
 	// until this line no group carried them, so the finding answer could not name one however often a run asked for
 	// that work. Measured in the session record 2026-12-02T19-29-32-494Z_01a2383b-cb4d-7061-9177-280bd87b9fa2.jsonl:
 	// "read the contents of a file" reached agent_files, effective_config, lsp_navigation, and "run a bash command in
@@ -4479,8 +4602,8 @@ export function toolCatalog(entries: CatalogEntry[]): string[] {
 // used to risk getting wrong (row 2.2 of a-run-reaches-a-tool-by-its-own-words). Nothing fitting says so plainly and
 // names bash, which the rules already hold as the last resort; a question naming no rankable work is refused with
 // nothing guessed.
-// Row 4.2 of find-tool-three-results-ranked-by-declaration, on the reader's word of 2026-12-03 («Только три
-// результата»): the finding answer carries the candidates it shows in `tools` as well as the first one in
+// Row 4.2 of find-tool-three-results-ranked-by-declaration, on the reader's word of 2026-12-03 («only three
+// results»): the finding answer carries the candidates it shows in `tools` as well as the first one in
 // `tool`, so a guard or a caller can read the shortlist without re-reading its prose.
 export type FindingAnswer = { tool: string; tools: string[]; text: string; passedOver: string; skills: string[]; noFit?: boolean; refused?: string };
 
@@ -4505,7 +4628,14 @@ export function foreignToolRowsOf(registered: unknown[], declaredNames: string[]
 	return rows;
 }
 
-const findingWordsOf = (query: string): string[] => String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !FINDING_STOP_WORDS.has(w));
+// Row 1.2 of the-finding-door-reads-cyrillic-and-the-door-names-its-globals: the one reading that cuts a question
+// or a text into its words - letters and digits of every script survive the cut, so a question in Cyrillic carries
+// its terms and is ranked, and the English ranking is untouched. The cut replaced the ASCII-only /[^a-z0-9]+/ that
+// dropped every non-Latin letter, measured 2026-12-18: «ask the master a question» refused where the English question
+// ranked web_search and web_fetch.
+const wordsOf = (text: string): string[] => String(text || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3 && !FINDING_STOP_WORDS.has(w));
+
+const findingWordsOf = (query: string): string[] => wordsOf(query);
 
 export type ForeignOffer = { kind: "offer" | "already-answered" | "refused"; tool: string; workbenchTool: string; sentence: string; target: string; written: boolean };
 
@@ -4571,7 +4701,7 @@ export function candidateFindingLine(entry: CatalogEntry): string {
 // («Skills in the same answer»): the words a query asks with, cut the one way the tool ranking and the skill
 // ranking cut them, so the two readings of one answer weigh the same words.
 export function findingWordSetOf(text: string): Set<string> {
-	return new Set(String(text || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !FINDING_STOP_WORDS.has(w)));
+	return new Set(wordsOf(text));
 }
 
 // The depth of the skill half of the answer and the least the reading has to meet before it names a skill. A query
@@ -4667,7 +4797,7 @@ function toDiscoveryEntry(entry: CatalogEntry): DiscoveryEntry {
 }
 
 export function findingAnswerOf(entries: CatalogEntry[], query: string, skillReading?: SkillReading): FindingAnswer {
-	const words = String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !FINDING_STOP_WORDS.has(w));
+	const words = wordsOf(query);
 	if (words.length === 0) {
 		return { tool: "", tools: [], text: "", passedOver: "", skills: [], refused: "the finding answer takes a question naming the work asked; this one names none, and nothing is guessed." };
 	}
@@ -4689,7 +4819,7 @@ export function findingAnswerOf(entries: CatalogEntry[], query: string, skillRea
 	// group's work words, so the group is named by its work and not by a passing word of it.
 	const queryTermSet = new Set(words);
 	for (const group of TOOL_CATALOG) {
-		const groupTerms = String(group.work).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !FINDING_STOP_WORDS.has(w));
+		const groupTerms = wordsOf(group.work);
 		const groupTermSet = new Set(groupTerms);
 		if (groupTermSet.size > 0 && groupTermSet.size === queryTermSet.size && groupTerms.every((t) => queryTermSet.has(t))) {
 			return { tool: "", tools: group.tools.slice(0, FINDING_ANSWER_CANDIDATES), passedOver: "", skills: [], text: groupView(group, discoveryEntries) };
@@ -4789,6 +4919,20 @@ export function scriptMissingToolNameAdvice(deps: Deps) {
 	};
 }
 
+// The sentence a repl session is handed at the start of its run, beside the notice every script-call session gets.
+//
+// It stands here rather than in the door's own declaration because the two routes do not meet. The workbench forces
+// the whole system prompt (standing-prompt.js: `options.forceSystemPrompt = text`), so the tool list pi composes from
+// each tool's `promptSnippet` (dist/core/system-prompt.js:89-90) never reaches the request - measured 2026-12-18, a
+// repl session's transcript carried `<tools>(none)</tools>` while holding one callable tool, and two fresh sessions
+// answered by writing the call as prose with no toolCall block in the transcript at all. A notice injected at run
+// start is the route this machine already has for a fact only the process can state, so the call shape rides it.
+// The shape is named here and denied in the same breath: `tools.<name>` is what a cell writes, and no tool of that
+// name stands declared in the session.
+export function replDoorNoticeText(): string {
+	return "This session declares one tool: `codemode`. Every tool of the session is reached from inside a cell of it, written `await tools.<name>({ ...args })` - and a call of that shape sent as a tool of the session reaches nothing, because no tool of that name is declared here.";
+}
+
 export function modeNoticeText(
 	reading: { ours: { name: string }[]; shown: { name: string }[]; hidden: CatalogEntry[]; foreign?: { name: string; declared?: boolean; args?: string[]; actionValues?: string[] | null }[]; dirs?: string[] },
 	findingCall: FindingCallState,
@@ -4800,7 +4944,7 @@ export function modeNoticeText(
 	// row 1.1 of the-machine-stops-counting-lengths-and-time took the tool counts out of the notice this clause sits in.
 	const outcome = holds ? `This session's declared tools still name ${MODEL_SIDE_FINDING_CALL}.` : `This session's declared tools do not name ${MODEL_SIDE_FINDING_CALL}.`;
 	// Row 2.1 of the-codemode-description-stands-in-the-rules-alone, on the reader's word of 2026-12-02 that the tool
-	// catalog leaves the standing text (убираем каталог инструментов полностью из правил). The notice keeps the two
+	// catalog leaves the standing text (we take the tool catalog out of the rules entirely). The notice keeps the two
 	// facts only this process can state: which state of the model-side finding call was measured, and - added beside
 	// it by stepBoundSentence - the stop time a step that names none is given. The mode itself, the way to call a
 	// tool and the way to find one stand in the machine rules text and in the script door's own declaration
@@ -4884,12 +5028,65 @@ function withdrawModelSideFindingCall(deps: Deps): FindingCallState {
 	return "withdrawn";
 }
 
+// The other half of the same move, on the repl side: the door is put into the set the harness declares.
+//
+// Under `only` the declared name comes from pi's own codemode extension, which registers the tool and leaves it
+// standing - and the installer takes that extension out of the session while the mode is repl (the `-builtin:codemode`
+// entry), which is what makes the workbench's door the session's script door. Registering a tool is not the same as
+// declaring it: measured 2026-12-18, four repl sessions carried one system record whose `toolsAdded` named 23 tools -
+// read, bash, edit, write, grep, find, ls and the extensions' ones - and `codemode` stood in none of them, which is
+// the set the model is actually handed. The door was registered, its description was read out of it, the notice ran,
+// and there was nothing for a model to call: every session answered in prose and no REPL child ever started. So the
+// workbench puts its own door into the declared set, by the same call and with the same answer on a host that
+// refuses it as the withdrawal above already uses.
+function declareReplDoor(deps: Deps): boolean {
+	const inv = deps.sessionToolInventory();
+	if (!inv || !Array.isArray(inv.declared)) {
+		deps.log(`repl-door-declared: the harness answers no tool inventory, so the door could not be read and the declared set stands as it is`);
+		return false;
+	}
+	if (inv.declared.includes(KEEP_DECLARED)) return true;
+	if (!deps.setDeclaredTools((inv.declared as string[]).concat([KEEP_DECLARED]))) {
+		deps.log(`repl-door-declared: this harness answers no setActiveTools, so the workbench cannot put its own door into the declared set and the session is left without a callable script door`);
+		return false;
+	}
+	// Read the set back after the call rather than trusting the answer. The harness reports success for a name it drops -
+	// setActiveToolsByName documents "only tools in the registry can be enabled" and ignores the rest - and a session
+	// with no callable door looks like a model that answers in prose, which is nothing the journal would carry on its own.
+	// 2026-12-18 the success line stood in the journal while the session's own record of its tools named 23 tools and no
+	// door; the read-back is what turned that into a named fact instead of a guess.
+	const after = deps.sessionToolInventory();
+	const list = after && Array.isArray(after.declared) ? (after.declared as string[]) : [];
+	deps.log(
+		list.includes(KEEP_DECLARED)
+			? `repl-door-declared: ${KEEP_DECLARED} stands in the declared tools of this repl session, read back after the call from a set of ${inv.declared.length}`
+			: `repl-door-declared: the harness took the call and dropped ${KEEP_DECLARED} - the declared set holds ${list.length} name(s) and no door, so this session has no script door to call`,
+	);
+	return true;
+}
+
 // Whether this session's harness keeps a declared name out of what the model is shown. pi's own rule, not a
 // name table kept here: in mode "only" its loadout hides the callable tools of direct exposure that stand in the
 // declared list (prepareCodemodeLoadout, dist/extensions/codemode/tool.js near line 284), so the declared list
 // answers "was this call offered to the model" only together with the exposure the host records for the name.
+// The two modes in which a run writes its calls from a script, and so the boundary below answers: under `only`
+// pi's built-in door carries the calls and under `repl` the workbench's own does. Both take the session's direct
+// declarations out of the request, and in both a call written as text is a call that runs nothing. Measured
+// 2026-12-18, three fresh repl sessions wrote `tools.bash`, `tools.codemode` and a cell for 6*7 as text with no
+// toolCall block in the transcript and nothing answered any of them: the correction written for exactly this
+// shape stood behind `mode !== "only"`, and a repl session never reached it.
+function writesCallsFromScript(deps: Deps): boolean {
+	const mode = deps.sessionMode();
+	return mode === "only" || mode === "repl";
+}
+
 function nameHiddenFromModel(deps: Deps, name: string): boolean {
-	if (deps.sessionMode() !== "only") return false;
+	if (!writesCallsFromScript(deps)) return false;
+	// Under repl the hiding is this extension's own: the carrier keeps one declaration standing and every other
+	// one leaves the request (units/workbench/declaration-carrier.js, KEEP_DECLARED). The exposure reading below
+	// is pi's built-in door's rule and says nothing about a name this extension hid itself, so under repl the
+	// answer is that one standing name and no other.
+	if (deps.sessionMode() === "repl") return String(name || "").trim() !== KEEP_DECLARED;
 	const inv = deps.sessionToolInventory();
 	if (!inv || !Array.isArray(inv.registered)) return false;
 	for (const entry of inv.registered) {
@@ -4960,7 +5157,14 @@ export function nestedInnerToolName(name: string): string {
 	const trimmed = String(name || "").trim();
 	if (!trimmed.startsWith("tools")) return "";
 	const rest = trimmed.slice("tools".length);
-	const inner = rest.replace(/^_+/, "");
+	// Both separators a call of this shape is written with. The bridge's protocol spells it with underscores
+	// (protocol.go's nestedToolScriptName, the shape the tests below were written against), and both codemode doors
+	// spell it with a dot - `await tools.<name>(args)` in pi's built-in description and in this repository's repl
+	// door alike. Measured 2026-12-18, three fresh repl sessions wrote `tools.bash` and the reading answered that
+	// the session declares no tool of that name, while `bash` is one of the four a script reaches without anything
+	// being registered here: a separator the reading did not strip turned a name it could answer into a name it
+	// could not. A separator that was never followed by a name still gets no claim about a form.
+	const inner = rest.replace(/^[_.]+/, "");
 	if (inner === rest || inner === "" || /[\s"']/.test(inner)) return "";
 	return inner;
 }
@@ -5000,7 +5204,7 @@ export function writtenCallCorrection(deps: Deps, activeNames: () => string[] = 
 	// finalized assistant text is captured at message_end and read back at that boundary.
 	let carried: { text: string; turnIndex: number } | null = null;
 	const onMessageEnd = async function onMessageEnd(event: any): Promise<undefined> {
-		if (deps.sessionMode() !== "only") return undefined;
+		if (!writesCallsFromScript(deps)) return undefined;
 		const message = event && event.message;
 		if (message && message.role === "assistant") carried = { text: assistantTextOf(message), turnIndex: Number(event.turnIndex ?? -1) };
 		else carried = null;
@@ -5056,7 +5260,7 @@ export function writtenCallCorrection(deps: Deps, activeNames: () => string[] = 
 		// Row 1.2's live defect: the mode is asked when the event arrives, not when the extension is loaded.
 		// Gating registration on the activation-time read measured wrong on 2026-11-18 - three probes of this
 		// project's own pi process printed the mode notice (which asks at run start) and never a correction.
-		if (deps.sessionMode() !== "only") return undefined;
+		if (!writesCallsFromScript(deps)) return undefined;
 		if (!event) return undefined;
 		// A turn that ran a call has nothing to correct: the model asked, and the harness heard it.
 		if (Array.isArray(event.toolResults) && event.toolResults.length > 0) return undefined;
@@ -5065,7 +5269,7 @@ export function writtenCallCorrection(deps: Deps, activeNames: () => string[] = 
 		return out;
 	};
 	const onBeforeSettle = async function onBeforeSettle(event: any): Promise<Record<string, unknown> | undefined> {
-		if (deps.sessionMode() !== "only") return undefined;
+		if (!writesCallsFromScript(deps)) return undefined;
 		if (!carried) return undefined;
 		const out = await decide(carried.text, carried.turnIndex, event && event.entries, String((event && event.outcome) || "completed"), "settle");
 		carried = null;
@@ -5095,21 +5299,32 @@ function stepBoundSentence(deps: Deps): string {
 
 export function codemodeModeNotice(deps: Deps, work: WorkState) {
 	return async function onRunStart(): Promise<Record<string, unknown> | undefined> {
-		if (deps.sessionMode() !== "only") return undefined;
+		// Row 2.2 of a-repl-door-the-codemode-block-names: the notice reads the value repl too - the REPL door makes
+		// every tool callable from a script, so the session's mode is reported from it as it stands.
+		const mode = deps.sessionMode();
+		if (mode !== "only" && mode !== "repl") return undefined;
 		// The withdrawal first: the clause the notice carries then states the declared set as it now stands.
 		const findingCall = withdrawModelSideFindingCall(deps);
+		// Under repl the door is this extension's own and no built-in stands in its place, so the declared set is
+		// read and the door is put into it before anything asks the model to call it.
+		if (mode === "repl") declareReplDoor(deps);
 		const declaredAfter = (deps.sessionToolInventory() || { declared: [] }).declared || [];
 		if (work.modeNoticed) return undefined;
 		const reading = surfaceReading(deps);
 		if (!reading) return undefined;
 		work.modeNoticed = true;
-		deps.log(`codemode-mode-notice: a ${SCRIPT_ONLY_MODE} session was handed its mode with ${reading.ours.length} tool names and the counts ${reading.ours.length}/${reading.shown.length}/${reading.hidden.length}, plus ${reading.foreign.length} registered by other extensions, ${reading.foreign.filter((t) => t.declared).length} of them declared to this session: ${(reading.foreign || []).map((t) => t.name).join(", ") || "none"}`);
+		const reportedMode = mode === "repl" ? "repl" : SCRIPT_ONLY_MODE;
+		deps.log(`codemode-mode-notice: a ${reportedMode} session was handed its mode with ${reading.ours.length} tool names and the counts ${reading.ours.length}/${reading.shown.length}/${reading.hidden.length}, plus ${reading.foreign.length} registered by other extensions, ${reading.foreign.filter((t) => t.declared).length} of them declared to this session: ${(reading.foreign || []).map((t) => t.name).join(", ") || "none"}`);
+		// Row 2.2 of a-repl-door-the-codemode-block-names, carried forward: the repl notice leads with the call shape
+		// this session's one declared tool asks for, because under repl the door is the whole surface and the sentence
+		// that names it has nowhere else to stand - the system prompt is forced whole and carries no tool list.
+		const callShape = mode === "repl" ? replDoorNoticeText() + "\n" : "";
 		return {
 			message: {
 				customType: "codemode-mode-notice",
-				content: modeNoticeText(reading, findingCall, declaredAfter) + stepBoundSentence(deps),
+				content: callShape + modeNoticeText(reading, findingCall, declaredAfter) + stepBoundSentence(deps),
 				display: false,
-				details: { mode: "only", registered: reading.ours.length, declared: reading.shown.length, hidden: reading.hidden.length, finding_call_state: findingCall, finding_call_withdrawn: findingCall === "withdrawn" },
+				details: { mode: reportedMode, registered: reading.ours.length, declared: reading.shown.length, hidden: reading.hidden.length, finding_call_state: findingCall, finding_call_withdrawn: findingCall === "withdrawn" },
 			},
 		};
 	};
@@ -5176,7 +5391,7 @@ export function skillSelectionSection(deps: Deps, _work?: WorkState) {
 		sections.skills = kept + "\n" + SKILL_SELECTION_MARK + " " + said + ". The rest of the list stands for the moment its own description names.";
 		deps.log("skill-selection: " + (chosen.carrying.length ? chosen.carrying.join(", ") : "none") + " - " + chosen.because);
 				// Row 1.6 of rules-are-complied-with-and-reconciled-at-every-boundary (the reader's word of 2026-11-30:
-		// "От тригеров отказываемся"): no situation is computed for a skill and no body of one is carried
+		// "we give up on triggers"): no situation is computed for a skill and no body of one is carried
 		// into the run. Row 1.7 of the same change stands in its place - the reader's own rules text names a skill
 		// by name, the run is told which names its rules carry, and the body stays in the file the run opens when
 		// its own description names the moment.
@@ -5269,7 +5484,7 @@ export function shellPointer(deps: Deps, pointers: Map<string, string>) {
 }
 
 /**
- * A row ticked by hand meets the closer first (2026-11-12, the reader's "почему write вместо инструментов openspec").
+ * A row ticked by hand meets the closer first (2026-11-12, the reader's "why write instead of the openspec tools").
  *
  * Measured that day over three transcripts: 16 `edit` calls ticked rows of `tasks.md` while `openspec_close`
  * was called 9 times - and every hand tick is a closed row with no evidence under it, which is the exact defect
@@ -5540,7 +5755,7 @@ async function rulesWriteAnswer(deps: Deps, work: WorkState, params: Record<stri
 		// thing (the reader's word of 2026-12-05).
 		const ruleText = String(params.rule || "").trim();
 		if (ruleText === "") return textResult(toolName + ": the write needs the sentence to write - pass rule. Nothing was written.", { refused: true, wrote: false, missing: "rule" });
-		// The reader's word of 2026-12-12: «все правила пусть пишутся по английски». A rule line carrying non-Latin
+		// The reader's word of 2026-12-12: «let all rules be written in English». A rule line carrying non-Latin
 		// script is refused at the write, before a byte stands: the rules texts are English, and the vocabulary that
 		// matches a rule to a step is English words, so a non-English line names nothing and the reminder never reaches it.
 		if (carriesNonLatinScript(ruleText)) return textResult(toolName + ": a rule line is written in English - the rule this call would write carries non-Latin script (Cyrillic, the Japanese syllabaries, CJK, Arabic or Hangul) and is refused. Name the rule in English. Nothing was written.", { refused: true, wrote: false, missing: "english" });
@@ -5837,6 +6052,42 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 	const background = wireBackgroundWork(pi, deps, modeFromHarness(deps.sessionMode()));
 	for (const tool of buildTools(deps, work, modeFromHarness(deps.sessionMode()))) pi.registerTool(tool);
 	for (const tool of background.tools) pi.registerTool(tool);
+	// Row 1.1 of the-repl-door-is-wired-and-the-run-reaches-it: under repl the workbench owns the script door - one
+	// tool named codemode running the vendored persistent REPL. Under on or only pi's built-in keeps the session and
+	// no door stands here, so the two never answer under one name.
+	// The door is put up on the first run, not here. pi's own codemode extension registers its tool unconditionally and
+	// reads the mode lazily inside a handler (`getMode = () => options.mode ?? readMode(pi)`, its index.js line 25); the
+	// mode is a setting, and a setting is not readable while an extension is still loading - pi answers "Extension
+	// runtime not initialized" to any action method of the session in that window. A registration gated on
+	// `deps.sessionMode() === "repl"` at this line therefore read an empty mode on every live session and never put the
+	// door up: measured 2026-12-18 across five fresh runs the journal carried `repl-door-register: mode=` with an empty
+	// mode and a registry holding 0 names, and the sessions answered in prose because the session had no tool to call.
+	// So the mode is read where it is answerable, at the first run, and the door is put up there.
+	let doorStood = false;
+	const putUpTheDoor = (when: string) => {
+		if (doorStood) return;
+		// An empty reading is a mode that has not been answered yet, not a mode that says no: at load a live host has
+		// not initialised its runtime, so the decision waits for the next reading instead of standing no door up for the
+		// session. A test host answers its settings at once and the door goes up on this line, as it always has.
+		const mode = deps.sessionMode();
+		if (mode === "") {
+			deps.log(`repl-door-register: the harness has not answered this session's mode at ${when}, so the decision waits for the next reading`);
+			return;
+		}
+		doorStood = true;
+		if (mode !== "repl") {
+			deps.log(`repl-door-register: this session's mode is ${JSON.stringify(mode)}, so no door stands here; the mode that puts one up is repl`);
+			return;
+		}
+		pi.registerTool(replDoorTool(deps));
+		// Read the host's registry back after the call: a registration the host did not take is a session with no script
+		// door, and the journal is where that shows rather than in a model answering in prose.
+		const seen = deps.sessionToolInventory();
+		const names = seen && Array.isArray(seen.registered) ? (seen.registered as any[]).map((t) => String(t.name)) : [];
+		deps.log(`repl-door-register: the door was put up at ${when} under mode repl; the host's registry holds ${names.length} name(s) and carries codemode: ${names.includes("codemode")}`);
+	};
+	putUpTheDoor("load");
+	if (typeof pi.on === "function") pi.on("before_agent_start", () => { putUpTheDoor("the first run"); });
 	// /workbench_init - the command a reader runs after an install to check the stand-up: settings, rules
 	// catalogue, entry skills. pi does not run lifecycle scripts on a package install (docs/quickstart.md: "Pi does
 	// not require dependency lifecycle scripts for a normal npm installation"), so this command carries the check.
@@ -5854,9 +6105,12 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 					const okTools = Array.isArray(dt) && dt.length === 4 && dt[0] === "+codemode" && dt[1] === "+grep" && dt[2] === "+find" && dt[3] === "+ls";
 					lines.push("  defaultTools: " + (okTools ? "ok" : "MISSING " + JSON.stringify(dt)));
 					if (!okTools) missing += 1;
+					// Row 2.2 of a-repl-door-the-codemode-block-names: the stand-up check reads the value repl - a session
+					// runs under a mode the machine stands.
 					const cm = settings.codemode && settings.codemode.mode;
-					lines.push("  codemode.mode: " + (cm === "only" ? "ok" : "MISSING " + JSON.stringify(cm)));
-					if (cm !== "only") missing += 1;
+					const modeOk = cm === "only" || cm === "repl";
+					lines.push("  codemode.mode: " + (modeOk ? "ok" : "MISSING " + JSON.stringify(cm)));
+					if (!modeOk) missing += 1;
 					const ib = settings.codemode && settings.codemode.inlineBudget;
 					lines.push("  codemode.inlineBudget: " + (ib === 0 ? "ok" : "MISSING " + JSON.stringify(ib)));
 					if (ib !== 0) missing += 1;
@@ -5897,8 +6151,8 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			},
 		});
 	}
-	// Row 3.7 of the-system-prompt-holds-rules-not-tool-or-skill-lists, on the reader's word of 2026-11-30: "Вместо
-	// объявления должен быть наш текст правил". The decision about which declarations leave the request can only ride a
+	// Row 3.7 of the-system-prompt-holds-rules-not-tool-or-skill-lists, on the reader's word of 2026-11-30: "instead of the
+	// declaration there must be our rules text". The decision about which declarations leave the request can only ride a
 	// prepareLoadout hook of a tool in the active set (dist/core/agent-session.js:1253-1256, 1273-1290), so it rides a
 	// model-only carrier of our own: activated on registration, hidden by its own hook, never callable, and the single
 	// declaration left standing is the script door (units/workbench/declaration-carrier.js).
@@ -5926,7 +6180,14 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		} catch {
 			return [];
 		}
-	}));
+	// The composed text the carrier hands the request is the repl variant and only the repl variant. Under on and
+	// only the session's door is pi's built-in, whose description the carrier fills from the spans and the two rule
+	// sentences - the reading script-door-description.test.mjs holds. Under repl the workbench's own door stands and
+	// already carries the composed text, so the carrier hands that text through instead of rebuilding a summary of it:
+	// measured 2026-12-18, the rebuild replaced the door's 5650 characters with a 1009-character summary that named
+	// neither the tool nor its `code` parameter, which is what sent a run to call `await tools.bash(...)` as a tool of
+	// the session rather than as the body of a cell.
+	}, () => (deps.sessionMode() === "repl" ? standingCallShapeTextOf(deps) : "")));
 	// Row 2.2 of the-rules-and-tools-are-measured-then-cut used to hand the measures of this repository to the run
 	// as a tool. Row 1.2 of the-machine-stops-measuring-its-runs took that registration out: nothing here runs a
 	// reading over the machine's own runs.
@@ -5957,6 +6218,13 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			return null;
 		}
 	};
+	// The declared set is put right on the way up, not only at a run start. The harness writes the record of the tools
+	// a session carries before any `before_agent_start` handler runs, so a door put in at that later moment reaches the
+	// run's messages while the record already written still names the direct tools and no door - measured 2026-12-18,
+	// where the journal said the door was put in and the session's own tool record still carried 23 names without it.
+	// This is the step pi's own codemode extension takes for itself under `only`, which the installer disables for a
+	// repl session; under repl the workbench is the one that owes it.
+	if (deps.sessionMode() === "repl") declareReplDoor(deps);
 	if (typeof pi.on === "function") {
 		// One subscription, three questions asked of every tool call: is this the CLI in a shell, is this a row
 		// ticked without its evidence, and does a writing tool carry a substitution marker in its text. The guards
@@ -6004,7 +6272,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		pi.on("tool_result", scriptMissingToolNameAdvice(deps));
 		// Row 1.4 of no-foreground-shell-step-runs-unbounded: a step the bound stopped says so in the answer the run
 		// reads back and in the journal line.
-		pi.on("tool_result", async (event: any) => {
+		pi.on("tool_result", (event: any) => {
 			// step-over-bound is the trigger the shell bound of rows 1.1-1.4 of no-foreground-shell-step-runs-unbounded
 			// computes: a call this extension bounded came back cut.
 			const cut = shellBoundNotice(deps, boundedCalls)(event);
@@ -6127,7 +6395,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		});
 
 
-		// The watch over the live rules texts, on the reader's word of 2026-12-01 («Вернуть молчаливым») and his word of
+		// The watch over the live rules texts, on the reader's word of 2026-12-01 («put it back silent») and his word of
 		// 2026-12-02 that it stands on the two rules files and on nothing more. One watch per watched rules text -
 		// the reader's own file and the machine's - because the home those files stand in is the agent home, which
 		// holds the machine's own state beside the rules. Measured on this machine 2026-12-02, a watch over that home
@@ -6249,8 +6517,8 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// standing rules are.
 		const skillsSection = skillSelectionSection(deps, work);
 		pi.on("before_agent_start", async (event: any, ctx: any) => { await skillsSection(event, ctx); });
-		// Row 3.2 of the-system-prompt-holds-rules-not-tool-or-skill-lists, on the reader's word of 2026-11-30: "Мы
-		// заменяем промпт целиком. Я хочу, чтобы агент знал только те правила, что мы ему сообщим". Registered after the
+		// Row 3.2 of the-system-prompt-holds-rules-not-tool-or-skill-lists, on the reader's word of 2026-11-30: "We
+		// replace the prompt whole; I want the agent to know only the rules we tell it". Registered after the
 		// rules and skill sections so the text it composes carries what those handlers read; the forced text replaces the
 		// whole prompt, and an empty rules text forces nothing (units/workbench/standing-prompt.js).
 		const standingPrompt = standingPromptReplacement(deps);
@@ -6574,8 +6842,8 @@ function toolSentenceOf(tool: string): string {
 // The second half of the same guard, on the channel that can speak beside a call: the call ran, and the pointer to
 // the ready-made tools is added to what the model reads back.
 // What a shell step that found nothing is answered with. Row 3.2 of the-codemode-description-stands-in-the-
-// rules-alone, on the reader's word of 2026-12-02: «Bash должен возвращать инструмент поиска инструментов,
-// если ничего не нашел». Measured 2026-12-02 in this machine's own process through its own shell tool: grep -R and rg
+// rules-alone, on the reader's word of 2026-12-02: «bash must return the tool-search tool
+// if it found nothing». Measured 2026-12-02 in this machine's own process through its own shell tool: grep -R and rg
 // of a pattern no file holds answer an empty output with exit 1, and ls of a missing path answers its own line with
 // exit 2 - a step carrying a fact, which gains nothing. Nothing found is read as a step whose answer carries no
 // output of its own while the step did not succeed, on either signal the harness gives: the isError flag of the

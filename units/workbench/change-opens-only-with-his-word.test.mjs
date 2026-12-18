@@ -1,6 +1,6 @@
 // Row 1.1 of openspec/changes/the-change-opens-only-after-his-word-on-the-explore. The reader's word of 2026-12-05
-// («Изменение создается только после того, как пользователь одобрил выводы сделанные в explore шаге. Иногда
-// рассуждение не приводит к изменениям, по этому артефакты нужно заводить после того, как выводы explore одобрены.»)
+// («a change is created only after the user has approved the findings made in the explore step; sometimes
+// the reasoning leads to no change, so the artifacts are filed after the explore findings are approved.»)
 // moves the gate: the change itself opens only with his word on the explore, and the creation call carries it.
 //
 // Against the 2026-12-05 tree both cases are red for the reason this change exists: openspec_change action=new

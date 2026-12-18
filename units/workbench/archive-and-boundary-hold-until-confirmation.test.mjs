@@ -1,5 +1,5 @@
 // Rows 2.1-2.2 of the-goal-starts-only-after-confirmation-of-the-change. The reader's word of 2026-12-09:
-// «Цель стартует только после подтверждения изменения» - the goal starts only after his confirmation, so the
+// «the goal starts only after the change is confirmed» - the goal starts only after his confirmation, so the
 // archive and the settle boundary are held until that word lands. An archive asked of a change whose record
 // holds no approval of its explore stage is refused and nothing is moved; the settle boundary, meeting such a
 // change, ends the pushing, arms no goal, hands no row, and names the change and the missing confirmation.

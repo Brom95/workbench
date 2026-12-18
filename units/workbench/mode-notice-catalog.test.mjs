@@ -1,6 +1,6 @@
 // Row 3.1 of rules-carry-routes-and-machine-rules-stand-alone: the run-start message composes no catalog of tools.
-// The reader's word of 2026-12-01 - «Тесты режь без сомнений, их слишком много и, как мне кажется, они по большей
-// части бесполезны» - took out the eleven cases that guarded the catalog lines themselves. What stands here guards
+// The reader's word of 2026-12-01 - «cut the tests without hesitation - there are too many and, it seems to me, most of
+// them are useless» - took out the eleven cases that guarded the catalog lines themselves. What stands here guards
 // the mode line, the surface counts read from the installers' record, the way a script finds a tool, and the absence
 // of the catalog.
 //   bun test --timeout 30000 units/workbench/mode-notice-catalog.test.mjs

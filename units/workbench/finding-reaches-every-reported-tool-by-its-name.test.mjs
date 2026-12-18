@@ -1,5 +1,5 @@
-// Row 3.1 of the-rule-tool-is-findable-and-named-in-its-skill, on the reader's word of 2026-12-05: «Вообще, через
-// поиск должны быть доступны все инструменты». A question that names a tool by the whole name the process reports
+// Row 3.1 of the-rule-tool-is-findable-and-named-in-its-skill, on the reader's word of 2026-12-05: «in general, every tool must be reachable
+// through search». A question that names a tool by the whole name the process reports
 // reaches that tool - separators of the name and of the question folded the one way - and the reading stands over
 // every reported tool, whether or not a catalog group carries it.
 //   bun test --timeout 30000 units/workbench/finding-reaches-every-reported-tool-by-its-name.test.mjs

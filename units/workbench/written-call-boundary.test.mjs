@@ -275,3 +275,45 @@ test("a session whose harness is not codemode-only is left alone at that boundar
 	const proposed = await endTurns(f, [turnEvent(writtenCall("tools_write"), 0)]);
 	assert.equal(proposed.length, 0, "a session that is not codemode-only was handed a boundary correction: " + JSON.stringify(proposed));
 });
+
+// The repl mode reads the same as `only` at this boundary, and the reading is measured rather than assumed.
+// Measured 2026-12-18, three fresh repl sessions run through `pi -p` wrote their call as text - `tools.bash`,
+// `tools.codemode` and a cell for 6*7 - with no toolCall block in the transcript and nothing in the extension
+// answering any of them, because this correction stood behind `mode !== "only"` and a repl session never reached
+// it. The shape of the failure is the one this file was written for, so the mode that produces it is handed the
+// same correction.
+test("a repl run that writes the whole call as text is corrected inside the run", async () => {
+	const f = hostFixture("repl");
+	activate(f.pi, makeDeps({ log: (line) => f.logs.push(line) }));
+	const proposed = await endTurns(f, [turnEvent(writtenCall("tools.bash"), 0)]);
+	const ask = proposed.find((p) => p.continue === true);
+	assert(ask, "a repl run wrote the whole call as text and the boundary handed nothing back; the boundary was handed: " + JSON.stringify(proposed));
+	const message = (ask.entries || []).find((e) => e && e.type === "custom_message");
+	assert(message, "the repl correction carried no message for the model to read; the entries proposed were: " + JSON.stringify((ask.entries || []).map((e) => e && e.type)));
+	const body = String(message.content);
+	assert(body.includes("tools.bash({"), "the repl correction does not name the form that reaches the tool from inside a cell: " + body);
+	assert(body.includes("written as text"), "the repl correction does not say what the run just did: " + body);
+	assert(f.logs.some((l) => l.includes("written-call-caught") && l.includes("name=tools.bash")), "the repl correction wrote no journal line naming the call it caught: " + JSON.stringify(f.logs));
+});
+
+test("under repl the session's one standing declaration is not treated as hidden", async () => {
+	// The carrier keeps a single declaration standing and hides every other one, so the door itself is a call the
+	// model really is offered and a written call of it is left to the ending - while a direct tool of the session is
+	// hidden and its written call is the whole ask. Both halves are read here, because the two answers differ only
+	// by the name and a fixture that handed the door the hidden reading would teach the code to correct a real call.
+	const f = hostFixture("repl", ["codemode", "bash"]);
+	activate(f.pi, makeDeps({ log: () => {} }));
+	const proposed = await endTurns(f, [turnEvent(writtenCall("codemode"), 0)]);
+	assert.equal(
+		proposed.filter((p) => p.continue === true).length,
+		0,
+		"a written call of the one declaration a repl session keeps was corrected as though nothing offered it: " + JSON.stringify(proposed),
+	);
+	const f2 = hostFixture("repl", ["codemode", "bash"]);
+	activate(f2.pi, makeDeps({ log: () => {} }));
+	const proposed2 = await endTurns(f2, [turnEvent(writtenCall("bash"), 0)]);
+	assert.ok(
+		proposed2.some((p) => p.continue === true),
+		"a written call of a tool the carrier hid from a repl session was left unanswered: " + JSON.stringify(proposed2),
+	);
+});

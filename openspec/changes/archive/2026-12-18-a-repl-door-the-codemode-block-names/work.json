@@ -1,0 +1,80 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/repl/",
+        "units/workbench/repl-core.test.mjs"
+      ],
+      "notes": []
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/repl/",
+        "units/workbench/repl-guards.test.mjs"
+      ],
+      "notes": []
+    },
+    "2.1": {
+      "files": [
+        "install-settings.mjs",
+        "installer.test.mjs"
+      ],
+      "notes": []
+    },
+    "2.2": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/codemode-mode-notice.test.mjs"
+      ],
+      "notes": []
+    },
+    "3.1": {
+      "files": [
+        "units/workbench/standing-prompt.js",
+        "units/workbench/standing-prompt-carries-call-shape.test.mjs"
+      ],
+      "notes": []
+    },
+    "3.2": {
+      "files": [
+        "units/workbench/kernel.js",
+        "units/workbench/script-failure-answers.test.mjs"
+      ],
+      "notes": []
+    },
+    "4.1": {
+      "files": [
+        "openspec/changes/a-repl-door-the-codemode-block-names/specs/repl-door/spec.md"
+      ],
+      "notes": []
+    },
+    "4.2": {
+      "files": [
+        "docs/tools.md",
+        "docs/rules.md"
+      ],
+      "notes": []
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T10:25:54Z",
+      "set_by": "the reader",
+      "reason": "Нужно сделать поддержку настройки repl в настройках и интегрировать его в целом во все приложения. Возможно в блок codemode в mode добавить repl, наверное так (2026-12-18)"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: Нужно сделать поддержку настройки repl в настройках и интегрировать его в целом во все приложения. Возможно в блок codemode в mode добавить repl, наверное так (2026-12-18)",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T10:25:54Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}

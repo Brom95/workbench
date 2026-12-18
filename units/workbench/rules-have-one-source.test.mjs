@@ -65,7 +65,7 @@ test("a machine with no rules file is named as missing rather than handed rules 
 // Row 3.1 of one-finding-door-answers-a-wrong-or-missing-tool-call: the rules about writing a call from a script and
 // the ask-first step stand in the machine rules text and in no skill - a skill is the one home that would hide the
 // call shape a run needs in order to open a skill at all (the reader's word of 2026-12-02, on this change's explore
-// reading: правила codemode нельзя убирать в навыки, потому что без них агент не сможет прочитать навыки).
+// reading: the codemode rules must not move into skills, because without them the agent could not read the skills).
 // Row 3.1 of one-finding-door-answers-a-wrong-or-missing-tool-call put the two sentences into the machine rules
 // text; row 2.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands moved them to the part
 // the standing prompt composes. A skill body is still the one home that would hide the call shape a run needs in

@@ -1,7 +1,7 @@
 // The watch over the live rules texts stands on the two rules files and on nothing else, it retires what the
 // session holds of the file that moved, and it writes nothing into the conversation.
 //
-// The reader's word of 2026-12-01 (through the question tool, «Вернуть молчаливым») put the silent watch back; his
+// The reader's word of 2026-12-01 (through the question tool, «put it back silent») put the silent watch back; his
 // word of 2026-12-02 is that it stands on exactly the two rules files - the home those files stand in is the agent
 // home, and a watch over the home reacts to the machine's own state (settings.json and its .lock siblings, the
 // model store, the run and poll records), which is what made every request of every run look like a rewrite.

@@ -27,11 +27,13 @@ The research the run works stands this work out - a search, a read, a measuremen
 
 5. **Read and measure local material.** For material the machine holds - a codebase, a log, a dataset, a document - locate it with `grep`, read it with `read`, and measure it with `bash` or `python`. A number is quoted with the command that took it and the file it came from.
 
-6. **Tie confidence to evidence.** High: the decision-critical dimensions are covered by strong, current, mostly primary or independent evidence. Medium: material conclusions are usable but rest on secondary evidence or carry bounded gaps. Low: sparse, stale, inaccessible, conflicting or weak evidence materially limits the answer. Confidence follows evidence and coverage, not prose quality.
+6. **Run what the judgement is about.** A declaration, a source reading or a document states intent, not behaviour: a judgement of how a tool, a command or a code path behaves rests on the run itself. Run the tool before the judgement is delivered - a live call, a real query, and when the reader's own use is what the judgement turns on, a question in the language he writes in. A reading that stayed on the declaration is delivered as intent, and says the run was not taken.
 
-7. **Stop at a named stop.** Stop, narrow the conclusion, or name what is missing when: no retrieval path is available for a current fact; a decision-critical claim rests only on a weak source after reasonable alternatives; credible sources conflict on a fact that controls the decision; required data is paywalled, login-bound or unavailable and no authorized fallback works. Never invent facts, quotations, prices, numbers or sources.
+7. **Tie confidence to evidence.** High: the decision-critical dimensions are covered by strong, current, mostly primary or independent evidence. Medium: material conclusions are usable but rest on secondary evidence or carry bounded gaps. Low: sparse, stale, inaccessible, conflicting or weak evidence materially limits the answer. Confidence follows evidence and coverage, not prose quality.
 
-8. **Deliver.** Lead with the bounded answer, then the evidence, the implication, the risks and gaps, and the sources - what was read and where it came from. A step of the investigation that needs more time than one turn answers runs as a background step: the entry skill long-steps-go-to-the-background at `~/.pi/agent/packages/pi-workbench/skills/long-steps-go-to-the-background/SKILL.md` carries it.
+8. **Stop at a named stop.** Stop, narrow the conclusion, or name what is missing when: no retrieval path is available for a current fact; a decision-critical claim rests only on a weak source after reasonable alternatives; credible sources conflict on a fact that controls the decision; required data is paywalled, login-bound or unavailable and no authorized fallback works. Never invent facts, quotations, prices, numbers or sources.
+
+9. **Deliver.** Lead with the bounded answer, then the evidence, the implication, the risks and gaps, and the sources - what was read and where it came from. A step of the investigation that needs more time than one turn answers runs as a background step: the entry skill long-steps-go-to-the-background at `~/.pi/agent/packages/pi-workbench/skills/long-steps-go-to-the-background/SKILL.md` carries it.
 
 ## Where this skill ends
 

@@ -1,6 +1,6 @@
 // Row 2.2 of change-artifacts-are-written-by-the-tools-that-own-them: a refusal of an OpenSpec tool names what
-// went wrong and stops there. The reader's word of 2026-12-01 - «Мы отменяем надзор и измерения и советы»,
-// «И здесь тоже», «Широко» - cancels the advice half: a refusal carries no sentence telling the caller what to do
+// went wrong and stops there. The reader's word of 2026-12-01 - «we cancel the watch, the measurements and the advice»,
+// «here too», «broadly» - cancels the advice half: a refusal carries no sentence telling the caller what to do
 // next, and it carries no call shape for the next call to copy.
 //   bun test --timeout 30000 units/workbench/refusal-stops-at-what-went-wrong.test.mjs
 //

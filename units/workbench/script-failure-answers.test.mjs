@@ -14,7 +14,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { buildTools, makeDeps, makeWorkState } from "./index.ts";
-import { scriptParseAdvice, scriptToolRefusalAdvice } from "./kernel.js";
+import { scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_PARSE_ADVICE_LINE } from "./kernel.js";
 import { scriptMissingToolNameAdvice, findingAnswerOf } from "./index.ts";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
@@ -176,4 +176,33 @@ test("a missing name beside work that ran, and one quoted in a living answer, ga
 	assert.equal(ranAndFaulted, undefined, "the finding result was written beside a script that had already run a call: " + JSON.stringify(ranAndFaulted));
 	const quoted = await f.advice(resultOf(MISSING_NAME_QUOTED_IN_LIVING_ANSWER, false));
 	assert.equal(quoted, undefined, "a missing name quoted inside a living answer was answered as a dead script: " + JSON.stringify(quoted));
+});
+
+// Row 3.2 of a-repl-door-the-codemode-block-names, decision 4: the parse-failure advice line works under the REPL
+// door, which answers under the tool name codemode. The REPL door's dead cell carries node's own frame for the
+// cell file in place of the built-in wrapper's "Script error:" prefix - measured 2026-12-18 in the vendored
+// runtime (a cell of "const = ;" answered isError with the frame opening the text and the parser's complaint
+// beside it). The same advice line the built-in door's calls receive, and the journal names the call.
+//
+// Red first: the guard reads only the built-in wrapper's prefix, so the REPL door's dead cell gained no line.
+
+const REPL_DEAD_CELL = "/tmp/repl-fixture/pi-repl-cell-1.mjs:1\nconst = ;\n      ^\n\nSyntaxError: Unexpected token '='\n    at makeContextifyScript (node:internal/vm:194:14)\n    at REPLServer.REPLEval [as eval] (node:repl:692:19)";
+const REPL_FAULTED_CELL = "/tmp/repl-fixture/pi-repl-cell-1.mjs:3\nfoo()\n    ^\n\nTypeError: foo is not a function\n    at REPLServer.REPLEval [as eval] (node:repl:692:19)";
+const REPL_QUOTED_COMPLAINT = "Script completed\nWall time 0.4 seconds\nOutput:\n\nQUOTED => pi-repl-cell-1.mjs:1\nSyntaxError: something in the cell under test\n";
+
+test("a cell under the REPL door that never parsed comes back with the advice line and the journal names the call (3.2)", async () => {
+	const f = harness();
+	const out = await f.advice(resultOf(REPL_DEAD_CELL, true));
+	assert(out && Array.isArray(out.content), "the REPL door's dead cell came back exactly as broken as it arrived: " + JSON.stringify(out));
+	const added = String(out.content[out.content.length - 1].text || "");
+	assert(added === SCRIPT_PARSE_ADVICE_LINE, "the REPL door's dead cell did not receive the same advice line the built-in door's calls receive: " + added);
+	assert(f.logs.some((line) => line.includes("script never parsed") && line.includes("c1")), "the journal does not name the call under the REPL door: " + f.logs.join(" | "));
+});
+
+test("a cell under the REPL door that ran and faulted, and a complaint quoted in a living answer, gain no line (3.2)", async () => {
+	const f = harness();
+	const faulted = await f.advice(resultOf(REPL_FAULTED_CELL, true));
+	assert.equal(faulted, undefined, "a REPL cell that ran and faulted was annotated as if it had not parsed: " + JSON.stringify(faulted));
+	const quoted = await f.advice(resultOf(REPL_QUOTED_COMPLAINT, false));
+	assert.equal(quoted, undefined, "a parser's complaint quoted inside a living answer under the REPL door was treated as a dead cell: " + JSON.stringify(quoted));
 });

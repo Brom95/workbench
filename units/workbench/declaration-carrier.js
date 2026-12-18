@@ -1,6 +1,6 @@
 // units/workbench/declaration-carrier.js - the tool that carries the loadout decision.
-// Row 3.7 of the-system-prompt-holds-rules-not-tool-or-skill-lists, on the reader's words of 2026-11-30: "Вместо
-// объявления должен быть наш текст правил" and his word for the mechanism - a carrier of the prepareLoadout hook.
+// Row 3.7 of the-system-prompt-holds-rules-not-tool-or-skill-lists, on the reader's words of 2026-11-30: "instead of the
+// declaration there must be our rules text" and his word for the mechanism - a carrier of the prepareLoadout hook.
 //
 // Why a tool is needed at all: agent-session.js fills _hiddenDeclarations only from prepareLoadout hooks
 // (agent-session.js:1273-1290) and writes options.hiddenTools from that set (agent-session.js:1379, 1397), so a
@@ -30,7 +30,7 @@ export function scriptDoorDescription(spans, sentences) {
 		+ (carried.length ? " " + carried.join(" ") : "");
 }
 
-export function declarationCarrierTool(deps, standingCalls, standingRules) {
+export function declarationCarrierTool(deps, standingCalls, standingRules, standingText) {
 	let reported = "";
 	return {
 		name: "prompt_surface",
@@ -48,7 +48,15 @@ export function declarationCarrierTool(deps, standingCalls, standingRules) {
 			const line = names.join(", ");
 			const spans = typeof standingCalls === "function" ? (standingCalls() || []) : [];
 			const rules = typeof standingRules === "function" ? (standingRules() || []) : [];
-			const description = scriptDoorDescription(spans, rules);
+			// The description that reaches the model is the composed text itself, which standingCallShapeTextOf already
+			// makes mode-aware - the repl variant under a repl session, the built-in variant under on and only. It used
+			// to be rebuilt here from the spans and the two rule sentences, and that rebuild threw the door's own
+			// description away: measured 2026-12-18, a repl session's door carried 5650 characters of composed text and
+			// the request was handed a 1009-character summary of it, which named neither the tool nor its `code`
+			// parameter and said nothing about a call being written inside the cell. So the summary stands as the
+			// fallback for a reading that composes no text, and never beside one.
+			const composed = typeof standingText === "function" ? String(standingText() || "") : "";
+			const description = composed || scriptDoorDescription(spans, rules);
 			const now = line + " | calls: " + (Array.isArray(spans) ? spans.join(" ") : "") + " | rules: " + (Array.isArray(rules) ? rules.join(" ") : "");
 			if (now !== reported) {
 				reported = now;

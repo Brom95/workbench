@@ -40,8 +40,8 @@ stands in a repository, and a run reads no rules file of a checkout.
 
 ## The two texts stand as catalogues
 
-Each live rules text is a catalogue of the situations a run meets (the reader's word of 2026-12-02: «Правила
-должны стать верхнеуровневым каталогом, который говорит какие навыки читать в каких ситуациях», and the same
+Each live rules text is a catalogue of the situations a run meets (the reader's word of 2026-12-02: «the rules
+must become a top-level catalogue that says which skills to read in which situations», and the same
 shape for his own text). A line names one situation and the one entry skill that carries it, by the full path of
 the file a run opens. One situation is named once across the two texts. A line stating the steps of a procedure
 the named body already carries is not placed in a rules text: a run would read the same procedure twice, and the

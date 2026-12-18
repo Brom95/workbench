@@ -1,8 +1,19 @@
 # Changelog
 
+## [0.1.8] - 2026-12-18
+
+The repl door reaches a session that actually runs: the workbench's own codemode tool is put up where the mode is answerable, stands in the set the harness declares, and a repl run that writes its call as text is answered inside the run.
+
+- The door stood behind `if (deps.sessionMode() === "repl")` inside `activate()`, and `sessionMode()` reads `pi.getSettings()` - a setting, which pi does not answer while an extension is still loading. The reading came back empty on every live session, the gate stood closed for the whole session, and no repl session was ever handed a script door: five fresh runs answered in prose, carried no `toolCall` in their transcript and started no REPL child. The mode is now read where it is answered - the session's first run - and a reading that answers nothing waits for the next one, the shape pi's own codemode extension carries (it registers unconditionally and reads the mode lazily inside a handler).
+- `declareReplDoor` puts the workbench's door into the set the harness declares - the step pi's built-in takes under `only`, which the installer disables for a repl session - and reads that set back after the call, because the harness reports success for a declared name it drops.
+- The written-call correction reaches repl: the four gates that stood behind `mode !== "only"` answer for a session that writes its calls from a script, and a written name reads through both separators - the dotted shape both doors teach and the underscored shape the bridge's protocol writes.
+- The door's description is composed from the standing text's repl variant and names the tool and the parameter its source arrives in; the mode notice carries the call shape under repl.
+- The vendored REPL runtime, its guards and the tool bridge ship, and the capability spec `openspec/specs/repl-door/spec.md` stands.
+- The suite runs 757 pass 0 fail across 124 files and tsc is clean; measured on the reader's machine after the change, two fresh repl sessions each made one `toolCall` to codemode and received the shell's own answer.
+
 ## [0.1.7] - 2026-12-18
 
-The thought-loop guard comes out whole under the reader's word «Удаляем из pi-workbench loop guard, он не эффективен и не работает»: the watch over the model's own generation stood removed, scans, cut, restart and all.
+The thought-loop guard comes out whole under the reader's word «remove the loop guard from pi-workbench - it is not effective and does not work»: the watch over the model's own generation stood removed, scans, cut, restart and all.
 
 - The tail, signature, filler/stall and chain scans, the cut and restart path, the thinking-off turn, the per-turn budget and the guard's journal lines leave with the pure module (units/workbench/thought-loop-guard.js) and the scanner worker (units/workbench/thought-loop-scanner.worker.js), the five files that carried them and the wiring that drove them in activate().
 - The eleven WORKBENCH_THOUGHT_LOOP_* settings leave; no other unit or document read them.

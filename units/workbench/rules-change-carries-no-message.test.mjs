@@ -1,6 +1,6 @@
 // Row 1.1 and row 2.1 of a-changed-rules-file-rebuilds-context-and-prompt. The reader's word of 2026-12-01:
-// «изменение файла правил (пользовательских или машинных) не должно уведомлять агента, но должно пересобрать
-// контекст и системный промпт». A rules change reaches a running session through the standing text alone - the
+// «a change of a rules file (the reader's or the machine's) must not notify the agent, but must rebuild the
+// context and the system prompt». A rules change reaches a running session through the standing text alone - the
 // system prompt composed at a run's start, the marked block in its requests, the summary that carries the block
 // through a compaction - and no message about the move is written into the conversation.
 //

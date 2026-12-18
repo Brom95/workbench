@@ -1,5 +1,5 @@
 // Row 1 of the-standing-text-says-the-run-does-not-see-all-tools, under the reader's word of 2026-12-12:
-// «нужно пояснить агенту, что он не видит не все инструменты» - the reader saw a run refuse an internet
+// «the agent must be told that it does not see all the tools» - the reader saw a run refuse an internet
 // search because it did not search for the tool. The composed greeting names the finding route, but it
 // nowhere states that the tools the session was shown are not all the tools the machine carries, so the run
 // reads absence from its own list as absence of the tool and refuses.

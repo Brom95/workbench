@@ -1019,7 +1019,7 @@ export function standingReadingAnswerOf(deps) {
 // The skills held in these directories, read whole: the name, the file it stands in, the body under the
 // frontmatter and that body's size. No situation is computed for a skill and no body is carried into a run -
 // row 1.6 of rules-are-complied-with-and-reconciled-at-every-boundary, the reader's word of 2026-11-30:
-// "От тригеров отказываемся". What puts a skill in front of a run instead is the reader's own rules text
+// "we give up on triggers". What puts a skill in front of a run instead is the reader's own rules text
 // naming it, read by ruleNamedSkillsOf below.
 // Row 4.1 of the-rule-the-readers-word-is-written-by-its-own-tool: the bound an entry skill's own body splits
 // at. 8 000 characters was taken against the pair measured 2026-12-02 - the entry skills the rules name carry
@@ -1424,6 +1424,12 @@ export function loadedSkillWatchesOf(deps) {
 // The two guards below are shared by both answers on this channel, so the dead-script mark and the
 // statement that a call got through are named once, here.
 export const SCRIPT_DEAD_TEXT = /(^|\n)\s*Script error:/;
+// Row 3.2 of a-repl-door-the-codemode-block-names, decision 4: the REPL door answers under the tool name
+// codemode, and its dead cell carries node's own frame for the cell file in place of the built-in wrapper's
+// "Script error:" prefix - measured 2026-12-18 in the vendored runtime: a cell that never parsed answers
+// isError with the frame opening the text. The marker anchors on the text's own opening, so a parser's
+// complaint quoted inside a living answer gains no line as before.
+export const REPL_DEAD_CELL_FRAME = /^[^\n]*pi-repl-cell-\d+\.mjs:\d+[^\n]*\n/;
 const SCRIPT_PARSE_SIGNATURE = /SyntaxError|Unexpected token|Unexpected identifier|unexpected end of string|expecting '\s*;'|expected '\s*;'|Invalid character/i;
 export const SCRIPT_PARSE_ADVICE_LINE = "workbench: the script never parsed - the text it was carrying closed the script's own line (an apostrophe inside a single-quoted string, a backtick ending a template literal, a here-document ending at its own name, or an escape left over from a nested literal). Write that text into a file and pass the path, or hand it to a tool that takes it as its own value; no work ran here, so rewriting the payload costs less than guessing at the parser.";
 
@@ -1431,7 +1437,7 @@ export function scriptParseAdvice(deps) {
 	return async function onToolResult(event) {
 		if (event?.toolName !== "codemode" || !Array.isArray(event.content)) { return undefined; }
 		const text = event.content.map((block) => String((block && (block.text || block.content)) || "")).join("\n");
-		if (!SCRIPT_DEAD_TEXT.test(text) || !SCRIPT_PARSE_SIGNATURE.test(text)) { return undefined; }
+		if (!(SCRIPT_DEAD_TEXT.test(text) || REPL_DEAD_CELL_FRAME.test(text)) || !SCRIPT_PARSE_SIGNATURE.test(text)) { return undefined; }
 		const content = event.content.slice().concat([{ type: "text", text: SCRIPT_PARSE_ADVICE_LINE }]);
 		deps.log(`script never parsed: the answer to ${String(event.toolCallId || "a codemode call")} carries the shape that broke and the file-and-path form beside it`);
 		return { content };

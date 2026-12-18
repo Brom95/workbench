@@ -78,7 +78,10 @@ test("the answer of a rule write carries the count of rules the file now holds",
 test("a rule line carrying non-Latin script is refused and nothing is written", async () => {
 	const root = scratch();
 	const tool = rulesTool(root);
-	const res = await tool.execute("ar-5", { action: "write", target: "project", rule: "Правило пишется по-английски, а не по-русски." });
+	// The rule text carries non-Latin script - "pravilo" in Cyrillic, built from code points so this file's own text
+	// holds no Russian (row 2.1 of the-repositories-hold-no-russian-except-data-under-test).
+	const nonLatinRule = String.fromCodePoint(0x43f, 0x440, 0x430, 0x432, 0x438, 0x43b, 0x43e);
+	const res = await tool.execute("ar-5", { action: "write", target: "project", rule: nonLatinRule });
 	const said = body(res);
 	assert(/English/.test(said), "the refusal does not name the language the rule must stand in: " + said);
 	assert.equal((res.details || {}).wrote, false, "a refused non-Latin rule write reported a write: " + JSON.stringify(res.details));

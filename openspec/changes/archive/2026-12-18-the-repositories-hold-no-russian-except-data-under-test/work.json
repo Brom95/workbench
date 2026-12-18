@@ -1,0 +1,56 @@
+{
+  "goal": null,
+  "tasks": {
+    "1.1": {
+      "files": [
+        "units/workbench/repository-language.test.mjs"
+      ],
+      "notes": []
+    },
+    "1.2": {
+      "files": [
+        "units/workbench/finding-answer-reads-cyrillic.test.mjs"
+      ],
+      "notes": []
+    },
+    "2.1": {
+      "files": [
+        "units/workbench/",
+        "rules/skill-and-tool-rules.md",
+        "skills/place-the-instruction/SKILL.md",
+        "CHANGELOG.md",
+        "installer.test.mjs",
+        "install-extension.sh",
+        "install-settings.mjs"
+      ],
+      "notes": []
+    },
+    "2.2": {
+      "files": [
+        "openspec/",
+        "install-extension.sh"
+      ],
+      "notes": []
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T09:10:00Z",
+      "set_by": "the reader",
+      "reason": "Сделай отдельный change в обоих проектах, что нужно убрать русский язык из репозитория - охват: оба репозитория полностью"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: Сделай отдельный change в обоих проектах, что нужно убрать русский язык из репозитория - охват: оба репозитория полностью",
+      "at": "2026-12-18",
+      "set_at": "2026-12-18T09:10:00Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": ""
+    }
+  ]
+}
