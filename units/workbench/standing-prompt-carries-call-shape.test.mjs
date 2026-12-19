@@ -219,3 +219,19 @@ test("an only session sees the description it sees today: the built-in envelope 
 		assert(text.includes(mark), `the only session lost the built-in door's ${mark}: ` + text.slice(0, 300));
 	}
 });
+
+// The container framing (the reader's words of 2026-12-19): the repl variant teaches that work with the door's
+// entities is work with containers of state that change - the agent chooses the container and with it the syntax its
+// state is read and rewritten with - and that rewriting is the runtime's own property, not the door's rule. The
+// built-in variant carries none of it and stays byte for byte what it was.
+test("a repl session is taught the containers of state and the runtime's own rewriting (the reader's framing)", async () => {
+	const { text } = await composedOn("repl");
+	for (const mark of ["container of state", "chooses the container", "syntax its state is read and rewritten with", "interactive interpreter", "not the door's rule", "carry no bridge", "side by side"]) {
+		assert(text.includes(mark), `the repl greeting dropped the container framing's ${mark}: ` + text.slice(0, 300));
+	}
+});
+
+test("an only session is taught nothing of the containers of state - the framing stands in the repl variant alone", async () => {
+	const { text } = await composedOn("only");
+	assert(!text.includes("container of state"), "an only session was taught the container framing: " + text.slice(0, 300));
+});

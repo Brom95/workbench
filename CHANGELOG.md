@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.13] - 2026-12-19
+
+The repl prompt teaches the containers of state: the agent chooses its container, and with it the syntax its state is read and rewritten with.
+
+- The reader's words of 2026-12-19 stand in the standing text's repl variant: work with the door's entities is work with containers of state that change - the js REPL the session runs in and the python and bash children the cell spawns alike. What a cell leaves behind - a variable, an import, a process it holds - stands in its container across the session's calls, and a later cell reads and rewrites it as in that language's interactive interpreter. Rewriting is the runtime's own property, not the door's rule: the door adds no restriction of its own, and each container rewrites what it holds the way its runtime does. Measured in the live js child: assignment rewrites a declared name - a `const` name included - while re-declaring it stays the language's SyntaxError; python and bash rewrite natively. The built-in variant stays byte-identical, and the framing stands pinned by a test of the composed greeting.
+- The suite runs 792 pass 0 fail across 133 files and tsc is clean.
+
 ## [0.1.12] - 2026-12-19
 
 The codemode door carries a runtime: a cell speaks its own language, and python and bash stop living as strings inside JS.

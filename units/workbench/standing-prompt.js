@@ -246,12 +246,22 @@ const REPL_DOOR_LINES = [
 	// bare specifiers resolve against its node_modules ahead of the project's (the child's registerHooks resolve).
 	"A package the cell installs under `$REPL_ENV` - the session's persistent package directory - stands across",
 	"the REPL's resets and across sessions, and imports bare from any cell.",
-	// The runtime sentence (the-codemode-door-carries-a-runtime): the door carries more than js - a cell names its
-	// runtime, and python and bash stand without the tool bridge, the agent writing its own tools in that language.
-	// The built-in variant carries no runtime line and stays byte for byte what it was.
-	"The cell's `runtime` argument chooses its language: `js` (the default) keeps the tool bridge and the discovery",
-	"globals; `python` and `bash` carry no bridge - the agent writes its own tools in that language. Each runtime is",
-	"its own persistent child, spawned on its first cell.",
+	// The container framing (the reader's words of 2026-12-19): work with the door's entities is work with
+	// containers of state that change - the agent chooses the container and with it the syntax its state is read and
+	// rewritten with - and rewriting is the runtime's own property, not the door's guard: the runtime's own semantics
+	// decide, and that is none of the door's concern. Measured 2026-12-19 in the live js child: assignment rewrites
+	// a declared name - a `const` name included - while re-declaring it stays the language's SyntaxError; python and
+	// bash rewrite natively. The framing covers the parent runtime and the runtimes the cell spawns alike. The
+	// built-in variant carries none of it and stays byte for byte what it was.
+	"A runtime is a container of state - the js REPL the session runs in and the python and bash children the cell",
+	"spawns alike. What a cell leaves behind - a variable, an import, a process it holds - stands in its container",
+	"across the session's calls, and a later cell reads and rewrites it as in that language's interactive interpreter.",
+	"Rewriting is the runtime's own property, not the door's rule: the door adds no restriction of its own, and each",
+	"container rewrites what it holds the way its runtime does. The cell's `runtime` argument chooses the container",
+	"and, with it, the syntax its state is read and rewritten with: `js` (the default) keeps the tool bridge and the",
+	"discovery globals; `python` and `bash` carry no bridge - the agent writes its own tools in that language. Each",
+	"container is its own persistent child, spawned on its first cell: its state is its own, its calls queue one after",
+	"the other, and calls to different containers run side by side.",
 ];
 
 const REPL_CALL_SHAPE_LINES = [...REPL_DOOR_LINES, ...CALL_DISCIPLINE_LINES];
