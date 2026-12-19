@@ -49,48 +49,6 @@ fallback stands in the finding answer's own text.
 - **THEN** a script of that session made with the named form returns a tool, and a form the script answers
   "is not defined" stands in no rule
 
-### Requirement: The withdrawn-call sentence states the state without the session's tool counts
-
-The run-start text MUST state which state it measured - the call declared and taken out, the call declared while the harness answers no call to change the set, the call not declared at all, or the call kept by the measurement switch - and MUST say, from the declared set of that session, whether it names the call. It SHALL NOT carry counts of the tools the process reports and SHALL NOT start a reading of the session's own surface to answer.
-
-#### Scenario: The sentence is composed after a change to the declared set
-
-- **WHEN** the run-start text is composed after a change to the declared set
-- **THEN** the sentence names which state was measured and whether the declared tools name the call, and carries no tool counts beside it
-
-### Requirement: The model-side finding call stays withdrawn in the script-only mode
-
-A session in the script-only mode MUST have the model-side tool-finding call taken out of the tools it is declared, because every tool that call would load is already callable from a script. The withdrawal stands on the mode rule alone; no reading is run to price the two routes, and the text a run is handed names the mode without a count.
-
-#### Scenario: A script-only session is handed the withdrawal
-
-- **WHEN** a session in the script-only mode is handed the text that names the tools it was not shown
-- **THEN** the text says the finding call is withdrawn by the mode rule and names no reading and no count
-
-#### Scenario: A run asks for the call to stay declared
-
-- **WHEN** a run asks for the finding call to stay declared
-- **THEN** the call stays in the declared set, and the machine's own journal names the switch that asked for it
-
-### Requirement: The script door carries the tools the standing text names
-
-The one tool declaration a script-only session is given SHALL describe the tool it is, the call form a script writes for it, and exactly the tools the standing text names - no catalog and no sentence the standing text already carries. It SHALL be filled from the part the standing text composes for that mode, and carry the call that reads a file, the call that finds a tool, the machine's base calls, and the sentence that the finding call is asked first.
-
-#### Scenario: The two lists are read against each other
-
-- **WHEN** the guard reads the tool names standing in the composed rules and the tool names carried by the script door's description
-- **THEN** a name carried in one and missing from the other fails the guard, naming both lists
-
-#### Scenario: The harness's own catalog is not carried beside the rules
-
-- **WHEN** the description of the script door is composed for a session in the script-only mode
-- **THEN** it names no finding globals and no tool the standing text does not name, and the request the run sends carries no second list of tools
-
-#### Scenario: The ask-first sentence reaches the declaration
-
-- **WHEN** the description of the script door is filled for a session in the script-only mode
-- **THEN** it carries the call that reads a file, the call that finds a tool, the machine's base calls with the arguments their declarations carry, and the sentence that the finding call is asked first, and names no finding global and no catalog
-
 ### Requirement: One door answers the finding work and the tool surface
 
 The workbench SHALL answer the work of finding a tool, of reading the tool surface the process reports, and of

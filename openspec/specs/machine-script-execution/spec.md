@@ -43,24 +43,6 @@ The workbench SHALL put a stop time into a shell call that carries none - the va
 - **WHEN** the machine wants a different bound
 - **THEN** `WORKBENCH_SHELL_BOUND_SECONDS` changes it for every shell step, and no second knob exists
 
-### Requirement: A script call that never started is answered with the shape that broke
-
-The machine SHALL answer a script call that never parsed with one line beside the parser's own text, naming the
-shape that broke and the cheaper way to hand the same text over. The line is added at the result boundary and
-speaks only where no work ran: a script that ran and faulted, a call that answered, and a parser message quoted
-inside a living answer are left exactly as they arrived.
-
-#### Scenario: A script that never parsed is answered with the shape and the cheaper form
-
-- **WHEN** a script call comes back carrying the wrapper's own failure prefix and a parser's complaint
-- **THEN** the answer carries the parser's text and one line added by the workbench naming the shape that broke the script and the way to hand the text over that cannot break it
-- **AND** the journal names the call it advised
-
-#### Scenario: A script that ran, faulted, or answered is left alone
-
-- **WHEN** a script call comes back having run - a runtime fault, a refused argument, or an answer - or a parser message travels inside an answer that ran
-- **THEN** the answer is passed as it arrived, with no line added
-
 ### Requirement: A writing call is checked whole before any part of it is applied
 
 The system SHALL check every replacement a writing call carries against the target file before any of them is
@@ -117,42 +99,6 @@ follow a step that answered with a fact of its own.
 - **WHEN** a shell call that found nothing already carries the pointer to a ready-made tool for the same pattern
 - **THEN** the answer carries one sentence, and that sentence names the finding answer when the pointer had no tool
   to name
-
-### Requirement: A call refused for its argument shape is answered with the accepted shape
-
-The machine SHALL answer a script call whose answer carries a tool call the machine refused for its arguments with
-one line naming that tool's accepted argument names and its declared action words, read from the process's own
-declaration. The line SHALL speak only where no tool work ran, and SHALL NOT restate what the answer already says.
-
-#### Scenario: A call names an action the tool does not accept
-
-- **WHEN** a script's answer carries a refusal naming the action words the tool accepts for the call the script wrote
-- **THEN** the answer carries one added line naming that tool's accepted argument names and action words, and the
-  run needs no second call to learn them
-
-#### Scenario: A refusal quoted inside an answer that did work
-
-- **WHEN** the answer belongs to a script that ran and faulted, or quotes a refusal inside a living answer
-- **THEN** no line is added and the answer stands as it arrived
-
-### Requirement: A tool name the process does not report is answered with the finding result
-
-The machine SHALL answer a script call whose answer carries a tool name the process does not report with the finding
-answer's own result for the name the run wrote - up to three tools that fit it, each with its arguments and its
-description, or the plain statement that no tool fits and the work goes to `bash`, naming the tools that statement
-weighed the request against. The added text SHALL NOT name a tool the finding answer did not name.
-
-#### Scenario: A script reaches for a name that is not there
-
-- **WHEN** a script's answer carries the text of a tool name the process does not report
-- **THEN** the answer carries beside it the finding result for that name, naming up to three tools with their
-  arguments and their descriptions or naming `bash`
-
-#### Scenario: Nothing fits the name the run wrote
-
-- **WHEN** the name the run wrote matches no tool the process reports
-- **THEN** the added text says no tool fits and names `bash`, names the tools its finding answer weighed the name
-  against, and guesses no near name
 
 ### Requirement: The call-shape part of the standing text is composed on a measured script-call mode
 
