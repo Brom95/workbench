@@ -40,6 +40,21 @@
       "notes": [
         "The stategate-alone reading stands as pi-stategate's the-stategate-alone-reading-stands-as-a-test.test.mjs (commit 13fb828): the door registers under repl, a cell runs through it, the block rides the payload; 3 pass 0 fail with no workbench present."
       ]
+    },
+    "3.3": {
+      "files": [
+        "README.md",
+        "pi-stategate/README.md"
+      ],
+      "notes": [
+        "Both READMEs tell the split: workbench 0436d31 names the script door, the repl runtimes and the door's settings as pi-stategate's; stategate 514a892 names the door's settings as its own."
+      ]
+    },
+    "3.4": {
+      "files": [],
+      "notes": [
+        "Measured in three configurations on fresh pi -p sessions in the live agent home. Both installed: the workbench journal records the session, stategate codemode-mode-notice rides the payload, and the transcript shows a codemode toolCall. Workbench alone: the journal records the session but no notice rides and no codemode call stands (the session answers CODEMODE-ABSENT). Stategate alone: the notice rides and codemode toolCalls stand but no journal line is written. The codemode door and its teaching ride with stategate; the journal rides with the workbench."
+      ]
     }
   },
   "stages": {
