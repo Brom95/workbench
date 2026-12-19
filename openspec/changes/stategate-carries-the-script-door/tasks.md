@@ -32,7 +32,8 @@
 
 ## 3. Independence, docs and the measure
 
-- [ ] 3.1 The workbench-alone reading stands as a test: with no stategate installed the workbench registers no tool named codemode, hides no declaration and sends no mode notice, and its own tools answer.
+- [x] 3.1 The workbench-alone reading stands as a test: with no stategate installed the workbench registers no tool named codemode, hides no declaration and sends no mode notice, and its own tools answer.
+  Measured 2026-12-19: units/workbench/the-workbench-alone-reading-stands-as-a-test.test.mjs stands the workbench up through activate() with a fake host reporting codemode.mode='only' and no pi-stategate present: 3 pass 0 fail. No tool named codemode registers and setActiveTools is never called, so the declaration carrier that hid everything but the door is gone; the workbench's own tools register and answer (openspec, agent_files, agent_rules, python, find_tool); the standing prompt keeps the built-in call shape the workbench composes alone.
 - [ ] 3.2 The stategate-alone reading stands as a test: the door registers under repl, a cell runs through it, the block rides the payload, and the missing-tool advice degrades where no finding tool is reported.
 - [ ] 3.3 The docs, README and CHANGELOG of both packages name the split and who owns the codemode settings.
 - [ ] 3.4 The machine is measured in its three configurations - both installed, the workbench alone, stategate alone - on fresh sessions, and the readings (journal lines, the sent payload's blocks, the transcripts' tool calls) are quoted in this change's notes before the archive.

@@ -21,7 +21,18 @@
       }
     ]
   },
-  "tasks": {},
+  "tasks": {
+    "3.1": {
+      "files": [
+        "units/workbench/the-workbench-alone-reading-stands-as-a-test.test.mjs",
+        "units/workbench/index.ts",
+        "units/workbench/standing-prompt.js"
+      ],
+      "notes": [
+        "The workbench-alone reading stands as units/workbench/the-workbench-alone-reading-stands-as-a-test.test.mjs: activate() under a fake host reporting codemode.mode='only' with no stategate present; 3 pass 0 fail."
+      ]
+    }
+  },
   "stages": {
     "explore": {
       "state": "approved",
