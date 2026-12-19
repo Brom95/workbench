@@ -43,3 +43,15 @@ export function cellOptionsOf(code) {
 	}
 	return { ok: true, options: {} };
 }
+
+/**
+ * The cell's code with its first-line options marker removed. The marker is the door's directive, and `//` is no
+ * comment in python or bash, so a marked python or bash cell runs on the code below the marker; the js runtime keeps
+ * the marker, a comment in its own language, so its cell keeps its line numbers.
+ */
+export function stripOptionsMarker(code) {
+	const text = String(code);
+	const lines = text.split("\n");
+	const first = (lines[0] ?? "").trim();
+	return first.startsWith(OPTIONS_PREFIX) ? lines.slice(1).join("\n") : text;
+}

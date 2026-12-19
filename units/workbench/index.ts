@@ -16,7 +16,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, realpathSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { get } from "node:https";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 // Tool discovery for the finding answer: BM25 search, name resolution, signature rendering and a catalog-group
 // view, based on pi's discovery logic (@earendil-works/pi-codemode, packages/codemode/src/, v1.9.0, MIT).
@@ -26,7 +26,7 @@ import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, creat
 import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
 import { KEEP_DECLARED, declarationCarrierTool } from "./declaration-carrier.js";
 import { journalAppend } from "./journal.js";
-import { cellOptionsOf } from "./cell-options.js";
+import { cellOptionsOf, stripOptionsMarker } from "./cell-options.js";
 import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSkillNamesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, carriesNonLatinScript, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
@@ -60,8 +60,11 @@ export function rulesTextsOf(deps: Deps): { reader: string; machine: string; oth
 // accepted host restart leaves behind, the mode word the exposure rule answers for, and the reading of which copy
 // of this surface the answering process loaded.
 import { DEFAULT_SELF_RESTART_WINDOW_MS, SCRIPT_ONLY_MODE, agentSurfaceInfo, envInt, modeFromHarness, restartMarkerFileOf, runProcess, runProgram, textResult } from "./unit-support-core.js";
-import { NodeReplRuntime, type NodeReplRuntimeOptions } from "./repl/node-repl.js";
+import { NodeReplRuntime, type NodeReplExecuteResult, type NodeReplRuntimeOptions, type NodeReplToolDetails } from "./repl/node-repl.js";
 import { makeReplToolBridge } from "./repl/repl-tool-bridge.js";
+import { PersistentEnv, type EnvResult } from "./repl/persistent-env.js";
+import { PythonRunner } from "./repl/python-runner.js";
+import { BashRunner } from "./repl/bash-runner.js";
 
 
 export type RunResult = {
@@ -99,6 +102,10 @@ export type Deps = {
 	/** The environment directory ($REPL_ENV) the session's REPL runs with, when one is named. The door reads it on
 	 * every call and resets the REPL when it moves, the way it does for the working directory. */
 	replEnvDir?: () => string | undefined;
+	/** Whether a non-js runtime's interpreter or shell is reachable on this machine. Injectable so a measurement
+	 * can drive the unavailable-runtime refusal without removing the machine's python or bash; unset, the door
+	 * checks PATH for the runtime's program (python3, bash). */
+	runtimeAvailable?: (runtime: "python" | "bash") => boolean;
 	/** The data home the installed extension keeps what it produces for itself in - its live rules text among it. */
 	dataHome: () => string;
 	/** The home the machine keeps its settings, packages and skills in - where the live rules text stands (row 1.1 of the-rules-file-is-one-file-in-the-agent-home). */
@@ -1961,6 +1968,20 @@ function wireBackgroundWork(pi: any, deps: Deps, mode: string) {
 	return { queue, tools };
 }
 
+/** Whether a program is reachable on this machine's PATH, checked without spawning: the door refuses a runtime
+ * whose interpreter or shell is absent, naming it, before a cell is handed to a child that could not run it. */
+function programOnPath(program: string): boolean {
+	const dirs = (process.env.PATH ?? "").split(delimiter);
+	const exts = process.platform === "win32" ? (process.env.PATHEXT ?? "").split(";").filter(Boolean) : [""];
+	for (const dir of dirs) {
+		if (!dir) continue;
+		for (const ext of exts) {
+			if (existsSync(join(dir, program + ext))) return true;
+		}
+	}
+	return false;
+}
+
 // Row 1.1 of the-repl-door-is-wired-and-the-run-reaches-it: the door a repl session is handed. One tool named
 // codemode - the name pi's built-in answers under, which the installer's -builtin:codemode extensions entry disables
 // while the mode is repl - running the script in the vendored persistent REPL. The runtime is one instance per
@@ -1995,6 +2016,49 @@ function replDoorTool(deps: Deps) {
 		runtimeEnvDir = targetEnvDir;
 		return { runtime, resetReason };
 	};
+	// The python and bash runtimes stand on the shared core: a PersistentEnv over that language's runner, spawned
+	// on the runtime's first cell and kept across the session's calls the way the js runtime is kept. Each is its
+	// own persistent child; calls to one chain FIFO (the core's queue), calls to different runtimes run in parallel.
+	let pythonEnv: PersistentEnv | null = null;
+	let bashEnv: PersistentEnv | null = null;
+	let pythonCwd: string | undefined;
+	let bashCwd: string | undefined;
+	const ensureStatefulEnv = (which: "python" | "bash"): { env: PersistentEnv; resetReason: string | undefined } => {
+		const targetCwd = deps.cwd();
+		const current = which === "python" ? pythonEnv : bashEnv;
+		const currentCwd = which === "python" ? pythonCwd : bashCwd;
+		if (current && currentCwd === targetCwd) return { env: current, resetReason: undefined };
+		const resetReason = current ? "working directory changed" : undefined;
+		if (current) current.close();
+		const runner =
+			which === "python"
+				? new PythonRunner({ cwd: targetCwd, envDir: deps.replEnvDir ? deps.replEnvDir() : undefined })
+				: new BashRunner({ cwd: targetCwd });
+		const env = new PersistentEnv(runner, { cwd: targetCwd });
+		if (which === "python") {
+			pythonEnv = env;
+			pythonCwd = targetCwd;
+		} else {
+			bashEnv = env;
+			bashCwd = targetCwd;
+		}
+		return { env, resetReason };
+	};
+	// The core's answer shaped into the door's: framed text as content, the cell's state in details, an error
+	// flagged isError - the shape the js runtime answers, so the door answers one way across runtimes.
+	const shapeEnvResult = (r: EnvResult): NodeReplExecuteResult => ({
+		content: [{ type: "text" as const, text: r.text }],
+		details: {
+			id: r.id,
+			calls: [],
+			aborted: r.aborted,
+			timedOut: r.timedOut,
+			truncated: r.truncated,
+			...(r.fullOutputPath ? { fullOutputPath: r.fullOutputPath } : {}),
+			...(r.error ? { error: r.error } : {}),
+		},
+		...(r.isError ? { isError: true } : {}),
+	});
 	return {
 		name: "codemode",
 		label: "codemode",
@@ -2019,7 +2083,14 @@ function replDoorTool(deps: Deps) {
 		],
 		parameters: {
 			type: "object",
-			properties: { code: { type: "string", description: "Raw JavaScript source." } },
+			properties: {
+				code: { type: "string", description: "Raw source for the chosen runtime." },
+				runtime: {
+					type: "string",
+					enum: ["js", "python", "bash"],
+					description: "The language's persistent environment the cell runs in. js (the default) keeps the tool bridge and the discovery globals; python and bash carry no bridge - the agent writes its own tools in the language. Each runtime is its own persistent child, spawned on its first cell.",
+				},
+			},
 			required: ["code"],
 		},
 		execute: async (
@@ -2039,6 +2110,46 @@ function replDoorTool(deps: Deps) {
 				return {
 					content: [{ type: "text" as const, text: refusal }],
 					details: { error: cellOptions.error },
+					isError: true,
+				};
+			}
+			const runtimeName = String((params as { runtime?: unknown } | null | undefined)?.runtime ?? "js");
+			// python and bash stand on the shared core: a persistent child of that language, spawned on the
+			// runtime's first cell and kept across the session's calls. An unknown runtime and an unavailable one
+			// answer named refusals and run no cell.
+			if (runtimeName === "python" || runtimeName === "bash") {
+				const program = runtimeName === "python" ? "python3" : "bash";
+				const available = deps.runtimeAvailable ? deps.runtimeAvailable(runtimeName) : programOnPath(program);
+				if (!available) {
+					return {
+						content: [{ type: "text" as const, text: "workbench: the " + runtimeName + " runtime is not available on this machine - " + program + " is not on PATH. The cell ran nothing." }],
+						details: { error: "runtime unavailable: " + runtimeName },
+						isError: true,
+					};
+				}
+				const ensuredStateful = ensureStatefulEnv(runtimeName);
+				// The marker is the door's directive; python and bash carry no `//` comment, so the marked cell runs on the code below it.
+				const envResult = await ensuredStateful.env.execute(stripOptionsMarker(code), {
+					signal,
+					...(cellOptions.options?.timeoutMs !== undefined ? { timeoutMs: cellOptions.options.timeoutMs } : {}),
+				});
+				const shaped = shapeEnvResult(envResult);
+				const statefulReset = ensuredStateful.resetReason ?? envResult.resetReason;
+				if (!statefulReset) return shaped;
+				const statefulNotice = {
+					type: "text" as const,
+					text: "[REPL state reset: " + statefulReset + ". Previous in-memory variables, functions, and imports were cleared; this call ran in a fresh REPL.]",
+				};
+				return {
+					...shaped,
+					content: [statefulNotice, ...(shaped.content || [])],
+					details: { ...(shaped.details || {}), replReset: true, replResetReason: statefulReset },
+				};
+			}
+			if (runtimeName !== "js") {
+				return {
+					content: [{ type: "text" as const, text: "workbench: unknown runtime " + runtimeName + ". The runtimes are js, python and bash. The cell ran nothing." }],
+					details: { error: "unknown runtime: " + runtimeName },
 					isError: true,
 				};
 			}
@@ -2073,6 +2184,16 @@ function replDoorTool(deps: Deps) {
 			}
 			runtimeCwd = undefined;
 			runtimeEnvDir = undefined;
+			if (pythonEnv) {
+				pythonEnv.close();
+				pythonEnv = null;
+			}
+			pythonCwd = undefined;
+			if (bashEnv) {
+				bashEnv.close();
+				bashEnv = null;
+			}
+			bashCwd = undefined;
 		},
 	};
 }

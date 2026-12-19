@@ -246,6 +246,12 @@ const REPL_DOOR_LINES = [
 	// bare specifiers resolve against its node_modules ahead of the project's (the child's registerHooks resolve).
 	"A package the cell installs under `$REPL_ENV` - the session's persistent package directory - stands across",
 	"the REPL's resets and across sessions, and imports bare from any cell.",
+	// The runtime sentence (the-codemode-door-carries-a-runtime): the door carries more than js - a cell names its
+	// runtime, and python and bash stand without the tool bridge, the agent writing its own tools in that language.
+	// The built-in variant carries no runtime line and stays byte for byte what it was.
+	"The cell's `runtime` argument chooses its language: `js` (the default) keeps the tool bridge and the discovery",
+	"globals; `python` and `bash` carry no bridge - the agent writes its own tools in that language. Each runtime is",
+	"its own persistent child, spawned on its first cell.",
 ];
 
 const REPL_CALL_SHAPE_LINES = [...REPL_DOOR_LINES, ...CALL_DISCIPLINE_LINES];

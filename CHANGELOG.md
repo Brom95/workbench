@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.12] - 2026-12-19
+
+The codemode door carries a runtime: a cell speaks its own language, and python and bash stop living as strings inside JS.
+
+- the-codemode-door-carries-a-runtime: the door spoke one language - the agent's shell and python code lived as strings inside JS cells, every nested quote layer the pain the reader named. The door now takes an optional `runtime` argument (js by default, python, bash) and dispatches the cell to a persistent child of that runtime, each runtime its own persistent child with its own state. The stateful environments are the foundation: one persistent-environment core - spawn and keep a child, a FIFO queue, the per-cell timeout, a memory watch that resets on the bound, and the output framing - built once, and each codemode runtime is initialised lazily from the same code. The python runtime carries a persistent venv under the env directory, the symmetrical stand of the node `$REPL_ENV`, so pip installs stand across sessions and import bare. Non-JS cells carry no tool bridge - the agent writes its own tools in the native language. The standing text's repl variant gains the runtime line while the built-in variant stays byte-identical, and the `// @options:` marker is stripped for python and bash, where `//` is no comment.
+- The suite runs 790 pass 0 fail across 133 files and tsc is clean.
+
 ## [0.1.11] - 2026-12-18
 
 The codemode door honours the cell's options line: a cell that waits names its wait.
