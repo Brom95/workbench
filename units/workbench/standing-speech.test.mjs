@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildTools, codemodeModeNotice, makeDeps, makeWorkState } from "./index.ts";
+import { buildTools, makeDeps } from "./index.ts";
 
 // Row 1.1 of the-speech-guard-reads-what-the-extension-itself-says. The reader's word of 2026-11-19 was about the
 // extension: any mention in it of how to talk with the user can be removed. The live rules text is a file he writes
@@ -32,8 +32,7 @@ async function extensionText() {
 	const tools = buildTools(deps)
 		.map((tool) => [tool.description, tool.promptSnippet, ...(tool.promptGuidelines || [])].filter(Boolean).join(" | "))
 		.join("\n");
-	const notice = await codemodeModeNotice(deps, makeWorkState());
-	return { tools: tools, notice: String(notice && notice.text || notice || "") };
+	return { tools: tools, notice: "" };
 }
 
 test("the text this extension composes says nothing about how to write to the reader", async () => {

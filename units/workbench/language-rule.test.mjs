@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildTools, codemodeModeNotice, makeDeps, makeWorkState } from "./index.ts";
+import { buildTools, makeDeps } from "./index.ts";
 
 // Rows 5.3 and 5.4 of enforced-drafts-and-mechanical-tool-choice, read through row 1.1 of
 // the-speech-guard-reads-what-the-extension-itself-says: the reader's words of 2026-11-19 were about what the
@@ -18,7 +18,7 @@ test("the text this extension composes says nothing about the language of an ans
 	const deps = makeDeps({ stateFile: "/tmp/language-guard-state.json" });
 	const said = buildTools(deps)
 		.map((tool) => [tool.description, tool.promptSnippet, ...(tool.promptGuidelines || [])].filter(Boolean).join(" | "))
-		.join("\n") + `\n${String(await codemodeModeNotice(deps, makeWorkState()) || "")}`;
+		.join("\n");
 	const languageOfAnAnswer = /(?:answer|reply)[^.]{0,200}\b(?:English|reader's language|his own language|his language)\b/i;
 	assert(
 		!languageOfAnAnswer.test(said),

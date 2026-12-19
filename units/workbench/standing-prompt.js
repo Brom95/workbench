@@ -134,150 +134,8 @@ const CALL_SHAPE_LINES = [
 	"file with a call rather than held in the script."
 ];
 
-// Row 3.1 of a-repl-door-the-codemode-block-names, decision 4: the door envelope is door-specific - what the body
-// of a call is, which globals the door gives, what bounds it holds - while the call discipline (the shape a call
-// takes, the base calls, the habits the session paid for) stands under both doors. The envelope blocks are cut
-// from the one CALL_SHAPE_LINES array by the lines that open them, so every line keeps its one copy and the
-// built-in door's text is byte for byte what it was; the repl variant composes the repl envelope beside the same
-// discipline. A session on on or only sees the description it sees today.
-function callShapeLineOpening(prefix) {
-	const index = CALL_SHAPE_LINES.findIndex((line) => line.startsWith(prefix));
-	if (index === -1) {
-		throw new Error("standing prompt: the call-shape lines hold no line opening with " + JSON.stringify(prefix));
-	}
-	return index;
-}
-
-// The index just past the blank line that closes the block opened at start: a block not closed by a blank line
-// is a drift this reading refuses rather than composes over.
-function callShapeBlockEnd(start) {
-	if (CALL_SHAPE_LINES[start + 1] !== "") {
-		throw new Error("standing prompt: the call-shape block at line " + start + " is not closed by a blank line");
-	}
-	return start + 2;
-}
-
-// Each block end anchors on the block's last line - the blank line that closes the block stands after it.
-const callShapeBodyEnd = callShapeBlockEnd(callShapeLineOpening("`await tools.read("));
-const callShapeGlobalsStart = callShapeLineOpening("Alongside the calls");
-const callShapeGlobalsEnd = callShapeBlockEnd(callShapeLineOpening("the scripts of this session"));
-const callShapeBoundsStart = callShapeLineOpening("A long answer goes to a file");
-
-// The discipline is what the envelope leaves out: the lines between the body paragraph and the globals paragraph,
-// and the lines between the globals paragraph and the bounds paragraph.
-const CALL_DISCIPLINE_LINES = [
-	...CALL_SHAPE_LINES.slice(callShapeBodyEnd, callShapeGlobalsStart),
-	...CALL_SHAPE_LINES.slice(callShapeGlobalsEnd, callShapeBoundsStart),
-];
-
-// Row 3.1 of a-repl-door-the-codemode-block-names, decision 4: the repl variant of the door description. Every
-// sentence is measured in the vendored core the door runs on: the cell and its captured console (node-repl-child.mjs
-// - the context's console arrives over IPC in exact call order, and the value a cell ends on carries no answer),
-// the discovery globals (tools-proxy.mjs, DISCOVERY_GLOBALS), the memory bound and its reset notice
-// (repl-memory.ts, DEFAULT_MAX_MEMORY_MIB, and design decision 5), the per-cell timeout (node-repl.ts,
-// DEFAULT_CELL_TIMEOUT_SECONDS - the timeout answer names the bound and says the REPL state was preserved).
-const REPL_DOOR_LINES = [
-	// The opening names the door and its input before anything about the cell's interior. pi's built-in codemode
-	// description opens the same way - "Run JavaScript in a sandbox: the input is the raw body of an async function
-	// (not JSON, no code fence)" - and names the tool and its parameter. This variant used to open inside the cell,
-	// so a run reading it wrote `await tools.bash(...)` as a call of the session instead of as the body of one:
-	// measured 2026-12-18 in the session that found this, where four calls were sent under that name and the harness
-	// answered each that no tool of that name stands declared.
-	// "the raw body" is not borrowed from the built-in's opening: there the input IS the body of an async function
-	// and `return` answers, while a cell here is not wrapped in one and a top-level `return` is a syntax error
-	// (measured 2026-12-18: `return 41+1` throws Illegal return statement out of the vendored child). So the cell
-	// is named as what it is and the answer is what the cell prints, the way the paragraph below already says.
-	"This tool is the session's script door and answers under the name `codemode`, whose one parameter `code` takes the",
-	"raw JavaScript source of a single cell - not JSON and no code fence. The cell is not wrapped in a function, so a",
-	"top-level `return` is a syntax error. The calls written below are written inside that source and are not tool calls",
-	"of the session. This machine's REPL door runs that source as a cell in a persistent REPL: the REPL stands between the",
-	"calls of the session, a later call reads the value an earlier call defined and no re-declaration is needed, a name a",
-	"cell declared stands declared in the cells that follow - re-declaring it is an error, so each cell names its",
-	"own - and top-level await stands. The answer comes back as what the cell prints: the REPL captures the console",
-	"in exact call order, and a value a cell ends on carries no answer of its own.",
-	"",
-	// Measured 2026-12-18, two fresh sessions run through `pi -p` against the description above: asked for the
-	// working directory and the node version, and asked to print this door's own description, both sent a call named
-	// `tools.bash` and `tools.codemode`. Neither was refused for a wrong argument - both named a tool that is not
-	// declared, because the only tool declared in such a session is this one (measured in the same pass: a fresh
-	// session answers that its declared tools are `codemode`, and one quotes the 512 MiB bound and the `code`
-	// parameter out of this text, so the text reaches the model and the model still writes the shape below). So the
-	// shape is denied by name where the model meets it, and the one callable name stands in its place.
-	"No tool of this session is named `tools.bash`, `tools.read` or `tools.codemode`: a name of that shape is not",
-	"declared here and a call of it reaches nothing. The one tool this session declares is `codemode`, and every tool",
-	"of the session is reached from inside its cell, never from the request itself.",
-	"",
-	"Beside the calls the REPL holds the globals every cell gets: `tools` calls the host tools by name and",
-	"`ALL_TOOLS` lists the whole surface; the discovery globals `api`, `searchTools`, `describeTool` and",
-	"`describeNamespace`, answering from the catalog the host synced: a tool the session was not shown is asked for",
-	"through them - `await searchTools(...)` searches the catalog and `await api(\"name\")` shows the API a name may",
-	"mean - before any refusal or a call the run remembers takes its place.",
-	"",
-	"An ordinary tool call is one operation and keeps nothing: the next starts clean, with no memory of the last.",
-	"The REPL holds global variables across the session - a variable, a function or an import a cell declares once",
-	"stands in every cell after - and several steps combine in one cell, a loop or a value handed from one to the",
-	"next, instead of a fresh call per step. The work stands in one place, reaching the host tools through `tools`.",
-	// The queueing sentence (the-repl-door-queues-a-second-call): the runtime chains the session's cells, so two
-	// calls of one turn run one after the other in the same REPL instead of the second meeting the busy refusal.
-	"The calls of one turn run one after the other in the same REPL: a second call waits for the first and both see",
-	"the state the first left.",
-	"",
-	"The REPL keeps a memory bound of 512 MiB by default, settable in the codemode block. A call that pushes the",
-	"REPL over its bound resets it: the answer carries the notice naming the reason, and the next call runs in a",
-	"fresh REPL. The working directory changing and the environment configuration changing reset it the same way.",
-	// Row 2.1 of the-codemode-door-honours-the-options-line: "its own timeout" becomes reachable with the door's
-	// reading of the cell's first-line marker, so the paragraph names the way to it - a cell that waits for the
-	// user names its wait. The built-in variant carries the built-in door's own marker teaching and stays as it is.
-	"One call is bounded by its own timeout or 300 s by default: a cell that waits - a question held for the user -",
-	"names its wait on its first line, `// @options: {\"timeout_ms\": 86400000}`, the one field this door carries.",
-	"The bound that stops a call answers as cut, names the timeout, and says the REPL kept the state the cell reached.",
-	"",
-	// The held-process paragraph (the-cell-holds-its-own-processes): the cell's own reach is stateful - measured
-	// 2026-12-19 in the live session, scratch/repl-held-process-pattern.mjs: a shell spawned in a cell variable
-	// stood across two door calls with its directory, its exported environment and a background job alive. The
-	// sentence teaches the capacity and names the wiring a held process needs; no tool surface ships with it.
-	"A process the cell spawns - a shell, an interpreter, a worker - stands in a variable the REPL keeps between",
-	"calls: a later cell reads it back, with the directory, environment and jobs it carried. A reset clears the",
-	"held processes with its notice. The wiring a held process needs is one pattern:",
-	"a marker written after each command, a timeout around the wait, and a buffer read back whole.",
-	"",
-	// The env-directory sentence (the-repl-door-carries-a-persistent-env-directory): the machine's one persistent
-	// package directory stands under the agent home and the child exports it as $REPL_ENV (node-repl-child.mjs);
-	// bare specifiers resolve against its node_modules ahead of the project's (the child's registerHooks resolve).
-	"A package the cell installs under `$REPL_ENV` - the session's persistent package directory - stands across",
-	"the REPL's resets and across sessions, and imports bare from any cell.",
-	// The container framing (the reader's words of 2026-12-19): work with the door's entities is work with
-	// containers of state that change - the agent chooses the container and with it the syntax its state is read and
-	// rewritten with - and rewriting is the runtime's own property, not the door's guard: the runtime's own semantics
-	// decide, and that is none of the door's concern. Measured 2026-12-19 in the live js child: assignment rewrites
-	// a declared name - a `const` name included - while re-declaring it stays the language's SyntaxError; python and
-	// bash rewrite natively. The framing covers the parent runtime and the runtimes the cell spawns alike. The
-	// built-in variant carries none of it and stays byte for byte what it was.
-	"A runtime is a container of state - the js REPL the session runs in and the python and bash children the cell",
-	"spawns alike. What a cell leaves behind - a variable, an import, a process it holds - stands in its container",
-	"across the session's calls, and a later cell reads and rewrites it as in that language's interactive interpreter.",
-	"Rewriting is the runtime's own property, not the door's rule: the door adds no restriction of its own, and each",
-	"container rewrites what it holds the way its runtime does. The cell's `runtime` argument chooses the container",
-	"and, with it, the syntax its state is read and rewritten with: `js` (the default) keeps the tool bridge and the",
-	"discovery globals; `python` and `bash` carry no bridge - the agent writes its own tools in that language. Each",
-	"container is its own persistent child, spawned on its first cell: its state is its own, its calls queue one after",
-	"the other, and calls to different containers run side by side.",
-];
-
-const REPL_CALL_SHAPE_LINES = [...REPL_DOOR_LINES, ...CALL_DISCIPLINE_LINES];
-
-export function callShapePartOf(door = "builtin") {
-	const lines = door === "repl" ? REPL_CALL_SHAPE_LINES : CALL_SHAPE_LINES;
-	return CALL_SHAPE_HEADING + "\n\n" + lines.join("\n");
-}
-
-// Row 3.1 of the-standing-prompt-carries-the-call-shape-when-codemode-stands: the text the script door's own
-// description is filled from is the same text the standing prompt composes - one reading, no second copy of the rule.
-// Row 3.1 of a-repl-door-the-codemode-block-names: under repl the door's own description is the repl variant.
-export function standingCallShapeTextOf(deps) {
-	const reading = callShapeReadingOf(deps);
-	if (!reading.scriptCall) return "";
-	return reading.raw === "repl" ? callShapePartOf("repl") : callShapePartOf();
+export function callShapePartOf() {
+	return CALL_SHAPE_HEADING + "\n\n" + CALL_SHAPE_LINES.join("\n");
 }
 
 // Row 1.2: the mode reading the composition is allowed to write a call-shape part from. An empty answer from the
@@ -369,19 +227,16 @@ export function standingPromptReplacement(deps) {
 		// SCRIPT_ONLY_MODE, units/workbench/index.ts:3378).
 		const mode = callShapeReadingOf(deps);
 		const scriptCallMode = mode.scriptCall;
-		// Row 3.1 of a-repl-door-the-codemode-block-names: the door the session runs under names the description -
-		// a repl session is met with the repl variant of the door description (decision 4).
-		const door = mode.raw === "repl" ? "repl" : "builtin";
 		const text = composeStandingPrompt({
 			rulesText: [rulesBlock, machineBlock].filter((block) => block !== "").join("\n\n"),
-			callShapeText: scriptCallMode ? callShapePartOf(door) : "",
+			callShapeText: scriptCallMode ? callShapePartOf() : "",
 			cwd: options.cwd,
 		});
 		// Row 1.3 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the part names the machine's base
 		// calls, and the composition weighs them against the calls this process reports. The text a run is greeted with
 		// is left as written - a prompt that changed with the tool surface would be a different prompt for every
 		// session, paid as a cache miss on every request - and the mismatch is named in the machine's own log.
-		if (scriptCallMode) weighBaseCallsAgainstTheProcess(deps, callShapePartOf(door));
+		if (scriptCallMode) weighBaseCallsAgainstTheProcess(deps, callShapePartOf());
 		if (!scriptCallMode) {
 			deps.log("standing prompt: no call-shape part composed - " + (mode.held ? "the host reports " + JSON.stringify(mode.raw) + ", not the mode a run writes its calls from a script in" : "the host answered nothing about its own tool mode, and the machine does not guess one"));
 		}

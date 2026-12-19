@@ -76,15 +76,9 @@ fi
 collect_shipped() {
   # No rules text is shipped: the machine's rules stand in one file at the agent home (row 2.1 of
   # the-rules-file-is-one-file-in-the-agent-home), and an installed package that carried a copy of them has that copy retired by name.
-  local out=(package.json units/workbench/index.ts units/workbench/kernel.js units/workbench/journal.js units/workbench/discovery.ts units/workbench/openspec-core.js units/workbench/unit-support-core.js units/workbench/background-work.js units/workbench/cell-options.js units/workbench/standing-prompt.js units/workbench/declaration-carrier.js)
+  local out=(package.json units/workbench/index.ts units/workbench/kernel.js units/workbench/journal.js units/workbench/discovery.ts units/workbench/openspec-core.js units/workbench/unit-support-core.js units/workbench/background-work.js units/workbench/standing-prompt.js)
   if [[ -d "${REPO_DIR}/skills" ]]; then
     while IFS= read -r rel; do out+=("skills/${rel#./}"); done < <(cd "${REPO_DIR}/skills" && find . -type f | sort)
-  fi
-  # Row 1.1 of the-repl-door-is-wired-and-the-run-reaches-it: the door a repl session is handed runs the vendored
-  # REPL, so the installed copy carries the runtime under units/workbench/repl/ - the same bytes this checkout ships,
-  # the child process the runtime spawns sitting beside the module that spawns it.
-  if [[ -d "${REPO_DIR}/units/workbench/repl" ]]; then
-    while IFS= read -r rel; do out+=("units/workbench/repl/${rel#./}"); done < <(cd "${REPO_DIR}/units/workbench/repl" && find . -type f | sort)
   fi
   # Row 1.2 of the-machine-stops-measuring-its-runs: the unit registers no measure tool, so the package carries no
   # measure directory. What an installed copy holds under measure/ is retired by name further down this file.

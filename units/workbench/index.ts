@@ -25,8 +25,7 @@ import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { standingPromptReplacement } from "./standing-prompt.js";
 import { journalAppend } from "./journal.js";
-import { cellOptionsOf, stripOptionsMarker } from "./cell-options.js";
-import { MACHINE_RULES_SECTION, standingCallSpansOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSkillNamesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, carriesNonLatinScript, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, standingCallSpansOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSkillNamesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, carriesNonLatinScript, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
 /**
@@ -59,11 +58,6 @@ export function rulesTextsOf(deps: Deps): { reader: string; machine: string; oth
 // accepted host restart leaves behind, the mode word the exposure rule answers for, and the reading of which copy
 // of this surface the answering process loaded.
 import { DEFAULT_SELF_RESTART_WINDOW_MS, SCRIPT_ONLY_MODE, agentSurfaceInfo, envInt, modeFromHarness, restartMarkerFileOf, runProcess, runProgram, textResult } from "./unit-support-core.js";
-import { NodeReplRuntime, type NodeReplExecuteResult, type NodeReplRuntimeOptions, type NodeReplToolDetails } from "./repl/node-repl.js";
-import { makeReplToolBridge } from "./repl/repl-tool-bridge.js";
-import { PersistentEnv, type EnvResult } from "./repl/persistent-env.js";
-import { PythonRunner } from "./repl/python-runner.js";
-import { BashRunner } from "./repl/bash-runner.js";
 
 
 export type RunResult = {
@@ -95,16 +89,6 @@ export type Deps = {
 	runProgram: (argv: string[], timeoutMs: number, signal?: AbortSignal, cwd?: string) => Promise<RunResult>;
 	/** The directory the calling process works in, when it has one. */
 	cwd: () => string;
-	/** The REPL runtime the codemode door spawns for its session. Injectable so a measurement can drive the door's
-	 * lifecycle and its resets without a live child process; left unset, the door spawns the real NodeReplRuntime. */
-	replRuntimeFactory?: (options: NodeReplRuntimeOptions) => NodeReplRuntime;
-	/** The environment directory ($REPL_ENV) the session's REPL runs with, when one is named. The door reads it on
-	 * every call and resets the REPL when it moves, the way it does for the working directory. */
-	replEnvDir?: () => string | undefined;
-	/** Whether a non-js runtime's interpreter or shell is reachable on this machine. Injectable so a measurement
-	 * can drive the unavailable-runtime refusal without removing the machine's python or bash; unset, the door
-	 * checks PATH for the runtime's program (python3, bash). */
-	runtimeAvailable?: (runtime: "python" | "bash") => boolean;
 	/** The data home the installed extension keeps what it produces for itself in - its live rules text among it. */
 	dataHome: () => string;
 	/** The home the machine keeps its settings, packages and skills in - where the live rules text stands (row 1.1 of the-rules-file-is-one-file-in-the-agent-home). */
@@ -297,9 +281,6 @@ function defaultPythonInterpreter(): { program: string; version: string } | null
 }
 
 export function defaultDeps(): Deps {
-	// Row 1.1 of the-repl-door-carries-a-persistent-env-directory: the REPL's persistent package directory
-	// ($REPL_ENV) stands under the agent home - the machine's one directory, shared by every repl session.
-	// The runtime's own constructor stands the directory and its package.json up on the first repl call.
 	const agentHomeOf = () => process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
 	return {
 		// The journal stands in a file the operator reads. The process streams belong to the client that
@@ -313,7 +294,6 @@ export function defaultDeps(): Deps {
 		cwd: () => process.cwd(),
 		dataHome: () => process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
 		agentHome: agentHomeOf,
-		replEnvDir: () => join(agentHomeOf(), "repl-env"),
 
 		sourceRoot: () => WORKBENCH_SOURCE_ROOT,
 		readFile: (p) => readFileSync(p, "utf8"),

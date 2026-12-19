@@ -1,0 +1,34 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "armed by his approval of explore: делай. - his word of 2026-12-19 over the plan as presented, with: \"отчет это хорошо, но работа не закончена и мое одобрение тебе тут не для чего не нужно\" - the work goes to its close without pausing at milestones.",
+    "at": "2026-12-19",
+    "set_at": "2026-12-19T04:38:53Z",
+    "set_by": "the reader",
+    "holder": "01a28c75-2579-720a-9bd9-c7670d5488ba",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": [
+      {
+        "state": "active",
+        "reason": "Work the change to its close - build stategate, cut the workbench, measure the three configurations - without pausing for approval at milestones.",
+        "at": "2026-12-19",
+        "set_at": "2026-12-19T04:37:07Z",
+        "set_by": "agent",
+        "left_row": "",
+        "holder": "01a28c75-2579-720a-9bd9-c7670d5488ba"
+      }
+    ]
+  },
+  "tasks": {},
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-19",
+      "set_at": "2026-12-19T04:38:53Z",
+      "set_by": "the reader",
+      "reason": "делай. - his word of 2026-12-19 over the plan as presented, with: \"отчет это хорошо, но работа не закончена и мое одобрение тебе тут не для чего не нужно\" - the work goes to its close without pausing at milestones."
+    }
+  }
+}

@@ -266,11 +266,11 @@ test("the installer refuses a route line naming a skill the checkout does not sh
 });
 
 // Row 3.5 of the-system-prompt-holds-rules-not-tool-or-skill-lists, on the reader's word of 2026-11-30 that the
-// settings are the installer's to write, read again by the-installer-keeps-built-in-tools-callable-from-a-script:
-// defaultTools decides which tools the session enables, so the install adds the script door with "+codemode" and
-// leaves the harness's own set enabled; codemode.mode "only" is what keeps those tools out of the model's view, and
-// codemode.inlineBudget 0 keeps the codemode description from spending its budget on tool text.
-test("the install writes the three settings that leave the script door the only declaration (3.5)", () => {
+// settings are the installer's to write: defaultTools decides which tools the session enables, so the install adds
+// the script door with "+codemode" and the harness's three search calls, each a "+" so the harness's own set stays
+// enabled beside them. The codemode mode and inlineBudget are stategate's to keep in step now (row 1.8 of
+// stategate-carries-the-script-door); this installer leaves every other setting byte for byte.
+test("the install writes the base calls into the additions list and leaves every other setting whole (3.5)", () => {
 	const s = agentScratch();
 	writeFileSync(join(s.dir, "settings.json"), JSON.stringify({ foreignSetting: { keptWhole: "as the reader wrote it" } }, null, 2));
 	const ran = runExt([], s);
@@ -280,8 +280,6 @@ test("the install writes the three settings that leave the script door the only 
 	// that the base calls are named in the settings so a user can add his own: the additions list carries the script
 	// door and the harness's three search calls, each with a "+" so the harness's own set stays enabled beside them.
 	assert.deepEqual(settings.defaultTools, ["+codemode", "+grep", "+find", "+ls"], "the install left an additions list that switches the harness's own tools off or names no search call: " + JSON.stringify(settings.defaultTools));
-	assert.equal(((settings.codemode || {}).mode) || "", "only", "the install wrote no codemode mode: " + JSON.stringify(settings.codemode));
-	assert.equal(settings.codemode && settings.codemode.inlineBudget !== undefined ? settings.codemode.inlineBudget : "missing", 0, "the install wrote no codemode.inlineBudget 0: " + JSON.stringify(settings.codemode));
 	assert.equal(((settings.foreignSetting || {}).keptWhole) || "", "as the reader wrote it", "the install rewrote a setting that is not its own: " + JSON.stringify(settings));
 	assert(/settings: [0-9]+ written/.test(ran.stdout), "the install answer names no count of settings it wrote: " + ran.stdout);
 	const before = readFileSync(join(s.dir, "settings.json"), "utf8");
@@ -318,18 +316,16 @@ test("the check names an additions list that carries the script door and no sear
 	rmSync(s.dir, { recursive: true, force: true });
 });
 
-test("the check names a setting that stands wrong or is missing (3.5)", () => {
+test("the check names a setting that stands wrong (3.5)", () => {
 	const s = agentScratch();
 	assert.equal(runExt([], s).status, 0);
 	const settings = JSON.parse(readFileSync(join(s.dir, "settings.json"), "utf8"));
 	settings.defaultTools = ["read", "bash"];
-	delete settings.codemode.inlineBudget;
 	writeFileSync(join(s.dir, "settings.json"), JSON.stringify(settings, null, 2));
 	const check = runExt(["--check"], s);
 	assert.notEqual(check.status, 0, "settings that are not what the install writes passed the check: " + check.stdout);
 	assert(/settings:/.test(check.stdout), "the check says nothing about the settings: " + check.stdout);
 	assert(check.stdout.includes("defaultTools"), "the check does not name the defaultTools that stands wrong: " + check.stdout);
-	assert(check.stdout.includes("inlineBudget"), "the check does not name the missing inlineBudget: " + check.stdout);
 	rmSync(s.dir, { recursive: true, force: true });
 });
 
@@ -416,77 +412,4 @@ test("the installer retires a retired line that stands as the last line of the l
 	const after = readFileSync(rulesFile, "utf8").split("\n");
 	assert(after.indexOf(target) === -1, "a retired line standing last in the live text was left standing: " + target.slice(0, 80));
 	rmSync(s.dir, { recursive: true, force: true });
-});
-
-// Row 2.1 of a-repl-door-the-codemode-block-names: the installer keeps the mode and the built-in in step. Pi
-// resolves any codemode.mode it does not know to its default (dist/extensions/codemode/index.js:14), so while the
-// mode is repl the built-in codemode stands disabled by the extensions entry -builtin:codemode, and when the mode
-// leaves repl that one entry leaves. The reader's own extensions entries stand byte for byte.
-//   bun test --timeout 30000 installer.test.mjs
-//
-// Red first: the installer overwrote codemode.mode "repl" with "only" and knew nothing of the extensions entry.
-
-function runSettings(agentDir, args) {
-	return spawnSync("node", [join(HERE, "install-settings.mjs"), "--agent-dir", agentDir].concat(args || []), { encoding: "utf8" });
-}
-
-test("the installer stands a repl mode and disables the built-in codemode beside it (2.1)", () => {
-	const dir = mkdtempSync(join(tmpdir(), "workbench-settings-"));
-	try {
-		const settingsFile = join(dir, "settings.json");
-		writeFileSync(settingsFile, JSON.stringify({
-			extensions: ["-builtin:tool-search", "my-own-extension"],
-			codemode: { mode: "repl", inlineBudget: 0 },
-			customSetting: { keep: true },
-		}, null, 2));
-		const ran = runSettings(dir);
-		assert.equal(ran.status, 0, ran.stdout + ran.stderr);
-		const after = JSON.parse(readFileSync(settingsFile, "utf8"));
-		assert.deepEqual(after.extensions, ["-builtin:tool-search", "my-own-extension", "-builtin:codemode"], "the reader's extensions entries did not stand byte for byte: " + JSON.stringify(after.extensions));
-		assert.equal(after.codemode.mode, "repl", "the installer overwrote the repl mode: " + JSON.stringify(after.codemode));
-		assert.deepEqual(after.customSetting, { keep: true }, "a setting the reader wrote did not stand: " + JSON.stringify(after.customSetting));
-		const check = runSettings(dir, ["--check"]);
-		assert.equal(check.status, 0, "--check refused what the install left standing: " + check.stdout);
-	} finally {
-		rmSync(dir, { recursive: true, force: true });
-	}
-});
-
-test("the installer removes the built-in disabling when the mode leaves repl (2.1)", () => {
-	const dir = mkdtempSync(join(tmpdir(), "workbench-settings-"));
-	try {
-		const settingsFile = join(dir, "settings.json");
-		writeFileSync(settingsFile, JSON.stringify({
-			extensions: ["-builtin:codemode", "-builtin:tool-search", "my-own"],
-			codemode: { mode: "only", inlineBudget: 0 },
-		}, null, 2));
-		const ran = runSettings(dir);
-		assert.equal(ran.status, 0, ran.stdout + ran.stderr);
-		const after = JSON.parse(readFileSync(settingsFile, "utf8"));
-		assert.deepEqual(after.extensions, ["-builtin:tool-search", "my-own"], "the disabling entry did not leave while the reader's entries stood: " + JSON.stringify(after.extensions));
-		const check = runSettings(dir, ["--check"]);
-		assert.equal(check.status, 0, "--check refused what the install left standing: " + check.stdout);
-
-		// When the entry is all the array held, the key leaves with it.
-		writeFileSync(settingsFile, JSON.stringify({ extensions: ["-builtin:codemode"], codemode: { mode: "only" } }));
-		assert.equal(runSettings(dir).status, 0);
-		const emptied = JSON.parse(readFileSync(settingsFile, "utf8"));
-		assert.equal("extensions" in emptied, false, "an emptied extensions array stood as a key: " + JSON.stringify(emptied));
-	} finally {
-		rmSync(dir, { recursive: true, force: true });
-	}
-});
-
-test("the installer writes the machine's mode when the block stands none or a wrong one (2.1)", () => {
-	const dir = mkdtempSync(join(tmpdir(), "workbench-settings-"));
-	try {
-		const settingsFile = join(dir, "settings.json");
-		writeFileSync(settingsFile, JSON.stringify({ extensions: ["my-own"], codemode: { mode: "foo", inlineBudget: 0 } }));
-		assert.equal(runSettings(dir).status, 0);
-		const after = JSON.parse(readFileSync(settingsFile, "utf8"));
-		assert.equal(after.codemode.mode, "only", "a wrong mode was not written over: " + JSON.stringify(after.codemode));
-		assert.deepEqual(after.extensions, ["my-own"], "the extensions array was touched while the mode stood no repl: " + JSON.stringify(after.extensions));
-	} finally {
-		rmSync(dir, { recursive: true, force: true });
-	}
 });
