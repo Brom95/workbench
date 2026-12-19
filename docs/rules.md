@@ -24,7 +24,7 @@ that body, and the body moves through a change.
 
 The built-in rules the installer writes carry five situations:
 
-- **Writing code** - `working-with-code`: the order a run walks before it writes, what it must not cut for
+- **Any code work the run undertakes** - `working-with-code`: the order a run walks before it reads or writes, what it must not cut for
   brevity, and the table that names which skill to open for which situation.
 - **A step that needs more time than one turn answers** - `long-steps-go-to-the-background`: the step runs as a
   background session of its own, read when it lands, never polled.

@@ -1,0 +1,24 @@
+{
+  "goal": null,
+  "tasks": {},
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-19",
+      "set_at": "2026-12-19T10:57:03Z",
+      "set_by": "the reader",
+      "reason": "the reader tapped \"Архивировать\" on the question about the finished fix - his approval to close the rows and archive the change"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: the reader tapped \"Архивировать\" on the question about the finished fix - his approval to close the rows and archive the change",
+      "at": "2026-12-19",
+      "set_at": "2026-12-19T10:57:03Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a28d58-e8bb-70c2-87c3-9b67ac7b7323"
+    }
+  ]
+}
