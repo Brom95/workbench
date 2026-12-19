@@ -56,10 +56,11 @@ The full table and the shape of the tree: [docs/skills.md](docs/skills.md).
 
 ## The tools a run works through
 
-The script door `codemode` carries every piece of work, and `find_tool` is the finding door for a tool the session
-was not shown. One `openspec` tool carries every read, write and lifecycle call of the planning pipeline;
-`agent_files` and `agent_rules` stand over the machine's own installed surface; `python` is an inline call; and
-`bg_start`, `bg_status`, `bg_take`, `bg_stop` carry a step that outlives one turn.
+The script door `codemode` and the persistent repl runtimes it rides live in the companion package `pi-stategate`,
+which stands with this one or alone. Here `find_tool` is the finding door for a tool the session was not shown; one
+`openspec` tool carries every read, write and lifecycle call of the planning pipeline; `agent_files` and
+`agent_rules` stand over the machine's own installed surface; `python` is an inline call; and `bg_start`,
+`bg_status`, `bg_take`, `bg_stop` carry a step that outlives one turn.
 
 The whole surface: [docs/tools.md](docs/tools.md).
 
@@ -72,9 +73,9 @@ git clone https://github.com/Brom95/workbench && cd workbench && ./install-exten
 ```
 
 The installer copies the shipped bytes into `<agent home>/packages/pi-workbench`, declares the installed package
-to the harness, ensures the catalogue rule lines in `MACHINE_RULES.md`, and ensures the three settings the script
-door stands on. Add `--check` to answer installed / differs / missing and write nothing. An install over an edited
-copy is refused without `--force`.
+to the harness, ensures the catalogue rule lines in `MACHINE_RULES.md`, and ensures the `defaultTools` setting that
+names the tools the session enables. The script door's own settings stand in `pi-stategate`. Add `--check` to answer
+installed / differs / missing and write nothing. An install over an edited copy is refused without `--force`.
 
 Light installs load the extension and the skills, and nothing else:
 
@@ -87,17 +88,18 @@ Light installs load the extension and the skills, and nothing else:
 
 A light install does not write the rules catalogue and does not touch settings: without the catalogue lines the
 entry skills stand unopened, because a rule - not the model's choice - is what sends the run to them. Complete one
-by adding the lines of `rules/skill-and-tool-rules.md` to `~/.pi/agent/MACHINE_RULES.md` and the three settings
-below to `~/.pi/agent/settings.json` - or run the installer from a clone.
+by adding the lines of `rules/skill-and-tool-rules.md` to `~/.pi/agent/MACHINE_RULES.md` and the `defaultTools`
+setting below to `~/.pi/agent/settings.json` - or run the installer from a clone.
 
 | Setting | Value |
 | --- | --- |
 | `defaultTools` | `["+codemode", "+grep", "+find", "+ls"]` |
-| `codemode.mode` | `"only"` |
-| `codemode.inlineBudget` | `0` |
 
-`/workbench_init` in the session answers what the stand-up is missing - the three settings, the route lines, and
-the skill files those lines name. A new pi process is what loads a package; `pi config` narrows which of its
+The script door's own settings - `codemode.mode` and `codemode.inlineBudget` - live in the `pi-stategate` package,
+whose installer keeps them in step with the door.
+
+`/workbench_init` in the session answers what the stand-up is missing - the `defaultTools` setting, the route
+lines, and the skill files those lines name. A new pi process is what loads a package; `pi config` narrows which of its
 extensions and skills a machine loads.
 
 Requirements: a build of pi that loads package-declared extensions; `bun` for the tests and the standing measures;
