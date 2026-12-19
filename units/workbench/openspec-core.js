@@ -2026,9 +2026,13 @@ function chooseChange(facts) {
 	const held = String(f.sessionChange || "").trim();
 	const list = Array.isArray(f.activeChanges) ? f.activeChanges.filter(String) : [];
 	if (held && !list.includes(held)) {
-		return { change: held, source: "this session named it, and it is no longer an open change", ambiguous: false, open: list };
+		// A held change that is no longer open - archived by this session or by another one - must not be preferred
+		// over the open work: the loop binds to the change that holds the active goal, or to the single open change,
+		// instead of reading a record that does not exist and ending the pushing. With no open change at all the
+		// answer still names the held one, because a rest can stand in its record.
+		if (list.length === 0) return { change: held, source: "this session named it, and it is no longer an open change", ambiguous: false, open: list };
 	}
-	if (held) return { change: held, source: "this session took it", ambiguous: false, open: list };
+	if (held && list.includes(held)) return { change: held, source: "this session took it", ambiguous: false, open: list };
 	if (list.length === 1) return { change: list[0], source: "the project holds exactly one open change", ambiguous: false, open: list };
 	const activeGoal = (Array.isArray(f.goals) ? f.goals : []).filter((g) => g && g.state === "active").map((g) => g.change);
 	if (list.length === 0) return { change: "", source: "the project holds no open change", ambiguous: false, open: [] };
