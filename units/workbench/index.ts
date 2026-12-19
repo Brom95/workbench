@@ -23,11 +23,10 @@ import { fileURLToPath } from "node:url";
 import { searchTools, renderSignature, findTools, groupView, type DiscoveryEntry } from "./discovery.js";
 import core from "./openspec-core.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
-import { standingCallShapeTextOf, standingPromptReplacement } from "./standing-prompt.js";
-import { KEEP_DECLARED, declarationCarrierTool } from "./declaration-carrier.js";
+import { standingPromptReplacement } from "./standing-prompt.js";
 import { journalAppend } from "./journal.js";
 import { cellOptionsOf, stripOptionsMarker } from "./cell-options.js";
-import { MACHINE_RULES_SECTION, standingCallSpansOf, scriptDoorRulesOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSkillNamesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, scriptParseAdvice, scriptToolRefusalAdvice, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, carriesNonLatinScript, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, standingCallSpansOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSkillNamesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, SCRIPT_DEAD_TEXT, SCRIPT_TOOL_WORK_RAN, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, carriesNonLatinScript, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
 /**
@@ -1877,11 +1876,6 @@ const openspecSetupNamespace = {
 		"A store is an argument (args.store), never a flag copied through prose; which stores exist is openspec_project action=stores. init runs only when confirm repeats the project's absolute path, and only when the reader wants a root there; it configures no agent instruction files, so the tool surface stays the surface. Never pass confirm on an update from your own judgement - the update replaces the binary a running agent may be using - and never on a version you did not read from the state answer. Quote the version pair from the answer, not from memory, and say whether the upstream facts were fresh or stale.",
 };
 
-// pi's own model-side finding call. The tool selection this repository's installer writes
-// is the addition list `defaultTools: ["+codemode"]` (install-settings.mjs), which does not enable this
-// call; when a resumed session restores it into the declared set, withdrawModelSideFindingCall takes it out.
-export const MODEL_SIDE_FINDING_CALL = "tool_search";
-
 // Rows 2.1, 2.2, 2.3 and 3.1 of the-workbench-runs-background-work-and-reports-its-ends: the background queue
 // lives in this process. It cannot live in a codemode script - a call started there is cancelled the moment that
 // script answers (docs/codemode.md line 18, measured in row 1.1) - while this process outlives a run
@@ -1980,222 +1974,6 @@ function programOnPath(program: string): boolean {
 		}
 	}
 	return false;
-}
-
-// Row 1.1 of the-repl-door-is-wired-and-the-run-reaches-it: the door a repl session is handed. One tool named
-// codemode - the name pi's built-in answers under, which the installer's -builtin:codemode extensions entry disables
-// while the mode is repl - running the script in the vendored persistent REPL. The runtime is one instance per
-// session, spawned on the first call, its state standing between the calls of the session. The tool bridge that
-// carries a cell's tools.* calls to the host and the reset bounds are the rows that follow.
-function replDoorTool(deps: Deps) {
-	let runtime: NodeReplRuntime | null = null;
-	let runtimeCwd: string | undefined;
-	let runtimeEnvDir: string | undefined;
-	// The session's one runtime, kept across its turns - until the session's working directory or its environment
-	// configuration moves. Every call reads its cwd and env dir and sets them beside the running REPL's; when either
-	// has moved, the running runtime is closed and a fresh one stands in its place, and the reason comes back with
-	// the call's answer as a notice naming it.
-	const ensureRuntime = (): { runtime: NodeReplRuntime; resetReason: string | undefined } => {
-		const targetCwd = deps.cwd();
-		const targetEnvDir = deps.replEnvDir ? deps.replEnvDir() : undefined;
-		if (runtime && !runtime.closed && runtimeCwd === targetCwd && runtimeEnvDir === targetEnvDir) {
-			return { runtime, resetReason: undefined };
-		}
-		const resetReason = runtime
-			? runtimeCwd !== targetCwd
-				? "working directory changed"
-				: "REPL environment configuration changed"
-			: undefined;
-		if (runtime && !runtime.closed) runtime.close();
-		const options: NodeReplRuntimeOptions = {
-			cwd: targetCwd,
-			envDir: targetEnvDir,
-		};
-		runtime = deps.replRuntimeFactory ? deps.replRuntimeFactory(options) : new NodeReplRuntime(options);
-		runtimeCwd = targetCwd;
-		runtimeEnvDir = targetEnvDir;
-		return { runtime, resetReason };
-	};
-	// The python and bash runtimes stand on the shared core: a PersistentEnv over that language's runner, spawned
-	// on the runtime's first cell and kept across the session's calls the way the js runtime is kept. Each is its
-	// own persistent child; calls to one chain FIFO (the core's queue), calls to different runtimes run in parallel.
-	let pythonEnv: PersistentEnv | null = null;
-	let bashEnv: PersistentEnv | null = null;
-	let pythonCwd: string | undefined;
-	let bashCwd: string | undefined;
-	const ensureStatefulEnv = (which: "python" | "bash"): { env: PersistentEnv; resetReason: string | undefined } => {
-		const targetCwd = deps.cwd();
-		const current = which === "python" ? pythonEnv : bashEnv;
-		const currentCwd = which === "python" ? pythonCwd : bashCwd;
-		if (current && currentCwd === targetCwd) return { env: current, resetReason: undefined };
-		const resetReason = current ? "working directory changed" : undefined;
-		if (current) current.close();
-		const runner =
-			which === "python"
-				? new PythonRunner({ cwd: targetCwd, envDir: deps.replEnvDir ? deps.replEnvDir() : undefined })
-				: new BashRunner({ cwd: targetCwd });
-		const env = new PersistentEnv(runner, { cwd: targetCwd });
-		if (which === "python") {
-			pythonEnv = env;
-			pythonCwd = targetCwd;
-		} else {
-			bashEnv = env;
-			bashCwd = targetCwd;
-		}
-		return { env, resetReason };
-	};
-	// The core's answer shaped into the door's: framed text as content, the cell's state in details, an error
-	// flagged isError - the shape the js runtime answers, so the door answers one way across runtimes.
-	const shapeEnvResult = (r: EnvResult): NodeReplExecuteResult => ({
-		content: [{ type: "text" as const, text: r.text }],
-		details: {
-			id: r.id,
-			calls: [],
-			aborted: r.aborted,
-			timedOut: r.timedOut,
-			truncated: r.truncated,
-			...(r.fullOutputPath ? { fullOutputPath: r.fullOutputPath } : {}),
-			...(r.error ? { error: r.error } : {}),
-		},
-		...(r.isError ? { isError: true } : {}),
-	});
-	return {
-		name: "codemode",
-		label: "codemode",
-		// Row 4.1 of the-repl-door-is-wired-and-the-run-reaches-it: the door's own description is composed from the
-		// standing text's repl variant - the same reading the standing prompt composes, so there is no second copy of
-		// the rule - and it names the call shape, the memory bound and the per-cell timeout.
-		description: standingCallShapeTextOf(deps),
-		exposure: "model-only",
-		// The snippet and the guidelines are what put the door into the system prompt's tool list, and without them the
-		// door is invisible there. pi builds that section from the tools that carry a snippet alone
-		// (dist/core/system-prompt.js:89-90: `declaredTools.filter((name) => !!toolSnippets[name])`, and `(none)` when
-		// the list comes back empty), and a repl session declares this door and nothing else - measured 2026-12-18,
-		// the carrier hid 24 declarations and `codemode` was the one left standing. So with no snippet the session was
-		// told `<tools>(none)</tools>` while holding one callable tool, and it answered by writing the call as prose:
-		// measured in the same pass, two fresh sessions sent `tools.bash` and `tools.codemode` as text with no toolCall
-		// block in the transcript at all. pi's own door carries both fields (dist/extensions/codemode/tool.js:142-143),
-		// so this is the same stand under the same name, in the words of this door.
-		promptSnippet: "Run JavaScript in the session's persistent REPL; the host tools are called from inside the cell",
-		promptGuidelines: [
-			"This session declares no tool but codemode: a host tool is reached only from inside a cell, as `await tools.<name>({ ...args })`, and a call of that shape written as a tool of the session reaches nothing.",
-			"Use codemode to batch independent tool calls (Promise.allSettled), chain them, or filter large output, instead of many separate calls.",
-		],
-		parameters: {
-			type: "object",
-			properties: {
-				code: { type: "string", description: "Raw source for the chosen runtime." },
-				runtime: {
-					type: "string",
-					enum: ["js", "python", "bash"],
-					description: "The language's persistent environment the cell runs in. js (the default) keeps the tool bridge and the discovery globals; python and bash carry no bridge - the agent writes its own tools in the language. Each runtime is its own persistent child, spawned on its first cell.",
-				},
-			},
-			required: ["code"],
-		},
-		execute: async (
-			toolCallId: string,
-			params: unknown,
-			signal?: AbortSignal,
-			onUpdate?: (update: any) => void,
-			ctx?: { executeTool: (name: string, args: unknown, opts?: unknown) => Promise<any> },
-		) => {
-			const code = String((params as { code?: unknown } | null | undefined)?.code ?? "");
-			// Row 1.1 of the-codemode-door-honours-the-options-line: the cell's own first-line marker reaches the
-			// runtime's per-call timeout. A marker the door cannot honour answers the refusal and runs no cell - a
-			// bound the call cannot read is worse than no bound.
-			const cellOptions = cellOptionsOf(code);
-			if (!cellOptions.ok) {
-				const refusal = `workbench: ${cellOptions.error}. The cell ran nothing.`;
-				return {
-					content: [{ type: "text" as const, text: refusal }],
-					details: { error: cellOptions.error },
-					isError: true,
-				};
-			}
-			const runtimeName = String((params as { runtime?: unknown } | null | undefined)?.runtime ?? "js");
-			// python and bash stand on the shared core: a persistent child of that language, spawned on the
-			// runtime's first cell and kept across the session's calls. An unknown runtime and an unavailable one
-			// answer named refusals and run no cell.
-			if (runtimeName === "python" || runtimeName === "bash") {
-				const program = runtimeName === "python" ? "python3" : "bash";
-				const available = deps.runtimeAvailable ? deps.runtimeAvailable(runtimeName) : programOnPath(program);
-				if (!available) {
-					return {
-						content: [{ type: "text" as const, text: "workbench: the " + runtimeName + " runtime is not available on this machine - " + program + " is not on PATH. The cell ran nothing." }],
-						details: { error: "runtime unavailable: " + runtimeName },
-						isError: true,
-					};
-				}
-				const ensuredStateful = ensureStatefulEnv(runtimeName);
-				// The marker is the door's directive; python and bash carry no `//` comment, so the marked cell runs on the code below it.
-				const envResult = await ensuredStateful.env.execute(stripOptionsMarker(code), {
-					signal,
-					...(cellOptions.options?.timeoutMs !== undefined ? { timeoutMs: cellOptions.options.timeoutMs } : {}),
-				});
-				const shaped = shapeEnvResult(envResult);
-				const statefulReset = ensuredStateful.resetReason ?? envResult.resetReason;
-				if (!statefulReset) return shaped;
-				const statefulNotice = {
-					type: "text" as const,
-					text: "[REPL state reset: " + statefulReset + ". Previous in-memory variables, functions, and imports were cleared; this call ran in a fresh REPL.]",
-				};
-				return {
-					...shaped,
-					content: [statefulNotice, ...(shaped.content || [])],
-					details: { ...(shaped.details || {}), replReset: true, replResetReason: statefulReset },
-				};
-			}
-			if (runtimeName !== "js") {
-				return {
-					content: [{ type: "text" as const, text: "workbench: unknown runtime " + runtimeName + ". The runtimes are js, python and bash. The cell ran nothing." }],
-					details: { error: "unknown runtime: " + runtimeName },
-					isError: true,
-				};
-			}
-			// SAFETY: the bridge comes from the untyped .js module; the vendored runtime reads it as ReplToolBridge.
-			const toolBridge: any = ctx ? makeReplToolBridge({ toolCallId, ctx, deps, signal, onUpdate }) : undefined;
-			const ensured = ensureRuntime();
-			const result = await ensured.runtime.execute(code, {
-				signal,
-				toolBridge,
-				...(cellOptions.options?.timeoutMs !== undefined ? { timeoutMs: cellOptions.options.timeoutMs } : {}),
-			});
-			if (!ensured.resetReason) return result;
-			// The reset's answer: a notice naming the reason rides with the call's result, the way the runtime's own
-			// memory-bound reset answers with one.
-			const notice = {
-				type: "text" as const,
-				text: `[REPL state reset: ${ensured.resetReason}. Previous in-memory variables, functions, and imports were cleared; this call ran in a fresh REPL.]`,
-			};
-			return {
-				...result,
-				content: [notice, ...(result.content || [])],
-				details: { ...(result.details || {}), replReset: true, replResetReason: ensured.resetReason },
-			};
-		},
-		// The door holds the session's one runtime across its turns; closing it ends the child the
-		// REPL lives in and releases the temp dirs it owns. This is the seam the measurement closes through, and the
-		// way a session's end would let the runtime go.
-		close: () => {
-			if (runtime) {
-				runtime.close();
-				runtime = null;
-			}
-			runtimeCwd = undefined;
-			runtimeEnvDir = undefined;
-			if (pythonEnv) {
-				pythonEnv.close();
-				pythonEnv = null;
-			}
-			pythonCwd = undefined;
-			if (bashEnv) {
-				bashEnv.close();
-				bashEnv = null;
-			}
-			bashCwd = undefined;
-		},
-	};
 }
 
 export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: string = SCRIPT_ONLY_MODE) {
@@ -5018,89 +4796,6 @@ export function findingAnswerOf(entries: CatalogEntry[], query: string, skillRea
 	};
 }
 
-
-// Row 2.3 of one-finding-door-answers-a-wrong-or-missing-tool-call: a script that reaches for a tool name this
-// process does not report is answered with the finding answer's own result for the name the run wrote - the one
-// tool that fits, with the shape and the description its declaration carries, or the plain statement that no tool
-// fits and the work goes to bash. The name is asked of the finding answer as the run wrote it: no near name is
-// guessed, and the line names no tool the finding answer did not name. The same ground as the refusal answer -
-// a script that got a call through before it faulted is passed as it arrived.
-const SCRIPT_MISSING_TOOL_NAME = /tools\.([A-Za-z_][A-Za-z0-9_]*) does not exist/;
-
-export function scriptMissingToolNameAdvice(deps: Deps) {
-	return async function onToolResult(event: Record<string, unknown>): Promise<Record<string, unknown> | undefined> {
-		if (!event || event.toolName !== "codemode" || !Array.isArray(event.content)) return undefined;
-		const text = (event.content as unknown[]).map((block) => String((block as Record<string, unknown>) && ((block as Record<string, unknown>).text || (block as Record<string, unknown>).content) || "")).join("\n");
-		if (!SCRIPT_DEAD_TEXT.test(text)) return undefined;
-		const match = SCRIPT_MISSING_TOOL_NAME.exec(text);
-		if (!match) return undefined;
-		if (SCRIPT_TOOL_WORK_RAN.test(text)) return undefined;
-		const name = String(match[1]);
-		const inventory = typeof deps.sessionToolInventory === "function" ? deps.sessionToolInventory() : null;
-		// The live reading carries each tool's own argument names, action words and description (activate: core.declarationShape
-		// over pi.getAllTools()); the Deps type names only the three fields the counts need.
-		const entries: CatalogEntry[] = inventory && Array.isArray(inventory.registered) ? (inventory.registered as unknown as CatalogEntry[]) : [];
-		const answer = findingAnswerOf(entries, name);
-		const line = "workbench: the script reached for " + name + ", a name this process does not report. " + (answer.refused || answer.text);
-		deps.log("script missing tool name: " + name + " is not a name this process reports; the answer carries the finding result - " + (answer.tool !== "" ? answer.tool : answer.noFit === true ? "no tool fits and the work goes to bash" : "nothing guessed"));
-		return { content: (event.content as unknown[]).slice().concat([{ type: "text", text: line }]) };
-	};
-}
-
-// The sentence a repl session is handed at the start of its run, beside the notice every script-call session gets.
-//
-// It stands here rather than in the door's own declaration because the two routes do not meet. The workbench forces
-// the whole system prompt (standing-prompt.js: `options.forceSystemPrompt = text`), so the tool list pi composes from
-// each tool's `promptSnippet` (dist/core/system-prompt.js:89-90) never reaches the request - measured 2026-12-18, a
-// repl session's transcript carried `<tools>(none)</tools>` while holding one callable tool, and two fresh sessions
-// answered by writing the call as prose with no toolCall block in the transcript at all. A notice injected at run
-// start is the route this machine already has for a fact only the process can state, so the call shape rides it.
-// The shape is named here and denied in the same breath: `tools.<name>` is what a cell writes, and no tool of that
-// name stands declared in the session.
-export function replDoorNoticeText(): string {
-	return "This session declares one tool: `codemode`. Every tool of the session is reached from inside a cell of it, written `await tools.<name>({ ...args })` - and a call of that shape sent as a tool of the session reaches nothing, because no tool of that name is declared here.";
-}
-
-export function modeNoticeText(
-	reading: { ours: { name: string }[]; shown: { name: string }[]; hidden: CatalogEntry[]; foreign?: { name: string; declared?: boolean; args?: string[]; actionValues?: string[] | null }[]; dirs?: string[] },
-	findingCall: FindingCallState,
-	declaredNames: string[] = [],
-): string {
-	const names = Array.isArray(declaredNames) ? declaredNames.map((n) => String(n)) : [];
-	const holds = names.includes(MODEL_SIDE_FINDING_CALL);
-	// The clause names what the declared set holds now. Row 2.1 of the-notice-says-what-it-did-to-the-declared-set;
-	// row 1.1 of the-machine-stops-counting-lengths-and-time took the tool counts out of the notice this clause sits in.
-	const outcome = holds ? `This session's declared tools still name ${MODEL_SIDE_FINDING_CALL}.` : `This session's declared tools do not name ${MODEL_SIDE_FINDING_CALL}.`;
-	// Row 2.1 of the-codemode-description-stands-in-the-rules-alone, on the reader's word of 2026-12-02 that the tool
-	// catalog leaves the standing text (we take the tool catalog out of the rules entirely). The notice keeps the two
-	// facts only this process can state: which state of the model-side finding call was measured, and - added beside
-	// it by stepBoundSentence - the stop time a step that names none is given. The mode itself, the way to call a
-	// tool and the way to find one stand in the machine rules text and in the script door's own declaration
-	// (units/workbench/declaration-carrier.js); a shell step that found nothing names the finding answer back.
-	// The measurement this row rests on stands from 2026-12-02: a script of this machine answered
-	// "find_tool is not defined" for the bare call form and one tool for await tools.find_tool({ query }).
-	return findingCallSentence(findingCall, outcome);
-}
-
-// Row 1.1 of the-notice-says-what-it-did-to-the-declared-set: the notice names which of these states it measured,
-// because two different states used to print the same sentence.
-export type FindingCallState = "withdrawn" | "refused" | "not-declared" | "kept-for-measurement";
-
-function findingCallSentence(state: FindingCallState, outcome: string): string {
-	switch (state) {
-		case "withdrawn":
-			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} was withdrawn from this session's declared tools, because every tool it would load is already callable from a script. ${outcome}`;
-		case "refused":
-			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} is still declared: this harness answers no call to change the declared set. ${outcome}`;
-		case "not-declared":
-			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} is not declared to this session: nothing had to be taken out. ${outcome}`;
-		case "kept-for-measurement":
-			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} is declared because WORKBENCH_KEEP_FINDING_CALL asked for it - the switch this machine carries for comparing the two routes. ${outcome}`;
-		default:
-			return `The model-side finding call ${MODEL_SIDE_FINDING_CALL} stands as this harness reported it. ${outcome}`;
-	}
-}
-
 // Row 3.1 of enforced-drafts-and-mechanical-tool-choice. The names below are the ones this repository's own work table
 // sends a session to for "searching the source by what it is rather than by its text"; the same table counts what
 // stands in for them today (over one session file grep stood in 246 script runs and sed in 149, while these names
@@ -5136,326 +4831,6 @@ function declareCodePatternTools(deps: Deps) {
 	}
 	deps.log(`code-pattern-tools: declared ${missing.join(", ")} for this run, from the tools the process reports; the declared set went from ${declaredNames.length} to ${declaredNames.length + missing.length} without a call by the model`);
 	return { declared: missing, reason: "" };
-}
-
-// Row 3.3, applied on every run of such a session: a resumed session restores the declared set its own transcript
-// carries, so the finding call comes back and is taken out again rather than remembered as gone.
-function withdrawModelSideFindingCall(deps: Deps): FindingCallState {
-	const inv = deps.sessionToolInventory();
-	if (!inv || !inv.declared || !inv.declared.includes(MODEL_SIDE_FINDING_CALL)) return "not-declared";
-	if (deps.keepModelSideFindingCall) {
-		deps.log(`codemode-mode-notice: ${MODEL_SIDE_FINDING_CALL} is kept declared because WORKBENCH_KEEP_FINDING_CALL asks for it - the switch exists to compare the two routes to a tool a session is not shown; an ordinary run leaves it unset`);
-		return "kept-for-measurement";
-	}
-	const kept = inv.declared.filter((n: string) => n !== MODEL_SIDE_FINDING_CALL);
-	if (!deps.setDeclaredTools(kept)) {
-		deps.log(`codemode-mode-notice: the harness declares ${MODEL_SIDE_FINDING_CALL} to a ${SCRIPT_ONLY_MODE} session and answers no setActiveTools, so the declared set stands as it is`);
-		return "refused";
-	}
-	deps.log(`codemode-mode-notice: ${MODEL_SIDE_FINDING_CALL} was withdrawn from the declared tools of a ${SCRIPT_ONLY_MODE} session; every tool it loads is callable from a script`);
-	return "withdrawn";
-}
-
-// The other half of the same move, on the repl side: the door is put into the set the harness declares.
-//
-// Under `only` the declared name comes from pi's own codemode extension, which registers the tool and leaves it
-// standing - and the installer takes that extension out of the session while the mode is repl (the `-builtin:codemode`
-// entry), which is what makes the workbench's door the session's script door. Registering a tool is not the same as
-// declaring it: measured 2026-12-18, four repl sessions carried one system record whose `toolsAdded` named 23 tools -
-// read, bash, edit, write, grep, find, ls and the extensions' ones - and `codemode` stood in none of them, which is
-// the set the model is actually handed. The door was registered, its description was read out of it, the notice ran,
-// and there was nothing for a model to call: every session answered in prose and no REPL child ever started. So the
-// workbench puts its own door into the declared set, by the same call and with the same answer on a host that
-// refuses it as the withdrawal above already uses.
-function declareReplDoor(deps: Deps): boolean {
-	const inv = deps.sessionToolInventory();
-	if (!inv || !Array.isArray(inv.declared)) {
-		deps.log(`repl-door-declared: the harness answers no tool inventory, so the door could not be read and the declared set stands as it is`);
-		return false;
-	}
-	if (inv.declared.includes(KEEP_DECLARED)) return true;
-	if (!deps.setDeclaredTools((inv.declared as string[]).concat([KEEP_DECLARED]))) {
-		deps.log(`repl-door-declared: this harness answers no setActiveTools, so the workbench cannot put its own door into the declared set and the session is left without a callable script door`);
-		return false;
-	}
-	// Read the set back after the call rather than trusting the answer. The harness reports success for a name it drops -
-	// setActiveToolsByName documents "only tools in the registry can be enabled" and ignores the rest - and a session
-	// with no callable door looks like a model that answers in prose, which is nothing the journal would carry on its own.
-	// 2026-12-18 the success line stood in the journal while the session's own record of its tools named 23 tools and no
-	// door; the read-back is what turned that into a named fact instead of a guess.
-	const after = deps.sessionToolInventory();
-	const list = after && Array.isArray(after.declared) ? (after.declared as string[]) : [];
-	deps.log(
-		list.includes(KEEP_DECLARED)
-			? `repl-door-declared: ${KEEP_DECLARED} stands in the declared tools of this repl session, read back after the call from a set of ${inv.declared.length}`
-			: `repl-door-declared: the harness took the call and dropped ${KEEP_DECLARED} - the declared set holds ${list.length} name(s) and no door, so this session has no script door to call`,
-	);
-	return true;
-}
-
-// Whether this session's harness keeps a declared name out of what the model is shown. pi's own rule, not a
-// name table kept here: in mode "only" its loadout hides the callable tools of direct exposure that stand in the
-// declared list (prepareCodemodeLoadout, dist/extensions/codemode/tool.js near line 284), so the declared list
-// answers "was this call offered to the model" only together with the exposure the host records for the name.
-// The two modes in which a run writes its calls from a script, and so the boundary below answers: under `only`
-// pi's built-in door carries the calls and under `repl` the workbench's own does. Both take the session's direct
-// declarations out of the request, and in both a call written as text is a call that runs nothing. Measured
-// 2026-12-18, three fresh repl sessions wrote `tools.bash`, `tools.codemode` and a cell for 6*7 as text with no
-// toolCall block in the transcript and nothing answered any of them: the correction written for exactly this
-// shape stood behind `mode !== "only"`, and a repl session never reached it.
-function writesCallsFromScript(deps: Deps): boolean {
-	const mode = deps.sessionMode();
-	return mode === "only" || mode === "repl";
-}
-
-function nameHiddenFromModel(deps: Deps, name: string): boolean {
-	if (!writesCallsFromScript(deps)) return false;
-	// Under repl the hiding is this extension's own: the carrier keeps one declaration standing and every other
-	// one leaves the request (units/workbench/declaration-carrier.js, KEEP_DECLARED). The exposure reading below
-	// is pi's built-in door's rule and says nothing about a name this extension hid itself, so under repl the
-	// answer is that one standing name and no other.
-	if (deps.sessionMode() === "repl") return String(name || "").trim() !== KEEP_DECLARED;
-	const inv = deps.sessionToolInventory();
-	if (!inv || !Array.isArray(inv.registered)) return false;
-	for (const entry of inv.registered) {
-		if (String(entry.name) !== name) continue;
-		return String(entry.exposure) === "direct";
-	}
-	return false;
-}
-
-// Rows 1.1-1.4 of unexecuted-calls-are-carried-back-in-the-run. A run of a codemode-only session that writes its whole
-// tool call as text ends today with the reader told about it and the agent told afterwards. The turn boundary pi offers
-// is earlier: the finalized assistant message is already there, and the decision whether the run continues is still
-// open, so the correction is handed to the model in the same run and one further provider request is asked for.
-//
-// The trigger is narrow on purpose: a message that is nothing but harness call markup, which is the bridge's own rule
-// (harnessCallIsWhole in internal/ui/telegram/bot.go). Prose that quotes markup is the model answering, not asking, and
-// it stays with the line the bridge writes beside an answer. Only names the script of this session can actually reach
-// are corrected with a form; a name it cannot reach is left to the bridge's ending, because an invented form is the
-// failure commit 1ac0616 closed on the Go side.
-const HARNESS_CALL_OPEN = "<tool_call>";
-const HARNESS_CALL_CLOSE = "</tool_call>";
-// The same shape the bridge reads the name from (internal/contract/run_ending.go harnessCallFuncName).
-const HARNESS_CALL_FUNC_NAME = /<function\s*(?:[=:]\s*([A-Za-z0-9_.\-]+)|name\s*=\s*"([^"]+)")/i;
-// What a codemode script reaches without this repository registering anything: the four names the bridge's own
-// codemodeCarriesToolName answers true for.
-const PI_SCRIPT_TOOLS = ["read", "write", "edit", "bash"];
-
-function assistantTextOf(message: any): string {
-	if (!message) return "";
-	if (typeof message === "string") return message;
-	const blocks = Array.isArray(message.content) ? message.content : [];
-	return blocks.filter((b: any) => b && b.type === "text" && typeof b.text === "string").map((b: any) => b.text).join("\n");
-}
-
-// The bridge's harnessCallStripTags, in TypeScript: from <tool_call> to its </tool_call> inclusive, and an
-// opener with no closer swallows the rest of the text.
-function stripHarnessCallBlocks(text: string): string {
-	let out = "";
-	let rest = text;
-	for (;;) {
-		const start = rest.indexOf(HARNESS_CALL_OPEN);
-		if (start < 0) return out + rest;
-		out += rest.slice(0, start);
-		const end = rest.indexOf(HARNESS_CALL_CLOSE, start);
-		if (end < 0) return out;
-		rest = rest.slice(start + end + HARNESS_CALL_CLOSE.length);
-	}
-}
-
-function isWholeWrittenCall(text: string): boolean {
-	if (!text.includes(HARNESS_CALL_OPEN) || !text.includes("<function=")) return false;
-	return stripHarnessCallBlocks(text).trim() === "";
-}
-
-function writtenCallName(text: string): string {
-	const found = HARNESS_CALL_FUNC_NAME.exec(text);
-	if (!found) return "";
-	for (const group of found.slice(1)) {
-		const trimmed = String(group || "").trim();
-		if (trimmed !== "") return trimmed;
-	}
-	return "";
-}
-
-// protocol.go's nestedToolScriptName, in TypeScript: the underscores after the tools prefix belong to the shape, not
-// to the name, and a prefix that was never followed by one gets no claim about a form at all.
-export function nestedInnerToolName(name: string): string {
-	const trimmed = String(name || "").trim();
-	if (!trimmed.startsWith("tools")) return "";
-	const rest = trimmed.slice("tools".length);
-	// Both separators a call of this shape is written with. The bridge's protocol spells it with underscores
-	// (protocol.go's nestedToolScriptName, the shape the tests below were written against), and both codemode doors
-	// spell it with a dot - `await tools.<name>(args)` in pi's built-in description and in this repository's repl
-	// door alike. Measured 2026-12-18, three fresh repl sessions wrote `tools.bash` and the reading answered that
-	// the session declares no tool of that name, while `bash` is one of the four a script reaches without anything
-	// being registered here: a separator the reading did not strip turned a name it could answer into a name it
-	// could not. A separator that was never followed by a name still gets no claim about a form.
-	const inner = rest.replace(/^[_.]+/, "");
-	if (inner === rest || inner === "" || /[\s"']/.test(inner)) return "";
-	return inner;
-}
-
-function scriptNameLists(deps: Deps): { ours: string[]; shown: string[] } | null {
-	const reading = surfaceReading(deps);
-	if (!reading) return null;
-	const nameOf = (entry: any) => (entry && typeof entry.name === "string" ? entry.name : String(entry));
-	return { ours: reading.ours.map(nameOf), shown: reading.shown.map(nameOf) };
-}
-
-// The name a script of this session can reach, and the form that reaches it: pi's own four, or one of the tools this
-// extension registered and the mode keeps hidden. Nothing else gets a form offered to it.
-function scriptFormFor(names: { ours: string[] } | null, name: string): string {
-	const inner = nestedInnerToolName(name);
-	const bare = inner === "" ? String(name || "").trim() : "";
-	const candidates = [inner, bare].filter((n) => n !== "");
-	for (const candidate of candidates) {
-		if (PI_SCRIPT_TOOLS.includes(candidate)) return "tools." + candidate + "({ ... })";
-		if (names && names.ours.includes(candidate)) return "tools." + candidate + "({ ... })";
-	}
-	return "";
-}
-
-// Row 1.3 and 1.4 of the same change: how far the boundary may go. pi's own docs warn that an unconditional
-// continuation request is re-evaluated after the next response and can loop, so the correction carries a bound - two
-// asks for one run, and a name already corrected is refused before the bound is spent, because the first message
-// already named the exact form. The bound is per run, not per session: measured 2026-11-18 one session wrote three such
-// calls in a row, which is three runs of one process, and a session-long counter would let the first run spend it.
-// Row 1.4: each ask writes one line, so the number of endings repaired inside a run is read from the journal.
-export function writtenCallCorrection(deps: Deps, activeNames: () => string[] = () => []) {
-	const bound = { asked: 0, names: [] as string[] };
-	// Row 2.1, read live from a nested pi of this project: the message that ends a run without a tool call is never
-	// seen by turn_end, because pi dispatches that boundary from the loop's finishTurn (dist/core/agent-session.js,
-	// _dispatchTurnEndBoundary near line 569) and the ending this change answers does not pass through it.
-	// agent_before_settle does fire there (near line 1636), and its event carries outcome and no message - so the
-	// finalized assistant text is captured at message_end and read back at that boundary.
-	let carried: { text: string; turnIndex: number } | null = null;
-	const onMessageEnd = async function onMessageEnd(event: any): Promise<undefined> {
-		if (!writesCallsFromScript(deps)) return undefined;
-		const message = event && event.message;
-		if (message && message.role === "assistant") carried = { text: assistantTextOf(message), turnIndex: Number(event.turnIndex ?? -1) };
-		else carried = null;
-		return undefined;
-	};
-	async function decide(text: string, turnIndex: number, entriesRaw: unknown, outcome: string, boundary: string): Promise<Record<string, unknown> | undefined> {
-		if (outcome !== "completed") return undefined;
-		if (!isWholeWrittenCall(text)) return undefined;
-		const asked = writtenCallName(text);
-		if (asked === "") return undefined;
-		const names = scriptNameLists(deps);
-		// A name the model is shown as a call of its own is left to the ending the bridge writes: sending such a call
-		// into a script would be the wrong correction on purpose. The reading is pi's own list of declared tools, not
-		// this extension's filtered subset - codemode and the finding call are declared in this mode and are not ours,
-		// and the fixture once handed a written codemode call a correction because only the filtered subset was asked.
-		// A name the harness hides from the model is not that case: it stands on the declared list while the prompt
-		// carries it nowhere (nameHiddenFromModel), so nothing was offered and the written text is the whole ask
-		// (row 1.1 of a-written-call-to-a-hidden-tool-name-is-corrected-in-the-run, measured at 2026-11-19 02:43:55).
-		if (activeNames().includes(asked) && !nameHiddenFromModel(deps, asked)) return undefined;
-		if (bound.names.includes(asked)) return undefined;
-		if (bound.asked >= 2) return undefined;
-		bound.names.push(asked);
-		bound.asked += 1;
-		const form = scriptFormFor(names, asked);
-		const head = "Your last message was a tool call written as text: " + asked + ". Nothing ran, and no call of that name is offered to a model of this session. ";
-		const body = form !== ""
-			? head + "In this mode the call belongs inside a codemode script, as " + form + ". Make that call now, or write the answer the reader is waiting for."
-			: head +
-			  (nestedInnerToolName(asked) !== ""
-					? "The shape tools_<name> says how a codemode script addresses a tool; this session's script declares no tool of that inner name, and no form is being claimed for it. "
-					: "This session's script declares no tool of that name, and no form is being claimed for it. ") +
-			  "From inside a codemode script, await tools.find_tool({ query }) answers the tool that fits the work asked, with its arguments, its action words and what it does. Ask there, then make the call, or write the answer the reader is waiting for.";
-		deps.log(
-			// The boundary the correction answers is named because pi fires both of them, and which one a
-			// given ending reached is the thing a later reading asks of the journal (row 2.1 measured the live process
-			// answering at turn where the first reading expected settle).
-			"written-call-caught: turn=" + String(turnIndex) + " boundary=" + boundary + " name=" + asked + " form=" + (form !== "" ? form : "none") + " attempt=" + bound.asked,
-		);
-		return {
-			entries: (Array.isArray(entriesRaw) ? (entriesRaw as unknown[]).slice() : []).concat([
-				{
-					type: "custom_message",
-					customType: "written-call-correction",
-					content: body,
-					display: false,
-					details: { asked: asked, form: form, turn: turnIndex },
-				},
-			]),
-			continue: true,
-		};
-	}
-	const onTurnEnd = async function onTurnEnd(event: any): Promise<Record<string, unknown> | undefined> {
-		// Row 1.2's live defect: the mode is asked when the event arrives, not when the extension is loaded.
-		// Gating registration on the activation-time read measured wrong on 2026-11-18 - three probes of this
-		// project's own pi process printed the mode notice (which asks at run start) and never a correction.
-		if (!writesCallsFromScript(deps)) return undefined;
-		if (!event) return undefined;
-		// A turn that ran a call has nothing to correct: the model asked, and the harness heard it.
-		if (Array.isArray(event.toolResults) && event.toolResults.length > 0) return undefined;
-		const out = await decide(assistantTextOf(event.message), Number(event.turnIndex ?? -1), event.entries, String(event.outcome ?? "completed"), "turn");
-		if (out) carried = null;
-		return out;
-	};
-	const onBeforeSettle = async function onBeforeSettle(event: any): Promise<Record<string, unknown> | undefined> {
-		if (!writesCallsFromScript(deps)) return undefined;
-		if (!carried) return undefined;
-		const out = await decide(carried.text, carried.turnIndex, event && event.entries, String((event && event.outcome) || "completed"), "settle");
-		carried = null;
-		return out;
-	};
-	return {
-		onTurnEnd,
-		onBeforeSettle,
-		onMessageEnd,
-		// The bound belongs to one run, not to the session: pi starts a run for each prompt of the reader, and the
-		// three written calls measured 2026-11-18 stood in three runs of one process, so a session-long counter would
-		// let the first run spend what the next one is owed. The carried message belongs to a run too.
-		reset: (): void => {
-			bound.asked = 0;
-			bound.names = [];
-			carried = null;
-		},
-	};
-}
-
-// Row 1.4 of the-doors-write-whole-refuse-unknown-ground-and-stop-in-time: the stop time the machine gives a
-// step that names none is quoted from the setting that applies it, beside the answer a step that reached it gets,
-// in the text the run is handed before it plans anything. No number is invented here.
-function stepBoundSentence(deps: Deps): string {
-	return "\nA step with no stop time is given " + deps.shellBoundSeconds + " s; a step the bound stopped answers as cut and is split, and a step known to outlive it goes to a background run.";
-}
-
-export function codemodeModeNotice(deps: Deps, work: WorkState) {
-	return async function onRunStart(): Promise<Record<string, unknown> | undefined> {
-		// Row 2.2 of a-repl-door-the-codemode-block-names: the notice reads the value repl too - the REPL door makes
-		// every tool callable from a script, so the session's mode is reported from it as it stands.
-		const mode = deps.sessionMode();
-		if (mode !== "only" && mode !== "repl") return undefined;
-		// The withdrawal first: the clause the notice carries then states the declared set as it now stands.
-		const findingCall = withdrawModelSideFindingCall(deps);
-		// Under repl the door is this extension's own and no built-in stands in its place, so the declared set is
-		// read and the door is put into it before anything asks the model to call it.
-		if (mode === "repl") declareReplDoor(deps);
-		const declaredAfter = (deps.sessionToolInventory() || { declared: [] }).declared || [];
-		if (work.modeNoticed) return undefined;
-		const reading = surfaceReading(deps);
-		if (!reading) return undefined;
-		work.modeNoticed = true;
-		const reportedMode = mode === "repl" ? "repl" : SCRIPT_ONLY_MODE;
-		deps.log(`codemode-mode-notice: a ${reportedMode} session was handed its mode with ${reading.ours.length} tool names and the counts ${reading.ours.length}/${reading.shown.length}/${reading.hidden.length}, plus ${reading.foreign.length} registered by other extensions, ${reading.foreign.filter((t) => t.declared).length} of them declared to this session: ${(reading.foreign || []).map((t) => t.name).join(", ") || "none"}`);
-		// Row 2.2 of a-repl-door-the-codemode-block-names, carried forward: the repl notice leads with the call shape
-		// this session's one declared tool asks for, because under repl the door is the whole surface and the sentence
-		// that names it has nowhere else to stand - the system prompt is forced whole and carries no tool list.
-		const callShape = mode === "repl" ? replDoorNoticeText() + "\n" : "";
-		return {
-			message: {
-				customType: "codemode-mode-notice",
-				content: callShape + modeNoticeText(reading, findingCall, declaredAfter) + stepBoundSentence(deps),
-				display: false,
-				details: { mode: reportedMode, registered: reading.ours.length, declared: reading.shown.length, hidden: reading.hidden.length, finding_call_state: findingCall, finding_call_withdrawn: findingCall === "withdrawn" },
-			},
-		};
-	};
 }
 
 // The standing rules are read, seeded and composed in units/workbench/kernel.ts - the module the workbench keeps
@@ -6180,42 +5555,6 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 	const background = wireBackgroundWork(pi, deps, modeFromHarness(deps.sessionMode()));
 	for (const tool of buildTools(deps, work, modeFromHarness(deps.sessionMode()))) pi.registerTool(tool);
 	for (const tool of background.tools) pi.registerTool(tool);
-	// Row 1.1 of the-repl-door-is-wired-and-the-run-reaches-it: under repl the workbench owns the script door - one
-	// tool named codemode running the vendored persistent REPL. Under on or only pi's built-in keeps the session and
-	// no door stands here, so the two never answer under one name.
-	// The door is put up on the first run, not here. pi's own codemode extension registers its tool unconditionally and
-	// reads the mode lazily inside a handler (`getMode = () => options.mode ?? readMode(pi)`, its index.js line 25); the
-	// mode is a setting, and a setting is not readable while an extension is still loading - pi answers "Extension
-	// runtime not initialized" to any action method of the session in that window. A registration gated on
-	// `deps.sessionMode() === "repl"` at this line therefore read an empty mode on every live session and never put the
-	// door up: measured 2026-12-18 across five fresh runs the journal carried `repl-door-register: mode=` with an empty
-	// mode and a registry holding 0 names, and the sessions answered in prose because the session had no tool to call.
-	// So the mode is read where it is answerable, at the first run, and the door is put up there.
-	let doorStood = false;
-	const putUpTheDoor = (when: string) => {
-		if (doorStood) return;
-		// An empty reading is a mode that has not been answered yet, not a mode that says no: at load a live host has
-		// not initialised its runtime, so the decision waits for the next reading instead of standing no door up for the
-		// session. A test host answers its settings at once and the door goes up on this line, as it always has.
-		const mode = deps.sessionMode();
-		if (mode === "") {
-			deps.log(`repl-door-register: the harness has not answered this session's mode at ${when}, so the decision waits for the next reading`);
-			return;
-		}
-		doorStood = true;
-		if (mode !== "repl") {
-			deps.log(`repl-door-register: this session's mode is ${JSON.stringify(mode)}, so no door stands here; the mode that puts one up is repl`);
-			return;
-		}
-		pi.registerTool(replDoorTool(deps));
-		// Read the host's registry back after the call: a registration the host did not take is a session with no script
-		// door, and the journal is where that shows rather than in a model answering in prose.
-		const seen = deps.sessionToolInventory();
-		const names = seen && Array.isArray(seen.registered) ? (seen.registered as any[]).map((t) => String(t.name)) : [];
-		deps.log(`repl-door-register: the door was put up at ${when} under mode repl; the host's registry holds ${names.length} name(s) and carries codemode: ${names.includes("codemode")}`);
-	};
-	putUpTheDoor("load");
-	if (typeof pi.on === "function") pi.on("before_agent_start", () => { putUpTheDoor("the first run"); });
 	// /workbench_init - the command a reader runs after an install to check the stand-up: settings, rules
 	// catalogue, entry skills. pi does not run lifecycle scripts on a package install (docs/quickstart.md: "Pi does
 	// not require dependency lifecycle scripts for a normal npm installation"), so this command carries the check.
@@ -6233,18 +5572,9 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 					const okTools = Array.isArray(dt) && dt.length === 4 && dt[0] === "+codemode" && dt[1] === "+grep" && dt[2] === "+find" && dt[3] === "+ls";
 					lines.push("  defaultTools: " + (okTools ? "ok" : "MISSING " + JSON.stringify(dt)));
 					if (!okTools) missing += 1;
-					// Row 2.2 of a-repl-door-the-codemode-block-names: the stand-up check reads the value repl - a session
-					// runs under a mode the machine stands.
-					const cm = settings.codemode && settings.codemode.mode;
-					const modeOk = cm === "only" || cm === "repl";
-					lines.push("  codemode.mode: " + (modeOk ? "ok" : "MISSING " + JSON.stringify(cm)));
-					if (!modeOk) missing += 1;
-					const ib = settings.codemode && settings.codemode.inlineBudget;
-					lines.push("  codemode.inlineBudget: " + (ib === 0 ? "ok" : "MISSING " + JSON.stringify(ib)));
-					if (ib !== 0) missing += 1;
 				} catch (e) {
 					lines.push("  settings.json: cannot read (" + (e instanceof Error ? e.message : String(e)) + ")");
-					missing += 3;
+					missing += 1;
 				}
 				let rulesText = "";
 				let rulesRead = true;
@@ -6279,43 +5609,6 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			},
 		});
 	}
-	// Row 3.7 of the-system-prompt-holds-rules-not-tool-or-skill-lists, on the reader's word of 2026-11-30: "instead of the
-	// declaration there must be our rules text". The decision about which declarations leave the request can only ride a
-	// prepareLoadout hook of a tool in the active set (dist/core/agent-session.js:1253-1256, 1273-1290), so it rides a
-	// model-only carrier of our own: activated on registration, hidden by its own hook, never callable, and the single
-	// declaration left standing is the script door (units/workbench/declaration-carrier.js).
-	// Row 2.2 of the-codemode-description-stands-in-the-rules-alone: the description of the one declaration left
-	// standing is composed from the calls the live machine rules text names, read the same way the standing prompt
-	// reads that text. A reading that names no call hands no description, and the harness's own one stands.
-	// Row 3.2 of one-finding-door-answers-a-wrong-or-missing-tool-call, re-homed by row 3.1 of
-	// the-standing-prompt-carries-the-call-shape-when-codemode-stands: the two readings the script door is filled
-	// from - the calls named in the form a script writes them, and the two rule sentences beside them - come from the
-	// part the standing text composes for a measured script-call mode. No mode reading hands no text, and the
-	// harness's own description stands.
-	pi.registerTool(declarationCarrierTool(deps, () => {
-		const part = standingCallShapeTextOf(deps);
-		if (part === "") return [];
-		try {
-			return standingCallSpansOf(part);
-		} catch {
-			return [];
-		}
-	}, () => {
-		const part = standingCallShapeTextOf(deps);
-		if (part === "") return [];
-		try {
-			return scriptDoorRulesOf(part);
-		} catch {
-			return [];
-		}
-	// The composed text the carrier hands the request is the repl variant and only the repl variant. Under on and
-	// only the session's door is pi's built-in, whose description the carrier fills from the spans and the two rule
-	// sentences - the reading script-door-description.test.mjs holds. Under repl the workbench's own door stands and
-	// already carries the composed text, so the carrier hands that text through instead of rebuilding a summary of it:
-	// measured 2026-12-18, the rebuild replaced the door's 5650 characters with a 1009-character summary that named
-	// neither the tool nor its `code` parameter, which is what sent a run to call `await tools.bash(...)` as a tool of
-	// the session rather than as the body of a cell.
-	}, () => (deps.sessionMode() === "repl" ? standingCallShapeTextOf(deps) : "")));
 	// Row 2.2 of the-rules-and-tools-are-measured-then-cut used to hand the measures of this repository to the run
 	// as a tool. Row 1.2 of the-machine-stops-measuring-its-runs took that registration out: nothing here runs a
 	// reading over the machine's own runs.
@@ -6346,13 +5639,6 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			return null;
 		}
 	};
-	// The declared set is put right on the way up, not only at a run start. The harness writes the record of the tools
-	// a session carries before any `before_agent_start` handler runs, so a door put in at that later moment reaches the
-	// run's messages while the record already written still names the direct tools and no door - measured 2026-12-18,
-	// where the journal said the door was put in and the session's own tool record still carried 23 names without it.
-	// This is the step pi's own codemode extension takes for itself under `only`, which the installer disables for a
-	// repl session; under repl the workbench is the one that owes it.
-	if (deps.sessionMode() === "repl") declareReplDoor(deps);
 	if (typeof pi.on === "function") {
 		// One subscription, three questions asked of every tool call: is this the CLI in a shell, is this a row
 		// ticked without its evidence, and does a writing tool carry a substitution marker in its text. The guards
@@ -6388,16 +5674,6 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// 2026-11-20). tool_result is the channel that speaks to the model beside a call that ran
 		// (docs/extensions.md: "tool_result ... Can modify result").
 		pi.on("tool_result", callAdvice);
-		// Row 1.1 of the-tool-surface-answers-its-own-failures: the same channel, the second guard on it - a
-		// wrapper call whose script never parsed answers with the shape that broke and the cheaper form.
-		pi.on("tool_result", scriptParseAdvice(deps));
-		// Row 2.2 of one-finding-door-answers-a-wrong-or-missing-tool-call: the same channel, the other misfire on it -
-		// a tool call the machine refused for its arguments answers with the argument names and action words its own
-		// declaration carries, and only where nothing in the script ran.
-		pi.on("tool_result", scriptToolRefusalAdvice(deps));
-		// Row 2.3 of one-finding-door-answers-a-wrong-or-missing-tool-call: the name the script reached for that this
-		// process does not report is answered with the finding result for that name, on the same channel.
-		pi.on("tool_result", scriptMissingToolNameAdvice(deps));
 		// Row 1.4 of no-foreground-shell-step-runs-unbounded: a step the bound stopped says so in the answer the run
 		// reads back and in the journal line.
 		pi.on("tool_result", (event: any) => {
@@ -6437,14 +5713,6 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		});
 		pi.on("session_shutdown", () => { skillWatches.closeAll(); });
 		pi.on("agent_end", async () => { boundedCalls.clear(); });
-		// A session's first run in a project holding an open change is handed the state of that work, unasked, so
-		// a fresh context window does not spend its first turns rediscovering what the checklist already says.
-		// Rows 3.1 and 3.3: the mode reports itself at the start of a run, once per process, and pi's model-side finding
-		// call is taken out of the declared set of every run of such a session. Registered as its own subscription
-		// because one run-start handler injects one message, and pi keeps the message of each (agent-session.js,
-		// _prepareRun: every handler's message is pushed into the starting messages).
-		const modeNotice = codemodeModeNotice(deps, work);
-		pi.on("before_agent_start", async () => modeNotice());
 		// Row 3.1: the declared set is read and, when the process reports the code-pattern tools, widened - before
 		// the model is asked anything in the run. No message is handed with it: the widened set is the whole statement.
 		pi.on("before_agent_start", async () => { declareCodePatternTools(deps); });
@@ -6452,25 +5720,6 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// arguments that make it travel. Its own subscription, because a compaction is an event of its own and a failed
 		// entry write must not reach into the run-start handlers.
 		pi.on("session_compact", async (event: any, ctx?: any) => { stateCompactionRecallPointer(pi, deps, event, ctx); });
-		// Rows 1.1-1.4 of unexecuted-calls-are-carried-back-in-the-run: the boundary where pi still decides
-		// whether a run continues. These subscriptions are made for every host, and each handler asks the harness its
-		// mode when the event arrives. Gating the registration itself on the activation-time mode read was measured
-		// wrong live on 2026-11-18: three probes of this project's own pi process printed the mode notice (which asks
-		// at run start) every time and printed no correction once, because at activation the host answered nothing for
-		// codemode.mode - and a correction that exists only when the harness happened to be ready early is no
-		// correction (the fixture in written-call-pi-runner.test.mjs drives that host shape).
-		const declaredNames = (): string[] => {
-			// SAFETY: pi documents getActiveTools() as the tools a session is declared (docs/extensions.md,
-			// "pi.getActiveTools() / pi.getAllTools() / pi.setActiveTools()"), and this harness hands extensions no type
-			// for the host object; the code below re-reads the entry shape before trusting it, and a host that answers
-			// nothing yields an empty list, which only means every name is treated as undeclared.
-			const host = pi as unknown as { getActiveTools?: () => unknown[] };
-			if (typeof host.getActiveTools !== "function") return [];
-			return host
-				.getActiveTools()
-				.map((entry: any) => (typeof entry === "string" ? entry : entry && typeof entry.name === "string" ? entry.name : ""))
-				.filter((name: string) => name !== "");
-		};
 		// Rows 1.1-1.3 of a-skill-is-carried-when-its-trigger-holds: reader-message is a trigger the extension counts
 		// on this event. It stood here beside the reminder that stamped the duty line onto every reader message; the
 		// duty stands in the standing text alone now, so only the counting is left (the-rules-reminder-stops-
@@ -6479,11 +5728,6 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			if (event && event.message && event.message.role === "user") work.readerMessages += 1;
 			return undefined;
 		});
-		const correctWrittenCall = writtenCallCorrection(deps, declaredNames);
-		pi.on("agent_start", async () => correctWrittenCall.reset());
-		pi.on("message_end", async (event: any) => correctWrittenCall.onMessageEnd(event));
-		pi.on("turn_end", async (event: any) => correctWrittenCall.onTurnEnd(event));
-		pi.on("agent_before_settle", async (event: any) => correctWrittenCall.onBeforeSettle(event));
 		// Row 1.1: the standing machine rules ride the run's prompt as one named section. Its own subscription, because
 		// it mutates systemPromptOptions.sections in place instead of injecting a message (docs/extensions.md,
 		// before_agent_start: collections are mutable, and later handlers see the change).

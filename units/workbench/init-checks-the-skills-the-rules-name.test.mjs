@@ -64,32 +64,3 @@ test("the stand-up check reads the skills the machine rules name, not a list kep
 	rmSync(home, { recursive: true, force: true });
 	rmSync(data, { recursive: true, force: true });
 });
-
-// Row 2.2 of a-repl-door-the-codemode-block-names: the stand-up check reads the value repl and reports no MISSING
-// in the codemode block - the session runs under a mode the machine stands.
-test("the stand-up check reports a repl session without MISSING in the codemode block (2.2)", async () => {
-	const home = standUpHome("repl");
-	const data = mkdtempSync(join(tmpdir(), "workbench-init-data-"));
-	const commands = {};
-	const pi = {
-		registerTool: () => undefined,
-		on: () => undefined,
-		registerCommand: (name, def) => { commands[name] = def; },
-	};
-	const deps = makeDeps({
-		agentHome: () => home,
-		sourceRoot: () => home,
-		dataHome: () => data,
-		stateFile: join(data, "state.json"),
-		log: () => {},
-	});
-	activate(pi, deps);
-	assert(commands["workbench_init"], "the extension registers no workbench_init command for the reader to run");
-	const res = await commands["workbench_init"].handler({}, {});
-	const text = String(res.text);
-	assert(text.includes("codemode.mode: ok"), `the stand-up check names a MISSING where the mode stands repl: ${text}`);
-	assert(!/MISSING/.test(text), `the stand-up check carries a MISSING under a repl stand-up: ${text}`);
-	assert(text.includes("all checks pass"), `the repl stand-up reports a check it does not pass: ${text}`);
-	rmSync(home, { recursive: true, force: true });
-	rmSync(data, { recursive: true, force: true });
-});
