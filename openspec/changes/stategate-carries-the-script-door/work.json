@@ -31,6 +31,15 @@
       "notes": [
         "The workbench-alone reading stands as units/workbench/the-workbench-alone-reading-stands-as-a-test.test.mjs: activate() under a fake host reporting codemode.mode='only' with no stategate present; 3 pass 0 fail."
       ]
+    },
+    "3.2": {
+      "files": [
+        "pi-stategate/units/stategate/the-stategate-alone-reading-stands-as-a-test.test.mjs",
+        "pi-stategate/units/stategate/repl/tools-proxy.mjs"
+      ],
+      "notes": [
+        "The stategate-alone reading stands as pi-stategate's the-stategate-alone-reading-stands-as-a-test.test.mjs (commit 13fb828): the door registers under repl, a cell runs through it, the block rides the payload; 3 pass 0 fail with no workbench present."
+      ]
     }
   },
   "stages": {
