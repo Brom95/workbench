@@ -54,7 +54,7 @@ The full table and the shape of the tree: [docs/skills.md](docs/skills.md).
 The script door `codemode` and the persistent repl runtimes it rides live in the companion package `pi-stategate`,
 which stands with this one or alone. Here `find_tool` is the finding door for a tool the session was not shown; one
 `openspec` tool carries every read, write and lifecycle call of the planning pipeline; `agent_files` and
-`agent_rules` stand over the machine's own installed surface; `python` is an inline call; and `bg_start`,
+`agent_rules` stand over the machine's own installed surface; the `python` tool is registered by the companion `pi-stategate` when it is installed, not by this package; and `bg_start`,
 `bg_status`, `bg_take`, `bg_stop` carry a step that outlives one turn.
 
 The whole surface: [docs/tools.md](docs/tools.md).

@@ -28,7 +28,8 @@ const QUESTION_NO_TOOL_CARRIES = String.fromCodePoint(
 	0x432, 0x20, 0x421, 0x438, 0x431, 0x438, 0x440, 0x438,
 );
 
-// A slice of the tool set a run of this machine reports, the shapes their own declarations carry.
+// A slice of the tool set a run of this machine reports, the shapes their own declarations carry. The python
+// entry is reported by pi-stategate, not by this unit.
 const REPORTED = [
 	{ name: "send_file", args: ["path", "caption"], actionValues: null, description: "Ask the bridge to deliver one file to the reader's chat as a document, with a caption under it; a caption over Telegram's 1024-character bound is refused there." },
 	{ name: "web_search", args: ["query", "maxResults", "timeoutMs"], actionValues: null, description: "Search the web and return snippets for the top results." },

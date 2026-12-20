@@ -135,6 +135,11 @@ The set the finding tool ranks SHALL be the tools the script tool reports to the
 - **WHEN** a run asks the finding answer for the way to search text through the files of a directory, or for a file by the name it is written with
 - **THEN** the answer names `grep` or `find` with the arguments that call's own declaration carries, and names the candidates it passed over
 
+#### Scenario: A reported python tool is reached
+
+- **WHEN** the process reports pi-stategate's python tool and the run asks for Python source
+- **THEN** the answer names `python` with its `code` and `timeout` arguments and its declaration
+
 ### Requirement: The finding answer names the skill that carries the work
 
 When a run asks the finding tool for work that a skill of this machine carries, the answer SHALL name that skill with the path a run opens it by and a line of the situation its own description states. Skill lines SHALL stand after the tool lines, at two at most, inside the bound the answer keeps for its own text, and a query no skill fits SHALL name no skill.

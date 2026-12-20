@@ -3516,45 +3516,6 @@ const STEP_PAYS: Record<string, string> = {
 	// Row 2.1 of bridge-tools-and-session-handoff: restart_host and journal are registered by
 	// the bridge unit (pibot-integration.ts), which carries the same mode rule for them. A tool listed at both units
 	// would be claimed twice; the wiring test for the workbench asserts that neither name is here.
-	// Rows 1.2-1.3 of a-python-tool-shaped-like-bash: python reaches this machine through a tool of its own rather than
-	// a here-document inside a shell command. Measured over 2026-11-18 to 2026-11-26 by
-	// The python-through-shell the reading, since removed with the measure directory: 542 of 14381 codemode scripts ran python through a shell - 569 runs over
-	// 13 of 48 sessions - each paying for quoting, an escaping layer and a temp file this tool has none of, because
-	// the source is one argument of the interpreter's own and no shell is started to hold it.
-	const PYTHON_HEAD_CHARS = 6000;
-	const pythonTool = {
-		name: "python",
-		description:
-			`Run python the way the bash tool runs a command: the code travels as its own value, and the answer is stdout, stderr and the exit code, with the interpreter that ran named. One process per call - no kernel kept between calls - bounded by a timeout (default 30s, cap 300s); an answer over ${PYTHON_HEAD_CHARS} characters is kept whole in a file the answer names, with its head shown. It takes code (the source) and timeout (seconds). It does not install packages, does not keep a process alive between calls, and does not run anything in the background - a job that must outlive the turn that started it is not what this tool answers.`,
-		promptSnippet: "python in, stdout/stderr/exit back, no shell in between - the code is the interpreter's own argument, so there is no quoting layer to get wrong.",
-		parameters: {
-			type: "object",
-			properties: {
-				code: { type: "string", description: "The python source, handed to the interpreter as one argument." },
-				timeout: { type: "number", description: "Seconds before the process is cut off. Default 30, capped at 300." },
-			},
-			required: ["code"],
-		},
-		execute: async (_id: string, params: Record<string, unknown>) => {
-			const code = String((params && params.code) || "");
-			if (code.trim() === "") return textResult("python refuses an empty code - the tool takes the source as its own value.", { refused: "no code" });
-			const interpreter = deps.pythonInterpreter();
-			if (!interpreter) return textResult("python refuses: this machine answers no version for python3 or python, so there is no interpreter to name.", { refused: "no interpreter" });
-			const seconds = Math.min(300, Math.max(1, Number(params && params.timeout) || 30));
-			const run = await deps.runProgram([interpreter.program, "-c", code], seconds * 1000);
-			const stdout = run.stdout || "";
-			const stderr = run.stderr || "";
-			const headLine = interpreter.program + " (" + interpreter.version + ") " + (run.killed ? "cut off at its " + seconds + "s timeout" : run.failedToStart ? "could not start: " + run.failedToStart : "exit " + run.code);
-			const full = stdout + (stderr === "" ? "" : "\n[stderr]\n" + stderr);
-			if (full.length > PYTHON_HEAD_CHARS) {
-				const file = join(mkdtempSync(join(tmpdir(), "python-tool-")), "answer.txt");
-				deps.writeFile(file, full);
-				return textResult(headLine + "\nthe answer is " + full.length + " characters, kept whole in " + file + "\n\n" + stdout.slice(0, PYTHON_HEAD_CHARS) + (stderr === "" ? "" : "\n[stderr head]\n" + stderr.slice(0, 1000)));
-			}
-			return textResult(headLine + "\n\n" + full);
-		},
-		exposure: "deferred",
-	};
 	// Row 3.2 of rules-carry-routes-and-machine-rules-stand-alone: the finding answer is registered for the session.
 	// The run-start message composes no catalog (row 3.1), so this is where a run that was never shown a tool asks
 	// what answers the work it describes: one name, the shape its own declaration carries, and the one it passed over.
@@ -3773,7 +3734,7 @@ const STEP_PAYS: Record<string, string> = {
 			return role.execute(_id, params, signal, _onUpdate, ctx);
 		},
 	};
-	const tools = [openspecTool, agentFilesTool, pythonTool, findTool, agentRulesTool];
+	const tools = [openspecTool, agentFilesTool, findTool, agentRulesTool];
 	if (mode !== "codemode-only") return tools;
 	return tools.map((tool: Record<string, unknown>) => ({ ...tool, exposure: "deferred" }));
 }

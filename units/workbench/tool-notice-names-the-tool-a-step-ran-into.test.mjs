@@ -1,7 +1,7 @@
 // Rows 4.3-4.5 of the-rule-check-leaves-and-the-tool-notice-is-unified: the sentence that names a ready-made tool
 // beside the shell work a step did is composed from the tool catalog this repository carries and from the tools
-// the process reports - a tool of this unit (python) and a tool another extension registers (the lens code-pattern
-// tools) alike. Red first (2026-12-04): today the sentence fires for one shape only, a text search over a source
+// the process reports - a tool pi-stategate registers (python) and a tool another extension registers (the lens
+// code-pattern tools) alike. Red first (2026-12-04): today the sentence fires for one shape only, a text search over a source
 // kind (index.ts TEXT_SEARCH_VERBS), and the tool it names is picked by hand in pointerTool.
 //
 //   bun test --timeout 30000 units/workbench/tool-notice-names-the-tool-a-step-ran-into.test.mjs
@@ -20,8 +20,7 @@ import { makeDeps, default as activate } from "./index.ts";
 
 const REPORTED = [
 	{ name: "codemode", exposure: "model-only" },
-	// The parameters the python tool of this unit declares, read from its own declaration (index.ts:3240-3268):
-	// the source and a timeout in seconds.
+	// The parameters the python tool declares when pi-stategate reports it: the source and a timeout in seconds.
 	{ name: "python", exposure: "codemode", parameters: { properties: { code: { type: "string" }, timeout: { type: "number" } } } },
 	{ name: "symbol_search", exposure: "codemode", parameters: { properties: { query: { type: "string" }, limit: { type: "number" }, paths: { type: "array" }, lang: { type: "string" } } } },
 ];
@@ -56,7 +55,7 @@ async function ask(f, command, answerText) {
 	return { blocked: undefined, result: content.map((p) => (p && p.text) || "").join(" ") };
 }
 
-test("a shell step that runs python is answered with the python tool this unit registers (4.3)", async () => {
+test("a shell step that runs python is answered with the reported python tool (4.3)", async () => {
 	const f = host(REPORTED);
 	const run = await ask(f, "python3 survey/scan.py");
 	assert(run.blocked === undefined, "the call was held back instead of run: " + JSON.stringify(run.blocked));
@@ -64,11 +63,11 @@ test("a shell step that runs python is answered with the python tool this unit r
 	assert(f.logs.some((l) => /tool-notice/.test(l)), "the journal named no notice beside the step: " + f.logs.join(" | "));
 });
 
-test("a tool another extension registers is named in the same shape as a tool of this unit (4.3)", async () => {
+test("a tool another extension registers is named in the same shape as the reported python tool (4.3)", async () => {
 	const f = host(REPORTED);
 	const program = await ask(f, "python3 survey/scan.py");
 	const search = await ask(f, "grep -rn DocumentSendMaxBytes units/workbench/index.ts");
-	assert(/answers more directly from python \{/.test(program.result), "the sentence for this unit's own tool is not the sentence the machine already writes: " + program.result.slice(0, 400));
+	assert(/answers more directly from python \{/.test(program.result), "the sentence for the reported python tool is not the sentence the machine already writes: " + program.result.slice(0, 400));
 	assert(/answers more directly from symbol_search \{/.test(search.result), "the sentence for the tool another extension registers is not the same shape: " + search.result.slice(0, 400));
 });
 
@@ -78,9 +77,11 @@ test("shell work the python tool does not answer is left without a python notice
 	assert(!/python \{/.test(run.result), "listing work was sent to the python tool: " + run.result.slice(0, 400));
 });
 
-test("a step whose work no reported tool answers is named the finding answer (4.3)", async () => {
+test("a shell step that runs python with no python tool reported keeps its output and exit (4.3)", async () => {
 	const f = host([{ name: "codemode", exposure: "model-only" }]);
-	const run = await ask(f, "python3 survey/scan.py");
+	const run = await ask(f, "python3 survey/scan.py", "the shell answered 4 line(s)\nexit 0");
+	assert(run.result.includes("the shell answered 4 line(s)"), "the shell output did not stand: " + run.result.slice(0, 400));
+	assert(run.result.includes("exit 0"), "the shell exit did not stand: " + run.result.slice(0, 400));
 	assert(/tools\.find_tool\x28\{ query \}\x29/.test(run.result), "no finding answer was named for work no reported tool answers: " + run.result.slice(0, 400));
 	assert(!/python \{/.test(run.result), "a tool the process does not report was named: " + run.result.slice(0, 400));
 });

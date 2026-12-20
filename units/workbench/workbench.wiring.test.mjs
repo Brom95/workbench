@@ -156,14 +156,31 @@ function tool(f, name) {
 // rule goes through, answering no OpenSpec question (the reader's word of 2026-11-30).
 // Row 3.1 of validate-stands-as-its-own-tool added the twentieth: openspec_validate, the door a validate question
 // goes through instead of a shell call (measured 2026-11-09: 4 of the 6 shell runs were `openspec validate`).
-test("the workbench unit registers exactly the nine tools the project keeps here", () => {
+// Row 2.1 of python-tool-moves-to-stategate: python left this inventory for pi-stategate.
+test("the workbench unit registers exactly the eight tools the project keeps here", () => {
 	const registered = [];
 	activate({ registerTool: (t) => registered.push(t.name) }, {
 		runCli: async () => ({ code: 0, stdout: "{}", stderr: "", killed: false, failedToStart: null }),
 		cwd: () => process.cwd(),
 		stateFile: join(tmpdir(), "openspec-activate-" + process.pid + ".json"),
 	});
-	assert.deepEqual(registered.sort(), ["agent_files", "agent_rules", "bg_start", "bg_status", "bg_stop", "bg_take", "find_tool", "openspec", "python"].sort());
+	assert.deepEqual(registered.sort(), ["agent_files", "agent_rules", "bg_start", "bg_status", "bg_stop", "bg_take", "find_tool", "openspec"].sort());
+});
+
+// Row 1.1 of python-tool-moves-to-stategate: both sides of the inventory leave python to pi-stategate.
+test("the workbench inventory leaves python to pi-stategate", () => {
+	const names = buildTools(makeDeps({ stateFile: join(tmpdir(), "openspec-python-moves-" + process.pid + ".json") })).map((t) => String(t.name));
+	const registered = [];
+	activate({ registerTool: (t) => registered.push(t.name) }, {
+		runCli: async () => ({ code: 0, stdout: "{}", stderr: "", killed: false, failedToStart: null }),
+		cwd: () => process.cwd(),
+		stateFile: join(tmpdir(), "openspec-python-moves-activate-" + process.pid + ".json"),
+	});
+	assert.deepEqual(
+		{ buildTools: names.includes("python"), activate: registered.includes("python") },
+		{ buildTools: false, activate: false },
+		"the inventory still claims python: " + JSON.stringify({ buildTools: names.includes("python"), activate: registered.includes("python") }),
+	);
 });
 
 // Row 2.1 of bridge-tools-and-session-handoff: the three tools whose act is the bridge's or the process's own are

@@ -1,0 +1,24 @@
+{
+  "goal": null,
+  "tasks": {},
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-20",
+      "set_at": "2026-12-20T06:35:02Z",
+      "set_by": "the reader",
+      "reason": "Да, разрешение"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: Да, разрешение",
+      "at": "2026-12-20",
+      "set_at": "2026-12-20T06:35:02Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a291c7-5286-743b-b234-849fbae6499b"
+    }
+  ]
+}

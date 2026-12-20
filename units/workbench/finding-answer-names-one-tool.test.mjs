@@ -15,7 +15,7 @@ import { renderSignature } from "./discovery.ts";
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 // The tool set a run of this machine reports, with the shapes its own declarations carry (describeTool answers
-// these for the foreign names on this machine).
+// these for the foreign names on this machine). The python entry is reported by pi-stategate, not by this unit.
 // Row 3.1 of the-codemode-description-stands-in-the-rules-alone, on the reader's word of 2026-12-02:
 // «the tool-search tool must also return the tool's description - that is, we must get rid of
 // describeTool». The description below is the shape a declaration of this machine carries beside the argument
@@ -174,6 +174,7 @@ test("the answer that would cross its own bound names the candidate it left out 
 // the four descriptions quoted below in that run. Measured in the same record: tools.find_tool for "read the contents
 // of a file" answered agent_files, effective_config, lsp_navigation (Ranking reached 5 candidates; 3 shown), and for
 // "list files in a directory" it reached none.
+// The python entry in this fixture is reported by pi-stategate, not by this unit.
 const SCRIPT_REPORTED = [
 	{ name: "read", args: ["path", "offset", "limit"], actionValues: null, description: "Read the contents of a file. Use read to examine files instead of cat or sed." },
 	{ name: "write", args: ["path", "content"], actionValues: null, description: "Write content to a file. Creates the file if it doesn't exist, overwrites if it does." },

@@ -23,6 +23,11 @@ The call MUST name the interpreter it looked for when the machine has none, rath
 - **WHEN** the machine answers no version for the interpreter names the call knows
 - **THEN** the call refuses, naming the names it asked, and no process is started and no guess is made
 
+#### Scenario: pi-stategate supplies the python tool
+
+- **WHEN** pi-stategate and pi-workbench are installed together
+- **THEN** the reported python tool is registered by pi-stategate, the workbench registers no second python tool, and the tool keeps the source, result and timeout contract above
+
 ### Requirement: A shell step that names no stop time is given the machine's bound
 
 The workbench SHALL put a stop time into a shell call that carries none - the value held in `WORKBENCH_SHELL_BOUND_SECONDS`, 120 seconds when the setting is absent - and SHALL leave a call that names its own stop time as it was. The bound applies to a shell step made directly and to one made from inside a script the run handed to the code tool.
@@ -148,8 +153,8 @@ or re-run the step it travels with.
 
 #### Scenario: A shell step runs the interpreter another tool wraps
 
-- **WHEN** a shell step runs `python3` over a script the run wrote, and this unit registers a tool for running python
-- **THEN** the answer the run reads names that tool with the arguments a script writes for it, and the step's own
+- **WHEN** a shell step runs `python3` over a script the run wrote, and the process reports a tool for running python
+- **THEN** the answer the run reads names that reported tool with the arguments a script writes for it, and the step's own
   output and exit stand as the step returned them
 
 #### Scenario: A tool another extension registers is named the same way
@@ -163,6 +168,16 @@ or re-run the step it travels with.
 
 - **WHEN** the process reports no tool for the work the step ran
 - **THEN** the sentence names the finding answer, and no tool the session was not given
+
+#### Scenario: A shell step runs python3 while pi-stategate reports the python tool
+
+- **WHEN** a shell step runs `python3` and the process reports pi-stategate's python tool
+- **THEN** the answer names that reported python tool with its `code` and `timeout` arguments, and the step's output and exit stand
+
+#### Scenario: A shell step runs python3 with no python tool reported
+
+- **WHEN** a shell step runs `python3` and the process reports no python tool
+- **THEN** the answer names the finding answer, and the step's output and exit stand as they returned
 
 ### Requirement: The writing calls of one script over one file are settled in the order the script writes them
 

@@ -18,7 +18,7 @@ const REGISTERED = [
 	{ name: "journal", parameters: { properties: { action: { enum: ["state", "find"] }, unit: {} } } },
 ];
 const DECLARED = ["web_search", "journal"];
-const OURS = ["journal", "python", "find_tool"];
+const OURS = ["journal", "find_tool"];
 
 test("the foreign tools a process reports are answered as names with their arguments and declared state", () => {
 	const rows = foreignToolRowsOf(REGISTERED, DECLARED, OURS);
@@ -48,12 +48,13 @@ test("a foreign tool answering shell work is offered as one rule sentence, and n
 	assert.equal(readFileSync(file, "utf8"), before, "the offer changed the rules file it was pointed at");
 });
 
-test("a foreign tool repeating a workbench tool's work is answered by naming the workbench tool instead", () => {
-	const rows = foreignToolRowsOf([{ name: "run_python", parameters: { properties: { code: {} } } }], ["run_python"], OURS);
+test("a reported python tool is offered as the pi-stategate tool instead", () => {
+	const rows = foreignToolRowsOf([{ name: "python", parameters: { properties: { code: {}, timeout: {} } } }], ["python"], OURS);
 	const offer = foreignOfferOf(rows, "running python the way the bash tool runs a command", OURS);
-	assert.equal(offer.kind, "already-answered", "a foreign tool repeating the unit's own work was offered as a rule: " + JSON.stringify(offer));
-	assert.equal(offer.workbenchTool, "python", "the answer did not name the workbench tool for that work: " + JSON.stringify(offer));
-	assert(offer.sentence.includes("python"), "the sentence names no workbench tool: " + JSON.stringify(offer));
+	assert.equal(offer.kind, "offer", "the reported python tool was not offered as a foreign tool: " + JSON.stringify(offer));
+	assert.equal(offer.tool, "python", "the answer did not name the reported python tool: " + JSON.stringify(offer));
+	assert.equal(offer.workbenchTool, "", "the answer still names a workbench python tool: " + JSON.stringify(offer));
+	assert(offer.sentence.includes("python"), "the sentence names no python tool: " + JSON.stringify(offer));
 });
 
 // Row 1.3 of one-finding-door-answers-a-wrong-or-missing-tool-call: the reading is registered, but it is no tool

@@ -26,8 +26,8 @@ function declaredShape(tool) {
 }
 
 const ours = buildTools(makeDeps({ log: () => {} }), makeWorkState()).map(declaredShape);
-// Two tools another extension registers, with the parameters this session's own prompt carries for them: web
-// search (query, maxResults, timeoutMs) and the file writer (path, content). Neither declares an action.
+// Tools another extension registers, with the parameters this session's own prompt carries for them: web
+// search, the file writer, the search calls, and python reported by pi-stategate (code, timeout). None declares an action.
 // Row 2.1 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the harness's own search calls, with
 // the parameter lists read off its own declarations (pi 1.8.0, dist/core/tools/grep.js:11-21, find.js:18-24,
 // ls.js:8-11). The live reading hands this process their names with no parameter list at all, which is the second
@@ -36,6 +36,7 @@ const SEARCH_NAMES = ["grep", "find", "ls"];
 const foreign = [
 	{ name: "web_search", args: ["query", "maxResults", "timeoutMs"], actionValues: null, declared: true },
 	{ name: "write", args: ["path", "content"], actionValues: null, declared: true },
+	{ name: "python", args: ["code", "timeout"], actionValues: null, declared: true },
 	{ name: "grep", args: ["pattern", "path", "glob", "ignoreCase", "literal", "context", "limit"], actionValues: null, declared: true },
 	{ name: "find", args: ["pattern", "path", "limit"], actionValues: null, declared: true },
 	{ name: "ls", args: ["path", "limit"], actionValues: null, declared: true },
@@ -176,8 +177,9 @@ test("the harness's search calls carry a catalog group and a stated shape (2.1)"
 // every catalog line and every standing sentence. The reader asked for plain ones on 2026-11-27.
 // Row 1.3 of one-finding-door-answers-a-wrong-or-missing-tool-call: foreign_tools is no longer among the plain
 // names - the reading of what other extensions register answers under find_tool's action words.
+// Row 2.1 of python-tool-moves-to-stategate: python is reported by pi-stategate, not registered by this unit.
 test("the unit registers its tools under the plain names (1.2)", () => {
-	const expected = ["openspec", "agent_files", "agent_rules", "python", "find_tool"];
+	const expected = ["openspec", "agent_files", "agent_rules", "find_tool"];
 	assert.deepEqual(ours.map((t) => t.name).slice().sort(), expected.slice().sort(), "the unit registers: " + ours.map((t) => t.name).join(", "));
 });
 

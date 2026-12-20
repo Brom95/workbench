@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The workbench no longer registers its own `python` tool or its python-tool tests; the `python` tool now lives in
+  `@brom95/pi-stategate`. The companion changes are installed together so the machine keeps one `python` tool.
+
+### Changed
+
+- The tool catalog, finding answer and shell-step advice name `python` only when the process reports it. A shell step
+  that runs python without a reported python tool is answered with the finding answer, and its output and exit stand.
+
 ## [0.2.1] - 2026-12-20
 
 ### Removed
