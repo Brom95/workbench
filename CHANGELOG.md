@@ -1,5 +1,28 @@
 # Changelog
 
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-20
+
+### Removed
+
+- The workbench no longer registers `codemode`, its persistent REPL runtimes, its mode notice, the written-call
+  correction or the finding-door advice. The script door and its runtimes now live in `@brom95/pi-stategate`; the
+  workbench keeps the rules, skills, OpenSpec planning pipeline, guards, background steps and journal.
+
+### Changed
+
+- The generic call-shape block is composed only for the built-in `only` mode. Under `repl`, `pi-stategate`
+  provides the call-shape teaching, so the session no longer carries duplicate and contradictory instructions.
+- The code rule opens `working-with-code` for any code work, including reading code or deciding whether a piece of
+  work is a code change.
+- The OpenSpec boundary loop binds to the active open change instead of a stale archived change.
+
 ## [0.1.13] - 2026-12-19
 
 The repl prompt teaches the containers of state: the agent chooses its container, and with it the syntax its state is read and rewritten with.
@@ -141,3 +164,6 @@ First public shape of the package.
   analysis ship with the package; the manifest declares the extension and the skills directory.
 - The installer stands the machine up in one run: package bytes into the agent home, the declaration, the rules
   catalogue, and the three settings the script door stands on; --check answers installed / differs / missing.
+
+[0.2.0]: https://www.npmjs.com/package/@brom95/pi-workbench/v/0.2.0
+[unreleased]: https://github.com/Brom95/workbench/compare/v0.2.0...HEAD

@@ -3,16 +3,16 @@
 [![npm version](https://img.shields.io/npm/v/@brom95/pi-workbench.svg)](https://www.npmjs.com/package/@brom95/pi-workbench)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-An overlay over [pi](https://github.com/earendil-works/pi) that makes the standing context something the machine
-manages. It is an overlay, not a replacement: not a fork of pi, not a harness of its own, not a bridge, not a
+An overlay for [pi](https://github.com/earendil-works/pi) that gives the machine ownership of the standing context.
+It is an overlay, not a replacement: not a fork of pi, not a harness of its own, not a bridge, not a
 persona, and not a sandbox. It installs into a pi you already run and changes what the session does inside it.
 
-## Why do I need this?
+## Why this package exists
 
 A long pi session forgets. Rules drift mid-run, facts decided earlier drop out of what the run reads, and the
 standing context is left to the model's attention - the part that loses the middle of a long prompt first.
 
-The package manages what attention loses:
+The package manages what a long session loses from attention:
 
 - The rules are watched on disk - hot reload: an edit reaches the running session through the payload patch
   without a restart, the block is carried through compaction and re-sent on events.
@@ -24,14 +24,9 @@ The package manages what attention loses:
 - Minimalism and self-sufficiency: one core and the layers on it - no external memory service, no model routing,
   no subagent fleet, no persona, no fork of pi.
 
-On the core sit the working layers: the OpenSpec planning pipeline whose open change holds the run until its
-archive, guards over written work, background steps, the thought watch and the journal. They are layers, not the
-core: the package loads without an OpenSpec root and the standing context still stands.
-
-The thought watch carries three scans over the model's own generation: the tail (exact repetition), the chain (low
-entropy of short runs) and the signature scan over circling thoughts - a sliding window of sentence signatures
-measuring each sentence against the window before it, the degeneration signal of arXiv:1904.09751. Every cut lands
-in the journal.
+The working layers sit on top of the core: the OpenSpec planning pipeline whose open change holds the run until its
+archive, guards over written work, background steps and the journal. They are layers, not the core: the package
+loads without an OpenSpec root and the standing context still stands.
 
 ## How the rules stand
 
@@ -95,6 +90,9 @@ setting below to `~/.pi/agent/settings.json` - or run the installer from a clone
 | --- | --- |
 | `defaultTools` | `["+codemode", "+grep", "+find", "+ls"]` |
 
+`+codemode` is available when the companion `pi-stategate` package is installed; the workbench itself no longer
+registers that tool.
+
 The script door's own settings - `codemode.mode` and `codemode.inlineBudget` - live in the `pi-stategate` package,
 whose installer keeps them in step with the door.
 
@@ -111,8 +109,8 @@ the `openspec` tool answers that there is no root here and creates nothing.
 - [docs/session.md](docs/session.md) - a session under the workbench, step by step.
 - [docs/development.md](docs/development.md) - the layout of the tree and its gates.
 
-MIT - the package carries `"license": "MIT"` and the repository carries the matching `LICENSE`. The versions stand
-in `CHANGELOG.md`; the package publishes to npm as `@brom95/pi-workbench` and the pi package catalog lists it at
+MIT - the package carries `"license": "MIT"` and the repository carries the matching `LICENSE`. The versions and release notes stand
+in [CHANGELOG.md](CHANGELOG.md); the package publishes to npm as `@brom95/pi-workbench` and the pi package catalog lists it at
 [pi.dev/packages/@brom95/pi-workbench](https://pi.dev/packages/@brom95/pi-workbench).
 
 What the package does not carry: no bridge, no project, no personal paths, and no rules text - the standing rules
