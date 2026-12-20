@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-20
+## [0.2.1] - 2026-12-20
 
 ### Removed
 
@@ -165,5 +165,5 @@ First public shape of the package.
 - The installer stands the machine up in one run: package bytes into the agent home, the declaration, the rules
   catalogue, and the three settings the script door stands on; --check answers installed / differs / missing.
 
-[0.2.0]: https://www.npmjs.com/package/@brom95/pi-workbench/v/0.2.0
-[unreleased]: https://github.com/Brom95/workbench/compare/v0.2.0...HEAD
+[0.2.1]: https://www.npmjs.com/package/@brom95/pi-workbench/v/0.2.1
+[unreleased]: https://github.com/Brom95/workbench/compare/v0.2.1...HEAD
