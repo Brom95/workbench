@@ -14,7 +14,6 @@
 
 import { join } from "node:path";
 import { baseCallMismatchOf, markedRulesBlock, markedMachineRulesBlock, routeDuplicatesOf, rulesReadingsOf, skillRoutesOf, skillsListedFor } from "./kernel.js";
-import { SCRIPT_ONLY_MODE, modeFromHarness } from "./unit-support-core.js";
 
 // callingAToolText and findingAToolText stood here: composed sentences about how a script is called and how a tool
 // is found, naming read, bash, edit, write, find_tool, searchTools, describeTool, describeNamespace and ALL_TOOLS.
@@ -143,7 +142,7 @@ export function callShapePartOf() {
 function callShapeReadingOf(deps) {
 	const raw = String((typeof deps.sessionMode === "function" ? deps.sessionMode() : "") || "").trim();
 	if (raw === "") return { held: false, scriptCall: false, raw: "" };
-	return { held: true, scriptCall: modeFromHarness(raw) === SCRIPT_ONLY_MODE, raw };
+	return { held: true, scriptCall: raw === "only", raw };
 }
 
 // Row 1.3 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the weigh the composition runs on the
@@ -223,8 +222,8 @@ export function standingPromptReplacement(deps) {
 		}
 		// Row 1.2 of the-standing-prompt-carries-the-call-shape-when-codemode-stands: the part stands only on a read
 		// mode. The host's own answer is deps.sessionMode() (pi's codemode.mode); the empty answer is no reading at all,
-		// and the decision this extension makes from a read value is the one buildTools makes (modeFromHarness ->
-		// SCRIPT_ONLY_MODE, units/workbench/index.ts:3378).
+		// and the generic part is composed only for the built-in script-only word "only". Raw "repl" composes nothing here:
+		// the stategate door carries its own call-shape text.
 		const mode = callShapeReadingOf(deps);
 		const scriptCallMode = mode.scriptCall;
 		const text = composeStandingPrompt({

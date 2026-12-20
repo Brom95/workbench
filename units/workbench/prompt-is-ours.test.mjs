@@ -99,8 +99,8 @@ function promptOptions(overrides) {
 	});
 }
 
-async function greeted(options, overrides) {
-	const f = host(overrides);
+async function greeted(options, overrides, tunePi) {
+	const f = host(overrides, tunePi);
 	await f.fire("session_start", { reason: "startup" }, { cwd: SOURCE_ROOT });
 	await f.fire("before_agent_start", { type: "before_agent_start", prompt: "carry on", images: [], systemPromptOptions: options }, { cwd: SOURCE_ROOT });
 	return f;
@@ -160,6 +160,28 @@ test("the project-instruction text the host hands reaches no part of the compose
 	assert(!text.includes("These instructions belong to the project"), `the composed prompt still carries the project-instructions header: ${text.slice(0, 200)}`);
 	const held = text.split("\n\n").filter((block) => block.includes(FIXTURE_PROJECT_RULE));
 	assert.equal(held.length, 0, `the project's own instruction stands in the composed prompt: ${String(held[0] || "").slice(0, 200)}`);
+});
+
+test("under repl the composed text keeps the rules blocks and omits the workbench call-shape part", async () => {
+	const options = promptOptions();
+	const f = await greeted(options, {}, (pi) => {
+		pi.getSettings = () => ({ codemode: { mode: "repl" } });
+	});
+	const text = String(options.forceSystemPrompt || "");
+	const headings = text.split("\n").filter((line) => line.startsWith("#"));
+	assert.deepEqual(headings, ["## Rules"], `the repl prompt still carries the workbench call-shape part: ${headings.join(" | ")}`);
+	assert(f.logs.some((line) => line.includes("no call-shape part composed") && line.includes("repl")), `the repl reading was not logged: ${f.logs.join(" | ")}`);
+});
+
+test("with no mode reading the composed text omits the call-shape part and logs the empty reading", async () => {
+	const options = promptOptions();
+	const f = await greeted(options, {}, (pi) => {
+		pi.getSettings = () => undefined;
+	});
+	const text = String(options.forceSystemPrompt || "");
+	const headings = text.split("\n").filter((line) => line.startsWith("#"));
+	assert.deepEqual(headings, ["## Rules"], `the empty-mode prompt still carries the call-shape part: ${headings.join(" | ")}`);
+	assert(f.logs.some((line) => line.includes("no call-shape part composed") && line.includes("host answered nothing")), `the empty reading was not logged: ${f.logs.join(" | ")}`);
 });
 
 test("with no rules text to compose the machine forces nothing, and the harness's sections stand (3.2 rollback)", async () => {
