@@ -168,7 +168,7 @@ export type Deps = {
 	 * pi.getAllTools() and pi.getActiveTools(), narrowed to the three fields the counts need. The default answers
 	 * null, and a harness that says nothing is answered with a refusal rather than a number; activate() replaces this
 	 * with the live reading once the tools are registered. */
-	sessionToolInventory: () => { registered: { name: string; exposure: string; source: string }[] | null; declared: string[] | null } | null;
+	sessionToolInventory: () => { registered: { name: string; exposure: string; source: string; args: string[]; actionValues: string[] | null; description: string; parameters?: Record<string, unknown> }[] | null; declared: string[] | null } | null;
 	/** Where the harness that runs this session is installed, read from the machine (row 2.1 of
 	 * measurements-outlive-the-run-that-made-them). The need was measured, not supposed: one run wrote the same
 	 * remembered path twice in two `cd` attempts and both were wrong. The default reads the installer's own files
@@ -2366,8 +2366,20 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				// first question of the batch it carries, unless the list already carries that same question, which
 				// is what an agent does when it copies the first element into the field the schema demands.
 				const topArgs = (params.args || {}) as Record<string, unknown>;
+				// Object key order is not a question: two entries with the same action, arguments and resolved root
+				// are one read, even when the caller wrote the arguments in a different order.
+				const batchIdentity = (value: unknown): string => {
+					if (value === undefined) return "undefined";
+					if (value === null || typeof value !== "object") {
+						const primitive = JSON.stringify(value);
+						return primitive === undefined ? String(value) : primitive;
+					}
+					if (Array.isArray(value)) return "[" + value.map(batchIdentity).join(",") + "]";
+					const record = value as Record<string, unknown>;
+					return "{" + Object.keys(record).sort().map((key) => JSON.stringify(key) + ":" + batchIdentity(record[key])).join(",") + "}";
+				};
 				const sameQuestion = (v: unknown) =>
-					!!v && typeof v === "object" && !Array.isArray(v) && String((v as Record<string, unknown>).action || "") === action && JSON.stringify((v as Record<string, unknown>).args || {}) === JSON.stringify(topArgs);
+					!!v && typeof v === "object" && !Array.isArray(v) && String((v as Record<string, unknown>).action || "") === action && batchIdentity((v as Record<string, unknown>).args || {}) === batchIdentity(topArgs);
 				const asked: unknown[] = [];
 				let joinedNote = "";
 				if (action !== "") {
@@ -2379,14 +2391,40 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 				if (asked.length > core.MAX_BATCH_CALLS) {
 					return textResult("openspec_read: a batch of " + asked.length + " questions is over the cap this call answers at once (" + core.MAX_BATCH_CALLS + "); split it into two calls. 0 commands ran.", { refused: true, asked: asked.length, cap: core.MAX_BATCH_CALLS, cliRuns: 0 });
 				}
-				let cliRuns = 0;
-				let refusedCount = 0;
-				const answers: { label: string; text: string }[] = [];
+				// Resolve and validate the whole batch before starting independent reads. A small worker pool keeps
+				// the OpenSpec processes bounded; exact duplicates share one result but keep their own headings.
+				type BatchResult = { text: string; refused: boolean };
+				type BatchItem = { action: string; args: Record<string, unknown>; root: string; result: BatchResult | null };
+				type Prepared =
+					| { kind: "immediate"; label: string; text: string; refused: boolean }
+					| { kind: "work"; item: BatchItem };
+				const groups = new Map<string, BatchItem>();
+				const work: BatchItem[] = [];
+				const prepared: Prepared[] = [];
+				const prepare = async (elAction: string, elArgs: Record<string, unknown>, elLabel: string): Promise<Prepared> => {
+					// Each entry carries its own root when it names one. Resolution stays sequential so a bad root
+					// refuses only that entry and no read is started for it.
+					let elRoot = root;
+					if (String(elArgs.store || "").trim() !== "" || String(elArgs.project || "").trim() !== "" || elRoot === "") {
+						const elWhere = await rootNamed(deps, { args: elArgs });
+						if (elWhere.reason !== "") {
+							return { kind: "immediate", label: elLabel, text: "openspec: " + elWhere.reason + " No command ran for this element.", refused: true };
+						}
+						elRoot = elWhere.root;
+					}
+					const key = batchIdentity({ action: elAction, args: elArgs, root: elRoot });
+					let item = groups.get(key);
+					if (!item) {
+						item = { action: elAction, args: elArgs, root: elRoot, result: null };
+						groups.set(key, item);
+						work.push(item);
+					}
+					return { kind: "work", item: item };
+				};
 				for (let i = 0; i < asked.length; i++) {
 					const el = asked[i];
 					if (!el || typeof el !== "object" || Array.isArray(el)) {
-						refusedCount++;
-						answers.push({ label: "element " + (i + 1), text: "openspec_read: element " + (i + 1) + " of the batch is not an { action, args } object, so nothing ran for it." });
+						prepared.push({ kind: "immediate", label: "element " + (i + 1), text: "openspec_read: element " + (i + 1) + " of the batch is not an { action, args } object, so nothing ran for it.", refused: true });
 						continue;
 					}
 					const element = el as Record<string, unknown>;
@@ -2396,9 +2434,10 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 						// belongs in the refusal, so the caller can write the element again without guessing which part of
 						// its own call was meant.
 						const elName = String(element.action || "");
-						refusedCount++;
-						answers.push({
+						prepared.push({
+							kind: "immediate",
 							label: "element " + (i + 1),
+							refused: true,
 							text: "openspec: " + elStray.map((k) => JSON.stringify(k)).join(", ") + " arrived at the top level of batch element " + (i + 1) + ""
 								+ (elName !== "" ? " (the action it carries: " + JSON.stringify(elName) + "), " : ", ")
 								+ "an action's own arguments belong under args"
@@ -2409,27 +2448,32 @@ export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: 
 					}
 					const elAction = String(element.action || "");
 					const elArgs = (element.args || {}) as Record<string, unknown>;
-					// Each entry carries its own root when it names one (row 3.2 of
-					// an-extension-writes-its-own-openspec-change, carried over to a named path by row 1.2 of
-					// the-read-tool-reads-the-root-every-argument-level-names): a batch whose entries name their own
-					// store or their own repository is answered entry by entry, each from the root it names.
-					let elRoot = root;
-					let elLabel = core.batchLabel(elAction || "(no action)", elArgs);
-					if (String(elArgs.store || "").trim() !== "" || String(elArgs.project || "").trim() !== "" || elRoot === "") {
-						const elWhere = await rootNamed(deps, { args: elArgs });
-						if (elWhere.reason !== "") {
-							refusedCount++;
-							answers.push({ label: elLabel, text: "openspec: " + elWhere.reason + " No command ran for this element." });
-							continue;
-						}
-						elRoot = elWhere.root;
-						elLabel = core.batchLabel(elAction || "(no action)", elArgs) + " [" + elWhere.root + "]";
+					prepared.push(await prepare(elAction, elArgs, core.batchLabel(elAction || "(no action)", elArgs)));
+				}
+				let cliRuns = 0;
+				let nextWork = 0;
+				const runNext = async () => {
+					while (nextWork < work.length) {
+						const item = work[nextWork++];
+						const one = await answerOne(item.action, item.args, item.root, signal, (n: number) => {
+							cliRuns += n;
+						});
+						item.result = { text: one.text, refused: one.refused };
 					}
-					const one = await answerOne(elAction, elArgs, elRoot, signal, (n: number) => {
-						cliRuns += n;
-					});
-					if (one.refused) refusedCount++;
-					answers.push({ label: core.batchLabel(elAction || "(no action)", elArgs), text: one.text });
+				};
+				await Promise.all(Array.from({ length: Math.min(3, work.length) }, () => runNext()));
+				let refusedCount = 0;
+				const answers: { label: string; text: string }[] = [];
+				for (const entry of prepared) {
+					if (entry.kind === "immediate") {
+						answers.push({ label: entry.label, text: entry.text });
+						if (entry.refused) refusedCount++;
+						continue;
+					}
+					const result = entry.item.result;
+					if (!result) throw new Error("a prepared OpenSpec read finished without an answer");
+					answers.push({ label: core.batchLabel(entry.item.action || "(no action)", entry.item.args), text: result.text });
+					if (result.refused) refusedCount++;
 				}
 				const said = core.composeBatch(answers) + (joinedNote ? "\n\n" + joinedNote : "");
 				if (asked.length > list.length) {
@@ -2795,8 +2839,9 @@ const STEP_PAYS: Record<string, string> = {
 		parameters: { type: "object", properties: {}, required: [] },
 		async execute() {
 			const facts = await upstreamFacts(deps);
+			const installed = deps.installedVersion();
 			const answer = core.stateAnswer({
-				installed: deps.installedVersion(),
+				installed: installed,
 				binaryDate: deps.binaryDate(),
 				upstream: facts.tag,
 				upstreamDate: facts.date,
@@ -2804,7 +2849,7 @@ const STEP_PAYS: Record<string, string> = {
 				now: deps.now(),
 				ttlMs: deps.ttlMs,
 			});
-			return textResult(answer.text + "\nthis answer read no project files and wrote nothing", { behind: answer.behind, fresh: facts.fresh, installed: deps.installedVersion() });
+			return textResult(answer.text + "\nthis answer read no project files and wrote nothing", { behind: answer.behind, fresh: facts.fresh, installed: installed });
 		},
 	};
 
@@ -3539,14 +3584,17 @@ const STEP_PAYS: Record<string, string> = {
 					// named it with no argument and no description. The declaration travels with the name.
 					const shape = reported as Record<string, unknown>;
 					if (typeof reported === "string") { entries.push(name); continue; }
-					const args = Array.isArray(shape.args) ? (shape.args as unknown[]).map(String) : [];
+					const parameters = shape.parameters && typeof shape.parameters === "object" ? shape.parameters as Record<string, unknown> : undefined;
+					const declaredShape = parameters ? core.declarationShape(parameters) : { args: [], actionValues: null };
+					const args = Array.isArray(shape.args) ? (shape.args as unknown[]).map(String) : declaredShape.args;
 					// A reported tool whose parameter list the harness does not answer stays a bare name: the shape
 					// it prints then comes from TOOL_SHAPE_EXCEPTIONS, and the answer never says "no arguments" about
-					// a call whose declaration it never read.
-					if (!args.length) { entries.push(name); continue; }
-					const actionValues = Array.isArray(shape.actionValues) ? (shape.actionValues as unknown[]).map(String) : null;
+					// a call whose declaration it never read. A parameters object is itself an answer, even when the
+					// harness did not separate args and actionValues from it.
+					if (!args.length && !parameters) { entries.push(name); continue; }
+					const actionValues = Array.isArray(shape.actionValues) ? (shape.actionValues as unknown[]).map(String) : declaredShape.actionValues;
 					const description = typeof shape.description === "string" ? shape.description : "";
-					entries.push({ name, args, actionValues, description });
+					entries.push({ name, args, actionValues, description, parameters });
 				}
 			}
 			// Row 3.2 of the-base-tools-are-named-and-the-finding-tool-searches-skills, on the reader's word of
@@ -5552,7 +5600,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			return {
 				registered: (all as any[]).map((t: any) => {
 					const shape = core.declarationShape(t.parameters);
-					return { name: String(t.name), exposure: String(t.exposure ?? ""), source: String((t.sourceInfo && t.sourceInfo.path) || ""), args: shape.args, actionValues: shape.actionValues, description: typeof t.description === "string" ? t.description : "" };
+					return { name: String(t.name), exposure: String(t.exposure ?? ""), source: String((t.sourceInfo && t.sourceInfo.path) || ""), args: shape.args, actionValues: shape.actionValues, description: typeof t.description === "string" ? t.description : "", parameters: t.parameters };
 				}),
 				declared: (active as any[]).map(String),
 			};

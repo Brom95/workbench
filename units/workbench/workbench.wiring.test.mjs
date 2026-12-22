@@ -451,6 +451,19 @@ test("the state answer reads the version pair once and states the age of its ups
 	rmSync(none.dir, { recursive: true, force: true });
 });
 
+test("the install-state answer reads the installed version once", async () => {
+	const f = fakeDeps();
+	let reads = 0;
+	f.deps.installedVersion = () => {
+		reads++;
+		return "1.15.0";
+	};
+	const result = await tool(f, "openspec").execute("install-state-once", { action: "installed" });
+	assert.equal(reads, 1, "the answer asked the binary twice: " + reads);
+	assert.equal(result.details.installed, "1.15.0", "the details and the text use the same reading");
+	rmSync(f.dir, { recursive: true, force: true });
+});
+
 test("the update plan runs nothing: two calls leave the installed binary byte-identical", async () => {
 	const f = fakeDeps();
 	const digest = shaOf(f.binaryFile);
@@ -796,6 +809,53 @@ test("a batch of questions comes back under its own headings, in the order asked
 	assert.equal(res.details.cliRuns, 3, "one CLI run per question, no more");
 	assert.equal(res.details.questions, 3, "the call says how many questions it answered");
 	assert.equal(f.calls.cli.length, 3, "and the CLI was asked exactly that");
+	rmSync(root, { recursive: true, force: true });
+	rmSync(f.dir, { recursive: true, force: true });
+});
+
+test("exact duplicate batch questions share one read and keep every heading", async () => {
+	const root = scratchProject(["one-change"]);
+	const f = fakeDeps({ cliAnswer: (argv) => ({ code: 0, stdout: cliStdoutFor(argv), stderr: "", killed: false, failedToStart: null }) });
+	const res = await tool(f, "openspec").execute("batch-duplicates", {
+		calls: [
+			{ action: "rows", args: { change: "one-change", limit: 1 } },
+			{ action: "rows", args: { limit: 1, change: "one-change" } },
+			{ action: "context" },
+		],
+		project: root,
+	});
+	const body = text(res);
+	assert.equal(res.details.questions, 3, "both requested questions remain in the answer");
+	assert.equal(res.details.answered, 3, "the duplicate is answered, not dropped");
+	assert.equal(res.details.cliRuns, 2, "the same action, arguments and root run once: " + JSON.stringify(res.details));
+	assert.equal(f.calls.cli.length, 2, "the CLI saw one rows read and one context read");
+	assert.ok(body.indexOf("=== 1 of 3: rows") >= 0 && body.indexOf("=== 2 of 3: rows") > body.indexOf("=== 1 of 3"), "the duplicate keeps its own heading and position: " + body.slice(0, 300));
+	assert.ok(body.indexOf("=== 3 of 3: context") > body.indexOf("=== 2 of 3"), "the following question keeps its order");
+	rmSync(root, { recursive: true, force: true });
+	rmSync(f.dir, { recursive: true, force: true });
+});
+
+test("independent batch reads run in a bounded pool", async () => {
+	const root = scratchProject(["one-change"]);
+	let active = 0;
+	let maxActive = 0;
+	const f = fakeDeps({
+		cliAnswer: async () => {
+			active++;
+			maxActive = Math.max(maxActive, active);
+			await new Promise((resolve) => setTimeout(resolve, 25));
+			active--;
+			return { code: 0, stdout: "{\"ok\":true}", stderr: "", killed: false, failedToStart: null };
+		},
+	});
+	const res = await tool(f, "openspec").execute("batch-pool", {
+		calls: [{ action: "changes" }, { action: "rows", args: { change: "one-change" } }, { action: "context" }, { action: "status" }],
+		project: root,
+	});
+	assert.equal(res.details.cliRuns, 4, "each distinct question pays its own read");
+	assert.equal(f.calls.cli.length, 4);
+	assert.ok(maxActive > 1, "independent reads overlap instead of waiting one after another");
+	assert.ok(maxActive <= 3, "the pool remains bounded: " + maxActive);
 	rmSync(root, { recursive: true, force: true });
 	rmSync(f.dir, { recursive: true, force: true });
 });
