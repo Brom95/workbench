@@ -2,8 +2,11 @@
 
 Nothing is typed to start it: a new pi process loads the package and the session stands differently.
 
-- The run is greeted with the composed text - the reader's rules, the machine's catalogue, and the script-door
-  description - and works through the script door: the plain tool surface does not stand for it.
+- The run is greeted with the workbench's composed text - the reader's rules and the machine's catalogue. When
+  pi-stategate is installed, its teaching block adds the script-door description under `only` and `repl`; the
+  workbench composes no codemode/repl call-shape part. The session works through the script door: the plain tool
+  surface does not stand for it.
+
 - A rule routes the run: code work opens `working-with-code`, a step that outlives one turn goes to the
   background skill, and any research opens `research-and-analysis` before its first read or search.
 - OpenSpec work moves as a change through the actions of the one `openspec` tool:

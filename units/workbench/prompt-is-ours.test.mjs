@@ -141,12 +141,9 @@ test("the composed text carries no section of its own beside the rules blocks (1
 	for (const mark of ["# The machine this run works in", "This is the standing text this run is given", "## Calling a tool", "## Finding a tool you were not shown", "## Skills: the routes the machine names", "## The project own instructions"]) {
 		assert(!text.includes(mark), `the composed text still carries text no rule asked for: ${mark}`);
 	}
-	// Row 1.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands grew one part beside the
-	// two rules blocks - the shape of a call written from a script, composed for the mode this fixture's host reports
-	// (getSettings answers codemode.mode "only"). No part beside those two headings is carried.
-	const headings = text.split("\n").filter((line) => line.startsWith("#"));
-	assert.deepEqual(headings, ["## Rules", "## Writing a call from a script"], `the composed text carries headings beside the rules blocks and the one part row 1.1 names: ${headings.join(" | ")}`);
-	assert(text.includes(SOURCE_ROOT), `the composed text names no directory the run works in: ${text.slice(-200)}`);
+		const headings = text.split("\n").filter((line) => line.startsWith("#"));
+	assert.deepEqual(headings, ["## Rules"], "the composed text carries a section beside the rules blocks: " + headings.join(" | "));
+assert(text.includes(SOURCE_ROOT), `the composed text names no directory the run works in: ${text.slice(-200)}`);
 });
 
 // Row 1.3 of the-standing-text-holds-only-rules-and-machine-rules: the host's project-instruction text is not part
@@ -162,26 +159,24 @@ test("the project-instruction text the host hands reaches no part of the compose
 	assert.equal(held.length, 0, `the project's own instruction stands in the composed prompt: ${String(held[0] || "").slice(0, 200)}`);
 });
 
-test("under repl the composed text keeps the rules blocks and omits the workbench call-shape part", async () => {
+test("under repl the composed text keeps the rules blocks", async () => {
 	const options = promptOptions();
-	const f = await greeted(options, {}, (pi) => {
+	await greeted(options, {}, (pi) => {
 		pi.getSettings = () => ({ codemode: { mode: "repl" } });
 	});
 	const text = String(options.forceSystemPrompt || "");
 	const headings = text.split("\n").filter((line) => line.startsWith("#"));
-	assert.deepEqual(headings, ["## Rules"], `the repl prompt still carries the workbench call-shape part: ${headings.join(" | ")}`);
-	assert(f.logs.some((line) => line.includes("no call-shape part composed") && line.includes("repl")), `the repl reading was not logged: ${f.logs.join(" | ")}`);
+	assert.deepEqual(headings, ["## Rules"], "the repl prompt carries a section beside the rules blocks: " + headings.join(" | "));
 });
 
-test("with no mode reading the composed text omits the call-shape part and logs the empty reading", async () => {
+test("with no mode reading the composed text keeps the rules blocks", async () => {
 	const options = promptOptions();
-	const f = await greeted(options, {}, (pi) => {
+	await greeted(options, {}, (pi) => {
 		pi.getSettings = () => undefined;
 	});
 	const text = String(options.forceSystemPrompt || "");
 	const headings = text.split("\n").filter((line) => line.startsWith("#"));
-	assert.deepEqual(headings, ["## Rules"], `the empty-mode prompt still carries the call-shape part: ${headings.join(" | ")}`);
-	assert(f.logs.some((line) => line.includes("no call-shape part composed") && line.includes("host answered nothing")), `the empty reading was not logged: ${f.logs.join(" | ")}`);
+	assert.deepEqual(headings, ["## Rules"], "the empty-mode prompt carries a section beside the rules blocks: " + headings.join(" | "));
 });
 
 test("with no rules text to compose the machine forces nothing, and the harness's sections stand (3.2 rollback)", async () => {

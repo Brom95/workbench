@@ -1,0 +1,31 @@
+{
+  "goal": null,
+  "tasks": {
+    "2.3": {
+      "files": [],
+      "notes": [
+        "The stale installed pi-workbench copy still registered pythonTool and blocked pi-stategate loading. Both installed copies were synchronized with install-extension.sh --force; both --check commands exited 0 and pi --help exited 0 without a load error. restart_host was armed for this host restart. The live bracket-markup scenario remains for the fresh process."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-20",
+      "set_at": "2026-12-20T10:54:01Z",
+      "set_by": "the reader",
+      "reason": "Приступай"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: Приступай",
+      "at": "2026-12-20",
+      "set_at": "2026-12-20T10:54:01Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a2928b-ba2e-764a-a9ed-e4fa1fb1efb3"
+    }
+  ]
+}

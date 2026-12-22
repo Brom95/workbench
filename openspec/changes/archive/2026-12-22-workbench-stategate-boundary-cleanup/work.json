@@ -1,0 +1,31 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "armed by his approval of explore: Делай",
+    "at": "2026-12-22",
+    "set_at": "2026-12-22T12:58:31Z",
+    "set_by": "the reader",
+    "holder": "01a29a0c-29ea-772f-9ec4-a4fe09d56035",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "3.1": {
+      "files": [],
+      "notes": [
+        "2026-12-22: vcc_recall of this session recovered the prior stategate-carries-the-script-door and python-tool-moves-to-stategate decisions; the archived specs and native OpenSpec skills in this checkout were read to confirm ownership and workflow."
+      ]
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-22",
+      "set_at": "2026-12-22T12:58:31Z",
+      "set_by": "the reader",
+      "reason": "Делай"
+    }
+  }
+}

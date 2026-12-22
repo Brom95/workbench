@@ -5,11 +5,9 @@
 //   bun test --timeout 30000 units/workbench/finding-answer-names-one-tool.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildTools, makeDeps, makeWorkState, findingAnswerOf } from "./index.ts";
-import { callShapePartOf } from "./standing-prompt.js";
 import { renderSignature } from "./discovery.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -34,22 +32,6 @@ const REPORTED = [
 // Row 1.1 of the-codemode-description-stands-in-the-rules-alone re-cut the half of this guard that asked for bash
 // beside the finding answer in the rule line: on the reader's word of 2026-12-02 the shell name leaves the standing
 // text, and the fallback stands in the finding answer itself, which the no-fit test below reads from findingAnswerOf.
-// Row 2.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands moved the words about
-// calling a tool out of rules/skill-and-tool-rules.md into the part the standing prompt composes for a session the
-// host reports as writing its calls from a script. The guard stands as it was written: the finding answer is named
-// in one text, in the form a script completes, and no second finding call stands beside it.
-test("the standing part names the finding call a script completes and names no second finding call (2.2)", () => {
-	const part = callShapePartOf();
-	const named = String((part.match(/is asked for with `([^`]+)`/) || [])[1]);
-	assert.equal(named, "await tools.find_tool({ query })", "the standing part names the finding answer in no call a script completes: " + part.slice(0, 300));
-	assert(!/await find_tool\x28/.test(part), "the standing text still names the bare call form a script answers is not defined");
-	const others = part.split("\n").filter((l) => /searchTools|describeTool|ALL_TOOLS/.test(l));
-	assert.deepEqual(others, [], "a second finding call stands in the standing part: " + others.join(" | "));
-	const rules = readFileSync(join(HERE, "..", "..", "rules", "skill-and-tool-rules.md"), "utf8").split("\n");
-	const carried = rules.filter((l) => /^- /.test(l) && /find_tool|searchTools|describeTool|ALL_TOOLS|`bash`/.test(l));
-	assert.deepEqual(carried, [], "a finding call or the shell name still stands in the checkout's rule list: " + carried.map((l) => l.slice(0, 80)).join(" | "));
-});
-
 // Row 4.2 of find-tool-three-results-ranked-by-declaration: the use case this guard stands for changed on the
 // reader's word of 2026-12-03 - the answer names up to three candidates - so this is the case that changed, and the
 // rest of the file is left alone. The candidates it passed over are guarded by the (4.1) case below.

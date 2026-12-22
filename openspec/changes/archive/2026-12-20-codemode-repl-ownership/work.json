@@ -1,0 +1,24 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "armed by his approval of explore: Все что касается работы с codemode и repl должно переехать из workbench в stategate. Workbench отвечает за правила, навыки и workflow. Stategate отвечает за codemode и repl",
+    "at": "2026-12-20",
+    "set_at": "2026-12-20T13:28:08Z",
+    "set_by": "the reader",
+    "holder": "",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {},
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-20",
+      "set_at": "2026-12-20T13:28:08Z",
+      "set_by": "the reader",
+      "reason": "Все что касается работы с codemode и repl должно переехать из workbench в stategate. Workbench отвечает за правила, навыки и workflow. Stategate отвечает за codemode и repl"
+    }
+  }
+}

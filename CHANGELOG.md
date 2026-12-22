@@ -11,11 +11,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The workbench no longer registers its own `python` tool or its python-tool tests; the `python` tool now lives in
   `@brom95/pi-stategate`. The companion changes are installed together so the machine keeps one `python` tool.
+- The workbench no longer composes the generic call-shape part for any codemode mode; pi-stategate owns that text
+  and the written-call correction.
 
 ### Changed
 
 - The tool catalog, finding answer and shell-step advice name `python` only when the process reports it. A shell step
   that runs python without a reported python tool is answered with the finding answer, and its output and exit stand.
+- The standing prompt keeps the rules blocks and working-directory sentence only; pi-stategate patches its teaching
+  block under `only` and `repl`.
+- The code rule opens `working-with-code` for reading, changing, generating or deleting code in a project, deciding whether
+  work is a code change, and working an OpenSpec change before the reading that serves the change or any code is written;
+  a step that only runs an existing command, reads a file to answer a question, or measures the machine's records does not
+  open it.
 
 ## [0.2.1] - 2026-12-20
 

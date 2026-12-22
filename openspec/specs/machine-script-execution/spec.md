@@ -7,20 +7,17 @@ Runs a script of the machine through a call shaped like the shell call, so the q
 
 ### Requirement: A script of the machine is run by a tool shaped like the shell tool
 
-The machine MUST offer one call that runs python the way its shell call runs a command: the source travels as the
-call's own value, the answer carries stdout, stderr and the exit code, the interpreter that ran is named, one process
-serves one call, a timeout bounds it, and an answer over the stated bound is kept whole in a file the answer names.
-The call MUST name the interpreter it looked for when the machine has none, rather than guessing at one.
+The workbench SHALL NOT register a python tool or retain an interpreter seam for one. When pi-stategate and pi-workbench are installed together, the reported python tool SHALL be registered by pi-stategate and SHALL keep the source, result, interpreter and timeout contract defined by the stategate capability. The workbench retains only its shell-step, writing-call and finding-answer integration requirements.
 
 #### Scenario: A run wants python
 
 - **WHEN** a run has python source to run and no shell work to do around it
-- **THEN** one call takes the source as its own value and answers stdout, stderr and the exit code with the
+- **THEN** the pi-stategate python call takes the source as its own value and answers stdout, stderr and the exit code with the
   interpreter and its version named, and no here-document, quoting layer or temporary file is involved
 
 #### Scenario: The machine has no interpreter
 
-- **WHEN** the machine answers no version for the interpreter names the call knows
+- **WHEN** pi-stategate's python tool answers no version for the interpreter names it knows
 - **THEN** the call refuses, naming the names it asked, and no process is started and no guess is made
 
 #### Scenario: pi-stategate supplies the python tool
@@ -104,44 +101,6 @@ follow a step that answered with a fact of its own.
 - **WHEN** a shell call that found nothing already carries the pointer to a ready-made tool for the same pattern
 - **THEN** the answer carries one sentence, and that sentence names the finding answer when the pointer had no tool
   to name
-
-### Requirement: The call-shape part of the standing text is composed on a measured script-call mode
-
-The workbench SHALL compose the part naming the shape of a tool call written from a script only for the built-in script-only mode measured from the session's own tool mode, and SHALL NOT compose that part under mode repl or when no such reading exists, naming in its own log the reading it went on.
-
-#### Scenario: The host answers nothing about its tool mode
-
-- **WHEN** the composition runs and the mode the host reports is empty
-- **THEN** the composed text carries the two marked rules blocks and no part naming the shape of a call from a script, and the machine log names the empty reading the composition went on
-
-#### Scenario: The session writes its calls from a script
-
-- **WHEN** the composition runs on the mode this extension measured as the built-in script-only mode
-- **THEN** the composed text carries one part naming that shape, beside the two marked rules blocks
-
-#### Scenario: The session uses the stategate repl door
-
-- **WHEN** the composition runs on the measured mode repl
-- **THEN** the composed text carries the two marked rules blocks and no workbench part naming the shape of a call from a script, and the machine log names the repl reading the composition went on
-
-### Requirement: The composed call-shape part names the shape and no tool list
-
-The part composed for a script-call session SHALL name the script body, the shape one call takes, what a refused or malformed call and a call that never arrives do, and the bounds line; SHALL name the globals a script holds besides tool calls - the text and image outputs, the console block, the exit, the store/load pair - what a failed script leaves behind, and the memory bound; SHALL name no tool besides the file-reading call, the finding answer and the base calls.
-
-#### Scenario: The composed part names a third tool
-
-- **WHEN** the part composed for a script-call session carries a call span for a tool beyond the file-reading call, the finding answer and the base calls
-- **THEN** the guard reading the composed text fails and names that tool
-
-#### Scenario: The part leaves out a global or a bound
-
-- **WHEN** the guard reads the composed part and finds no sentence naming the globals a script holds with the store/load pair, no sentence naming the output default and the cut a long output takes with the timeout as a hard deadline, no sentence naming what a failed script leaves behind, or no sentence naming the memory bound
-- **THEN** the guard fails and names the sentence it could not find
-
-#### Scenario: A script body the part does not name
-
-- **WHEN** the guard reads the composed part and finds no sentence naming the script body as the body of an async call, or finds a sentence promising a file system, a network, a timer or a Node API inside the script
-- **THEN** the guard fails and names the sentence it could not find or the promise it found
 
 ### Requirement: A shell step that ran the work a ready-made tool answers is named that tool
 

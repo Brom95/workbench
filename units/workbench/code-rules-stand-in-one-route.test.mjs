@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeDeps } from "./index.ts";
 import { routeDuplicatesOf, skillRoutesOf } from "./kernel.js";
-import { callShapePartOf, standingPromptReplacement } from "./standing-prompt.js";
+import { standingPromptReplacement } from "./standing-prompt.js";
 
 const HERE = dirnameOf(import.meta.url);
 const SOURCE_ROOT = join(HERE, "..", "..");
@@ -73,20 +73,13 @@ test("every line that sends a run to a skill names the full path of that skill's
 	assert.deepEqual(problems, [], "a route line of the machine rules list is not a full route:\n" + problems.join("\n"));
 });
 
-// Row 2.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands took the one line about
-// calling a tool out of the machine rules list. The words it held stand in the part the standing prompt composes for
-// a session the host reports as writing its calls from a script (units/workbench/standing-prompt.js), and that part
-// is the one place they stand.
-test("the shape of the script a run writes, the read call it makes from it, and the finding answer stand in one text", () => {
-	const part = callShapePartOf();
-	for (const piece of ["await tools.<name>({ ...args })", 'await tools.read({ path: "src/app.ts" })', "// @options:", "await tools.find_tool({ query })"]) {
-		assert(part.includes(piece), "the composed call-shape part leaves out " + JSON.stringify(piece) + ": " + part.slice(0, 200));
-	}
+// The machine rules list and the code skill carry no calling line beside pi-stategate's script-door text.
+test("the machine rules list and the code skill carry no calling line", () => {
 	const carried = ruleLines().filter((line) => /await tools\.<name>|find_tool|@options/.test(line));
-	assert.deepEqual(carried, [], "the machine rules list carries " + carried.length + " line(s) about calling a tool beside the part the standing prompt composes: " + carried.map((line) => line.slice(0, 80)).join(" | "));
+	assert.deepEqual(carried, [], "the machine rules list carries a calling line: " + carried.map((line) => line.slice(0, 80)).join(" | "));
 	const codeSkill = readFileSync(skillFileOf("working-with-code"), "utf8");
 	for (const piece of ["await tools.read(", "@options", "find_tool"]) {
-		assert(!codeSkill.includes(piece), "the script shape is carried twice - " + JSON.stringify(piece) + " stands in the code skill beside the standing prompt's own part");
+		assert(!codeSkill.includes(piece), "the script shape is carried in the code skill - " + JSON.stringify(piece));
 	}
 });
 
@@ -116,7 +109,7 @@ test("no situation of the machine's list is named by two route lines", () => {
 	assert.deepEqual(duplicates, [], "the machine rules list names one situation for two entry skills: " + JSON.stringify(duplicates).slice(0, 400));
 });
 
-test("the standing text a run is greeted with carries the code route with its path and the codemode line", async () => {
+test("the standing text a run is greeted with carries the code route with its path", async () => {
 	const home = mkdtempSync(join(tmpdir(), "code-route-home-"));
 	const data = mkdtempSync(join(tmpdir(), "code-route-data-"));
 	const lines = ruleLines();
@@ -127,17 +120,13 @@ test("the standing text a run is greeted with carries the code route with its pa
 		writeFileSync(join(home, "skills", name, "SKILL.md"), readFileSync(skillFileOf(name), "utf8"));
 	}
 	const logs = [];
-	// The call shape reaches the greeting only from the mode the host reports (row 1.2 of this change), so the fixture
-	// reports the mode this machine's host reports.
-	const deps = makeDeps({ cwd: () => home, agentHome: () => home, dataHome: () => data, log: (line) => { logs.push(String(line)); }, sessionMode: () => "only" });
+	const deps = makeDeps({ cwd: () => home, agentHome: () => home, dataHome: () => data, log: (line) => { logs.push(String(line)); } });
 	const event = { systemPromptOptions: { skills: [], contextFiles: [], cwd: home } };
 	const outcome = await standingPromptReplacement(deps)(event);
 	const text = String((event.systemPromptOptions && event.systemPromptOptions.forceSystemPrompt) || "");
 	assert.equal(outcome, "forced", "no standing text was composed: " + JSON.stringify({ outcome, logs: logs.slice(0, 6) }));
 	assert(text.includes(SKILL_HOME + "working-with-code/SKILL.md"), "the code route line is missing from the text a run is greeted with: " + text.slice(0, 300));
 	assert(text.includes("Any code work"), "the standing text carries the path but not the situation it is for: " + text.slice(0, 300));
-	assert(text.includes('await tools.read({ path: "src/app.ts" })'), "the codemode call shape left the standing text: " + text.slice(0, 300));
-	assert(text.includes("find_tool"), "the tool door left the standing text: " + text.slice(0, 300));
 	assert(logs.some((line) => /two route lines/.test(line)) === false, "the machine named a doubled situation for its own list: " + logs.filter((line) => /route/.test(line)).join(" | "));
 });
 
@@ -164,7 +153,7 @@ test("no line of the list calls a tool, and the line the list dropped is named i
 	// shape of a call into the line about calling a tool. The installer matches a rule line byte for byte, so the
 	// grown line arrives as a new one and the line as it stood is retired by rules/retired-rule-lines.md - which is
 	// how the live text is left with one such line and not two.
-	assert.equal(retired.length, 29, "the checkout names " + retired.length + " retired rule lines where twenty-nine are asked for: the five the file always carried, the six the list reworded itself, the seven the machine rules trimmed to what binds, the catalog line naming the old openspec entry skill, the line offering the analysis of a finished run, the two code sub-situation route lines moved under working-with-code, the openspec-entry route line moved under working-with-code, the abstract research route line reworded in place, the enumeration research route line reworded in place, the research route line naming the context an answer rests on reworded in place, the research rule line keying the opening on what the answer carries reworded in place, the code rule line that carried no timing and no prohibition reworded in place, and the code rule line that keyed the opening on the writing and timed it before any code is written reworded in place");
+	assert.equal(retired.length, 30, "the checkout names " + retired.length + " retired rule lines where thirty are asked for: the five the file always carried, the six the list reworded itself, the seven the machine rules trimmed to what binds, the catalog line naming the old openspec entry skill, the line offering the analysis of a finished run, the two code sub-situation route lines moved under working-with-code, the openspec-entry route line moved under working-with-code, the abstract research route line reworded in place, the enumeration research route line reworded in place, the research route line naming the context an answer rests on reworded in place, the research rule line keying the opening on what the answer carries reworded in place, the code rule line that carried no timing and no prohibition reworded in place, and the code rule line that keyed the opening on the writing and timed it before any code is written reworded in place");
 	for (const entry of retired) assert(!lines.includes(entry), "a line the checkout retires still stands in its own list: " + entry.slice(0, 80));
 	assert.equal(lines.length, 5, "the machine rules list carries " + lines.length + " rule lines where five are asked for once the calling line, the appeal line, the line offering the analysis, the two code sub-situation route lines and the openspec-entry route line (all moved under working-with-code) are retired: " + lines.map((entry) => entry.slice(0, 40)).join(" | "));
 });

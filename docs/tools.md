@@ -13,8 +13,8 @@ installed there stands across resets and sessions and imports bare from the cell
 in step: the extensions carry `-builtin:codemode` while the mode is repl and the entry leaves when it does not.
 
 - `codemode` - the script door, carried by the companion `pi-stategate` package: every piece of work arrives
-  through a call the script writes. Its own description
-  carries the call shape and the two names the standing text names.
+  through a call the script writes. Its own description and teaching text carry the call shape; the workbench's
+  composed text carries rules only.
 - `find_tool` - the finding door for a tool the session was not shown: it answers up to three tools that fit the
   work, or says that none fits.
 - `openspec` - one tool whose `action` carries every read (changes, rows, status, linked, spec, validate,
@@ -24,5 +24,5 @@ in step: the extensions carry `-builtin:codemode` while the mode is repl and the
 - `agent_files` - the machine-wide agent surface - the extension files, the skills and the rules file a session
   runs on - read out of the installers' own records.
 - `agent_rules` - the one channel through which a run writes a rule at the reader's word.
-- `python` - an inline call.
+- `python` - the one-shot tool registered by the companion pi-stategate package when it is installed.
 - `bg_start`, `bg_status`, `bg_take`, `bg_stop` - the background tools for a step that outlives one turn.

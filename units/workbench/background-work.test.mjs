@@ -416,3 +416,33 @@ test("TestTheWindowNamedInTheAnswerIsTheWindowTheTaskGets", async () => {
   const held = built.q.stateOf().find((task) => task.name === "wide window");
   assert(held && Number(held.windowMs) === 1000000, `the task does not carry the window the answer names: ${JSON.stringify(held)}`);
 });
+
+test("TestABackgroundCommandDoesNotShareTheSessionsProcessGroup", async () => {
+  if (process.platform === "win32") return;
+  const baseDir = mkdtempSync(join(tmpdir(), "bg-process-group-"));
+  try {
+    const run = createCommandRunner({ baseDir, writeFile: () => {}, timeoutMs: 5000 });
+    const output = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("background command did not finish")), 3000);
+      run({
+        id: "bgpg",
+        kind: "command",
+        source: "echo \"child $$ $(ps -o pgid= -p $$ | tr -d ' ') parent $PPID $(ps -o pgid= -p $PPID | tr -d ' ')\"",
+        timeoutMs: 5000,
+      }, (res) => {
+        clearTimeout(timer);
+        if (res.outcome !== "finished") reject(new Error(res.note || JSON.stringify(res)));
+        else resolve(res.output);
+      });
+    });
+    const fields = output.trim().split(" ");
+    assert.equal(fields.length, 6, "unexpected command output: " + output);
+    assert.equal(fields[0], "child");
+    assert.equal(fields[3], "parent");
+    const childPgid = Number(fields[2]);
+    const parentPgid = Number(fields[5]);
+    assert.notEqual(childPgid, parentPgid, "the background command shared the session process group: " + output);
+  } finally {
+    rmSync(baseDir, { recursive: true, force: true });
+  }
+});

@@ -234,7 +234,7 @@ export function createCommandRunner(options) {
       if (timer) { clearTimeout(timer); }
       onEnd(res);
     };
-    const child = spawn("sh", ["-c", task.source], { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn("sh", ["-c", task.source], { detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
     const chunks = [];
     if (child.stdout) { child.stdout.on("data", (d) => chunks.push(String(d))); }
     if (child.stderr) { child.stderr.on("data", (d) => chunks.push(`[stderr] ${String(d)}`)); }

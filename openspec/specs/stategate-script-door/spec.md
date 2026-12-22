@@ -181,7 +181,7 @@ composed, the declaration carries the shape's summary and names no catalog.
 ### Requirement: A run that writes its call as text is answered inside the run
 
 A session that writes its calls from a script - under `only` and under `repl` alike - SHALL be answered inside
-the run when it writes harness call markup as text instead of making the call, whether the markup fills the answer or
+the run when it writes harness call markup as text instead of making the call, for any tool name, whether the markup fills the answer or
 sits inside an answer. The answer SHALL name the call and the form the script reaches it in, and SHALL name no form
 for a name the session's script does not declare.
 
@@ -202,8 +202,23 @@ for a name the session's script does not declare.
 
 #### Scenario: The session's one standing declaration is not a hidden call
 
-- **WHEN** a repl session writes a call of the one tool its script declares
-- **THEN** no correction is made for it, the tool standing in the declared set
+- **WHEN** a repl session writes a call of a tool in its declared set, including `codemode` or `container`, and makes no call
+- **THEN** the run is answered inside the run because the standing declaration is not a hidden call, naming the call and the form its script reaches it in
+
+#### Scenario: Bracket markup with valid arguments is corrected
+
+- **WHEN** an assistant answer carries bracket-shaped harness call markup with valid arguments and makes no call
+- **THEN** the run is answered inside the run and asks for one continuation
+
+#### Scenario: Bracket markup with malformed arguments is corrected
+
+- **WHEN** an assistant answer carries bracket-shaped harness call markup with malformed arguments and makes no call
+- **THEN** the run is answered inside the run and asks for one continuation
+
+#### Scenario: A non-completed outcome does not hide written markup
+
+- **WHEN** a repl session's answer carries harness call markup, no tool call ran, and its tool result outcome is not completed
+- **THEN** the run is answered inside the run before the bridge can strip the markup
 
 #### Scenario: A written name is read through either separator
 
@@ -606,3 +621,50 @@ block a call or its result.
 
 - **WHEN** the built-in script-only variant's teaching is composed
 - **THEN** it carries no bash-runtime or python-tool reminder
+
+### Requirement: A bracket-shaped call written as text is answered inside the run
+
+A session that writes its calls from a script SHALL recognize bracket-shaped harness call markup as a call written as text, whether its arguments are valid or malformed. The run SHALL answer inside the run, naming the call and the form its script reaches it in, and SHALL request one continuation; recognition SHALL NOT depend on argumentsError or provider error text.
+
+#### Scenario: Bracket markup with malformed arguments
+
+- **WHEN** an assistant answer carries bracket-shaped harness call markup and its arguments are malformed
+- **THEN** the run is answered inside the run and asks for one continuation
+
+#### Scenario: Bracket markup with valid arguments
+
+- **WHEN** an assistant answer carries bracket-shaped harness call markup and no tool call ran
+- **THEN** the same correction is made because the call reached the chat as text
+
+### Requirement: Ordinary assistant text remains untouched
+
+An assistant answer without harness call markup SHALL remain untouched.
+
+#### Scenario: Prose without call markup
+
+- **WHEN** an assistant answer is ordinary prose without harness call markup
+- **THEN** no correction and no continuation are requested
+
+### Requirement: The built-in script-only session's text carries the generic call shape
+
+Under mode `only`, pi-stategate SHALL patch the session's text with the generic call-shape part: the script body, the call form, failure and bound behavior, the globals a script holds, what a failed script leaves behind, and the memory bound. It SHALL name no tool besides the file-reading call, the finding answer and the base calls. The workbench SHALL compose no call-shape part.
+
+#### Scenario: A built-in only session reads the generic call shape
+
+- **WHEN** the session's settings name `only` and the request text is composed
+- **THEN** pi-stategate's teaching block carries the script body, call form, globals, failure behavior and memory bound, and names no third tool
+
+#### Scenario: An on session gets no stategate call-shape patch
+
+- **WHEN** the session's settings name `on`
+- **THEN** pi-stategate adds no generic call-shape block and leaves the built-in session text untouched
+
+#### Scenario: A repl session keeps its own description
+
+- **WHEN** the session's settings name `repl`
+- **THEN** the teaching block carries the repl door's description and no second generic built-in-only copy
+
+#### Scenario: The workbench composes no call-shape part
+
+- **WHEN** the workbench standing prompt is composed for any measured mode
+- **THEN** it carries its rules blocks and no codemode/repl call-shape part, and pi-stategate owns the part

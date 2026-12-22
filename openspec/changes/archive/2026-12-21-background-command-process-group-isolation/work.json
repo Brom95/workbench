@@ -1,0 +1,24 @@
+{
+  "goal": null,
+  "tasks": {},
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-21",
+      "set_at": "2026-12-21T08:36:43Z",
+      "set_by": "the reader",
+      "reason": "Подтвердить explore: «Закончи изоляцию, потом правила»"
+    }
+  },
+  "cleared_goal": [
+    {
+      "state": "active",
+      "reason": "armed by his approval of explore: Подтвердить explore: «Закончи изоляцию, потом правила»",
+      "at": "2026-12-21",
+      "set_at": "2026-12-21T08:36:43Z",
+      "set_by": "the reader",
+      "left_row": "",
+      "holder": "01a2968e-f90d-777a-8e7a-213d76c81c8f"
+    }
+  ]
+}

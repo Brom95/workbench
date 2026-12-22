@@ -15,7 +15,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { makeDeps, standingMachineRules } from "./index.ts";
 import { liveRulesPathOf, rulesReading } from "./kernel.js";
-import { callShapePartOf } from "./standing-prompt.js";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const SOURCE_ROOT = join(HERE, "..", "..");
@@ -61,34 +60,4 @@ test("a machine with no rules file is named as missing rather than handed rules 
 	assert(standingMachineRules(deps) === "", "a run would still be handed rules the machine never wrote: " + standingMachineRules(deps).length + " characters");
 	assert(reading.problem.includes(live), "the answer does not name the rules file that is missing: " + reading.problem);
 	assert(!existsSync(live), "the reading wrote a rules text the machine never had: " + live);
-});
-// Row 3.1 of one-finding-door-answers-a-wrong-or-missing-tool-call: the rules about writing a call from a script and
-// the ask-first step stand in the machine rules text and in no skill - a skill is the one home that would hide the
-// call shape a run needs in order to open a skill at all (the reader's word of 2026-12-02, on this change's explore
-// reading: the codemode rules must not move into skills, because without them the agent could not read the skills).
-// Row 3.1 of one-finding-door-answers-a-wrong-or-missing-tool-call put the two sentences into the machine rules
-// text; row 2.1 of 2026-12-03-the-standing-prompt-carries-the-call-shape-when-codemode-stands moved them to the part
-// the standing prompt composes. A skill body is still the one home that would hide the call shape a run needs in
-// order to open a skill at all, so neither sentence stands in one.
-test("the script-door rules stand in the standing prompt's own part and in no skill body (3.1)", () => {
-	const part = callShapePartOf();
-	const askFirst = (part.match(/Ask it before[^.]*\./) || [""])[0];
-	const callShape = (part.match(/Write every call[^.]*\./) || [""])[0];
-	assert(askFirst !== "" && callShape !== "", "the standing prompt composes neither the ask-first sentence nor the rule about writing a call: " + part.slice(-300));
-	const list = String(readFileSync(SOURCE_ROOT + "/rules/" + INSTALLER_LIST, "utf8"));
-	assert(!list.includes(askFirst) && !list.includes(callShape), "the installer's list carries a script-door rule beside the part the standing prompt composes: " + list.slice(-200));
-	const skills = [];
-	(function walk(dir) {
-		for (const entry of readdirSync(dir, { withFileTypes: true })) {
-			const path = dir + "/" + entry.name;
-			if (entry.isDirectory()) walk(path);
-			else if (entry.name === "SKILL.md") skills.push(path);
-		}
-	})(SOURCE_ROOT + "/skills");
-	assert(skills.length >= 3, "no skill bodies to read the two sentences against: " + SOURCE_ROOT + "/skills");
-	const carried = skills.filter((path) => {
-		const body = String(readFileSync(path, "utf8"));
-		return body.includes(askFirst) || body.includes(callShape);
-	});
-	assert.deepEqual(carried, [], "a skill body carries a script-door rule the standing prompt's own part is meant to hold alone: " + carried.join(", "));
 });

@@ -187,11 +187,6 @@ export type Deps = {
 	 * the loadout the mode rule states, and the journal line says which way this process went. */
 	keepModelSideFindingCall: boolean;
 	harnessInstall: () => { version: string; versionFile: string; binPath: string; packageDir: string } | null;
-	/** The python this machine runs, named by the tool that runs it (row 1.3 of
-	 * a-python-tool-shaped-like-bash): the program to start and the version it reports for itself, or null when
-	 * the machine answers neither python3 nor python. A tool that guesses at an interpreter is a tool that fails
-	 * with a message the run cannot act on. */
-	pythonInterpreter: () => { program: string; version: string } | null;
 };
 
 const DEFAULT_CALL_TIMEOUT_MS = 60000;
@@ -266,20 +261,6 @@ export function legacyStateFileMove(oldPath: string, newPath: string): string {
 	}
 }
 
-// The interpreter the python tool runs, found the way this unit finds its other programs: ask the name for its
-// own version. python3 first, then python; a machine with neither answers null and the tool refuses naming both.
-function defaultPythonInterpreter(): { program: string; version: string } | null {
-	for (const name of ["python3", "python"]) {
-		const path = which(name);
-		if (path === "") continue;
-		const r = spawnSync(path, ["--version"], { encoding: "utf8" });
-		if (r.status !== 0) continue;
-		const version = String((r.stdout || "") + (r.stderr || "")).trim();
-		return { program: path, version: version === "" ? name : version };
-	}
-	return null;
-}
-
 export function defaultDeps(): Deps {
 	const agentHomeOf = () => process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
 	return {
@@ -287,7 +268,6 @@ export function defaultDeps(): Deps {
 		// draws with them: pi in fullscreen rebinds stdout to raw stderr, so a journaled line written
 		// here would land among the bytes the console client is drawing.
 		log: (line: string) => { journalAppend(depsRef(), line); },
-		pythonInterpreter: () => defaultPythonInterpreter(),
 		binary: process.env.WORKBENCH_OPENSPEC_BIN || "openspec",
 		runCli: runCli,
 		runProgram: runProgram,

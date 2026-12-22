@@ -1,10 +1,10 @@
 # How the rules stand
 
 The machine reads two rules texts at the agent home and replaces the whole system prompt with a composed text
-that carries them and the codemode and tool-finding descriptions, and nothing else the harness would contribute.
-Under the `repl` mode the codemode description the composed text carries is the repl door's own: the call shape as
-a cell of a persistent REPL, the memory bound and its reset notice and the per-cell timeout - one reading, the
-text the standing prompt composes and the door's own description is filled from.
+that carries them and nothing else the harness would contribute. The script-door and tool-finding teaching is
+owned by pi-stategate: its teaching block patches the session's text under `only` and `repl`, while this package
+composes no codemode/repl call-shape part. Under `repl` the teaching is the repl door's own: the call shape as
+a cell of a persistent REPL, the memory bound and its reset notice and the per-cell timeout.
 
 ## The two texts
 
@@ -24,8 +24,10 @@ that body, and the body moves through a change.
 
 The built-in rules the installer writes carry five situations:
 
-- **Any code work the run undertakes** - `working-with-code`: the order a run walks before it reads or writes, what it must not cut for
-  brevity, and the table that names which skill to open for which situation.
+- **Any code work the run undertakes** - `working-with-code`: reading, changing, generating or deleting code in a project,
+  deciding whether work is a code change, and working an OpenSpec change open the skill before the reading that serves the
+  change or any code is written. A step that only runs an existing command, reads a file to answer a question, or measures
+  the machine's records does not open it; the skill body carries the order, the brevity rules and the skill table.
 - **A step that needs more time than one turn answers** - `long-steps-go-to-the-background`: the step runs as a
   background session of its own, read when it lands, never polled.
 - **A review of a tool this repository adds** - `review-agent-tools`: the review and writing standards the tool

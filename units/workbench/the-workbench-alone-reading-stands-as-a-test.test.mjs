@@ -11,7 +11,6 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeDeps, default as activate } from "./index.ts";
-import { CALL_SHAPE_HEADING, callShapePartOf } from "./standing-prompt.js";
 
 // A fake host shaped like the wiring fixtures: it records every tool the extension registers and every narrowing
 // of the declared set. getSettings reports the script-only mode - the mode under which the door once stood up and
@@ -48,11 +47,4 @@ test("the workbench's own tools register and answer with no stategate present", 
 	for (const own of ["openspec", "agent_files", "agent_rules", "find_tool"]) {
 		assert.ok(f.names.includes(own), "the workbench no longer registers " + own + "; it holds: " + f.names.join(", "));
 	}
-});
-
-test("the standing prompt keeps the built-in call shape the workbench composes alone", () => {
-	const shape = callShapePartOf();
-	assert.equal(typeof shape, "string", "the call shape is no longer text");
-	assert.ok(shape.length > 0, "the standing prompt composes no call shape");
-	assert.ok(shape.includes(CALL_SHAPE_HEADING), "the built-in call shape is missing its heading: " + shape.slice(0, 120));
 });
