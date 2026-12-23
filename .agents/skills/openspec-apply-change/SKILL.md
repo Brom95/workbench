@@ -113,7 +113,7 @@ In both branches, never create the root as a side effect: do not run `openspec i
    - Make the code changes required
    - Keep changes minimal and focused
    - Before editing, confirm the checkbox at the returned `sourcePath` and `line` still matches the task description; if it does not, rerun the apply instructions and use the refreshed location
-   - Mark the task complete at its returned `sourcePath` and `line`: `- [ ]` → `- [x]`
+   - Mark the task complete at its returned `sourcePath` and `line`: `- [ ]` → `- [x]`, and write a `Measured` evidence note under the row in the same edit
    - Rerun the apply instructions and confirm that task is now done and progress changed
    - Continue to next task
 
@@ -192,7 +192,7 @@ What would you like to do?
 - If task is ambiguous, pause and ask before implementing
 - If implementation reveals issues, pause and suggest artifact updates
 - Keep code changes minimal and scoped to each task
-- Update task checkbox immediately after completing each task
+- Update task checkbox immediately after completing each task, with a `Measured` evidence note under the row
 - Pause on errors, blockers, or unclear requirements - don't guess
 - When a task needs work beyond what the spec describes, surface the added scope and pause - never silently narrow, defer, or simplify away specified behavior
 - Only mark a task `- [x]` when its specified behavior is fully implemented, not when it is partially done or deferred

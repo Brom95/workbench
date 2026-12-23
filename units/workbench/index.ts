@@ -2596,7 +2596,7 @@ const STEP_PAYS: Record<string, string> = {
 		name: "openspec_close",
 		label: "OpenSpec row close",
 		description:
-			"Tick one task row in a change's tasks.md and write the evidence under it, in the shape this repository already uses. Evidence is required: a tick without measured evidence is refused, and the refusal quotes the row's Verify line. A close never refuses for a reading the change lacks: it ticks the row and names the gap in its own answer, with the files it read for a reading and the calls that would pay it. It writes two files and says so: the checklist, and one line of the change's work record - the goal, which the closing of a row carries back to active unless open rows of that change are still declared blocked. In the shell this is an editor over one line of a tasks.md, a note written by hand in the shape of the notes around it, and a grep to count what the tick changed. It answers one row per call, and its own arguments are those four: the change, the row by number or by a part of its title, the evidence that satisfies that row's Verify line, and the project when the work is not in the working directory. What it does not answer is the state of a change - that is openspec_read, whose `rows` and `linked` answers count the rows and quote the Verify lines - and no other OpenSpec file is written.",
+			"Through the consolidated openspec tool's close action, tick one task row in a change's tasks.md and write the evidence under it, in the shape this repository already uses. Evidence is required: a tick without measured evidence is refused, and the refusal quotes the row's Verify line. A close never refuses for a reading the change lacks: it ticks the row and names the gap in its own answer, with the files it read for a reading and the calls that would pay it. It writes two files and says so: the checklist, and one line of the change's work record - the goal, which the closing of a row carries back to active unless open rows of that change are still declared blocked. In the shell this is an editor over one line of a tasks.md, a note written by hand in the shape of the notes around it, and a grep to count what the tick changed. It answers one row per call, and its own arguments are those four: the change, the row by number or by a part of its title, the evidence that satisfies that row's Verify line, and the project when the work is not in the working directory. What it does not answer is the state of a change - that is openspec_read, whose `rows` and `linked` answers count the rows and quote the Verify lines - and no other OpenSpec file is written.",
 		promptSnippet: "Close one OpenSpec task row: tick it, write the measured evidence as its note, return the diff and the new counts.",
 		promptGuidelines: [
 			"Put in the evidence what was measured - the test named and its result, the commit, the number measured - in the words you would quote in the report.",
@@ -2612,12 +2612,12 @@ const STEP_PAYS: Record<string, string> = {
 			const change = String(params.change || "");
 			const file = tasksPath(deps, where.root, change);
 			const rel = relative(where.root, file);
-			if (!core.isWritablePath(rel)) return textResult("openspec_close: refusing to write " + rel + "; the only file this tool writes is a change's tasks.md", { refused: true });
+			if (!core.isWritablePath(rel)) return textResult("openspec: refusing to write " + rel + "; the only file this tool writes is a change's tasks.md", { refused: true });
 			let text: string;
 			try {
 				text = deps.readFile(file);
 			} catch {
-				return textResult("openspec_close: no tasks.md for change " + JSON.stringify(change) + " at " + file, { refused: true, file: file });
+				return textResult("openspec: no tasks.md for change " + JSON.stringify(change) + " at " + file, { refused: true, file: file });
 			}
 			// Row 1.1-1.2 of the-goal-starts-only-after-confirmation-of-the-change: the reader's word of 2026-12-09
 			// («the goal starts only after the change is confirmed») holds the close of a row behind his confirmation.
@@ -2626,7 +2626,7 @@ const STEP_PAYS: Record<string, string> = {
 			const staged = core.parseWork(readRecord(deps, recordPath(deps, where.root, change)));
 			if (!core.stageApproved(staged.stages, core.CHANGE_STAGES[0])) {
 				return textResult(
-					"openspec_close: " + change + " holds no approval of its " + core.CHANGE_STAGES[0] + " stage, so its rows are not closed: " + core.approvalLine(staged.stages) + ". The work plan reaches the reader and his confirmation is required before the work continues - openspec_work { action: \"approve\", change: " + JSON.stringify(change) + ", stage: \"explore\", whose: \"the reader\", reason: \"<his words>\" }. Nothing was written.",
+					"openspec: " + change + " holds no approval of its " + core.CHANGE_STAGES[0] + " stage, so its rows are not closed: " + core.approvalLine(staged.stages) + ". The work plan reaches the reader and his confirmation is required before the work continues - openspec_work { action: \"approve\", change: " + JSON.stringify(change) + ", stage: \"explore\", whose: \"the reader\", reason: \"<his words>\" }. Nothing was written.",
 				{ refused: true, created: false, waitsOn: core.CHANGE_STAGES[0], change: change },
 				);
 			}
@@ -2755,7 +2755,7 @@ const STEP_PAYS: Record<string, string> = {
 				action: {
 					type: "string",
 					description:
-						"\"artifact\" writes one artifact whole into the change directory; \"row\" adds one task row to that change's checklist with the context it was created with; \"requirement\" replaces one requirement of a delta whole. A standing rule is not written here: that write belongs to agent_rules, and a call asking for it is refused. This tool takes no other action, and the questions it does not answer live in the tools its description names: openspec_read for the project's own questions and the guidance a kind keeps, openspec_work for the next row to work, openspec_close to close a row with its evidence, openspec_change to open or archive a change."
+						"\"artifact\" writes one artifact whole into the change directory; \"row\" adds one task row to that change's checklist with the context it was created with; \"requirement\" replaces one requirement of a delta whole. A standing rule is not written here: that write belongs to agent_rules, and a call asking for it is refused. This tool takes no other action, and the questions it does not answer live in the tools its description names: openspec_read for the project's own questions and the guidance a kind keeps, openspec_work for the next row to work, openspec { action: \"close\" } to close a row with its evidence, openspec_change to open or archive a change."
 				},
 				kind: { type: "string", description: "For action artifact: proposal | design | tasks | specs (specs is the delta under specs/<capability>/spec.md)." },
 				capability: { type: "string", description: "For a specs delta: the capability it is about - a directory name under openspec/specs/. A delta of ADDED requirements may open a capability the project does not hold yet; a MODIFIED or REMOVED delta aimed at an absent one is refused." },
@@ -2819,7 +2819,7 @@ const STEP_PAYS: Record<string, string> = {
 			if (action === "row") return writeRowAnswer(deps, where.root, change, params, work);
 			if (action === "requirement") return writeRequirementAnswer(deps, where.root, change, params, where.store);
 			return textResult(
-				"openspec_write: this tool writes no action " + JSON.stringify(action) + (String(params.action || "") === "" ? " - the call named none, and what it carries could mean " + writeActionCandidates(params).join(" or ") + "; name the action you meant. " : ". ") + "It takes \"artifact\" (kind: " + core.ARTIFACT_KINDS.join(" | ") + ", with `content`, and `capability` for a delta), \"row\" (`title`, `verify`, and either `files` or `notes`) and \"requirement\" (`capability`, `heading`, and `content` - the whole block). The rest of the surface: openspec_read asks the project's questions, openspec_work answers where the work stands, openspec_close closes a row with its evidence, openspec_change opens or archives a change.",
+				"openspec_write: this tool writes no action " + JSON.stringify(action) + (String(params.action || "") === "" ? " - the call named none, and what it carries could mean " + writeActionCandidates(params).join(" or ") + "; name the action you meant. " : ". ") + "It takes \"artifact\" (kind: " + core.ARTIFACT_KINDS.join(" | ") + ", with `content`, and `capability` for a delta), \"row\" (`title`, `verify`, and either `files` or `notes`) and \"requirement\" (`capability`, `heading`, and `content` - the whole block). The rest of the surface: openspec_read asks the project's questions, openspec_work answers where the work stands, openspec { action: \"close\" } closes a row with its evidence, openspec_change opens or archives a change.",
 				{ refused: true, created: false });
 		},
 	};
@@ -2857,7 +2857,7 @@ const STEP_PAYS: Record<string, string> = {
 		name: "openspec_change",
 		label: "OpenSpec change lifecycle",
 		description:
-			"Open a change directory or archive a finished one through the CLI, without a shell. Opening refuses a name that is not one kebab-case word, or one already taken, and opens only with the reader's word on the explore findings: `whose` names the hand (\"the reader\") and `reason` carries his words; a creation without them is refused and creates nothing, and an explore that owes no change makes no call. Archiving refuses until the caller repeats the change name exactly, and says how many rows are still open: an archive moves the directory and syncs the specs, so the name is repeated, and the caller that closed every row of a change is the one who archives it. Its own arguments: `action` is new or archive; `change` is the name in both cases; `confirm` is the change name repeated, and without it nothing runs; `schema` and `description` belong to new only (a workflow schema, and a one-line note kept with the change); `store` is a registered store id when the change lives in one; `project` names another repository. Ask openspec_read first when you are not sure the change is open or whether its rows are shut: its `linked` answer arrives with the open rows and their Verify lines, and the refusal that quotes them is cheaper than an archive that will be refused. In the shell this is `openspec new change <name>` and `openspec archive <name>`, with the name and the open-row count checked by eye first. What this tool never does is write inside a change: proposal.md, tasks.md, design.md and the spec deltas are files, and a row is closed by openspec_close.",
+			"Open a change directory or archive a finished one through the CLI, without a shell. Opening refuses a name that is not one kebab-case word, or one already taken, and opens only with the reader's word on the explore findings: `whose` names the hand (\"the reader\") and `reason` carries his words; a creation without them is refused and creates nothing, and an explore that owes no change makes no call. Archiving refuses until the caller repeats the change name exactly, and says how many rows are still open: an archive moves the directory and syncs the specs, so the name is repeated, and the caller that closed every row of a change is the one who archives it. Its own arguments: `action` is new or archive; `change` is the name in both cases; `confirm` is the change name repeated, and without it nothing runs; `schema` and `description` belong to new only (a workflow schema, and a one-line note kept with the change); `store` is a registered store id when the change lives in one; `project` names another repository. Ask openspec_read first when you are not sure the change is open or whether its rows are shut: its `linked` answer arrives with the open rows and their Verify lines, and the refusal that quotes them is cheaper than an archive that will be refused. In the shell this is `openspec new change <name>` and `openspec archive <name>`, with the name and the open-row count checked by eye first. What this tool never does is write inside a change: proposal.md, tasks.md, design.md and the spec deltas are files, and a row is closed by openspec { action: \"close\" }.",
 		promptSnippet: "Open a change, or archive one behind a repeated name; refuses on a bad name and quotes the open rows.",
 		promptGuidelines: [
 			"Archive a change whose rows are all closed yourself, passing confirm equal to the change name, and report the CLI's own answer about what it moved and synced; a refusal naming open rows is the completion criterion speaking.",
@@ -3160,7 +3160,7 @@ const STEP_PAYS: Record<string, string> = {
 		name: "openspec_work",
 		label: "OpenSpec work state",
 		description:
-			"Where one change's work stands, in one call: which row to work now (its number, its title, the files and notes attached to it) and how far the checklist has come (closed, open, total, and their share, counted from the file); everything the work record holds (the goal state with its reason and holder, each row's attached context, the blocked rows and whose hands they are in); whether the change can be carried to its close at all (the preflight: artifacts, strict validation, rows with no Verify line, rows waiting on a still-open row of the same change); and how to move that record (note, block, unblock, goal, approve - his approval of one stage, the explore, is what the artifacts, the rows and the archive of that change stand on). In the shell this is a hand read of tasks.md and a grep for the next unchecked box: the reading this replaces. The record is one file beside the checklist, openspec/changes/<change>/" + core.WORK_FILE + ", and a write here never touches the checklist: the row, its Verify line, its tick and its Measured evidence stay in tasks.md, and a row closes only through openspec_close. " + " " + core.toolNote("openspec_work"),
+			"Where one change's work stands, in one call: which row to work now (its number, its title, the files and notes attached to it) and how far the checklist has come (closed, open, total, and their share, counted from the file); everything the work record holds (the goal state with its reason and holder, each row's attached context, the blocked rows and whose hands they are in); whether the change can be carried to its close at all (the preflight: artifacts, strict validation, rows with no Verify line, rows waiting on a still-open row of the same change); and how to move that record (note, block, unblock, goal, approve - his approval of one stage, the explore, is what the artifacts, the rows and the archive of that change stand on). In the shell this is a hand read of tasks.md and a grep for the next unchecked box: the reading this replaces. The record is one file beside the checklist, openspec/changes/<change>/" + core.WORK_FILE + ", and a write here never touches the checklist: the row, its Verify line, its tick and its Measured evidence stay in tasks.md, and a row closes only through openspec { action: \"close\" }. " + " " + core.toolNote("openspec_work"),
 		promptSnippet: "One change's work: the next task with its attached context, its preflight, its blockers and its goal state.",
 		promptGuidelines: [
 			"When you learn something about a row that the next session would otherwise rediscover - which files it touches, a trap in it - record it with openspec_work action=note; say why a row is blocked with openspec_work action=block instead of leaving it open silently.",
@@ -3257,7 +3257,7 @@ const STEP_PAYS: Record<string, string> = {
 						for (const note of c.notes) lines.push("  note: " + note);
 					} else lines.push("  no attached context for this row: the first thing it asks is which files it touches (openspec_work action=note, or a note under the row in tasks.md, which openspec_work also reads)");
 					if (n.follow.length) lines.push("  what follows it, by number: " + n.follow.join(", "));
-					lines.push("  close it with openspec_close { change: " + JSON.stringify(change) + ", row: " + JSON.stringify(n.row.id) + ", evidence: \"<what you measured>\" }");
+					lines.push("  close it with openspec { action: \"close\", change: " + JSON.stringify(change) + ", row: " + JSON.stringify(n.row.id) + ", evidence: \"<what you measured>\" }");
 				} else if (n.noneActionable) {
 				lines.push("no row of the change is actionable: every open row is declared blocked. The reader's /status carries the change with the reason; ending the work is openspec_work action=goal.");
 				} else {
@@ -3475,7 +3475,7 @@ const STEP_PAYS: Record<string, string> = {
 				const bits = e ? [e.files.length ? e.files.length + " file(s) attached: " + e.files.join(", ") : "", e.notes.length ? e.notes.length + " note(s): " + e.notes.join(" | ") : "", e.block ? "blocked - " + e.block.reason + " (in the hands of " + e.block.whose + ")" : "", action === "unblock" ? "the block is lifted: the row is offered again, and work may be taken up again where it stopped" : ""].filter(Boolean).join("; ") : "no entry left for it";
 				lines.push("row " + id + ": " + bits);
 			}
-			lines.push("the checklist was not touched: a row closes with openspec_close and its measured evidence");
+			lines.push("the checklist was not touched: a row closes with openspec { action: \"close\" } and its measured evidence");
 			return textResult(clip(lines.join("\n"), deps.maxAnswerChars), { root: root, change: change, record: file, goal: after.goal ? after.goal.state : "", cliRuns: 0 });
 		},
 	};
@@ -4319,7 +4319,7 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	// `openspec validate` (session record 2026-11-09). The tool answers through the read tool's own glue.
 
 	{ work: "which row is next, and the preflight before the first edit", tools: ["openspec_work"], replaces: "the openspec command line, and a guess read off tasks.md" },
-	{ work: "a change's artifacts, its checklist rows and their close", tools: ["openspec_write", "openspec_close", "openspec_change"], replaces: "editing proposal.md and tasks.md by hand, and git add of what they write" },
+	{ work: "a change's artifacts, its checklist rows and their close", tools: ["openspec"], replaces: "editing proposal.md and tasks.md by hand, and git add of what they write" },
 	{ work: "the project root, its stores and the OpenSpec install", tools: ["openspec_project", "openspec_installed", "openspec_update"], replaces: "ls over openspec/ and the install files read by hand" },
 	{ work: "the machine's own service: its log and its process state", tools: ["journal"], replaces: "journalctl and systemctl in a shell" },
 	{ work: "the process that runs this session", tools: ["restart_host"], replaces: "a kill of the bridge, or a restart typed by hand" },
@@ -4965,7 +4965,7 @@ export function shellPointer(deps: Deps, pointers: Map<string, string>) {
  *
  * Row 1.4 of guards-declare-instead-of-refusing read this guard against the reader rule of 2026-11-20 and it
  * stayed a refusal, for the reason the row states: what it demands - the evidence a closed row carries - is
- * something the very same call can carry, through openspec_close. What was taken out is the second chance
+ * something the very same call can carry, through `openspec { action: "close" }`. What was taken out is the second chance
  * of a byte-identical repeat: a repeat of a tick with no evidence is the same defect asked twice, and letting
  * it through on the second ask is the shape the reader named as wrong. The refusal says the requirement, so the
  * run answers it in the call rather than by insisting.
@@ -5141,19 +5141,23 @@ export function rowTickGuard(deps: Deps) {
 		}
 		const hit = core.handTickedRows({ toolName: name, input: { ...input, path: where } }, disk);
 		if (!hit) return undefined;
+		if (hit.ticks.every((t: any) => t.evidence === true)) {
+			deps.log("openspec-rowtick: a hand tick of row(s) " + hit.ticks.map((t: any) => t.id).join(", ") + " of " + hit.change + " carried measured evidence and was allowed");
+			return undefined;
+		}
 		const ids = hit.ticks.map((t: any) => t.id);
 		const lines = hit.ticks.map((t: any) =>
 			"  - " + t.id + ": " + t.title.slice(0, 80) +
 			" - open in the checklist, and this call would tick it by hand"
 		);
 		const one = hit.ticks[0];
-		deps.log("openspec-rowtick: a hand tick of row(s) " + ids.join(", ") + " of " + hit.change + " was refused; the closer is openspec_close");
+		deps.log("openspec-rowtick: a hand tick of row(s) " + ids.join(", ") + " of " + hit.change + " was refused; the closer is openspec { action: \"close\" }");
 		return {
 			block: true,
 			reason:
 				"A row of an OpenSpec change closes with its evidence, and this call ticks the box without carrying any, so nothing ran. " +
 				"It came to close, by hand, " + hit.ticks.length + " row(s) of " + hit.change + ":\n" + lines.join("\n") +
-				"\nMake this call instead: openspec_close { change: " + JSON.stringify(hit.change) + ", row: " + JSON.stringify(one.id) +
+				"\nMake this call instead: openspec { action: \"close\", change: " + JSON.stringify(hit.change) + ", row: " + JSON.stringify(one.id) +
 				", evidence: \"<what you measured>\" } - it ticks the row and writes the evidence under it, in the shape this repository already uses."
 				+ (hit.ticks.length > 1 ? " (one call per row, so each row keeps its own evidence)" : "") +
 				" The file stays yours to edit: prose, a new row, a retitle all pass untouched. A hand tick with no evidence under it is refused every time it is asked, and the call above is the one that carries the evidence."

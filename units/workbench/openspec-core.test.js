@@ -527,7 +527,13 @@ test("handTickedRows sees a box flipped, and nothing else", () => {
 	assert.ok(flip, "a flipped box is seen");
 	assert.equal(flip.change, "c");
 	assert.deepEqual(flip.ticks.map((t) => t.id), ["1.1"]);
-	assert.deepEqual(Object.keys(flip.ticks[0]).sort(), ["id", "title"], "the handoff names the row and its title, and carries no criterion: " + JSON.stringify(flip.ticks[0]));
+	assert.deepEqual(Object.keys(flip.ticks[0]).sort(), ["evidence", "id", "title"], "the handoff names the row, its title and whether evidence is present: " + JSON.stringify(flip.ticks[0]));
+	assert.equal(flip.ticks[0].evidence, false, "a tick without a measured note is marked as lacking evidence");
+	const evidenced = core.handTickedRows(
+		{ toolName: "edit", input: { path: "/r/openspec/changes/c/tasks.md", edits: [{ oldText: "- [ ] 1.1 Open one.", newText: "- [x] 1.1 Open one.\n      Measured 2026-11-12: the focused test passed." }] } },
+		text
+	);
+	assert.equal(evidenced.ticks[0].evidence, true, "a measured note under the ticked row is recognized as evidence");
 
 	assert.equal(core.handTickedRows({ toolName: "edit", input: { path: "/r/openspec/changes/c/tasks.md", edits: [{ oldText: "# Tasks", newText: "# Tasks now" }] } }, text), null, "prose is not a tick");
 	assert.equal(core.handTickedRows({ toolName: "edit", input: { path: "/r/openspec/changes/archive/2026-11-01-x/tasks.md", edits: [{ oldText: "- [ ] 1.1 Open one.", newText: "- [x] 1.1 Open one." }] } }, text), null, "an archived change is nobody's to guard");

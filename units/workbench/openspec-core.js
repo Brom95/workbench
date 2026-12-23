@@ -2583,12 +2583,30 @@ function handTickedRows(event, diskText) {
 	if (closing.size === 0) return null;
 	if (diskText === null || diskText === undefined) return null;
 
+	let afterText = null;
+	if (name === "write" || name === "create_file" || name === "write_file") {
+		afterText = String(input.content || "");
+	} else {
+		afterText = String(diskText);
+		const edits = Array.isArray(input.edits) ? input.edits : [input];
+		for (const one of edits) {
+			const oldText = (one && one.oldText) || (one && one.old_string) || "";
+			const newText = (one && one.newText) || (one && one.new_string) || "";
+			if (oldText === "") continue;
+			const at = afterText.indexOf(oldText);
+			if (at === -1) { afterText = null; break; }
+			afterText = afterText.slice(0, at) + newText + afterText.slice(at + oldText.length);
+		}
+	}
+	const afterRows = afterText === null ? [] : parseTasks(afterText);
 	const rows = parseTasks(diskText);
 	const ticks = [];
 	for (const key of closing.keys()) {
 		const row = rows.find((r) => rowKey(r.title) === key || r.id === key);
 		if (!row || row.done) continue;
-		ticks.push({ id: row.id, title: row.title });
+		const afterRow = afterRows.find((r) => rowKey(r.title) === key || r.id === key);
+		const evidence = !!afterRow && afterRow.noteLines.some((line) => MEASURED_LABEL.test(line));
+		ticks.push({ id: row.id, title: row.title, evidence: evidence });
 	}
 	if (ticks.length === 0) return null;
 	return { change: change, path: path, ticks: ticks };
