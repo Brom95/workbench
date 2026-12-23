@@ -29,12 +29,17 @@ from, so that a report and a re-check cannot disagree by silence.
 
 ### Requirement: Closing a row carries its evidence
 
-The system SHALL close one named row only together with an evidence line naming what was measured - a test result, a file read back after the write, or a document with its address - SHALL write that evidence as the note under the row, and SHALL return the row as it was, the row as it became, and the counts after the change. A row SHALL NOT be closed silently, and nothing a row was closed by is kept out of the file.
+The system SHALL close one named row only with an evidence line naming what was measured and SHALL write it as a note under the row. The close SHALL use `openspec { action: "close" }` when available; otherwise a manual edit SHALL tick the row and add a `Measured` note under it in the same edit. A row SHALL NOT be closed silently.
 
 #### Scenario: Evidence given
 
 - **WHEN** the agent closes a row and gives the measured output that carries the closing
 - **THEN** the row is ticked, the evidence stands under it, and the answer carries the new open count
+
+#### Scenario: Manual close with evidence
+
+- **WHEN** the consolidated close call is unavailable and a run ticks an open row while adding a `Measured` note under it in the same edit
+- **THEN** the row closes with the evidence under it
 
 #### Scenario: No evidence given
 
