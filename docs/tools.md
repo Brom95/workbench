@@ -17,12 +17,25 @@ in step: the extensions carry `-builtin:codemode` while the mode is repl and the
   composed text carries rules only.
 - `find_tool` - the finding door for a tool the session was not shown: it answers up to three tools that fit the
   work, or says that none fits.
-- `openspec` - one tool whose `action` carries every read (changes, rows, status, linked, spec, validate,
-  doctor), every write (artifact, row, requirement), the work record (close, next, state, ready, note, block,
-  unblock, goal, approve), the change lifecycle (new, archive) and the install and root questions (installed,
-  update, stores, templates, init).
 - `agent_files` - the machine-wide agent surface - the extension files, the skills and the rules file a session
   runs on - read out of the installers' own records.
 - `agent_rules` - the one channel through which a run writes a rule at the reader's word.
 - `python` - the one-shot tool registered by the companion pi-stategate package when it is installed.
 - `bg_start`, `bg_status`, `bg_take`, `bg_stop` - the background tools for a step that outlives one turn.
+
+OpenSpec procedure is external to this package: the native CLI and its skills own it, and this package registers
+no OpenSpec tool.
+
+## Reader commands
+
+- `/workbench_audit` - audits the installed surface for uncovered items: Pi's configured tools (including foreign extensions and their
+  exposure), the available command inventory, and skills in user, project, source and declared package locations. The read-only
+  brief carries its scope, inventory counts, item source, state, real route coverage, gaps and non-writing placement proposals.
+  Covered items are reported as coverage and are not reopened. The command writes no rules, skills, commands, package files or
+  other files.
+- `/workbench_audit force` - returns the same read-only brief for every tool and skill, including covered items, so routes,
+  meta-skills, categories and retired rule lines can be re-weighed explicitly. It writes no files either.
+- `/workbench_init` - performs the installation checks and then invokes the ordinary `/workbench_audit` brief, returning the
+  combined report. It is also read-only.
+
+The audit brief is analysed through `audit-surface`: evidence is gathered sequentially, each rule proposal is routed through `place-the-instruction`, and each skill membership change through `build-the-skill-graph`. The skill compares variants and hands the result to the reader for explicit approval. The command and skill remain read-only; any later write is a separate approved action.

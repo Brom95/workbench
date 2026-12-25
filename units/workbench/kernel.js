@@ -1,11 +1,10 @@
 // The workbench kernel: the machine rules text, the home it lives in, and the composition of the standing rules a
-// run is greeted with. It stands apart from the tools the workbench produced - the verbs over this project's OpenSpec
-// - so that a change to what the machine watches and a change to a verb do not land in one file
-// (row 1.1 of the-workbench-kernel-stands-apart-from-what-it-produced). It names no verb and imports no verb code.
+// run is greeted with. It stands apart from tool-specific code so that a change to what the machine watches and a
+// change to a tool do not land in one file. It names no tool-specific verb and imports no tool-specific code.
 
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { journalAppend } from "./journal.js";
@@ -42,101 +41,154 @@ export const MACHINE_RULES_SECTION = "machine_rules";
 // the-standing-rules-block-is-placed-and-counted the standing rules block is carried inside it.
 export const HARNESS_RULES_SECTION = "rules";
 
-// A rules section carrying the standing block: the harness's own text with a marked block rewritten in place,
-// or the block appended after it when none stands. With no harness text at all the block is the whole section,
-// so a run is never met with no rules.
-export function carryBlockInRulesSection(harnessText, block) {
-	const body = String(harnessText || "");
-	const fresh = String(block || "").replace(/^\s+|\s+$/g, "");
-	if (fresh === "") { return body; }
-	const open = body.indexOf(RULES_MARK_OPEN);
-	if (open === -1) { return body === "" ? fresh : `${body.replace(/\s+$/, "")}\n\n${fresh}`; }
-	const closeAt = body.indexOf(RULES_MARK_CLOSE, open);
-	const end = closeAt === -1 ? body.length : closeAt + RULES_MARK_CLOSE.length;
-	return body.slice(0, open) + fresh + body.slice(end);
-}
-
-// The marked blocks a text carries, in the order they stand: each one named by the file= the mark names.
+// The marked blocks a text carries, in the order they stand. Positions are kept beside the text so a fresh
+// reading can replace the block that already stands instead of appending a second copy beside it.
 export function markedBlocksOf(text) {
 	const body = String(text || "");
 	const blocks = [];
 	let at = 0;
 	while (true) {
 		const start = body.indexOf(RULES_MARK_OPEN, at);
-		if (start === -1) { break; }
+		if (start === -1) break;
 		const markEnd = body.indexOf("]]", start);
 		const closeAt = body.indexOf(RULES_MARK_CLOSE, start);
 		const end = closeAt === -1 ? body.length : closeAt + RULES_MARK_CLOSE.length;
-		blocks.push({ file: markEnd === -1 ? "" : (body.slice(start, markEnd).match(/file=([^\] ]+)/) || [])[1] || "", text: body.slice(start, end) });
+		const headerEnd = markEnd === -1 ? Math.min(start + 500, end) : markEnd + 2;
+		const header = body.slice(start, headerEnd);
+		const file = (header.match(/(?:^|\s)file=([^\s\]]+)/) || [])[1] || "";
+		blocks.push({ file: file, text: body.slice(start, end), start: start, end: end });
 		at = end;
 	}
 	return blocks;
 }
 
-// One block per watched rules text, placed in a text: a block whose mark names the same file is rewritten where it
-// stands, and only a block that stands nowhere is carried after the text already there. Row 1.3 of
-// rules-carry-routes-and-machine-rules-stand-alone: the rules of a request are paid once, not composed and then
-// appended beside themselves.
-// The file name a marked block carries in its own mark.
-function blockFileOf(block) {
-	const head = String(block || "").slice(0, RULES_MARK_OPEN.length + 200);
-	const found = head.indexOf("file=");
-	if (found === -1) { return ""; }
-	const rest = head.slice(found + 5);
-	const end = rest.search(/[\]\s]/);
-	return end === -1 ? "" : rest.slice(0, end);
+// The file name a marked block carries in its own mark. Exported because the compaction guard needs to compare
+// the file named by a summary block with the file named by a fresh reading, not just to count marks.
+export function blockFileOf(block) {
+	const head = String(block || "").slice(0, RULES_MARK_OPEN.length + 500);
+	const found = head.match(/(?:^|\s)file=([^\s\]]+)/);
+	return found ? found[1] : "";
 }
 
+function sameMarkedFile(left, right) {
+	const normalize = (value) => {
+		const text = String(value || "").replace(/\\/g, "/").replace(/\/+$/, "");
+		if (text === "") return "";
+		try { return resolve(text); } catch { return text; }
+	};
+	const a = normalize(left);
+	const b = normalize(right);
+	return a !== "" && b !== "" && a === b;
+}
+
+function appendMarkedBlocks(body, blocks) {
+	const fresh = blocks.map((block) => String(block || "").replace(/^\s+|\s+$/g, "")).filter((block) => block !== "");
+	if (fresh.length === 0) return body;
+	if (String(body).trim() === "") return fresh.join("\n\n");
+	const separator = body.endsWith("\n\n") ? "" : body.endsWith("\n") ? "\n" : "\n\n";
+	return body + separator + fresh.join("\n\n");
+}
+
+// Reconcile a text with the complete set of fresh marked blocks. Exact file names win first; an old mark left by
+// RULES.md is then used as a migration slot for a new home. A block standing nowhere is appended once. Text around
+// the marks is retained, including harness guidance and the text before and after a marked block.
 export function replaceOrCarryBlocks(text, blocks) {
-	let body = String(text || "");
-	let appended = false;
-	let rewritten = 0;
-	for (const block of blocks) {
-		const fresh = String(block || "").replace(/^\s+|\s+$/g, "");
-		if (fresh === "") { continue; }
-		const name = blockFileOf(fresh);
-		const standing = markedBlocksOf(body).find((entry) => name !== "" && entry.file === name);
-		if (standing) {
-			body = body.slice(0, body.indexOf(standing.text)) + fresh + body.slice(body.indexOf(standing.text) + standing.text.length);
-			rewritten += 1;
+	const body = String(text || "");
+	const desired = [];
+	const desiredFiles = new Set();
+	for (const raw of blocks || []) {
+		const fresh = String(raw || "").replace(/^\s+|\s+$/g, "");
+		if (fresh === "") continue;
+		const file = blockFileOf(fresh);
+		if (file !== "" && desiredFiles.has(file)) continue;
+		if (file !== "") desiredFiles.add(file);
+		desired.push({ file: file, text: fresh, used: false });
+	}
+	if (desired.length === 0) return { patched: false, text: body, appended: false, rewritten: 0 };
+	const standing = markedBlocksOf(body);
+	if (standing.length === 0) {
+		const next = appendMarkedBlocks(body, desired.map((entry) => entry.text));
+		return { patched: next !== body, text: next, appended: true, rewritten: 0 };
+	}
+	const replacements = standing.map(() => null);
+	const used = new Set();
+	for (let i = 0; i < standing.length; i += 1) {
+		const match = desired.find((entry) => !entry.used && entry.file !== "" && sameMarkedFile(entry.file, standing[i].file));
+		if (!match) continue;
+		match.used = true;
+		used.add(i);
+		replacements[i] = match.text;
+	}
+	for (let i = 0; i < standing.length; i += 1) {
+		if (used.has(i)) continue;
+		const match = desired.find((entry) => !entry.used);
+		if (!match) {
+			replacements[i] = "";
 			continue;
 		}
-		body = body.replace(/^\s+|\s+$/g, "") + (body.replace(/^\s+|\s+$/g, "") === "" ? "" : "\n\n") + fresh;
-		appended = true;
+		match.used = true;
+		used.add(i);
+		replacements[i] = match.text;
 	}
-	return { patched: body !== String(text || ""), text: body, appended: appended, rewritten: rewritten };
+	let next = body;
+	for (let i = standing.length - 1; i >= 0; i -= 1) {
+		const replacement = replacements[i];
+		if (replacement === null) continue;
+		next = next.slice(0, standing[i].start) + replacement + next.slice(standing[i].end);
+	}
+	const missing = desired.filter((entry) => !entry.used).map((entry) => entry.text);
+	const appended = missing.length > 0;
+	next = appendMarkedBlocks(next, missing);
+	const rewritten = standing.filter((entry, index) => replacements[index] !== null && replacements[index] !== entry.text).length;
+	return { patched: next !== body, text: next, appended: appended, rewritten: rewritten };
 }
 
-// The marked standing block wherever it stands in a system text, rewritten in place. This is the half the
-// request guard needs once the block lives inside another section: the wrapper around it and the text beside
-// it are not touched.
+// Replace one marked block for older single-block callers. Unlike the complete-set reconciliation above, this
+// leaves other watched blocks standing; the extension itself uses replaceOrCarryBlocks with the whole set.
 export function replaceMarkedRulesBlock(text, fresh) {
 	const body = String(text || "");
-	const start = body.indexOf(RULES_MARK_OPEN);
-	if (start === -1) { return { patched: false, text: body }; }
-	const closeAt = body.indexOf(RULES_MARK_CLOSE, start);
-	const end = closeAt === -1 ? body.length : closeAt + RULES_MARK_CLOSE.length;
 	const held = String(fresh || "").replace(/^\s+|\s+$/g, "");
-	const next = body.slice(0, start) + held + body.slice(end);
-	if (next === body) { return { patched: false, text: body }; }
-	return { patched: true, text: next };
+	if (held === "") return { patched: false, text: body };
+	const freshBlocks = markedBlocksOf(held);
+	if (freshBlocks.length > 1) {
+		const placed = replaceOrCarryBlocks(body, freshBlocks.map((entry) => entry.text));
+		return { patched: placed.patched, text: placed.text };
+	}
+	const freshBlock = freshBlocks.length === 1 ? freshBlocks[0].text : held;
+	const standing = markedBlocksOf(body);
+	if (standing.length === 0) return { patched: true, text: appendMarkedBlocks(body, [freshBlock]) };
+	const file = blockFileOf(freshBlock);
+	const index = file === "" ? 0 : standing.findIndex((entry) => sameMarkedFile(entry.file, file));
+	const target = standing[index === -1 ? 0 : index];
+	const next = body.slice(0, target.start) + freshBlock + body.slice(target.end);
+	return { patched: next !== body, text: next };
 }
 
-// Whether the composition still carries the section the extension used to add on its own.
-// A section of a composed system text, with the standing block carried inside it and the text already there
-// left in place: the harness's own guidance keeps its seat and the marked block is rewritten or appended
-// beside it. Nothing is patched when the section already carries exactly this block.
+// Carry a block (or a complete set of blocks) inside the harness's rules section, or append it when no mark stands.
+export function carryBlockInRulesSection(harnessText, block) {
+	const body = String(harnessText || "");
+	const fresh = String(block || "").replace(/^\s+|\s+$/g, "");
+	if (fresh === "") return body;
+	const freshBlocks = markedBlocksOf(fresh);
+	if (freshBlocks.length > 0) return replaceOrCarryBlocks(body, freshBlocks.map((entry) => entry.text)).text;
+	const open = body.indexOf(RULES_MARK_OPEN);
+	if (open === -1) return body === "" ? fresh : body + (body.endsWith("\n") ? "\n" : "\n\n") + fresh;
+	const closeAt = body.indexOf(RULES_MARK_CLOSE, open);
+	const end = closeAt === -1 ? body.length : closeAt + RULES_MARK_CLOSE.length;
+	return body.slice(0, open) + fresh + body.slice(end);
+}
+
 export function carryBlockInSectionOfSystemText(text, name, fresh) {
 	const body = String(text || "");
 	const open = `<${name}>`;
 	const close = `</${name}>`;
 	const start = body.indexOf(open);
-	if (start < 0) { return { patched: false, text: body }; }
+	if (start < 0) return { patched: false, text: body };
 	const end = body.indexOf(close, start);
-	if (end < 0) { return { patched: false, text: body }; }
+	if (end < 0) return { patched: false, text: body };
 	const inner = body.slice(start + open.length, end);
 	const composed = carryBlockInRulesSection(inner, fresh);
-	if (composed === inner) { return { patched: false, text: body }; }
+	if (composed === inner) return { patched: false, text: body };
 	return { patched: true, text: body.slice(0, start) + open + composed + close + body.slice(end + close.length) };
 }
 
@@ -160,7 +212,8 @@ export function hasOwnRulesSection(sections) {
 // A rule a run rewrites goes into the live text, and the shipped default is what a fresh install seeds from.
 // Two names, because the default and the live text are different things: the default is reviewed like source and
 // lives in the repository, the live text is what the reader edits and lives in the agent home.
-const LIVE_RULES_FILE_NAME = "RULES.md";
+const LIVE_RULES_FILE_NAME = "AGENTS.md";
+const LEGACY_RULES_FILE_NAME = "RULES.md";
 
 // Row 1.1 of the-rules-file-is-one-file-in-the-agent-home, on the reader's word of 2026-11-27: the file with the
 // rules stands in the agent home - the directory the machine already keeps its settings, packages and skills in
@@ -168,62 +221,70 @@ const LIVE_RULES_FILE_NAME = "RULES.md";
 // instead of a file named for the extension under a state home.
 function envValueOf(deps, name) {
 	const reader = deps && typeof deps.envValue === "function" ? deps.envValue : null;
-	if (reader !== null) { return String(reader(name) || ""); }
-	if (typeof process === "undefined" || !process.env) { return ""; }
+	if (reader !== null) return String(reader(name) || "");
+	if (typeof process === "undefined" || !process.env) return "";
 	return String(process.env[name] || "");
 }
 
 export function agentHomeOf(deps) {
-	if (typeof deps.agentHome === "function") { return String(deps.agentHome()); }
-	// A machine that hands no agent home still has one: the same order pi itself resolves it in.
+	if (deps && typeof deps.agentHome === "function") return String(deps.agentHome());
 	const named = String(envValueOf(deps, "PI_CONFIG_DIR") || envValueOf(deps, "PI_CODING_AGENT_DIR"));
-	if (named !== "") { return named; }
-	const home = String(envValueOf(deps, "HOME"));
-	return home === "" ? join(".pi", "agent") : join(home, ".pi", "agent");
+	if (named !== "") return named;
+	const home = String(envValueOf(deps, "HOME")) || homedir();
+	return join(home, ".pi", "agent");
 }
 
+// The global reader home is Pi's own AGENTS.md, not the retired RULES.md. An old environment override is accepted
+// only when it still names AGENTS.md; a RULES.md override must not make a legacy file a second watched source.
+function agentsOverrideOf(deps) {
+	const named = String(envValueOf(deps, "PI_WORKBENCH_AGENTS_FILE") || envValueOf(deps, "PI_WORKBENCH_RULES_FILE") || "");
+	return named !== "" && basename(named).toLowerCase() === "agents.md" ? named : "";
+}
+
+export function globalAgentsPathOf(deps) {
+	return agentsOverrideOf(deps) || join(agentHomeOf(deps), LIVE_RULES_FILE_NAME);
+}
+
+// Kept under the old exported name for callers of the kernel. Its value is now global AGENTS.md.
 export function liveRulesPathOf(deps) {
-	// Row 3.1 of the-rules-and-tools-are-measured-then-cut: the arms gate has to greet a run with a candidate rules text while every other part of the machine stays as it is, so the live file can be named from the environment. Nothing else names it.
-	const named = envValueOf(deps, "PI_WORKBENCH_RULES_FILE");
-	if (named !== "") { return named; }
-	return join(agentHomeOf(deps), LIVE_RULES_FILE_NAME);
+	return globalAgentsPathOf(deps);
 }
 
-// The machine rules text: the minimum a run needs to work and the base names a route line assumes, watched on its
-// own and carried as <machine_rules>. Row 1.1 of rules-carry-routes-and-machine-rules-stand-alone, on the reader's
-// word of 2026-12-01 naming the top level of the agent home. The named override is the same kind of door the
-// reader's text has, so the arms gate can greet a run with a candidate machine text too.
 const MACHINE_RULES_FILE_NAME = "MACHINE_RULES.md";
 
 export function machineRulesPathOf(deps) {
 	const named = envValueOf(deps, "PI_WORKBENCH_MACHINE_RULES_FILE");
-	if (named !== "") { return named; }
+	if (named !== "") return named;
 	return join(agentHomeOf(deps), MACHINE_RULES_FILE_NAME);
 }
 
-// Row 1.1 of the-standing-rules-are-watched-not-re-read-every-run: the reading holds what it already read and
-// re-reads the live rules text only when that file actually changed - its size and modification time decide, so a
-// machine whose rules were not written pays one stat per composition instead of two file opens. What must never
-// survive is a rule older than the last change, not a read. The held text is keyed by the caller's own machine
-// (its deps value), so a test that names a temporary data home never reads another test's rules.
+// A reading is held per caller and per path. The stamp is the file's own answer to "did I change"; a watch can
+// explicitly retire it when a write has the same size and timestamp. No rules text is written by a reading.
 const heldReadings = new WeakMap();
 
-// The file's own answer to "did I change": its size and modification time, or a named absence. A source that
-// hands no stat gets the stat this module would use, so the reading works for a caller that has not been updated.
 export function rulesStampOf(deps, path) {
 	try {
 		const stat = typeof deps.stat === "function" ? deps.stat(path) : statSync(path);
-		if (!stat) { return "absent"; }
-		return `${String(stat.size)}:${String(Math.round(stat.mtimeMs))}`;
+		if (!stat) return "absent";
+		return `${String(stat.size)}:${String(stat.mtimeMs)}:${String(stat.ctimeMs || "")}`;
 	} catch {
 		return "unreadable";
 	}
 }
 
-// A rule written since the last composition is in the next composition's text. There is one rules text and it is the
-// machine's own: the extension ships no rules of its own and writes none for a machine that has none yet, so a missing
-// file is an answer that names the file rather than a composition invented on the spot (row 2.1 of
-// the-rules-file-is-one-file-in-the-agent-home, the reader's word of 2026-11-27: the one file is the source of all rules).
+function rulesFileExists(deps, path) {
+	try {
+		if (typeof deps.stat === "function") {
+			const stat = deps.stat(path);
+			if (stat) return true;
+		} else {
+			statSync(path);
+			return true;
+		}
+	} catch { /* a missing ancestor AGENTS.md is not an error */ }
+	try { deps.readFile(path); return true; } catch { return false; }
+}
+
 export function rulesReadingOf(deps, livePath) {
 	const stamp = rulesStampOf(deps, livePath);
 	let held = heldReadings.get(deps);
@@ -240,45 +301,88 @@ export function rulesReadingOf(deps, livePath) {
 	try {
 		text = String(deps.readFile(livePath)).replace(/\s+$/, "");
 	} catch {
-		const problem = `no rules text at ${livePath}: the rules live in the two files the machine names, written by the reader or by a run at his word`;
+		const problem = `no rules text at ${livePath}: the rules live in global and applicable local AGENTS.md and MACHINE_RULES.md, written by the reader or by a run at his word`;
 		deps.log(`[workbench] ${problem}`);
-		return { livePath: livePath, liveChars: 0, seeded: false, reRead: true, problem: problem, text: "" };
+		return { livePath: livePath, liveChars: 0, seeded: false, reRead: true, problem: problem, text: "", readAt: "" };
 	}
-	// The moment of the reading travels with the text: the marked block names it, and a later run can tell a
-	// carried block from a stale one (row 1.4 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives).
-	// A re-read that answers the text it already held is no rule that moved, so it keeps the moment of the reading
-	// it replaces. The moment stands inside the block text, and a block stamped with a new moment is a block the
-	// request guard rewrites: measured on this machine 2026-12-02, 54 requests were rewritten with the same line
-	// saying "no rule had moved since the last reading", every one of them paid for a stamp rather than for a rule.
+	// A re-read that answers the same text keeps its original moment, so a watch event without a wording change
+	// does not invalidate an otherwise identical prompt cache.
 	const keptReading = heldEntry === undefined ? null : heldEntry.answer;
 	const answer = { livePath: livePath, liveChars: text.length, problem: "", text: text, readAt: keptReading !== null && keptReading.text === text ? keptReading.readAt : new Date().toISOString() };
-	// A reading that could not read anything is not held: the next composition has to try the file again rather
-	// than answer from an empty text it failed to read.
-	// The stamp is taken again after the reading: a composition that had to seed the file wrote it on the way
-	// in, and holding the stamp of a file that was not there yet would make the very next composition read it twice.
 	held.set(livePath, { stamp: rulesStampOf(deps, livePath), answer: answer });
 	return { seeded: false, reRead: true, livePath: answer.livePath, liveChars: answer.liveChars, problem: answer.problem, text: answer.text, readAt: answer.readAt };
 }
 
-// The reader's own rules text - the one his skills and his rules stand in.
 export function rulesReading(deps) {
 	return rulesReadingOf(deps, liveRulesPathOf(deps));
 }
 
-// The two rules texts a session stands over, answered as the paths this machine reads them from. The watch stands
-// on these files and on nothing else: the home they stand in is the agent home, which also holds the settings,
-// the lock files, the model store and the run records of the machine, and those move between the steps of every
-// run (measured 2026-12-02: 307 watch lines over such entries in one day, none of them naming a rule).
-export function watchedRulesTextsOf(deps) {
-	const source = deps || defaultRulesSource();
-	return [liveRulesPathOf(source), machineRulesPathOf(source)];
+function rulesPathKey(deps, path) {
+	let cwd = "";
+	try { cwd = typeof deps.cwd === "function" ? String(deps.cwd()) : ""; } catch { cwd = ""; }
+	if (cwd === "" && typeof process !== "undefined" && typeof process.cwd === "function") cwd = process.cwd();
+	return resolve(cwd || ".", String(path || ""));
 }
 
-// Row 1.1 of rules-carry-routes-and-machine-rules-stand-alone: the two watched texts answered together, each with
-// its own path, its own moment and its own problem when its file is absent.
-export function rulesReadingsOf(deps) {
+function rulesPathAdd(paths, deps, path) {
+	const raw = String(path && path.path !== undefined ? path.path : path || "").trim();
+	if (raw === "" || basename(raw).toLowerCase() !== "agents.md") return;
+	const absolute = rulesPathKey(deps, raw);
+	if (!paths.some((held) => rulesPathKey(deps, held) === rulesPathKey(deps, absolute))) paths.push(absolute);
+}
+
+// Pi's context inventory is accepted in addition to ancestry discovery. Only actual AGENTS.md names enter the set;
+// a sibling RULES.md or a settings file is never promoted into a watched rules text.
+export function localAgentsPathsOf(deps, suppliedPaths) {
 	const source = deps || defaultRulesSource();
-	return { reader: rulesReadingOf(source, liveRulesPathOf(source)), machine: rulesReadingOf(source, machineRulesPathOf(source)) };
+	const paths = [];
+	for (const path of suppliedPaths || []) rulesPathAdd(paths, source, path);
+	let cwd = "";
+	try { cwd = typeof source.cwd === "function" ? String(source.cwd()) : ""; } catch { cwd = ""; }
+	if (cwd !== "") {
+		let current = resolve(cwd);
+		while (true) {
+			const candidate = join(current, "AGENTS.md");
+			if (rulesFileExists(source, candidate)) rulesPathAdd(paths, source, candidate);
+			const parent = dirname(current);
+			if (parent === current) break;
+			current = parent;
+		}
+	}
+	return paths;
+}
+
+export function watchedReaderPathsOf(deps, suppliedPaths) {
+	const source = deps || defaultRulesSource();
+	const paths = [globalAgentsPathOf(source)];
+	for (const path of localAgentsPathsOf(source, suppliedPaths)) {
+		if (!paths.some((held) => rulesPathKey(source, held) === rulesPathKey(source, path))) paths.push(path);
+	}
+	return paths;
+}
+
+// Every watched text, answered as the paths this machine reads them from. No directory-level watch is used: the
+// agent home also holds settings, lock files, the model store and run records.
+export function watchedRulesTextsOf(deps, suppliedPaths) {
+	const source = deps || defaultRulesSource();
+	const paths = watchedReaderPathsOf(source, suppliedPaths);
+	const machine = machineRulesPathOf(source);
+	if (!paths.some((held) => rulesPathKey(source, held) === rulesPathKey(source, machine))) paths.push(machine);
+	return paths;
+}
+
+// Every watched reading, with the singular reader and machine readings kept as named views for existing callers.
+// `watched` is the authoritative list: composition, watches, compaction and audit all iterate this same set.
+export function rulesReadingsOf(deps, suppliedPaths) {
+	const source = deps || defaultRulesSource();
+	const paths = watchedRulesTextsOf(source, suppliedPaths);
+	const watched = paths.map((path) => rulesReadingOf(source, path));
+	const globalPath = globalAgentsPathOf(source);
+	const machinePath = machineRulesPathOf(source);
+	const reader = watched.find((entry) => rulesPathKey(source, entry.livePath) === rulesPathKey(source, globalPath)) || rulesReadingOf(source, globalPath);
+	const machine = watched.find((entry) => rulesPathKey(source, entry.livePath) === rulesPathKey(source, machinePath)) || rulesReadingOf(source, machinePath);
+	const local = watched.filter((entry) => rulesPathKey(source, entry.livePath) !== rulesPathKey(source, globalPath) && rulesPathKey(source, entry.livePath) !== rulesPathKey(source, machinePath));
+	return { reader: reader, global: reader, local: local, locals: local, machine: machine, watched: watched, readerTexts: watched.filter((entry) => rulesPathKey(source, entry.livePath) !== rulesPathKey(source, machinePath)) };
 }
 
 export function standingMachineRules(deps) {
@@ -410,11 +514,11 @@ export const RULES_MARK_CLOSE = "[[/pi-workbench:rules]]";
 // never a phrase a model judges. The list is closed - a skill that names a trigger outside it is refused at
 // load, because an open list would let a skill decide when it is carried.
 //
-// Which of these the kernel computes today, and where it says so: change-open and change-archived come from
-// the OpenSpec roots and the archives of the session; rules-file-moved from the rule-write path and from the watch
-// that stands on each rules file (both retire the reading the session holds of that file); session-compacted from session_compact; reader-message from message_end; step-over-bound from the shell
-// bound this kernel already applies. The rest are named so a skill can declare them and stay uncarried until
-// the state beside them is computed - a declared trigger is not a carried body.
+// Which of these the kernel computes today, and where it says so: rules-file-moved from the rule-write path and
+// from the watch that stands on each rules file (both retire the reading the session holds of that file);
+// session-compacted from session_compact; reader-message from message_end; step-over-bound from the shell bound
+// this kernel already applies. The rest are named so a skill can declare them and stay uncarried until the state
+// beside them is computed - a declared trigger is not a carried body.
 // Row 1.2 of the-standing-rules-block-is-placed-and-counted: the bounds the standing rules text stays
 // inside. Each number was read off the live text on 2026-11-29 - 12,171 characters, 36 lines, 18 rules, the
 // longest rule 1,448 characters - rounded up so the reader can add the next few rules without tripping a
@@ -506,7 +610,6 @@ export const RUN_GROUNDS = Object.freeze([
 	{ ground: "shell", namedBy: [/\bshell\b/i, /\bbash\b/i, /here-document/i, /\bcommand line\b/i] },
 	{ ground: "tool-call", namedBy: [/\btools?\b/i, /\bdoors?\b/i, /\bcalls?\b/i, /\bwrapper\b/i, /\bcodemode\b/i] },
 	{ ground: "file", namedBy: [/\bfiles?\b/i, /\bsources?\b/i, /\bcode\b/i, /\btexts?\b/i, /\bcontents\b/i, /\bdocuments?\b/i] },
-	{ ground: "planning-record", namedBy: [/\bopenspec\b/i, /\bchanges?\b/i, /\bspecs?\b/i, /\bspecification\b/i, /\bartifacts?\b/i, /\bproposals?\b/i, /\bchecklist\b/i, /\brows?\b/i, /\bwork record\b/i] },
 	{ ground: "scratch-ground", namedBy: [/scratch/i, /\bdrafts?\b/i, /\btemporary\b/i, /\/tmp\b/i, /\/var\/tmp\b/i, /\/dev\/shm\b/i, /memory-backed/i] },
 	{ ground: "reader-message", namedBy: [/\breaders?\b/i, /\bmessages?\b/i, /\breports?\b/i, /\banswers?\b/i, /\breplies?\b/i, /\bprose\b/i, /\bparagraphs?\b/i] },
 	{ ground: "research", namedBy: [/\binternet\b/i, /\bweb\b/i, /search engine/i, /\bsearch(?:es)?\b/i, /\bfetch\b/i, /beyond the checkout/i] },
@@ -520,7 +623,6 @@ export const RUN_ACTIONS = Object.freeze([
 	{ action: "read-file", ground: "file", verbs: [/\bread(s|ing)?\b/i, /\bopen(?:s|ed|ing)?\b/i, /look(?:s|ed)? at/i, /\binspect/i, /\bseen\b/i] },
 	{ action: "write-file", ground: "file", verbs: [/\bwrit(?:e|es|ing|ten)\b/i, /\bcreat(?:e|es|ing)\b/i, /\bsav(?:e|es|ing)\b/i, /\bappend/i, /\bproduc(?:e|es|ing)\b/i] },
 	{ action: "edit-file", ground: "file", verbs: [/\bedit(?:s|ed|ing)?\b/i, /\breplac(?:e|es|ing|ement)\b/i, /rewrit/i, /\bpatch/i, /\bmodif/i, /\bchang(?:e|es|ed|ing)\b/i, /\bamend/i] },
-	{ action: "write-planning-record", ground: "planning-record", verbs: [] },
 	{ action: "write-scratch", ground: "scratch-ground", verbs: [] },
 	{ action: "send-reader-message", ground: "reader-message", verbs: [] },
 	{ action: "research-step", ground: "research", verbs: [] },
@@ -533,7 +635,6 @@ export const RUN_MEASURES = Object.freeze([
 	{ measure: "made-or-missing", namedBy: [] },
 	// No bare comparatives: rather than says only that a rule compares two things, not that it governs a shell step standing in a tool's place.
 	{ measure: "repeats-a-tools-work", namedBy: [/repea(?:t|ts|ting|ted) (?:what|the work|a tool)/i, /redo(?:es|ing)?/i, /duplicat/i, /last resort/i, /in place of (?:a|the) tool/i, /instead of (?:a|the) tool/i, /rather than (?:a|the) tool/i, /what (?:a|this) (?:tool|call|machine) answers/i] },
-	{ measure: "not-through-the-recording-tool", namedBy: [/with (?:the|that) tool/i, /the tool that records/i, /the recording tool/i, /\bdirectly\b/i, /straight at/i, /\bmanually\b/i, /by hand/i, /\bnot by (?:the|that) tool/i, /rather than (?:a |the )?(?:plain )?(?:write|edit|tool)/i, /instead of (?:a |the )?(?:plain )?(?:write|edit|tool)/i, /a (?:plain )?(?:write|edit) aimed at/i] },
 	// The word script is cut: here it means a script handed to a tool, not the alphabet a file was written in.
 	{ measure: "script-the-text-was-written-in", namedBy: [/\benglish\b/i, /\brussian\b/i, /\blanguages?\b/i, /\balphabets?\b/i, /\bcyrillic\b/i, /non-?latin/i, /\blatin\b/i, /writ(?:e|es|ten|ing) in/i, /\bdocumentation\b/i, /\bdocs?\b/i] },
 	{ measure: "read-before-the-edit", namedBy: [/\bbefore(?:hand)?\b/i, /\bfirst\b/i, /\bafter\b/i, /follows/i, /preced/i, /\bprior\b/i, /without a read/i, /already read/i] },
@@ -553,27 +654,24 @@ function namesAny(patterns, body) {
 // where it runs, at the start of a command segment, so a path or a command named inside prose, an argument,
 // or a quoted message is not a shell run - the other sighted failure.
 //
-// The first rule names the files its tools answer, because the rule that came before it named a directory
-// instead. Measured 2026-11-18 over this machine's own session: of the commands that rule counted, 36 touched
-// a path under openspec/changes/ and named no planning file at all - the session's research note, the two report
-// files kept with a change, a spec delta read back after writing it. A number quoted in a report may not be
-// wider than the pattern behind it, so a document no tool answers now falls to the last rule, which says so.
-export const PLANNING_FILES = ["tasks.md", "proposal.md", "design.md", "README.md", "work.json", "spec.md", "the specs directory"];
-
+// Shell commands whose work a base tool already answers. The patterns describe the command, not a project's
+// project records: the reading classifies a repeated mistake, not a particular tool family.
 export const SHELL_FOR_A_TOOL = [
 	{
-		name: "openspec planning file read by shell",
-		pattern: /(?:^|[;&|]\s*)(?:grep|cat|head|sed|ls|find|awk|python\d?|node)\b[^|;&]*(?:openspec\/(?:changes|specs)\/[^|;&\s]*(?:tasks\.md|proposal\.md|design\.md|README\.md|work\.json|spec\.md)|openspec\/specs\b)/,
+		name: "shell file read where a read tool answers it",
+		pattern: /(?:^|[;&|]\s*)(?:cat|head)\b[^|;&]*/,
 	},
 	{
-		name: "openspec CLI by shell",
-		pattern: /(?:^|[;&|]\s*)(?:npx\s+--no-install\s+)?openspec\s+(?:list|status|show|validate|instructions|doctor|linked|spec|templates|schemas)\b/,
+		name: "shell numbered file read where a read tool answers it",
+		pattern: /(?:^|[;&|]\s*)sed\s+-n\b[^|;&]*/,
 	},
 	{
-		name: "openspec change document read by shell, no planning tool answers it",
-		pattern: /(?:^|[;&|]\s*)(?:grep|cat|head|sed|ls|find|awk|python\d?|node)\b[^|;&]*openspec\/(?:changes|specs)\//,
-		// Not a repeat of anything a tool answers: printed as its own count, never as a wasted move.
-		repeatOfAToolCall: false,
+		name: "shell text search where a grep tool answers it",
+		pattern: /(?:^|[;&|]\s*)(?:grep|rg|ag)\b[^|;&]*/,
+	},
+	{
+		name: "shell directory listing where an ls tool answers it",
+		pattern: /(?:^|[;&|]\s*)ls\b[^|;&]*/,
 	},
 ];
 /** The shapes a rule can be answered by. Each entry names the actions it governs, the measure its trace takes of
@@ -588,18 +686,11 @@ export const RUN_ACTION_SHAPES = Object.freeze([
 		trace: "shell calls whose command repeats work a tool of this machine answers, classified by SHELL_FOR_A_TOOL in units/workbench/kernel.js",
 	},
 	{
-		shape: "planning-record",
-		actions: ["write-planning-record"],
-		measure: "not-through-the-recording-tool",
-		traceKind: "planning-write",
-		trace: "planning documents under openspec/ changed by a write or an edit door rather than by the tool that records them",
-	},
-	{
 		shape: "research-step",
 		actions: ["research-step"],
 		measure: "made-or-missing",
 		traceKind: "research-step",
-		trace: "the web readings a run called, beside the windows of the same records that worked a planning document",
+		trace: "the web readings a run called in the same window",
 	},
 	{
 		shape: "written-text-script",
@@ -659,10 +750,8 @@ export function ruleShapesOf(ruleText, named) {
 // already carries; these name what the step must do and the call that does it.
 export const STEP_REMINDER_MARK = "Step reminder:";
 // What a step of an action owes, said about the step and not about any rule. The calls that pay it are named by
-// the tools that perform the step, not here: this module names no planning tool (the-workbench-kernel-stands-
-// apart-from-what-it-produced, row 1.2).
+// the tools that perform the step, not here: this module names no tool-specific recording door.
 export const STEP_OWES = Object.freeze({
-	"write-planning-record": "the row's own Verify line, satisfied by the evidence written with the tick",
 	"research-step": "one reading taken from beyond the checkout, named by where it came from and the day it was read",
 	"edit-file": "a read of the file taken before the edit",
 });
@@ -718,10 +807,6 @@ export function untraceableOutcomeOf(ruleText) {
 // the answer handed to one run at its boundary are answered by one classifier.
 const WRAPPER_TOOL = "codemode";
 const BACKTICK = String.fromCharCode(96);
-// Which doors of this machine record a planning document is a fact of its verbs. This module stands apart from
-// the verbs it watches (units/workbench/kernel-boundary.test.mjs guards that), so the caller hands the recording
-// doors in as planningTools and only the ground they act on is named here.
-const PLANNING_PATH = /(?:^|\/)openspec\/(?:changes|specs)\//;
 // Scratch ground is not documentation. The drafts path the machine's own rules text names, and the temporary
 // directories a run writes a message or a payload into, hold text on its way to the reader rather than a document
 // or a piece of code, so the written-in-english trace counts none of them (row 1.1).
@@ -798,12 +883,6 @@ function fieldOf(region, name) {
 	return out;
 }
 
-function isPlanningDoor(door, planningTools) {
-	if (planningTools.includes(door.tool)) { return true; }
-	if (door.tool === "write" || door.tool === "edit") { return PLANNING_PATH.test(fieldOf(door.region, "path")); }
-	return false;
-}
-
 /** The shape of a reader-facing message the machine's own rules text rules out: a heading line or a bullet line. */
 function shapedLinesOf(text) {
 	return String(text).split("\n").filter((line) => /^#{1,6}\s/.test(line) || /^\s*[-*]\s+\S/.test(line));
@@ -833,7 +912,6 @@ export function traceEventsOfWindow(input) {
 	const doors = Array.isArray(input.doors) ? input.doors.slice() : [];
 	const turns = Array.isArray(input.turns) ? input.turns.slice() : [];
 	const readPaths = input.readPaths instanceof Set ? input.readPaths : new Set();
-	const planningTools = Array.isArray(input.planningTools) ? input.planningTools : [];
 	const events = [];
 	// shell-repeats-a-tool: a shell call whose command repeats work a tool of this machine answers.
 	for (const door of doors) {
@@ -842,14 +920,6 @@ export function traceEventsOfWindow(input) {
 		if (command === "") { continue; }
 		const rule = SHELL_FOR_A_TOOL.find((each) => each.pattern.test(command));
 		events.push({ traceKind: "shell-repeats-a-tool", breach: Boolean(rule), detail: rule ? command.slice(0, 180) : "" });
-	}
-	// planning-write: the recording tool, beside a write or an edit aimed straight at a planning file.
-	for (const door of doors) {
-		if (planningTools.includes(door.tool)) { events.push({ traceKind: "planning-write", breach: false, detail: "" }); continue; }
-		if (door.tool !== "write" && door.tool !== "edit") { continue; }
-		const path = fieldOf(door.region, "path");
-		if (!PLANNING_PATH.test(path)) { continue; }
-		events.push({ traceKind: "planning-write", breach: true, detail: path });
 	}
 	// written-document: what a write or an edit carried into a file, read for the script it was written in.
 	for (const door of doors) {
@@ -875,9 +945,6 @@ export function traceEventsOfWindow(input) {
 	// research-step and draft-write are facts about a window, not about one door.
 	const research = doors.filter((door) => door.tool === "web_search" || door.tool === "web_fetch");
 	for (let step = 0; step < research.length; step += 1) events.push({ traceKind: "research-step", breach: false, detail: "" });
-	if (research.length === 0 && doors.length > 0 && doors.some((door) => isPlanningDoor(door, planningTools))) {
-		events.push({ traceKind: "research-step", breach: true, detail: `window opened by ${JSON.stringify(input.reader || "(a run at work)")}: planning work with no reading beyond the checkout` });
-	}
 	const drafts = doors.filter((door) => (door.tool === "write" || door.tool === "edit") && fieldOf(door.region, "path").startsWith(DRAFTS_ROOT));
 	for (let step = 0; step < drafts.length; step += 1) events.push({ traceKind: "draft-write", breach: false, detail: "" });
 	const longMessage = turns.find((turn) => turn.kind === "text" && String(turn.text).length >= REPORT_MESSAGE_MIN_CHARACTERS);
@@ -890,7 +957,7 @@ export function traceEventsOfWindow(input) {
 /** The trace one run left, read out of the conversation the harness hands its settle boundary
  *  (docs/extensions.md: agent_before_settle carries event.context.contextMessages). No record is opened for it:
  *  what the run did is already standing in its own context. */
-export function runTraceEventsOf(messages, planningTools) {
+export function runTraceEventsOf(messages) {
 	const calls = [];
 	const turns = [];
 	for (const message of messages || []) {
@@ -902,7 +969,7 @@ export function runTraceEventsOf(messages, planningTools) {
 			else if (part.type === "text" && role === "assistant") { turns.push({ kind: "text", text: String(part.text || "") }); }
 		}
 	}
-	return traceEventsOfWindow({ doors: doorsOfCalls(calls), turns: turns, reader: "(the run at work)", planningTools: planningTools });
+	return traceEventsOfWindow({ doors: doorsOfCalls(calls), turns: turns, reader: "(the run at work)" });
 }
 
 /** Answer each rule against the events the window produced. An event carries { traceKind, breach, detail } as the
@@ -1037,6 +1104,55 @@ export function entrySkillSplitsOf(skills, entryNames, bound) {
 		.map((skill) => ({ name: skill.name, file: skill.file, characters: skill.characters, bound: limit }));
 }
 
+// The skill homes a run can actually open. Project .agents/skills and .pi/skills are both reader-owned homes;
+// the old agent-home skills directory and declared packages remain readable so an existing route does not break.
+// The list is deliberately made from paths, not from a second hard-coded skill catalogue.
+export function skillDirectoriesOf(deps) {
+	const source = deps || defaultRulesSource();
+	const dirs = [];
+	const add = (path) => { if (path && !dirs.includes(path)) dirs.push(path); };
+	let agentHome = "";
+	let cwd = "";
+	let sourceRoot = "";
+	try { agentHome = String(source.agentHome()); } catch { /* the remaining homes still stand */ }
+	try { cwd = typeof source.cwd === "function" ? String(source.cwd()) : ""; } catch { cwd = ""; }
+	try { sourceRoot = typeof source.sourceRoot === "function" ? String(source.sourceRoot()) : ""; } catch { sourceRoot = ""; }
+	if (agentHome !== "") {
+		add(join(agentHome, "skills"));
+		let packages = [];
+		try { packages = source.listDir ? source.listDir(join(agentHome, "packages")) || [] : []; } catch { packages = []; }
+		for (const id of packages) add(join(agentHome, "packages", id, "skills"));
+	}
+	if (sourceRoot !== "") {
+		add(join(sourceRoot, "skills"));
+		add(join(sourceRoot, ".agents", "skills"));
+		add(join(sourceRoot, ".pi", "skills"));
+	}
+	if (cwd !== "") {
+		add(join(cwd, ".agents", "skills"));
+		add(join(cwd, ".pi", "skills"));
+		let parent = dirname(resolve(cwd));
+		while (parent !== resolve(cwd) && parent !== dirname(parent)) {
+			add(join(parent, ".agents", "skills"));
+			add(join(parent, ".pi", "skills"));
+			const next = dirname(parent);
+			if (next === parent) break;
+			parent = next;
+		}
+	}
+	let home = "";
+	try { home = typeof source.homeDir === "function" ? String(source.homeDir()) : ""; } catch { home = ""; }
+	if (home === "" && agentHome !== "") {
+		home = basename(agentHome) === "agent" && basename(dirname(agentHome)) === ".pi" ? dirname(dirname(agentHome)) : agentHome;
+	}
+	if (home === "") { try { home = homedir(); } catch { home = ""; } }
+	if (home !== "") {
+		add(join(home, ".agents", "skills"));
+		add(join(home, ".pi", "skills"));
+	}
+	return dirs;
+}
+
 export function skillsListedFor(source, dirs) {
 	const listed = [];
 	const seen = new Set();
@@ -1115,7 +1231,7 @@ export function routeSituationOf(line) {
 export function routeDuplicatesOf(routes) {
 	const bySituation = new Map();
 	for (const route of routes || []) {
-		const situation = routeSituationOf(route.line);
+		const situation = routeSituationOf(route.line) || (route.skill ? String(route.skill) : "");
 		if (situation === "") { continue; }
 		const held = bySituation.get(situation) || [];
 		held.push(route);
@@ -1123,9 +1239,45 @@ export function routeDuplicatesOf(routes) {
 	}
 	const duplicates = [];
 	for (const [situation, held] of bySituation) {
-		if (held.length > 1) { duplicates.push({ situation: situation, lines: held.map((route) => route.line), rulesTexts: held.map((route) => String(route.rulesText || "")) }); }
+		if (held.length > 1) {
+			const paths = held.map((route) => String(route.rulesText || route.path || ""));
+			duplicates.push({ kind: "route", situation: situation, lines: held.map((route) => route.line), rulesTexts: paths, paths: paths });
+		}
 	}
 	return duplicates;
+}
+
+// Duplicate rules and routes are a reading, never a merge. The input is the complete watched set, so a line that
+// stands in global AGENTS.md, a local AGENTS.md and MACHINE_RULES.md is reported with every path rather than with
+// whichever file happened to be read first. Exact rule lines are compared after their list marker and spacing are
+// removed; route lines use the situation reading above, which also catches two paths to the same skill.
+export function duplicateRulesReportOf(texts) {
+	const entries = (texts || []).map((entry) => ({
+		path: String((entry && (entry.path || entry.livePath)) || ""),
+		text: String((entry && entry.text) || ""),
+	}));
+	const routes = [];
+	const exact = new Map();
+	for (const entry of entries) {
+		for (const route of skillRoutesOf(entry.text, [])) routes.push({ ...route, rulesText: entry.path, path: entry.path });
+		for (const raw of entry.text.split("\n")) {
+			const line = String(raw).trim();
+			if (!/^(?:[-*]|\d+\.)/.test(line)) continue;
+			const normalized = line.replace(/^[-*]\s*/, "").replace(/^\d+\.\s*/, "").replace(/\s+/g, " ").trim();
+			if (normalized === "") continue;
+			const held = exact.get(normalized) || [];
+			held.push({ line, path: entry.path });
+			exact.set(normalized, held);
+		}
+	}
+	const duplicates = routeDuplicatesOf(routes);
+	for (const [normalized, held] of exact) {
+		if (held.length < 2) continue;
+		if (duplicates.some((duplicate) => duplicate.lines.some((line) => held.some((entry) => entry.line === line)))) continue;
+		const paths = held.map((entry) => entry.path);
+		duplicates.push({ kind: "rule", situation: normalized, lines: held.map((entry) => entry.line), rulesTexts: paths, paths });
+	}
+	return { duplicates, routes };
 }
 
 // Which of the listed skills the reader's own rules text names, in the order the rules text first names them
@@ -1232,7 +1384,16 @@ export function ruleSkillOpenCountingOf(deps, skillDirs) {
 		const match = SKILL_FILE_PATH.exec(path);
 		if (!match || opened.has(match[1])) { return undefined; }
 		if (sizes === null) {
-			const named = ruleNamedSkillsOf(rulesReading(deps).text, skillsListedFor(deps, skillDirs));
+			const readings = rulesReadingsOf(deps).watched;
+			const named = [];
+			const namedFiles = new Set();
+			for (const reading of readings) {
+				for (const skill of ruleNamedSkillsOf(reading.text, skillsListedFor(deps, skillDirs))) {
+					if (namedFiles.has(skill.file)) continue;
+					namedFiles.add(skill.file);
+					named.push(skill);
+				}
+			}
 			sizes = new Map(named.map((skill) => [skill.name, skill.characters]));
 		}
 		if (!sizes.has(match[1])) { return undefined; }
@@ -1473,6 +1634,21 @@ export function markedMachineRulesBlock(deps) {
 	return markedRulesBlockOf(deps, machineRulesPathOf(deps || defaultRulesSource()));
 }
 
+// Every watched file gets its own marked block. The blocks are composed from the same paths used by the watch
+// registry, so a local AGENTS.md cannot disappear from the prompt while its watch is still armed.
+export function markedWatchedRulesBlocks(deps, suppliedPaths) {
+	const source = deps || defaultRulesSource();
+	return watchedRulesTextsOf(source, suppliedPaths)
+		.map((path) => markedRulesBlockOf(source, path))
+		.filter((block) => block !== "");
+}
+
+// The joined form used by the forced standing prompt and by the request guard. Each block retains its own file=
+// mark; joining is not a second rules source and does not merge their text.
+export function markedWatchedRulesText(deps, suppliedPaths) {
+	return markedWatchedRulesBlocks(deps, suppliedPaths).join("\n\n");
+}
+
 function markedRulesBlockOf(deps, path) {
 	const reading = rulesReadingOf(deps || defaultRulesSource(), path);
 	if (reading.text === "") { return ""; }
@@ -1533,79 +1709,94 @@ export function replaceSectionOfSystemText(text, name, fresh) {
 
 // The system text of a provider payload, wherever that payload keeps it. An OpenAI-shaped payload carries a system
 // message whose content is a string or an array of text blocks; an Anthropic-shaped payload carries `system`.
-// The answer also names the object the text stands in and the field of it: that is where the fresh rules
-// text has to be put, and it is why the payload handed back is the payload handed in.
 export function systemTextOfPayload(payload) {
-	if (!payload) { return { found: false, text: "", where: "", holder: null, field: "" }; }
-	if (typeof payload.system === "string") { return { found: true, text: payload.system, where: "system", holder: payload, field: "system" }; }
+	if (!payload) return { found: false, text: "", where: "", holder: null, field: "" };
+	if (typeof payload.system === "string") return { found: true, text: payload.system, where: "system", holder: payload, field: "system" };
 	const messages = Array.isArray(payload.messages) ? payload.messages : [];
 	for (const message of messages) {
-		if (message?.role !== "system") { continue; }
-		if (typeof message.content === "string") { return { found: true, text: message.content, where: "message", holder: message, field: "content" }; }
+		if (message?.role !== "system") continue;
+		if (typeof message.content === "string") return { found: true, text: message.content, where: "message", holder: message, field: "content" };
 		if (Array.isArray(message.content)) {
-			const block = message.content.find((part) => part && typeof part.text === "string" && part.text.includes("<machine_rules>")) || message.content.find((part) => part && typeof part.text === "string");
-			if (block) { return { found: true, text: String(block.text), where: "message-block", holder: block, field: "text" }; }
+			const block = message.content.find((part) => part && typeof part.text === "string" && (part.text.includes("<machine_rules>") || part.text.includes(RULES_MARK_OPEN) || part.text.includes("<rules>"))) || message.content.find((part) => part && typeof part.text === "string");
+			if (block) return { found: true, text: String(block.text), where: "message-block", holder: block, field: "text" };
 		}
 	}
 	return { found: false, text: "", where: "", holder: null, field: "" };
 }
 
+function appendRulesSection(body, fresh) {
+	const prefix = body === "" ? "" : body.replace(/\s+$/, "") + "\n\n";
+	return `${prefix}<${MACHINE_RULES_SECTION}>\n${String(fresh).replace(/^\n+|\n+$/g, "")}\n</${MACHINE_RULES_SECTION}>`;
+}
+
+function markedSectionNameOf(body) {
+	const standing = markedBlocksOf(body);
+	for (const name of [HARNESS_RULES_SECTION, MACHINE_RULES_SECTION]) {
+		const open = `<${name}>`;
+		const close = `</${name}>`;
+		const start = body.indexOf(open);
+		const end = body.indexOf(close, start);
+		if (start < 0 || end < 0) continue;
+		const innerStart = start + open.length;
+		if (standing.some((block) => block.start >= innerStart && block.end <= end)) return name;
+	}
+	return "";
+}
+
 // Put the fresh rules text into the payload the run was handed, in the field that carries its system text, and
-// hand that same payload back. The rewrite builds no request of its own and hands back no wrapper: pi assigns the
-// value a before_provider_request handler returns AS the payload (dist/core/extensions/runner.js,
-// emitBeforeProviderRequest), so an answer shaped { payload: ... } replaces the request with a one-field object
-// carrying neither messages nor model. Measured on this machine 2026-11-27 and 2026-11-28: four runs ended with
-// the provider answering "messages must be a non-empty list: send at least one message", each one in the same
-// second as the journal line naming the rewrite.
+// hand that same payload back. A marked fresh reading is reconciled as a set: every watched file keeps its own
+// block, a block already in the request is replaced in place, and only a block standing nowhere is appended.
 export function payloadWithRules(payload, fresh) {
 	const found = systemTextOfPayload(payload);
-	if (!found.found) { return { patched: false, payload: payload, where: "", action: "" }; }
+	if (!found.found) return { patched: false, payload: payload, where: "", action: "" };
 	const body = String(found.text);
-	const open = "<machine_rules>";
-	const close = "</machine_rules>";
 	const held = String(fresh).replace(/^\s+|\s+$/g, "");
-	// Row 1.3 of rules-carry-routes-and-machine-rules-stand-alone: the fresh text may carry a block per watched
-	// rules text. Each one is put where the block naming that same file already stands, and only a block standing
-	// nowhere is carried on - so a request already met with the rules pays them once, not twice.
+	if (held === "") return { patched: false, payload: payload, where: found.where, action: "unchanged" };
 	const watched = markedBlocksOf(held).map((entry) => entry.text);
-	const watchedFiles = watched.map(blockFileOf).filter((name) => name !== "");
-	const standsAlready = markedBlocksOf(body).some((entry) => watchedFiles.includes(entry.file));
-	if (watched.length > 0 && standsAlready) {
-		const placed = replaceOrCarryBlocks(body, watched);
-		if (placed.patched) {
-			found.holder[found.field] = placed.text;
-			return { patched: true, payload: payload, where: found.where, action: placed.appended ? "added" : "replaced" };
+	const put = (text, action, patched = true) => {
+		if (patched) found.holder[found.field] = text;
+		return { patched: patched, payload: payload, where: found.where, action: patched ? action : "unchanged" };
+	};
+	if (watched.length > 0) {
+		const sectionName = markedSectionNameOf(body);
+		if (sectionName !== "") {
+			const open = `<${sectionName}>`;
+			const close = `</${sectionName}>`;
+			const start = body.indexOf(open);
+			const end = body.indexOf(close, start);
+			const inner = body.slice(start + open.length, end);
+			if (watched.length === 1) {
+				// A single-block caller keeps other watched blocks standing; the extension passes the complete set.
+				const answer = replaceMarkedRulesBlock(inner, watched[0]);
+				const next = body.slice(0, start + open.length) + answer.text + body.slice(end);
+				return put(next, answer.patched ? "replaced" : "unchanged", answer.patched);
+			}
+			const beforeCount = markedBlocksOf(inner).length;
+			const inside = carryBlockInSectionOfSystemText(body, sectionName, held);
+			const afterCount = markedBlocksOf(inside.text).length;
+			return put(inside.text, inside.patched ? (afterCount > beforeCount ? "added" : "replaced") : "unchanged", inside.patched);
 		}
-		return { patched: false, payload: payload, where: found.where, action: "unchanged" };
+		if (markedBlocksOf(body).length > 0) {
+			const placed = watched.length === 1
+				? (() => { const answer = replaceMarkedRulesBlock(body, watched[0]); return { patched: answer.patched, text: answer.text, appended: false }; })()
+				: replaceOrCarryBlocks(body, watched);
+			return put(placed.text, placed.appended ? "added" : "replaced", placed.patched);
+		}
+		const insideRules = carryBlockInSectionOfSystemText(body, HARNESS_RULES_SECTION, held);
+		if (insideRules.patched || body.includes(`<${HARNESS_RULES_SECTION}>`)) return put(insideRules.text, insideRules.patched ? "added" : "unchanged", insideRules.patched);
+		const replaced = replaceSectionOfSystemText(body, MACHINE_RULES_SECTION, held);
+		if (replaced.patched) return put(replaced.text, replaced.text === body ? "unchanged" : "replaced", replaced.text !== body);
+		return put(appendRulesSection(body, held), "added");
 	}
-	// Row 1.6 of the-standing-rules-block-is-placed-and-counted: the standing block now rides inside the
-	// section the harness renders as rules, so the guard rewrites the marked block where it stands and leaves
-	// the section's own wrapper and the harness guidance beside it untouched. The section-named rewrite below
-	// still answers a prompt that carries the block as its own machine_rules section.
-	const marked = replaceMarkedRulesBlock(body, fresh);
-	if (marked.patched) {
-		found.holder[found.field] = marked.text;
-		return { patched: true, payload: payload, where: found.where, action: "replaced" };
-	}
-	// A prompt that carries the harness's rules section but no block in it yet: the block goes inside that
-	// section, beside whatever the harness wrote there.
-	const insideRules = carryBlockInSectionOfSystemText(body, HARNESS_RULES_SECTION, fresh);
-	if (insideRules.patched) {
-		found.holder[found.field] = insideRules.text;
-		return { patched: true, payload: payload, where: found.where, action: "replaced" };
-	}
-	if (body.includes(`<${HARNESS_RULES_SECTION}>`)) { return { patched: false, payload: payload, where: found.where, action: "unchanged" }; }
-	const replaced = replaceSectionOfSystemText(body, "machine_rules", fresh);
-	if (replaced.patched) {
-		if (replaced.text === body) { return { patched: false, payload: payload, where: found.where, action: "unchanged" }; }
-		found.holder[found.field] = replaced.text;
-		return { patched: true, payload: payload, where: found.where, action: "replaced" };
-	}
-	// Row 1.1 of the-standing-rules-stand-in-every-request-the-run-sends: a request that carries a system text with
-	// no rules section is not left carrying no rules. The section is added at the end of the same text, in the same
-	// holder pi handed - the reader's word of 2026-11-29 is that the rules are always in the context a run works in.
-	found.holder[found.field] = `${body.replace(/\s+$/, "")}\n\n${open}\n${held}\n${close}`;
-	return { patched: true, payload: payload, where: found.where, action: "added" };
+	// Raw text remains accepted for the older single-block callers. New compositions always carry marked blocks.
+	const marked = replaceMarkedRulesBlock(body, held);
+	if (marked.patched) return put(marked.text, "replaced");
+	const insideRules = carryBlockInSectionOfSystemText(body, HARNESS_RULES_SECTION, held);
+	if (insideRules.patched) return put(insideRules.text, "replaced");
+	if (body.includes(`<${HARNESS_RULES_SECTION}>`)) return put(body, "unchanged", false);
+	const replaced = replaceSectionOfSystemText(body, MACHINE_RULES_SECTION, held);
+	if (replaced.patched) return put(replaced.text, replaced.text === body ? "unchanged" : "replaced", replaced.text !== body);
+	return put(appendRulesSection(body, held), "added");
 }
 
 // The compile of the machine's global rules texts into one file (row 1.2 of the-rules-file-is-one-file-in-the-agent-home):
@@ -1657,14 +1848,14 @@ export function compileRulesText(baseText, extraText) {
 	return { text: text, folded: folded, carried: carried };
 }
 
-// The global rules texts the one file replaces. They are named so a guard can refuse a machine that keeps one of them
-// standing beside RULES.md and pays for the same rule twice.
+// Legacy global texts that the old compile command could name. The live global AGENTS.md is deliberately absent:
+// it is a watched reader home now, not an input to a destructive compile. RULES.md is left for the audit and an
+// explicit reader-approved migration, never folded or removed by this helper.
 export function otherGlobalRulesTextsOf(deps) {
 	const home = agentHomeOf(deps);
 	return [
-		{ path: join(home, "APPEND_SYSTEM.md"), kind: "text the harness appends to every run" },
-		{ path: join(home, "AGENTS.md"), kind: "rules text the harness reads as a machine-wide context file" },
-		{ path: join(deps.dataHome(), "pi-workbench", "rules", "machine-rules.md"), kind: "rules text under the state home the one file replaced" },
+		{ path: join(home, "APPEND_SYSTEM.md"), kind: "legacy text the harness appended to every run" },
+		{ path: join(deps.dataHome(), "pi-workbench", "rules", "machine-rules.md"), kind: "legacy rules text under the state home" },
 	];
 }
 
@@ -1734,34 +1925,29 @@ const RULE_HEADS_FOR_DUPLICATE_CHECK = "Documentation and code are written in En
 // Written on every run, not once per process: pi answers a changed section with a patch for that section alone, so
 // re-stating it is what lets a corrected rule reach a session already running instead of only the next one.
 export function machineRulesSection(deps) {
-	return async function onRunStart(event, _ctx) {
+	return async function onRunStart(event, ctx, suppliedPaths) {
 		const options = event?.systemPromptOptions;
 		const sections = options?.sections;
 		if (!sections) {
 			deps.log("machine-rules-section: the run hands no mutable systemPromptOptions.sections, so the standing rules are not sent to this run");
 			return "skipped";
 		}
-		// The transition, until the row that withdraws the installed copy lands: a machine that still reads these rules
-		// as a context file (the installer wrote it at the agent directory) is sent the same text once, not twice -
-		// measured 2026-11-18, the standing composition is 8968 characters and the installed file carries 13742, so
-		// paying both is 8968 characters on every request of every project. The guard reads the content of the context
-		// files the run was handed (dist/core/system-prompt.js renderProjectContext, entries of { path, content }),
-		// so it also stands when a reader keeps rules of his own at that path.
-		const carried = (options.contextFiles || []).find((f) => String((f?.content) || "").includes(RULE_HEADS_FOR_DUPLICATE_CHECK));
-		if (carried) {
-			deps.log(`machine-rules-section: this run already reads the standing rules as a context file at ${String(carried.path || "(unnamed)")}, so no section is added on top of it`);
-			return "skipped";
+		// Pi's project_context is not a second composition source. Its AGENTS.md paths are useful as an inventory
+		// for the watched set, but the marked blocks below are read from the live files and are the only copy paid
+		// for in this section. In particular, a contextFiles entry never suppresses a missing watched block.
+		const contextPaths = suppliedPaths || (options.contextFiles || []).map((file) => String(file && file.path !== undefined ? file.path : file || "")).filter((path) => path !== "");
+		if (!suppliedPaths) {
+			for (const file of (options.projectContext && options.projectContext.contextFiles) || []) contextPaths.push(String(file && file.path !== undefined ? file.path : file || ""));
+			for (const file of (ctx && ctx.contextFiles) || []) contextPaths.push(String(file && file.path !== undefined ? file.path : file || ""));
+			for (const file of (ctx && ctx.projectContext && ctx.projectContext.contextFiles) || []) contextPaths.push(String(file && file.path !== undefined ? file.path : file || ""));
 		}
 		// Row 1.1 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives: the section is met with the marked block of
 		// the held reading, and a section that already holds that same block is left standing - restating identical text
 		// is what made every request of every run look like a rewrite.
 		// Row 1.3 of rules-carry-routes-and-machine-rules-stand-alone: the section is met with one marked block per
 		// watched rules text - the reader's own and the machine's - not with one text composed fresh every run.
-		let readerBlock = "";
-		let machineBlock = "";
-		try { readerBlock = markedRulesBlock(deps); } catch { readerBlock = ""; }
-		try { machineBlock = markedMachineRulesBlock(deps); } catch { machineBlock = ""; }
-		const watchedBlocks = [readerBlock, machineBlock].filter((block) => block !== "");
+		let watchedBlocks = [];
+		try { watchedBlocks = markedWatchedRulesBlocks(deps, contextPaths); } catch { watchedBlocks = []; }
 		if (watchedBlocks.length === 0) {
 			deps.log("machine-rules-section: no rules text was read, so this run is met with no rules section");
 			return "skipped";
@@ -1776,17 +1962,22 @@ export function machineRulesSection(deps) {
 		// Standing means the section already carried a block naming each watched text: the block was rewritten where it
 		// stands, so nothing was added on top of the text the run was already met with.
 		const standing = placed.rewritten > 0 && !placed.appended;
-		if (composed === harnessRules && !hasOwnRulesSection(sections)) { return "already right"; }
-		sections[HARNESS_RULES_SECTION] = composed;
-		if (hasOwnRulesSection(sections)) { delete sections[MACHINE_RULES_SECTION]; }
+		const hadOwnSection = hasOwnRulesSection(sections);
+		if (composed === harnessRules) {
+			if (hadOwnSection) delete sections[MACHINE_RULES_SECTION];
+			if (!hadOwnSection) return "already right";
+		} else {
+			sections[HARNESS_RULES_SECTION] = composed;
+			if (hadOwnSection) delete sections[MACHINE_RULES_SECTION];
+		}
 		// Row 1.5 of the-standing-rules-block-is-placed-and-counted composed a closing reminder section here. Row 4.1 of
 		// the-rule-check-leaves-and-the-tool-notice-is-unified took it out: the composition writes the marked rules
 		// blocks into the rules part of the prompt and adds nothing after them.
 		// Row 2.2 of the-machine-rules-come-from-the-extension: this is the only trace, per process, that the standing text
 		// was sent. pibot pipes pi's stderr into the journal (internal/agent/pi/stderr_journal_test.go), so a later
 		// review asks the journal for this line instead of trying to read a prompt.
-		deps.log(`machine-rules-section: ${harnessRules ? "rewrote inside" : "created"} the "${HARNESS_RULES_SECTION}" part of this run's prompt with the standing rules read from ${watchedBlocks.map((block) => blockFileOf(block) || "(a rules text of no named file)").join(", ")}${harnessRules ? ", the harness's own guidance standing beside it" : ""}${hasOwnRulesSection(sections) ? "" : ` (no separate ${MACHINE_RULES_SECTION} section is added)`}`);
-		return standing ? "replaced" : "added";
+		deps.log(`machine-rules-section: ${harnessRules ? "rewrote inside" : "created"} the "${HARNESS_RULES_SECTION}" part of this run's prompt with the standing rules read from ${watchedBlocks.map((block) => blockFileOf(block) || "(a rules text of no named file)").join(", ")}${harnessRules ? ", the harness's own guidance standing beside it" : ""}${hadOwnSection ? "; the separate legacy section was removed" : ` (no separate ${MACHINE_RULES_SECTION} section is added)`}`);
+		return composed === harnessRules ? (hadOwnSection ? "replaced" : "already right") : standing ? "replaced" : "added";
 	};
 }
 

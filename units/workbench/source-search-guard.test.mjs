@@ -32,7 +32,7 @@ function host() {
 		getActiveTools: () => ["codemode"],
 	};
 	activate(pi, makeDeps({ log: (m) => logs.push(String(m)) }));
-	return { handlers, logs, outside: mkdtempSync(join(tmpdir(), "no-openspec-root-")) };
+	return { handlers, logs, outside: mkdtempSync(join(tmpdir(), "no-planning-root-")) };
 }
 
 // One shell call, taken the way the harness takes it: the tool_call handlers first (any of them may block),
@@ -128,7 +128,7 @@ test("a search over a log, a configuration file or a work record runs and is lef
 	const reads = [
 		'grep -i "error" /var/log/pibot.log',
 		'grep -n "timeout" ~/.pi/agent/settings.json',
-		'grep -rn "row 3.2" openspec/changes/guards-declare-instead-of-refusing',
+		'grep -rn "row 3.2" planning/changes/guards-declare-instead-of-refusing',
 		'grep -c "restart" ~/.pi/agent/sessions/--media-pibot/2026-11-19T11-31-21-871Z_01a1f393.jsonl',
 	];
 	const pointed = [];

@@ -27,11 +27,11 @@ test("a journaled act stands in the day's file under the agent home before the r
   const home = scratchAgentHome();
   try {
     const deps = depsWithHome(home);
-    deps.log("openspec-work-briefing: above 2 roots - pi-workbench, pibot");
+    deps.log("work-briefing: above 2 roots - pi-workbench, pibot");
     const file = journalFileOf(deps);
     assert.ok(existsSync(file), "the journal file stands at " + file);
     const body = readFileSync(file, "utf8");
-    assert.match(body, /openspec-work-briefing: above 2 roots - pi-workbench, pibot/);
+    assert.match(body, /work-briefing: above 2 roots - pi-workbench, pibot/);
     assert.ok(file.includes(JOURNAL_DIR_NAME), "the journal file stands in the journal directory the machine names");
   } finally {
     rmSync(home, { recursive: true, force: true });
@@ -44,7 +44,7 @@ test("a journaled act reaches neither the process error stream nor its standard 
   const onStdout = [];
   const realErr = process.stderr.write;
   const realOut = process.stdout.write;
-  const SENTENCE = "openspec-work-loop: the archive of a change cleared the goal it held";
+  const SENTENCE = "work-loop: the archive of a change cleared the goal it held";
   process.stderr.write = ((chunk) => { onStderr.push(String(chunk)); return true; });
   process.stdout.write = ((chunk) => { onStdout.push(String(chunk)); return true; });
   try {

@@ -87,7 +87,6 @@ test("the code route names an entry skill that names the skills under it, with w
 	const text = readFileSync(skillFileOf("working-with-code"), "utf8");
 	const paths = [...text.matchAll(/~\/\.pi\/agent\/packages\/pi-workbench\/skills\/([a-z0-9-]+)\/SKILL\.md/g)].map((match) => match[1]);
 	assert(paths.length >= 4, "the code entry skill routes to " + paths.length + " skills where at least four are expected: " + paths.join(", "));
-	assert(paths.includes("openspec-entry"), "the code entry skill does not name the OpenSpec entry skill it routes to: " + paths.join(", "));
 	const missing = paths.filter((name) => {
 		try {
 			return !readFileSync(skillFileOf(name), "utf8");
@@ -104,7 +103,7 @@ test("the code route names an entry skill that names the skills under it, with w
 });
 
 test("no situation of the machine's list is named by two route lines", () => {
-	const routes = skillRoutesOf(ruleLines().join("\n"), ["working-with-code", "long-steps-go-to-the-background", "openspec-entry", "review-agent-tools", "place-the-instruction"].map((name) => ({ name: name, file: skillFileOf(name), characters: 1 })));
+	const routes = skillRoutesOf(ruleLines().join("\n"), ["working-with-code", "long-steps-go-to-the-background", "review-agent-tools", "place-the-instruction"].map((name) => ({ name: name, file: skillFileOf(name), characters: 1 })));
 	const duplicates = routeDuplicatesOf(routes);
 	assert.deepEqual(duplicates, [], "the machine rules list names one situation for two entry skills: " + JSON.stringify(duplicates).slice(0, 400));
 });
@@ -115,7 +114,7 @@ test("the standing text a run is greeted with carries the code route with its pa
 	const lines = ruleLines();
 	writeFileSync(join(home, "RULES.md"), "- **A rule of the reader.** The reader's own rule, as it stands in his text.\n");
 	writeFileSync(join(home, "MACHINE_RULES.md"), lines.join("\n") + "\n");
-	for (const name of ["working-with-code", "long-steps-go-to-the-background", "openspec-entry", "review-agent-tools", "place-the-instruction"]) {
+	for (const name of ["working-with-code", "long-steps-go-to-the-background", "review-agent-tools", "place-the-instruction"]) {
 		mkdirSync(join(home, "skills", name), { recursive: true });
 		writeFileSync(join(home, "skills", name, "SKILL.md"), readFileSync(skillFileOf(name), "utf8"));
 	}
@@ -153,7 +152,7 @@ test("no line of the list calls a tool, and the line the list dropped is named i
 	// shape of a call into the line about calling a tool. The installer matches a rule line byte for byte, so the
 	// grown line arrives as a new one and the line as it stood is retired by rules/retired-rule-lines.md - which is
 	// how the live text is left with one such line and not two.
-	assert.equal(retired.length, 30, "the checkout names " + retired.length + " retired rule lines where thirty are asked for: the five the file always carried, the six the list reworded itself, the seven the machine rules trimmed to what binds, the catalog line naming the old openspec entry skill, the line offering the analysis of a finished run, the two code sub-situation route lines moved under working-with-code, the openspec-entry route line moved under working-with-code, the abstract research route line reworded in place, the enumeration research route line reworded in place, the research route line naming the context an answer rests on reworded in place, the research rule line keying the opening on what the answer carries reworded in place, the code rule line that carried no timing and no prohibition reworded in place, and the code rule line that keyed the opening on the writing and timed it before any code is written reworded in place");
+	assert.equal(retired.length, 30, "the checkout names " + retired.length + " retired rule lines where thirty are asked for: the five the file always carried, the six the list reworded itself, the seven the machine rules trimmed to what binds, the historical catalogue route line, the line offering the analysis of a finished run, the two code sub-situation route lines moved under working-with-code, the retired route line moved under working-with-code, the abstract research route line reworded in place, the enumeration research route line reworded in place, the research route line naming the context an answer rests on reworded in place, the research rule line keying the opening on what the answer carries reworded in place, the code rule line that carried no timing and no prohibition reworded in place, and the code rule line that keyed the opening on the writing and timed it before any code is written reworded in place");
 	for (const entry of retired) assert(!lines.includes(entry), "a line the checkout retires still stands in its own list: " + entry.slice(0, 80));
-	assert.equal(lines.length, 5, "the machine rules list carries " + lines.length + " rule lines where five are asked for once the calling line, the appeal line, the line offering the analysis, the two code sub-situation route lines and the openspec-entry route line (all moved under working-with-code) are retired: " + lines.map((entry) => entry.slice(0, 40)).join(" | "));
+	assert.equal(lines.length, 6, "the machine rules list carries " + lines.length + " rule lines where six are asked for, including the audit-surface route, once the calling line, the appeal line, the line offering the analysis, the two code sub-situation route lines and the retired route line (all moved under working-with-code) are retired: " + lines.map((entry) => entry.slice(0, 40)).join(" | "));
 });

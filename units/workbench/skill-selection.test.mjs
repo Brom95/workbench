@@ -17,75 +17,49 @@ import { skillSelectionSection, makeDeps } from "./index.ts";
 
 const SKILLS = "<skills>\n<skill><name>review-agent-tools</name><description>p</description></skill>\n<skill><name>working-with-code</name><description>p</description></skill>\n<skill><name>pi-lens-ast-grep</name><description>p</description></skill>\n</skills>";
 
-function rootWithAChange() {
-	const dir = mkdtempSync(join(tmpdir(), "skill-selection-"));
-	const change = join(dir, "openspec", "changes", "demo-change");
-	mkdirSync(change, { recursive: true });
-	writeFileSync(join(change, "proposal.md"), "# Proposal\n\n## Why\n\nA row exists to be read.\n\n## What Changes\n\n- It is read.\n\n## Capabilities\n\n### New Capabilities\n\n- none\n\n## Impact\n\n- nothing\n");
-	writeFileSync(join(change, "tasks.md"), "# Tasks\n\n## 1. Work\n\n- [ ] 1.1 Do it.\n  Verify: the work is done.\n\n## Workflow follow-up\n\n- Archive on the reader's word.\n");
-	return dir;
-}
-
 function eventWithSkills() {
 	return { systemPromptOptions: { sections: { skills: SKILLS } } };
 }
 
-test("a project holding an active change names the skills that carry it, in the section the run reads (1.3)", async () => {
-	const root = rootWithAChange();
-	try {
-		const log = [];
-		const section = skillSelectionSection(makeDeps({ cwd: () => root, log: (line) => log.push(line) }));
-		const event = eventWithSkills();
-		await section(event, { cwd: root });
-		const text = event.systemPromptOptions.sections.skills;
-		assert.ok(text.startsWith(SKILLS), "the skills the session was handed are no longer the ones it reads: " + text.slice(0, 120));
-		assert.match(text, /Skills in play for this session: openspec-entry/, "the carrying skill is not named: " + text.slice(-260));
-		assert.match(text, /demo-change/, "and the answer does not name the change that makes them carry it: " + text.slice(-260));
-		assert.match(text, /stands for the moment/, "and the rest of the list is not named as what it is: " + text.slice(-260));
-		assert.ok(!/in play[^\n]*pi-lens-ast-grep/.test(text), "a skill that carries nothing of this project was named as carrying it: " + text.slice(-260));
-	} finally {
-		rmSync(root, { recursive: true, force: true });
-	}
+test("the skills section names only the skills a rule of the reader text carries (1.3)", async () => {
+const dir = mkdtempSync(join(tmpdir(), "skill-selection-rules-"));
+try {
+const agentHome = join(dir, "agent");
+const sourceRoot = join(dir, "source");
+mkdirSync(agentHome, { recursive: true });
+mkdirSync(join(sourceRoot, "skills", "working-with-code"), { recursive: true });
+writeFileSync(join(agentHome, "RULES.md"), "Open the skill working-with-code before code work.\n");
+writeFileSync(join(agentHome, "MACHINE_RULES.md"), "");
+writeFileSync(join(sourceRoot, "skills", "working-with-code", "SKILL.md"), "---\nname: working-with-code\n---\n");
+const log = [];
+const section = skillSelectionSection(makeDeps({ cwd: () => dir, agentHome: () => agentHome, sourceRoot: () => sourceRoot, log: (line) => log.push(line) }));
+const event = eventWithSkills();
+await section(event, { cwd: dir });
+const text = event.systemPromptOptions.sections.skills;
+assert.ok(text.startsWith(SKILLS), "the skills the session was handed are no longer the ones it reads: " + text.slice(0, 120));
+assert.match(text, /Named by a rule of the reader's rules text: working-with-code/, "the rule-named skill is not named: " + text.slice(-300));
+assert.match(log.join("\n"), /skill-rules: working-with-code named by a rule/, "the reading did not report the named skill: " + log.join("\n"));
+} finally {
+rmSync(dir, { recursive: true, force: true });
+}
 });
 
-test("a session standing in no OpenSpec root is told that plainly, and keeps its list (1.3)", async () => {
-	const dir = mkdtempSync(join(tmpdir(), "skill-selection-no-root-"));
-	try {
-		const section = skillSelectionSection(makeDeps({ cwd: () => dir, log: () => {} }));
-		const event = eventWithSkills();
-		await section(event, { cwd: dir });
-		const text = event.systemPromptOptions.sections.skills;
-		assert.ok(text.startsWith(SKILLS), "the list was cut instead of explained: " + text.slice(0, 120));
-		assert.match(text, /Skills in play for this session: none/, "the answer invents work for skills that carry none: " + text.slice(-260));
-		assert.ok(!text.includes("openspec-entry"), "the entry skill was named for a project with no change: " + text.slice(-260));
-	} finally {
-		rmSync(dir, { recursive: true, force: true });
-	}
-});
-
-test("the selection is stated once per run, not stacked across runs (1.3)", async () => {
-	const root = rootWithAChange();
-	try {
-		const section = skillSelectionSection(makeDeps({ cwd: () => root, log: () => {} }));
-		const event = eventWithSkills();
-		await section(event, { cwd: root });
-		await section(event, { cwd: root });
-		await section(event, { cwd: root });
-		const text = event.systemPromptOptions.sections.skills;
-		const marks = text.match(/Skills in play for this session:/g) || [];
-		assert.equal(marks.length, 1, "a run that began twice was told three times: " + marks.length);
-	} finally {
-		rmSync(root, { recursive: true, force: true });
-	}
-});
-
-test("a run that hands no skills section says it could not speak, and nothing else changes (1.3)", async () => {
-	const log = [];
-	const section = skillSelectionSection(makeDeps({ cwd: () => process.cwd(), log: (line) => log.push(line) }));
-	await section({ systemPromptOptions: {} }, { cwd: process.cwd() });
-	const said = log.find((l) => l.includes("skill-selection"));
-	assert.ok(said, "the run was left to wonder whether the selection reached it: " + JSON.stringify(log));
-	assert.match(said, /no skills section/, "and the journal line does not name what was missing: " + said);
+test("a session whose rules name no skill is told plainly and keeps its list (1.3)", async () => {
+const dir = mkdtempSync(join(tmpdir(), "skill-selection-no-rules-"));
+try {
+const agentHome = join(dir, "agent");
+mkdirSync(agentHome, { recursive: true });
+writeFileSync(join(agentHome, "RULES.md"), "No skill is named here.\n");
+writeFileSync(join(agentHome, "MACHINE_RULES.md"), "");
+const section = skillSelectionSection(makeDeps({ cwd: () => dir, agentHome: () => agentHome, sourceRoot: () => dir, log: () => {} }));
+const event = eventWithSkills();
+await section(event, { cwd: dir });
+const text = event.systemPromptOptions.sections.skills;
+assert.ok(text.startsWith(SKILLS), "the list was cut instead of explained: " + text.slice(0, 120));
+assert.match(text, /none - the rules text this run works under names no skill by name/, "the answer invents work for skills that carry none: " + text.slice(-300));
+} finally {
+rmSync(dir, { recursive: true, force: true });
+}
 });
 
 // Row 1.2 of the-specs-stop-ordering-readings-the-machine-no-longer-runs: the standing reading that printed a

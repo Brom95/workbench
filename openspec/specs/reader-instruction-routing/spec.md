@@ -22,45 +22,6 @@ A message the reader sends while a run is working MUST become one of three thing
 - **THEN** the run writes the sentence into a rules file and says which file
 - **AND** the run's final message names the rule it wrote
 
-### Requirement: A standing rule is written by the rules tool and not by an openspec tool
-
-The machine SHALL write a standing rule through a tool that answers no openspec question: the call names one of
-the machine's three rules places by its target and carries one rule sentence; the tool creates a rules file that
-does not exist, refuses a rule the file already carries, refuses a call that names no target or names a file by
-path, and writes nothing in either refusal. The OpenSpec writing tool SHALL refuse a rule-write call and name
-the tool that answers it.
-
-#### Scenario: A project with no rules file
-
-- **WHEN** the rules tool is called with a rules file that does not exist
-- **THEN** the file is created with the rule as its first entry
-- **AND** the answer names the path and says the file was created
-
-#### Scenario: The openspec writing tool is asked for a rule
-
-- **WHEN** a call asks the OpenSpec writing tool to append a rule sentence
-- **THEN** the call is refused, no byte is written, and the refusal names the rules tool that answers the write
-
-#### Scenario: The same rule asked twice
-
-- **WHEN** the rules tool is called with a sentence the file already carries, allowing for a list marker and spacing
-- **THEN** the call is refused and the file holds one copy of the rule
-
-#### Scenario: The rule the reader gave reaches the rules text it belongs to
-
-- **WHEN** a rule the reader stated is written through the rules tool
-- **THEN** the answer names the rules text it wrote into, the rule it wrote, and how many rules that text now carries
-
-#### Scenario: The place is named by its target, not by a path
-
-- **WHEN** a call hands a target and a rule sentence and no path
-- **THEN** the rule stands in the file that target names, and the answer names that file without asking for a scope
-
-#### Scenario: A call hands a file path
-
-- **WHEN** a call names a rules file by a file argument instead of a target
-- **THEN** the call is refused, no byte is written, and the refusal names the target shape the call answers
-
 ### Requirement: The rules tool names which rules text a rule belongs to
 
 The rules tool SHALL decide, from the rule it is handed, whether the rule states how the workbench works or how the reader wants his work done. A rule naming a tool, a skill or a mechanism the workbench owns goes to the machine rules text; a rule about the reader's own way of being worked with goes to his text. When the rule could be either, the tool SHALL write nothing and name both texts with the facts it read.
@@ -138,3 +99,49 @@ handed to the machine's place or the reader's place is refused.
 
 - **WHEN** the path a call hands names a directory that does not exist
 - **THEN** the call is refused, and no directory or rules text is created for it
+
+### Requirement: An instruction change is routed by its owner and effect
+When an instruction changes a file, the run SHALL edit reader-owned configuration and documentation directly, and SHALL open the repository's OpenSpec change before writing machine-owned skills, rules, installers, code, or behavior.
+
+#### Scenario: Reader-owned documentation is edited
+- **WHEN** a run changes `AGENTS.md`, `RULES.md`, or a user skill
+- **THEN** the run edits it directly without OpenSpec or tests
+
+#### Scenario: A machine-owned skill is edited
+- **WHEN** a run changes a skill shipped by the workbench
+- **THEN** the run opens the repository's OpenSpec change before writing the skill body
+- **AND** the run synchronizes the installed copy through the installer after the change
+
+#### Scenario: Ownership or effect is ambiguous
+- **WHEN** a run cannot tell whether the file is reader-owned or machine-owned
+- **THEN** the run writes nothing and names both readings
+
+### Requirement: A standing rule is written by the rules tool
+
+The machine SHALL write a standing rule through the rules tool: the call names one of the machine's rules places by its target and carries one rule sentence; the tool creates a rules file that does not exist, refuses a rule the file already carries, refuses a call that names no target or names a file by path, and writes nothing in either refusal.
+
+#### Scenario: A project with no rules file
+
+- **WHEN** the rules tool is called with a rules file that does not exist
+- **THEN** the file is created with the rule as its first entry
+- **AND** the answer names the path and says the file was created
+
+#### Scenario: The same rule asked twice
+
+- **WHEN** the rules tool is called with a sentence the file already carries, allowing for a list marker and spacing
+- **THEN** the call is refused and the file holds one copy of the rule
+
+#### Scenario: The rule the reader gave reaches the rules text it belongs to
+
+- **WHEN** a rule the reader stated is written through the rules tool
+- **THEN** the answer names the rules text it wrote into, the rule it wrote, and how many rules that text now carries
+
+#### Scenario: The place is named by its target, not by a path
+
+- **WHEN** a call hands a target and a rule sentence and no path
+- **THEN** the rule stands in the file that target names, and the answer names that file without asking for a scope
+
+#### Scenario: A call hands a file path
+
+- **WHEN** a call names a rules file by a file argument instead of a target
+- **THEN** the call is refused, no byte is written, and the refusal names the target shape the call answers

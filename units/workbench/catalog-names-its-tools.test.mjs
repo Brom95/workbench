@@ -140,19 +140,6 @@ test("every tool named in the catalog carries a shape or a stated reason (2.3)",
 	assert.deepEqual(bare, [], `catalog lines name a tool with no shape and no stated reason: ${bare.join(", ")}`);
 });
 
-test("the catalog composes the shape the declaration carries for the two names the row names (2.2)", () => {
-	const writeLine = printedFragment("openspec") || "";
-	const declared = ours.find((t) => t.name === "openspec");
-	for (const arg of printedArgs(writeLine)) {
-		assert(declared.args.includes(arg), `openspec_write line names ${arg}, which its declaration does not carry: ${writeLine.trim()}`);
-	}
-	const surface = printedFragment("agent_files") || "";
-	const surfaceTool = ours.find((t) => t.name === "agent_files");
-	for (const value of surfaceTool.actionValues) {
-		assert(surface.includes(value), `agent_files declares ${value} and the line does not name it: ${surface.trim()}`);
-	}
-});
-
 // Row 2.1 of the-base-tools-are-named-and-the-finding-tool-searches-skills: the search calls are reached by the
 // finding answer only when a group carries them, and the answer prints a shape only where the machine states one.
 test("the harness's search calls carry a catalog group and a stated shape (2.1)", () => {
@@ -179,7 +166,7 @@ test("the harness's search calls carry a catalog group and a stated shape (2.1)"
 // names - the reading of what other extensions register answers under find_tool's action words.
 // Row 2.1 of python-tool-moves-to-stategate: python is reported by pi-stategate, not registered by this unit.
 test("the unit registers its tools under the plain names (1.2)", () => {
-	const expected = ["openspec", "agent_files", "agent_rules", "find_tool"];
+	const expected = ["agent_files", "agent_rules", "find_tool"];
 	assert.deepEqual(ours.map((t) => t.name).slice().sort(), expected.slice().sort(), "the unit registers: " + ours.map((t) => t.name).join(", "));
 });
 

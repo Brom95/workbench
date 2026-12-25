@@ -131,60 +131,6 @@ program's own code reaches it without writing the path from memory, and SHALL NO
 - **THEN** one line names that installation path as read from the machine, and the session can read code there
   without a search or a remembered path
 
-### Requirement: A cited failure is reproducible when the row closes
-
-Evidence written under a closed task row that cites a failing run - a test that went red, a count printed - SHALL
-name the reading that reproduces that failure at the moment the row closes. Where the subject of that test is
-already in the working tree, the reading SHALL be taken against the commit the change starts from, and the note
-SHALL say which commit and which file were run. A failure quoted from memory is not evidence, and the row stays
-open until the reading is taken.
-
-#### Scenario: The implementation is already in the tree
-
-- **WHEN** a row would close on the words of a red test whose subject the working tree already holds
-- **THEN** the evidence names the reading that printed those words now - the previous commit, the file run - and
-  the row closes only after that reading exists
-
-#### Scenario: The red is quoted live
-
-- **WHEN** the failing run was watched in the same working tree the change edits
-- **THEN** the evidence quotes that run and names the command, with no reproduction asked for
-
-#### Scenario: A reproduction disagrees with the remembered red
-
-- **WHEN** the reproduction prints a different failure from the one the row remembered
-- **THEN** the note quotes what was printed, says what was expected, and the row is not closed on the remembered
-  words
-
-### Requirement: A check that reads the project's own work files survives the work finishing
-
-A check that reads the project's own work files - a task checklist, a work record - SHALL ask about the shape of those
-files, not about the state of the work in them, and SHALL NOT fail because the work it reads has finished. Where nothing
-is left open, the check SHALL read the finished artifact whole, or say the work is finished and pass.
-
-#### Scenario: The last row closed today
-
-- **WHEN** such a check runs on the day its own change reached every row closed
-- **THEN** it answers from the finished checklist's rows, or states that the work is finished and passes
-- **AND** no test fails for want of open work
-
-#### Scenario: A wrong path is not mistaken for finished work
-
-- **WHEN** the check finds no work file at all where it looks
-- **THEN** it fails, naming the directory it read
-- **AND** finished work and a wrong path are told apart
-
-### Requirement: A change with a proposal and no rows is read as queued
-
-A change that carries a written proposal and no rows at all SHALL be read as a queued item and named as such, not as a
-failure, while a change that carries neither a proposal nor a checklist SHALL still fail by name.
-
-#### Scenario: A queued item is read as queued
-
-- **WHEN** the check meets a change directory holding a proposal and no task rows
-- **THEN** the answer names that change as a backlog item and its exit does not call it a failure
-- **AND** a directory holding neither a proposal nor a checklist is still named as a failure
-
 ### Requirement: A fixture for a shape of text is quoted from where it was seen
 
 A test that pins a detector of text shapes - a prose tell, a class of calls, a pattern over documents - SHALL take
@@ -345,43 +291,6 @@ A warning that states a requirement the very same call can satisfy - the evidenc
 
 - **WHEN** a checklist row is ticked by hand with no evidence under it, and the same call is sent again unchanged
 - **THEN** the second call is refused with the same text naming the row, the evidence it lacks and the closer, and no tick without evidence runs
-
-### Requirement: An archive refuses while a named capability has no delta
-
-The system SHALL refuse to archive a change whose proposal names a capability under New, Modified or Removed
-Capabilities while that change holds no delta file for it, and the refusal SHALL name each such capability, the delta
-path expected inside the change directory, and the tool action that writes it.
-
-#### Scenario: A promised capability has no delta
-
-- **WHEN** a change names agent-tool-review under Modified Capabilities and the change directory holds no
-  specs/agent-tool-review/spec.md
-- **THEN** the archive is refused before any command is built, the refusal names the capability and the path it looked
-  for, and nothing is moved
-
-#### Scenario: Promise and delta agree
-
-- **WHEN** a change names a capability and holds a delta for it
-- **THEN** the archive runs with the same arguments it ran with before the refusal existed, and the answer says the
-  change moved
-
-### Requirement: A capability the proposal never named is not checked
-
-A capability the proposal never names SHALL NOT be checked, and a change whose deltas agree with its promises SHALL
-archive exactly as before, in the same argv it used before the refusal existed. A delta that no capability line names
-SHALL NOT be refused: the answer SHALL name it as a spec change the proposal did not promise.
-
-#### Scenario: A delta arrives that the proposal never promised
-
-- **WHEN** a change holds a spec delta for a capability no capability line in its proposal names
-- **THEN** the archive still runs, and the answer names that capability as a spec change the proposal did not promise
-
-#### Scenario: A capability line promises nothing at all
-
-- **WHEN** a proposal carries a bullet under those headings that names no kebab-case capability, saying for instance
-  that behaviour is unchanged
-- **THEN** the reading treats it as no promise, the archive runs, and the audit of archived changes does not report
-  that change
 
 ### Requirement: Every agent extension this repository ships is installed as its own unit
 
@@ -566,28 +475,6 @@ harness's own package command. The bridge's repository SHALL ship only the exten
 - **WHEN** the harness is asked which packages the machine declares
 - **THEN** each extension unit whose tools a session of this machine can reach is named there, with the source it was installed from
 
-### Requirement: Archived work that stopped on purpose is told from unfinished work
-
-The check over a project's own work files SHALL tell archived work that the project stopped on purpose apart from
-unfinished work: for an archived change whose rows are not all closed it SHALL read what that change says about its
-own open rows and answer with the state, the statement it read and the hand that stopped the work. An archived change
-that leaves rows open and says nothing SHALL still be named as a failure.
-
-#### Scenario: a cancelled direction is history, not damage
-
-- **WHEN** an archived change leaves rows open and carries a statement naming what stopped them, whose hand stopped them and the commit that records it
-- **THEN** the answer names that change as work stopped on purpose, quotes the statement it read, and its exit does not count it as a failure
-
-#### Scenario: a withdrawn name is read as the name it is
-
-- **WHEN** an archived change's directory name carries the withdrawal the machine marks, without a statement file
-- **THEN** the answer names it as withdrawn and says it read the name
-
-#### Scenario: silence about an open row is still damage
-
-- **WHEN** an archived change leaves rows open, holds no statement and carries no withdrawal in its name
-- **THEN** the answer names it as a failure and says what it looked for before it gave that verdict
-
 ### Requirement: The surface tool answers the installed machine in one call
 
 The same tool SHALL answer the installed machine itself in one call: what the harness lists as the packages of the
@@ -691,49 +578,6 @@ costs that run a call it cannot pass.
 - **WHEN** a standing rule names `read` as a tool a run calls from its script
 - **THEN** the surface reading reports it as reachable from that script, and the rule names it with the arguments a
   script writes
-
-### Requirement: The preflight names what an archive will refuse
-
-The preflight of a change SHALL say what the archive of that same change would refuse, before any archive is
-attempted: a capability the proposal names whose delta the change does not hold, and a capability whose delta removes
-every requirement the live spec holds while the change declares no retirement. A change that owes the archive nothing
-SHALL be told so in the same answer.
-
-#### Scenario: A promised capability holds no delta
-
-- **WHEN** the preflight is asked of a change whose proposal names a capability and whose specs directory holds no
-  delta for it
-- **THEN** the answer names the capability, names the delta file it looked for, and says the archive would refuse
-
-#### Scenario: A delta empties a capability with no retirement declared
-
-- **WHEN** the preflight is asked of a change whose delta removes every requirement a live capability spec holds, and
-  that change declares no retirement in its own settings file
-- **THEN** the answer names the capability, the requirements it removes, and the declaration the archive needs
-
-#### Scenario: The change owes the archive nothing
-
-- **WHEN** the preflight is asked of a change whose named capabilities all hold their deltas and whose requirement
-  removals are declared
-- **THEN** the answer says the archive has nothing to refuse
-
-### Requirement: An archive names the placeholder Purpose it wrote
-
-When an archive writes a capability spec whose Purpose is the placeholder it puts in place of one, the answer of that
-archive SHALL name each such spec and state the shape this repository's own guard asks for. The archive SHALL still
-complete.
-
-#### Scenario: A new capability arrives with a placeholder Purpose
-
-- **WHEN** an archive syncs a delta that creates a capability spec and the Purpose of that spec is the placeholder
-  the archive writes
-- **THEN** the answer names the spec by path, quotes the placeholder, and says a Purpose of at least two
-  sentences is owed there
-
-#### Scenario: A spec that states its Purpose is left alone
-
-- **WHEN** an archive syncs a delta whose capabilities state a Purpose someone wrote
-- **THEN** the answer says nothing about a Purpose
 
 ### Requirement: What every project's runs must do arrives in the rules the extension composes
 
@@ -927,26 +771,6 @@ The workbench SHALL ship a skill stating how a session analysis is run and what 
 - **WHEN** this change is archived
 - **THEN** the machine's rules file holds no analysis rule, and the rules-length guard stands where it stood before
 
-### Requirement: A call the tool can read is taken, and a refusal states the shape it wanted
-
-An OpenSpec tool of this repository SHALL take a call whose meaning is unambiguous, including a store named under the name the tool itself answers with, and SHALL NOT spend a round trip refusing it. When such a tool refuses a call, the refusal SHALL name the shape that would have been accepted in the same turn.
-
-#### Scenario: a store named by the other name is taken
-- **WHEN** a call names the project under `root` and that name is one of the stores the machine registers
-- **THEN** the call reads or writes that store, and the answer says which store it went to
-
-#### Scenario: a missing action is filled when only one action fits
-- **WHEN** an artifact write carries its kind and its content and names no action
-- **THEN** the write is taken as an artifact write, and no call is spent re-sending the same content
-
-#### Scenario: a refusal is a shape lesson, not a dead end
-- **WHEN** a call is refused because it is ambiguous or incomplete
-- **THEN** the refusal names the accepted actions, and where a capability or a row is missing it names what the store or the change actually holds
-
-#### Scenario: an ambiguous call is still refused
-- **WHEN** a call could mean two different things
-- **THEN** it is refused, and the refusal says which two meanings it could have had
-
 ### Requirement: The analysis reads what the run was given and may name a skill or an installable extension
 
 The skill that carries how a session analysis is run SHALL name the trigger mechanism among what it reads from the
@@ -968,30 +792,6 @@ memory.
 
 - **WHEN** a finding is reached about what the extension would have to hold for a different user's rig to work with it
 - **THEN** the outcome names the extension as installable elsewhere with the number it expects to move, rather than leaving the finding as prose
-
-### Requirement: A boundary hands the run no work it was not asked for
-
-The workbench kernel SHALL NOT hand a settling session an entry that offers an analysis or names reading and proposing as work owed at a boundary, and SHALL send nothing to the reader on its own. The answer of a call that archives a change names where that change moved and carries no sentence about an analysis, and the archive stands recorded in the machine's own log.
-
-#### Scenario: an archive leaves no offer
-
-- **WHEN** a change is archived during a run and the run reaches its settle boundary
-- **THEN** the session is handed no entry of the analysis-offer kind, and no text at that boundary names reading the run's own tool use or writing proposals as work it owes
-
-#### Scenario: the archive answer says where the change moved and nothing else
-
-- **WHEN** a call archives a change whose rows are all closed
-- **THEN** its answer names the change and the archive directory it moved into, and carries no sentence about an analysis and no mark that an analysis was offered
-
-#### Scenario: the fact of the archive stays readable
-
-- **WHEN** an archive happened in a run that was handed no offer
-- **THEN** the machine's own log names the archived change and that the analysis starts on the reader's word
-
-#### Scenario: nothing leaves to the reader by itself
-
-- **WHEN** any boundary the kernel marks stands in a run
-- **THEN** no message reaches the reader from the kernel, and the only route a message to him takes is a call the run makes itself
 
 ### Requirement: The installer leaves the harness's own tools callable from a script
 
@@ -1030,3 +830,12 @@ Every finding a review or a report states about this machine SHALL be carried by
 
 - **WHEN** a report states a finding it can back
 - **THEN** the finding names the test with its result, or the file read back, or the document with its address
+
+### Requirement: The kernel sends no unsolicited reader message at a boundary
+
+The workbench kernel SHALL NOT hand a settling session an entry that offers an analysis or names reading and proposing as work owed at a boundary, and SHALL send nothing to the reader on its own.
+
+#### Scenario: nothing leaves to the reader by itself
+
+- **WHEN** any boundary the kernel marks stands in a run
+- **THEN** no message reaches the reader from the kernel, and the only route a message to him takes is a call the run makes itself

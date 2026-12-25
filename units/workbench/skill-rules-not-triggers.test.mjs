@@ -29,10 +29,10 @@ function skill(dir, name, triggers) {
 	return join(where, "SKILL.md");
 }
 
-// A scratch root holding an active change, so the situation the vocabulary called change-open truly holds.
+// A scratch root. The old trigger names below are data; they are not live routes.
 function changeRoot() {
 	const root = mkdtempSync(join(tmpdir(), "no-trigger-root-"));
-	const change = join(root, "openspec", "changes", "the-open-planted-change");
+	const change = join(root, "planning", "changes", "the-open-planted-change");
 	mkdirSync(change, { recursive: true });
 	writeFileSync(join(change, "tasks.md"), "# Tasks" + NL + NL + "## 1. A group" + NL + NL + "- [ ] 1.1 A row" + NL + "  Verify: a test names what fails" + NL);
 	writeFileSync(join(change, "proposal.md"), "# Proposal" + NL + NL + "## Why" + NL + NL + "A planted reason." + NL);
@@ -96,17 +96,6 @@ test("no body is carried for any of the seven situations the trigger vocabulary 
 	assert(/change-open/.test(carried) === false || !carried.includes("Planted body"), "the carried body names a computed trigger: " + carried.slice(0, 400));
 });
 
-test("the boundary a session reaches on its own carries no skill body (1.6)", async () => {
-	const root = changeRoot();
-	const f = host({ cwd: root });
-	skill(f.agentHome, "planted-boundary-skill", ["run-ending", "change-archived"]);
-	await f.fire("session_start", { reason: "startup" }, { cwd: root });
-	await f.fire("tool_call", { toolName: "openspec", toolCallId: "call-1", input: { action: "changes" } }, { cwd: root });
-	const handed = await f.fire("agent_before_settle", {}, { cwd: root });
-	const kinds = handed.map((entry) => (entry && entry.customType) || "");
-	assert(f.logs.some((line) => /openspec-settle: agent_before_settle reached/.test(line)), "the settle boundary was never reached, so this case proves nothing about it: " + f.logs.slice(-6).join(" | "));
-	assert(!kinds.includes("self-analysis-boundary"), "the boundary carried a skill body whole into the session: " + JSON.stringify(kinds) + " | logs: " + f.logs.filter((line) => /carry|self-analysis/.test(line)).slice(-4).join(" | "));
-});
 test("no shipped skill declares a trigger any more (1.6)", () => {
 	const names = ["long-steps-go-to-the-background", "working-with-code"];
 	for (const name of names) {

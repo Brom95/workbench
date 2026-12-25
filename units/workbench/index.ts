@@ -1,35 +1,25 @@
-// openspec.ts - the one openspec tool for a coding agent over the OpenSpec CLI: its action argument selects
-// the question - the reads, the writes, the row close, the work record, the change lifecycle and the install -
-// and restart_host, which ends the one process answering this session and no other.
-//
-// The action table, the row parser, the close rules and the version comparison live in
-// openspec-core.js, plain JavaScript under node --test. This file is glue only: the pi registration,
-// one child process per question, the file read and write a close needs, the upstream lookup, and the
-// arming of the host's own close at the settle boundary.
-//
-// This file stands in its own repository (pi-workbench) and is declared with the harness's own package command
-// (pi install <path>), so pi list names the checkout and a new pi process is what picks it up. It is not copied
-// into the machine's package directory: the bridge's installer installs the bridge unit only.
+// units/workbench/index.ts - pi registration and composition for the workbench's remaining tools.
+// The kernel owns the standing rules; this module keeps tool registration, rules and skill composition,
+// surface audit, background work and the host hooks. OpenSpec work belongs to its native CLI and skills.
 
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, realpathSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
-import { get } from "node:https";
+import { existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, realpathSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 // Tool discovery for the finding answer: BM25 search, name resolution, signature rendering and a catalog-group
 // view, based on pi's discovery logic (@earendil-works/pi-codemode, packages/codemode/src/, v1.9.0, MIT).
 import { searchTools, renderSignature, findTools, groupView, type DiscoveryEntry } from "./discovery.js";
-import core from "./openspec-core.js";
+import * as coreHelpers from "./core-helpers.js";
 import { buildBackgroundTools, createBackgroundQueue, createCommandRunner, createProcPressureReader, createScriptRunner } from "./background-work.js";
 import { standingPromptReplacement } from "./standing-prompt.js";
 import { journalAppend } from "./journal.js";
-import { MACHINE_RULES_SECTION, standingCallSpansOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, routeSkillNamesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, stepReminderOf, STEP_REMINDER_MARK, carriesNonLatinScript, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
+import { MACHINE_RULES_SECTION, standingCallSpansOf, carriesRulesMark, DEFAULT_SHELL_BOUND_SECONDS, shellBoundNotice, shellCallBound, isShellStep, skillsListedFor, ruleNamedSkillsOf, ruleSkillsDanglingOf, SKILL_RULE_DANGLING_MARK, skillRoutesOf, skillDirectoriesOf, routeSkillNamesOf, routeSituationOf, SKILL_RULE_SECTION_MARK, ruleSkillOpenCountingOf, loadedSkillWatchesOf, changedRuleNumbers, forgetRulesReadingOf, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, markedWatchedRulesBlocks, markedBlocksOf, blockFileOf, localAgentsPathsOf, globalAgentsPathOf, movedRuleLines, movedRulesOf, movedTextProbe, payloadWithRules, rulesLimitsViolationFor, rulesReading, rulesReadingsOf, rulesShapeOf, carriesNonLatinScript, systemTextOfPayload, standingMachineRules, watchedRulesTextsOf, defaultRulesSource } from "./kernel.js";
 export { MACHINE_RULES_SECTION, liveRulesPathOf, machineRulesPathOf, machineRulesSection, markedMachineRulesBlock, markedRulesBlock, rulesReading, rulesReadingsOf, standingMachineRules, defaultRulesSource };
 
 /**
- * The machine reads two rules texts: the reader's own at ~/.pi/agent/RULES.md and its machine text at
+ * The machine reads the watched reader AGENTS.md files and its machine text at
  * ~/.pi/agent/MACHINE_RULES.md (row 1.2 of rules-carry-routes-and-machine-rules-stand-alone, the reader's word of
  * 2026-12-01). A third file at the top level of the agent home whose name presents itself as a rules text is named
  * rather than ignored - the guard was written on 2026-11-29 after a run wrote a rule into
@@ -68,8 +58,6 @@ export type RunResult = {
 	failedToStart: string | null;
 };
 
-export type Upstream = { tag: string | null; date: string | null };
-
 // The repository that holds this extension's source, and the data home the installed extension keeps its own
 // material in (its live rules text among it). Keeping the two named apart is what stops a run's own artifacts from
 // landing in the checkout (row 1.4 of the-standing-rules-come-from-a-file-the-extension-re-reads).
@@ -77,13 +65,9 @@ export type Upstream = { tag: string | null; date: string | null };
 const WORKBENCH_SOURCE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 export type Deps = {
-	/** The openspec binary: a path or a name on PATH. */
-	binary: string;
-	/** One CLI call, no shell. Tests fake it; the real one is a child process. */
-	runCli: (argv: string[], timeoutMs: number, signal?: AbortSignal, cwd?: string) => Promise<RunResult>;
-	/** Start a program of the machine by name: the head of argv is the program and the rest are its arguments.
+		/** Start a program of the machine by name: the head of argv is the program and the rest are its arguments.
 	 * The journal readings go through this. A journal window belongs to `journalctl` and a unit's stamps to
-	 * `systemctl`, and handing either to the OpenSpec CLI's argument line is the bug that made every reading on this
+	 * `systemctl`, and handing either to an unrelated command's argument line is the bug that made every reading on this
 	 * machine answer "unknown command" (row 1.1 of the-journal-tool-runs-journalctl-and-systemctl, measured
 	 * 2026-11-16, while its tests stayed green because the fake runner never looked at the program it was handed). */
 	runProgram: (argv: string[], timeoutMs: number, signal?: AbortSignal, cwd?: string) => Promise<RunResult>;
@@ -93,6 +77,8 @@ export type Deps = {
 	dataHome: () => string;
 	/** The home the machine keeps its settings, packages and skills in - where the live rules text stands (row 1.1 of the-rules-file-is-one-file-in-the-agent-home). */
 	agentHome: () => string;
+	/** Optional home seam for an isolated test machine; production uses os.homedir(). */
+	homeDir?: () => string;
 
 	/** The repository that holds this extension's source. */
 	sourceRoot: () => string;
@@ -107,27 +93,7 @@ export type Deps = {
 	existsDir: (p: string) => boolean;
 	listDir: (p: string) => string[];
 	mkdir: (p: string) => void;
-	/** Installed version, or null when there is no binary to ask. */
-	installedVersion: () => string | null;
-	/** When the installed binary was built or copied, as a date. */
-	binaryDate: () => string | null;
-	/** The newest upstream release tag and its date, from the network. */
-	fetchUpstream: () => Promise<Upstream>;
-	/** Where upstream facts are kept between calls, so a question does not hammer the network. */
-	stateFile: string;
-	readJson: (p: string) => Record<string, unknown> | null;
-	writeJson: (p: string, value: Record<string, unknown>) => void;
-	/** How long upstream facts stay fresh (D: cached, with a stated age). */
-	ttlMs: number;
-	/** Milliseconds, injectable so a test crosses the cache bound without sleeping. */
-	now: () => number;
-	/** Where the binary lives, named in the update plan. */
-	binPath: () => string;
-	/** The install command the CLI itself declares, run only on the reader's named word. */
-	runInstall: (version: string) => RunResult;
-	callTimeoutMs: number;
-	maxAnswerChars: number;
-	/** Where the accepted ask of a host restart is remembered, outside this process (D4 of the change).
+		/** Where the accepted ask of a host restart is remembered, outside this process (D4 of the change).
 	 * One derivation of this path, shared with the bridge unit and with the Go side's key. */
 	restartMarkerFile: () => string;
 	/** How long one accepted host restart keeps a second ask out of the way. */
@@ -189,21 +155,6 @@ export type Deps = {
 	harnessInstall: () => { version: string; versionFile: string; binPath: string; packageDir: string } | null;
 };
 
-const DEFAULT_CALL_TIMEOUT_MS = 60000;
-const DEFAULT_MAX_ANSWER_CHARS = 24000;
-// Six hours: the state question is asked several times in a change, and a release does not move
-// faster than that. The answer always states the age it used.
-const DEFAULT_TTL_MS = 6 * 60 * 60 * 1000;
-
-const RELEASE_API = "https://api.github.com/repos/Fission-AI/openspec/releases/latest";
-
-// The tag every prompt this bridge writes for itself begins with, and the only thing that tells the extension a run
-// was begun by the harness rather than by the human side of the conversation (row 3.4). The Go side spells it once as
-// agent.HarnessPromptTag and pins every notice it writes to that constant in a test; the wiring test for this row
-// matches the tag's own bytes, so if the two sides ever part the test fails before a live run can mistake the
-// machine's words for the reader's. Measured live at 13:12:49: a driven self-restart wake-up cleared a block the
-// agent had set on its own judgement at 13:09 - "openspec-work-cleared: work-resumes-on-the-readers-word - the goal
-// was blocked" - with no reader message between the two journal lines.
 const HARNESS_PROMPT_TAG = "[workbench]";
 
 // Row 1.5 of the-workbench-unit-stands-in-its-own-package: the settings this unit reads, and the record it caches,
@@ -213,17 +164,12 @@ const HARNESS_PROMPT_TAG = "[workbench]";
 // the old path wrote. This is the one place the old prefix may be written, and the names guard
 // (units/workbench/names-are-own.test.mjs) states that exception with its reason.
 const SETTING_SUFFIXES = [
-	"OPENSPEC_BIN",
-	"OPENSPEC_TTL_MS",
-	"OPENSPEC_TIMEOUT_MS",
-	"OPENSPEC_MAX_ANSWER",
 	"SURFACE_READING_TIMEOUT_MS",
 	"INSTALLER_CHECK_TIMEOUT_MS",
 	"SELF_RESTART_WINDOW_MS",
 ];
 const OWN_SETTING_PREFIX = "WORKBENCH_";
 const BRIDGE_SETTING_PREFIX = "PIBOT_";
-const STATE_FILE_NAME = "openspec-tool-state.json";
 
 export function legacySettingWarnings(env: Record<string, string | undefined>): string[] {
 	const out: string[] = [];
@@ -237,30 +183,6 @@ export function legacySettingWarnings(env: Record<string, string | undefined>): 
 	return out;
 }
 
-// Both paths come from the state file this process was given, so a test that injects its own path moves a file in
-// its own directory and never reaches into the machine's cache.
-export function legacyStateFileFor(stateFile: string): string {
-	return join(dirname(stateFile), "..", "pibot", basename(stateFile) || STATE_FILE_NAME);
-}
-
-// One record of the OpenSpec version this machine last read. Two copies of that fact can disagree with each other,
-// so the file moves rather than being copied: the newer one wins, and the stale one is removed with the move named.
-export function legacyStateFileMove(oldPath: string, newPath: string): string {
-	if (oldPath === newPath) return "";
-	try {
-		if (!existsSync(oldPath)) return "";
-		if (existsSync(newPath)) {
-			rmSync(oldPath, { force: true });
-			return "workbench-settings: the record at " + newPath + " is the one this unit reads, the stale copy at " + oldPath + " is removed";
-		}
-		mkdirSync(dirname(newPath), { recursive: true });
-		renameSync(oldPath, newPath);
-		return "workbench-settings: the state file moved from " + oldPath + " to " + newPath;
-	} catch {
-		return "";
-	}
-}
-
 export function defaultDeps(): Deps {
 	const agentHomeOf = () => process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
 	return {
@@ -268,8 +190,6 @@ export function defaultDeps(): Deps {
 		// draws with them: pi in fullscreen rebinds stdout to raw stderr, so a journaled line written
 		// here would land among the bytes the console client is drawing.
 		log: (line: string) => { journalAppend(depsRef(), line); },
-		binary: process.env.WORKBENCH_OPENSPEC_BIN || "openspec",
-		runCli: runCli,
 		runProgram: runProgram,
 		cwd: () => process.cwd(),
 		dataHome: () => process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
@@ -347,51 +267,9 @@ export function defaultDeps(): Deps {
 				return [];
 			}
 		},
-		// A delta lives at changes/<change>/specs/<capability>/spec.md, and that directory is not there until the
-		// write puts it: the tool makes the parent and only the parent, because the capability directory under
-		// openspec/specs/ is refused before this line is reached.
+		// A change directory is not created as a side effect of a rules or surface read: this dependency only
+		// makes the parent directories that the remaining tools explicitly request.
 		mkdir: (p) => { mkdirSync(p, { recursive: true }); },
-		installedVersion: () => {
-			const r = spawnSync(which(depsRef().binary) || depsRef().binary, ["--version"], { encoding: "utf8" });
-			if (r.status !== 0) return null;
-			const m = /(\d+\.\d+\.\d+[^\s]*)/.exec((r.stdout || "") + (r.stderr || ""));
-			return m ? m[1] : null;
-		},
-		binaryDate: () => {
-			const p = which(depsRef().binary);
-			if (p === "") return null;
-			try {
-				return statSync(p).mtime.toISOString().slice(0, 10);
-			} catch {
-				return null;
-			}
-		},
-		fetchUpstream: () => fetchUpstream(RELEASE_API),
-		stateFile: join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "pi-workbench", "openspec-tool-state.json"),
-		readJson: (p) => {
-			try {
-				return JSON.parse(readFileSync(p, "utf8"));
-			} catch {
-				return null;
-			}
-		},
-		writeJson: (p, value) => {
-			try {
-				mkdirSync(dirname(p), { recursive: true });
-				writeFileSync(p, JSON.stringify(value));
-			} catch {
-				/* a cache that cannot be written costs the next call one network round trip */
-			}
-		},
-		ttlMs: envInt("WORKBENCH_OPENSPEC_TTL_MS", DEFAULT_TTL_MS),
-		now: () => Date.now(),
-		binPath: () => which(depsRef().binary) || join(homedir(), ".local", "bin", "openspec"),
-		runInstall: (version) => {
-			const r = spawnSync(which(depsRef().binary) || depsRef().binary, ["install", version], { encoding: "utf8", timeout: 120000 });
-			return { code: r.status, stdout: r.stdout || "", stderr: r.stderr || "", killed: !!r.error, failedToStart: r.error ? String(r.error.message) : null };
-		},
-		callTimeoutMs: envInt("WORKBENCH_OPENSPEC_TIMEOUT_MS", DEFAULT_CALL_TIMEOUT_MS),
-		maxAnswerChars: envInt("WORKBENCH_OPENSPEC_MAX_ANSWER", DEFAULT_MAX_ANSWER_CHARS),
 		sessionId: () => process.env.PI_SESSION_ID || "",
 		// The records the installers of this machine leave beside what they wrote; see
 		// agentSurfaceRecordSources below, which is where the addresses live.
@@ -567,702 +445,16 @@ export function makeDeps(overrides?: Partial<Deps>): Deps {
 	return merged;
 }
 
-function runCli(argv: string[], timeoutMs: number, signal?: AbortSignal, cwd?: string): Promise<RunResult> {
-	return runProcess(depsRef().binary, argv, timeoutMs, signal, cwd);
-}
-
-// What the release API answers through: a stream that carries data and says when it is done. Named here
-// because this file declares no dependency on @types/node, so the http module's own type is not in reach.
-// The two events are one overloaded member, not two members of the same name.
-type StreamOut = {
-	on: ((event: "data", listener: (chunk: unknown) => void) => unknown) & ((event: "end", listener: () => void) => unknown);
-};
-
-function fetchUpstream(url: string): Promise<Upstream> {
-	return new Promise((done) => {
-		const req = get(url, { headers: { "user-agent": "pi-workbench-openspec-tool", accept: "application/vnd.github+json" } }, (res: StreamOut) => {
-			let body = "";
-			res.on("data", (d: unknown) => (body += String(d)));
-			res.on("end", () => {
-				try {
-					const j = JSON.parse(body);
-					done({ tag: j.tag_name || null, date: j.published_at ? String(j.published_at).slice(0, 10) : null });
-				} catch {
-					done({ tag: null, date: null });
-				}
-			});
-		});
-		req.on("error", () => done({ tag: null, date: null }));
-		req.setTimeout(15000, () => {
-			req.destroy();
-			done({ tag: null, date: null });
-		});
-	});
-}
-
-function clip(text: string, limit: number): string {
-	if (text.length <= limit) return text;
-	return text.slice(0, limit) + "\n... the answer is cut at " + limit + " characters; ask a narrower question or read the named file";
-}
-
-// Where the questions go: the repository directory that holds an openspec/ folder.
-function locateRoot(deps: Deps, rawPath: string | undefined) {
-	const base = rawPath && String(rawPath).trim() !== "" ? resolve(deps.cwd(), String(rawPath)) : deps.cwd();
-	if (!existsSafe(deps, base)) return { root: "", reason: "no such directory: " + base };
-	if (deps.existsDir(join(base, "openspec"))) return { root: base, reason: "" };
-	// rootState answers { ok: true } when the directory is a root, so the message of the refused shape is
-	// taken from that shape only.
-	const said = core.rootState(false, "changes");
-	return { root: "", reason: said.ok ? "no OpenSpec root here: " + base : String(said.message || "") };
-}
-
-// Row 1.2 of the-machine-arms-the-goal-and-the-goal-carries-the-run: the OpenSpec roots a boundary that carries
-// a run can work in - the directory's own root, else the child roots standing one level under it, the same
-// bound the session's greeting keeps (a walk of the tree is what row 1.2 of
-// the-roots-above-a-session-are-named-within-a-bound refused). Measured before this existed: 45 of the 45
-// settle decisions in the journals of 2026-12-03 and 2026-12-04 answered "no OpenSpec root to ask about" while
-// the sessions stood above pi-workbench/ and pibot/.
-function rootsForWork(deps: Deps, rawPath: string | undefined) {
-	const dir = rawPath && String(rawPath).trim() !== "" ? resolve(deps.cwd(), String(rawPath)) : deps.cwd();
-	if (!existsSafe(deps, dir)) return { dir, roots: [] as { id: string; root: string; open: string[] }[], reason: "no such directory: " + dir };
-	if (deps.existsDir(join(dir, "openspec"))) return { dir, roots: [{ id: "", root: dir, open: activeChanges(deps, dir) }], reason: "" };
-	const children = subProjectRoots(deps, dir);
-	if (children.length === 0) {
-		const said = core.rootState(false, "changes");
-		return { dir, roots: [] as { id: string; root: string; open: string[] }[], reason: String(said.message || "no OpenSpec root here") + " (looked in " + dir + ", which holds no root of its own or one level under it)" };
-	}
-	return { dir, roots: children.map((c) => ({ id: c.id, root: c.root, open: activeChanges(deps, c.root) })), reason: "" };
-}
-
-// Which change one of those roots carries the run on with. A session that took a change is answered about that
-// change in the root that holds it; a root holding open work names its own change; and two roots holding open
-// work are handed up rather than guessed between, in the same shape the loop already uses for two changes
-// inside one root (row 1.2, and row 4.1 of change-work-continuity).
-function workTarget(deps: Deps, held: string, where: { dir: string; roots: { id: string; root: string; open: string[] }[] }) {
-	const working = where.roots.filter((r) => r.open.length > 0);
-	// No open change anywhere under the directory: the answer still names a root, because a rest can stand in a
-	// record of a change that has just been archived and the notice has to reach it.
-	const nowhere = { root: where.roots[0].root, store: where.roots[0].id, change: "", source: "no change is open under " + where.dir, open: [] as string[], pairs: [] as string[] };
-	if (working.length === 0) return nowhere;
-	const first = working[0];
-	if (held !== "") {
-		const heldAt = working.filter((r) => r.open.includes(held));
-		if (heldAt.length === 1) return { root: heldAt[0].root, store: heldAt[0].id, change: held, source: "this session took it", open: heldAt[0].open, pairs: [] };
-	}
-	if (working.length === 1) {
-		const picked = core.chooseChange({ sessionChange: held, activeChanges: first.open, goals: goalStates(deps, first.root) });
-		return { root: first.root, store: first.id, change: picked.change, source: picked.source, open: picked.open, pairs: picked.open.map((c: string) => first.id === "" ? c : c + " (store " + JSON.stringify(first.id) + ")") };
-	}
-	const named = working
-		.map((r) => ({ r, picked: core.chooseChange({ sessionChange: held, activeChanges: r.open, goals: goalStates(deps, r.root) }) }))
-		.filter((b) => b.picked.change !== "");
-	if (named.length === 1) return { root: named[0].r.root, store: named[0].r.id, change: named[0].picked.change, source: named[0].picked.source, open: named[0].r.open, pairs: [] };
-	return {
-		root: first.root, store: first.id, change: "",
-		source: "several OpenSpec roots under " + where.dir + " hold open changes and this session has taken none of them",
-		open: first.open,
-		pairs: working.flatMap((r) => r.open.map((c) => c + " (store " + JSON.stringify(r.id === "" ? r.root : r.id) + ")")),
-	};
-}
-// The root a decision read, carried into the line the journal keeps: a session inside one root is not told
-// where it stands, and a session above child roots is (row 1.3).
-function rootNote(target: { store: string; root: string }) {
-	return target.store === "" ? "" : " at " + target.root;
-}
-
-function existsSafe(_deps: Deps, p: string): boolean {
-	try {
-		return statSync(p).isDirectory();
-	} catch {
-		return false;
-	}
-}
-
-// The stores this machine registers, read from the CLI that owns the registry (openspec store list --json):
-// a store is a standalone OpenSpec repository, and which ids exist is the CLI's answer, not a path this tool
-// guesses. An empty list is an answer, not a failure: a machine with no registered store has none.
-async function knownStores(deps: Deps): Promise<{ stores: { id: string; root: string }[]; problem: string }> {
-	const built = core.buildArgv("stores", {});
-	if (built.error) return { stores: [], problem: built.error };
-	const run = await deps.runCli(built.argv, deps.callTimeoutMs);
-	if (run.code !== 0) return { stores: [], problem: "openspec store list answered " + String(run.stderr || run.stdout || "").trim().split("\n")[0] };
-	let parsed: { stores?: { id?: unknown; root?: unknown }[] } = {};
-	try {
-		parsed = JSON.parse(run.stdout || "{}");
-	} catch {
-		return { stores: [], problem: "openspec store list answered text this tool cannot read" };
-	}
-	const list = (parsed.stores || [])
-		.map((s) => ({ id: String((s && s.id) || ""), root: String((s && s.root) || "") }))
-		.filter((s) => s.id !== "" && s.root !== "");
-	return { stores: list, problem: "" };
-}
-
-// Row 1.1 of the-cli-profiles-openspec-commands-reach-the-agent: a registration outlives the directory it points
-// at. Measured 2026-11-28, `openspec store list --json` answered pi-translator for
-// <workspace>/pibot_project/pi-translator, a root the checkout no longer held, and both
-// stores answers printed the registry unchanged. The line names the registration, what a call naming it cannot
-// answer, and the CLI verbs that check the registration or forget it without deleting files.
-function missingStoreRootsLine(deps: Deps, registryStdout: string): string {
-	let parsed: { stores?: { id?: unknown; root?: unknown }[] } = {};
-	try {
-		parsed = JSON.parse(registryStdout || "{}");
-	} catch {
-		return "";
-	}
-	const gone = (parsed.stores || [])
-		.map((s) => ({ id: String((s && s.id) || ""), root: String((s && s.root) || "") }))
-		.filter((s) => s.id !== "" && s.root !== "" && !deps.existsDir(s.root));
-	if (gone.length === 0) return "";
-	return (
-		"\nregistrations whose root is not a directory here (" + gone.length + "):\n" +
-		gone.map((s) =>
-			"  " + s.id + " - registered at " + s.root + ", which is not a directory here: a call naming this store reads " +
-			"nothing, and its changes are not in any listing. openspec store doctor " + s.id + " checks the registration; " +
-			"openspec store unregister " + s.id + " forgets it and leaves any files alone.",
-		).join("\n")
-	);
-}
-
-// The OpenSpec root a tool call names. args.store asks for a registered store by id and reads the repository that
-// store points at; a `project` path names a directory directly; neither is the session's own directory unless the
-// call says so. Measured 2026-11-26 (row 1.3 of each-extension-stands-in-its-own-repository): the store argument
-// passed the argument check and was dropped, so a call naming pi-workbench was answered with the bridge
-// repository's changes and the answer looked like a store the tool had never read.
-// The OpenSpec roots standing one level below a directory: the child repositories a session that stands above
-// them could mean, each with the row counts of its own checklist (row 2.1 of
-// an-extension-writes-its-own-openspec-change).
-function subProjectRoots(deps: Deps, dir: string) {
-	return deps
-		.listDir(dir)
-		.filter((name: string) => !name.startsWith(".") && name !== "node_modules" && deps.existsDir(join(dir, name, "openspec")))
-		.sort()
-		.map((name: string) => {
-			const root = join(dir, name);
-			const changes = activeChanges(deps, root);
-			let open = 0;
-			let total = 0;
-			for (const change of changes) {
-				const counts = rowSummary(deps, tasksPath(deps, root, change));
-				open += counts.open;
-				total += counts.total;
-			}
-			return { id: name, root: root, changes: changes.length, open: open, total: total };
-		});
-}
-
-// Row 1.2 of the-roots-above-a-session-are-named-within-a-bound. Measured 2026-11-28: a coding agent started in
-// /tmp was greeted with 39156 root names and its first model request was refused - "request exceeds the context
-// window: prompt (934945 tokens) leaves no room". The naming carries a bound: the reading sorts roots by directory
-// name, so the first twenty of that order are named and the rest is stated as a count.
-// Row 1.4 of the-greeting-names-each-root-by-its-path: the bound, the cap and the naming itself stand in the
-// pure module (openspec-core.js), because the greeting a session is handed and the refusal a call above several
-// roots gets must be built from ONE naming. Until today index.ts composed its own list while the pure module
-// sliced its own at a hardcoded 20 - two bounds for one fact.
-export const ROOT_NAMING_BOUND = core.ROOT_NAMING_BOUND as number;
-export const ROOT_NAMING_CAP = core.ROOT_NAMING_CAP as number;
-
-// The facts one OpenSpec root contributes to a naming: the directory name, the path of the directory it stands
-// in (row 1.1), and the counts of its own checklist.
-type RootFacts = { id: string; root?: string; changes: number; open: number; total: number };
-
-export function namedRootsOf(roots: RootFacts[]) {
-	return { named: roots.slice(0, ROOT_NAMING_BOUND), rest: Math.max(0, roots.length - ROOT_NAMING_BOUND) };
-}
-
-export function briefingRootsLine(roots: RootFacts[], options?: { maxChars?: number }): string {
-	return core.rootsNamingLine(roots, options) as string;
-}
-// What a call above several roots is answered with: the roots it could work in, and no pick. Choosing one for a
-// run that did not name one is the defect this machine measured on 2026-11-26, when a store argument passed the
-// argument check, was dropped, and the answer came from another repository.
-export function rootsAboveAnswer(roots: RootFacts[]): string {
-	return "this directory holds no openspec/ of its own, and " + roots.length + " of its sub-directories are OpenSpec roots: " +
-		briefingRootsLine(roots) +
-		". Name the one to work in with store; nothing was read or written.";
-}
-
-// Row 1.2 of the-tool-surface-answers-its-own-failures: one reading of a call's fields, whichever level the
-// action's own arguments stood at. An argument that arrived at the top used to be refused here or dropped
-// there - measured 2026-11-09, a top-level item on validate ran validate --all and a one-change check
-// reported the whole tree - and two tools of one family asked for two shapes, which cost 42 refusals in one
-// session record. Merging honours the argument at either level; what stays refused is one name standing at
-// both levels saying different things.
-export function argsOfCall(params: Record<string, unknown>): { call: Record<string, unknown>; conflict: string } {
-	const declaredShape = ["action", "args", "project", "store", "root", "calls"];
-	const nested = params && params.args && typeof params.args === "object" && !Array.isArray(params.args)
-		? Object.assign({}, params.args as Record<string, unknown>)
-		: {};
-	const conflict: string[] = [];
-	for (const [key, value] of Object.entries(params || {})) {
-		// A call-level word stays where it is: an action is not one of its own action's arguments.
-		if (key === "args" || value === undefined || declaredShape.includes(key)) continue;
-		if (key in nested && JSON.stringify(nested[key]) !== JSON.stringify(value)) { conflict.push(key); continue; }
-		nested[key] = value;
-	}
-	return { call: Object.assign({}, params, { args: nested }), conflict: conflict.join(", ") };
-}
-
-async function rootNamed(deps: Deps, params: Record<string, unknown>): Promise<{ root: string; reason: string; store: string; subProject: boolean }> {
-	// is how openspec_change already takes it. A repository named by path is read at either level too: measured
-	// 2026-11-27, a call carrying args.project was answered about the session's own directory (row 1.3 of
-	// the-read-tool-reads-the-root-every-argument-level-names).
-	const storeId = String((((params.args as Record<string, unknown>) || {}).store) || params.store || "").trim();
-	// Row 1.1 of the-workbench-tools-take-the-shape-they-name: this tool prints `root:` in its own answer, so
-	// a call that names the store under `root` can mean one thing and is taken; a path named there resolves the
-	// way `project` does. `store` wins when both are present.
-	const rootAlias = String((((params.args as Record<string, unknown>) || {}).root) || params.root || "").trim();
-	const projectNamed = String((((params.args as Record<string, unknown>) || {}).project) || params.project || "").trim();
-	if (storeId === "" && rootAlias !== "") {
-		const known = await knownStores(deps);
-		const subs = subProjectRoots(deps, deps.cwd());
-		if (known.problem !== "" && subs.length === 0) return { root: "", reason: known.problem, store: rootAlias, subProject: false };
-		const byId = namedRootAnswer(deps, rootAlias, known, subs);
-		if (byId.reason === "") return byId;
-		const asPath = locateRoot(deps, rootAlias);
-		return asPath.reason === "" ? { root: asPath.root, reason: "", store: "", subProject: false } : byId;
-	}
-	if (storeId === "") {
-		const where = locateRoot(deps, projectNamed);
-		if (where.reason === "") return { root: where.root, reason: where.reason, store: "", subProject: false };
-		const roots = subProjectRoots(deps, deps.cwd());
-		if (roots.length === 0) return { root: where.root, reason: where.reason, store: "", subProject: false };
-		// Row 1.2 of the-openspec-calls-find-their-root-by-the-change-name: the change a call names is a fact
-		// about which repository the work is in, and when exactly one child holds it the call works there
-		// instead of paying a refusal that asks for the root by hand. The 2026-11-26 guard stands for every
-		// other call - a pick above several roots without a name is how an answer once came from another
-		// repository - and for a change no child holds or two children both hold. The name is read as one
-		// path piece: a name carrying a separator or a dot walks out of the changes folder and is no name.
-		const changeNamed = String((((params.args as Record<string, unknown>) || {}).change) || params.change || "").trim();
-		if (changeNamed !== "" && !changeNamed.includes("/") && !changeNamed.includes("\\") && changeNamed.indexOf(".") !== 0) {
-			const holders = roots.filter((r) => deps.existsDir(join(r.root, "openspec", "changes", changeNamed)));
-			if (holders.length === 1) return { root: holders[0].root, reason: "", store: holders[0].id, subProject: true };
-		}
-		return { root: "", reason: rootsAboveAnswer(roots), store: "", subProject: false };
-	}
-	const known = await knownStores(deps);
-	const subs = subProjectRoots(deps, deps.cwd());
-	if (known.problem !== "" && subs.length === 0) return { root: "", reason: known.problem, store: storeId, subProject: false };
-	return namedRootAnswer(deps, storeId, known, subs);
-}
-
-// The answer for a root named by id: a registered store, then a sub-project of the working directory, then the
-// refusal that names every id the machine knows. Shared by the two names one call can use (row 1.1 of
-// the-workbench-tools-take-the-shape-they-name).
-function namedRootAnswer(deps: Deps, named: string, known: { stores: { id: string; root: string }[]; problem: string }, subs: { id: string; root: string }[]): { root: string; reason: string; store: string; subProject: boolean } {
-	const hit = known.stores.find((s) => s.id === named);
-	if (hit) {
-		const where = locateRoot(deps, hit.root);
-		if (where.reason !== "") return { root: "", reason: "store " + JSON.stringify(named) + " points at " + hit.root + ": " + where.reason, store: named, subProject: false };
-		return { root: where.root, reason: "", store: named, subProject: false };
-	}
-	const sub = subs.find((r) => r.id === named);
-	if (sub) return { root: sub.root, reason: "", store: named, subProject: true };
-	return {
-		root: "",
-		reason:
-			"no store named " + JSON.stringify(named) + " is registered on this machine; the stores it knows: " +
-			(known.stores.map((s) => s.id).join(", ") || "none") +
-			"; the OpenSpec sub-projects of this directory: " + (subs.map((r) => r.id).join(", ") || "none") +
-			" Nothing was read or written: a store is named by one of " +
-			"those names, and a directory path is not one of them.",
-		store: named,
-		subProject: false,
-	};
-}
-
-// The capabilities a change holds deltas for: the directories under its specs/ that carry a spec.md,
-// named the way a proposal names them (a path with slashes for a nested capability). Row 1.2 of
-// archive-refuses-while-a-named-capability-has-no-delta.
-function specDeltaCapabilities(deps: Deps, changeDir: string): string[] {
-	const base = join(changeDir, "specs");
-	const found: string[] = [];
-	const walk = (dir: string, prefix: string) => {
-		for (const entry of deps.listDir(dir)) {
-			const where = join(dir, entry);
-			if (deps.existsDir(where)) walk(where, prefix ? prefix + "/" + entry : entry);
-			else if (entry === "spec.md" && prefix) found.push(prefix);
-		}
-	};
-	if (deps.existsDir(base)) walk(base, "");
-	return found;
-}
-
-function changesDir(_deps: Deps, root: string): string {
-	return join(root, "openspec", "changes");
-}
-
-// Where a spec lives, said in the words a caller can act on: the path under the root the call named. The
-// answer names it as the last tool, after the narrowed question, not instead of it.
-function specFileHint(root: string, item: string): string {
-	return relative(root, join(root, "openspec", "specs", item, "spec.md"));
-}
-
-function activeChanges(deps: Deps, root: string): string[] {
-	return deps
-		.listDir(changesDir(deps, root))
-		.filter((n) => n !== "archive" && !n.startsWith(".") && deps.existsDir(join(changesDir(deps, root), n)));
-}
-
-// The archive is where finished changes move, and its directories carry the date the archive prefixed. The
-// command-line program answers active changes only (measured 2026-11-27: a question asked of an archived change
-// answered "change_error ... not found"), so finished work is read here from the files that moved.
-function archiveDir(deps: Deps, root: string): string {
-	return join(changesDir(deps, root), "archive");
-}
-
-function archivedChanges(deps: Deps, root: string): string[] {
-	const dir = archiveDir(deps, root);
-	return deps.listDir(dir).filter((n) => !n.startsWith(".") && deps.existsDir(join(dir, n))).sort();
-}
-
-// Rows 2.3-2.4 of the-machine-arms-the-goal-and-the-goal-carries-the-run: which artifacts the change directory
-// holds, read one comparison per kind. The delta counts as held when some capability under specs/ holds its
-// spec.md; an empty specs/ directory holds no delta.
-function changeArtifacts(deps: Deps, changeDir: string): Record<string, boolean> {
-	const specsDir = join(changeDir, "specs");
-	const caps = deps.existsDir(specsDir) ? deps.listDir(specsDir).filter((n) => deps.existsDir(join(specsDir, n)) && readOrEmpty(deps, join(specsDir, n, "spec.md")).trim() !== "") : [];
-	return {
-		proposal: readOrEmpty(deps, join(changeDir, "proposal.md")).trim() !== "",
-		specs: caps.length > 0,
-		design: readOrEmpty(deps, join(changeDir, "design.md")).trim() !== "",
-		tasks: readOrEmpty(deps, join(changeDir, "tasks.md")).trim() !== "",
-	};
-}
-
-// The archived directory a name reaches: the directory the caller named, or the one a bare name moved into when
-// exactly one archived directory ends with it. Two matches are answered as two candidates rather than as a guess
-// about which finished change a run meant.
-// Row 2.1 of the-goal-follows-his-approval-and-the-archive: the clearing the archive does to the record it moved.
-// The goal goes; the state it held closes the record's cleared trail; everything else in the record stands where
-// it was. Answers the entry that was cleared, or null when the record held no goal - and the journal line names
-// the change whose goal the archive cleared, which is what the next reader looks for.
-function clearMovedGoal(deps: Deps, file: string, change: string) {
-	const cleared = core.renderWork(deps.readFile(file), { kind: "goal_clear", at: new Date().toISOString().slice(0, 10) }, []) as unknown as {
-		error?: string;
-		text?: string;
-		clearedGoal?: { state: string; reason: string; at: string; set_by: string; set_at: string; holder: string } | null;
-	};
-	if (cleared.error) {
-		deps.log("openspec-work-loop: the archive of " + change + " left its work record as it stands: " + cleared.error);
-		return null;
-	}
-	deps.writeFile(file, cleared.text || "");
-	if (!cleared.clearedGoal) {
-		deps.log("openspec-work-loop: the archive of " + change + " moved a record holding no goal to clear");
-		return null;
-	}
-	deps.log("openspec-work-loop: the archive of " + change + " cleared the goal it held - " + cleared.clearedGoal.state
-		+ (cleared.clearedGoal.set_by ? ", set by " + cleared.clearedGoal.set_by : "")
-		+ (cleared.clearedGoal.set_at ? ", set at " + cleared.clearedGoal.set_at : "")
-		+ "; the moved record holds no goal of its own");
-	return cleared.clearedGoal;
-}
-
-function archivedChangeDir(deps: Deps, root: string, name: string): { dir: string; candidates: string[] } {
-	if (name === "" || name === "." || name === ".." || name.includes("/")) return { dir: "", candidates: [] };
-	const dir = archiveDir(deps, root);
-	if (deps.existsDir(join(dir, name))) return { dir: join(dir, name), candidates: [name] };
-	const hits = archivedChanges(deps, root).filter((n) => n.endsWith("-" + name));
-	if (hits.length === 1) return { dir: join(dir, hits[0]), candidates: hits };
-	return { dir: "", candidates: hits };
-}
-
-// The open rows of one checklist, listed as the file holds them. A bound cuts the list and never the
-// counts, and what the bound leaves out is named with the call that lists the rest. Shared by the active row
-// answer and the archived one, so finished work is not answered in a second shape.
-// Row 1.3 of the-verify-line-leaves-the-checklist: a row is its labelled line, and no criterion line is printed
-// beside it - what a row waits on is said by the preflight, which reads the work record.
-function rowListLines(core: any, summary: { rows: { id: string; title: string; done: boolean }[] }, limit: unknown, change: string) {
-	const cut = core.cutRowList(summary.rows.filter((r) => !r.done), Number(limit || 0));
-	const lines: string[] = [];
-	for (const r of cut.listed) {
-		const label = r.title.startsWith(r.id + " ") ? r.title : r.id + " " + r.title;
-		lines.push("  [ ] " + label);
-	}
-	if (cut.open === 0) lines.push("  (every row is closed)");
-	const left = core.rowListOmission({ change: change, open: cut.open, shown: cut.shown });
-	if (left !== "") lines.push("  " + left);
-	return { cut: cut, lines: lines };
-}
-
-// Finished work, answered from the directory it moved into. The row question counts the archived checklist; the
-// active-change question asked with the archived flag lists the archive; a question whose answer is the CLI's own
-// artifact state is refused, naming the directory and the question this tool can answer there. Anything else is
-// not an archive question and answers null.
-function archiveAnswer(deps: Deps, core: any, root: string, action: string, args: Record<string, unknown>) {
-	const said = (msg: string, details: Record<string, unknown>) => ({
-		text: "openspec: " + msg,
-		details: Object.assign({ refused: true }, details),
-		refused: true,
-	});
-	if (action === "changes" && args.archived) {
-		const dir = archiveDir(deps, root);
-		const names = archivedChanges(deps, root);
-		// Every archived change is counted first: the totals belong to the answer, and a bound cuts the list and
-			// never the numbers - the rule the same tool keeps for a spec too big to fit (row 2.4).
-			const counted = names.map((name) => ({ name: name, s: rowSummary(deps, join(dir, name, "tasks.md")) }));
-			let finished = 0;
-			let leftOpen = 0;
-			let noChecklist = 0;
-			for (const c of counted) {
-				if (!c.s.present) noChecklist++;
-				else if (c.s.open === 0) finished++;
-				else leftOpen++;
-			}
-			const head = "Archived changes in " + root;
-			const tailLine = "counts are read from every archived tasks.md: " + finished + " finished work, " + leftOpen + " with rows left open, "
-				+ noChecklist + " holding no checklist, over " + names.length + " archived changes. The command-line program answers"
-				+ " active changes only, so no command ran for this list.";
-			const budget = Math.max(600, deps.maxAnswerChars - tailLine.length - head.length - 260);
-			const lines: string[] = [head];
-			let used = head.length;
-			let listed = 0;
-			let omitted = 0;
-			for (const c of counted) {
-				const entry: string[] = [];
-				if (!c.s.present) entry.push("  " + c.name + ": an archive holding no checklist - moved without a tasks.md, so no rows are counted");
-				else if (c.s.open === 0) entry.push("  " + c.name + ": finished work - " + c.s.done + " of " + c.s.total + " rows closed");
-				else {
-					entry.push("  " + c.name + ": rows left open - " + c.s.open + " open of " + c.s.total + " tasks (" + c.s.done + " closed)");
-					for (const line of rowListLines(core, c.s, args.limit, c.name).lines) entry.push("  " + line);
-				}
-				const cost = entry.reduce((n, l) => n + l.length + 1, 0);
-				if (used + cost > budget) { omitted++; continue; }
-				used += cost;
-				listed++;
-				for (const line of entry) lines.push(line);
-			}
-			if (names.length === 0) lines.push("  (no archived changes)");
-			if (omitted > 0) lines.push(omitted + " of " + names.length + " archived changes left out to keep the bound; ask one by name with { action: \"rows\", args: { change: \"<name>\" } }.");
-			lines.push(tailLine);
-			return { text: lines.join("\n"), details: { root: root, archived: names.length, finished: finished, leftOpen: leftOpen, noChecklist: noChecklist, listed: listed, omitted: omitted, cliRuns: 0 }, refused: false };
-		}
-	const ARCHIVED_ACTIONS = ["rows", "status", "linked", "validate", "instructions"];
-	if (!ARCHIVED_ACTIONS.includes(action)) return null;
-	const name = String(args.change !== undefined ? args.change : args.item !== undefined ? args.item : "");
-	const active = activeChanges(deps, root);
-	if (name === "" || active.includes(name)) return null;
-	const arch = archivedChangeDir(deps, root, name);
-	if (arch.candidates.length > 1) {
-		return said(
-			"\"" + name + "\" reaches " + arch.candidates.length + " archived directories: " + arch.candidates.join(", ")
-			+ ". Name the one you mean. No command ran.",
-			{ candidates: arch.candidates, cliRuns: 0 },
-		);
-	}
-	if (arch.dir === "") return null;
-	const archivedName = arch.dir.split("/").pop() || name;
-	if (action === "rows") {
-		const file = join(arch.dir, "tasks.md");
-		const s = rowSummary(deps, file);
-		if (!s.present) {
-			return said(
-				"the change lives in the archive at " + arch.dir + " and holds no tasks.md, so its rows cannot be counted. Finished work is a checklist that moved.",
-				{ file: file, cliRuns: 0 },
-			);
-		}
-		const listed = rowListLines(core, s, args.limit, archivedName);
-		const lines: string[] = [
-			"Archived change " + archivedName + ": " + listed.cut.open + " open of " + s.total + " tasks (" + s.done + " closed) - " + file,
-			...listed.lines,
-			"finished work, read from " + relative(root, file) + " under " + root + ". The command-line program answers active changes only, so no command ran for this answer.",
-		];
-		return {
-			text: clip(lines.join("\n"), deps.maxAnswerChars),
-			details: { root: root, change: archivedName, archived: true, open: listed.cut.open, shown: listed.cut.shown, omitted: listed.cut.omitted, done: s.done, total: s.total, file: file, cliRuns: 0 },
-			refused: false,
-		};
-	}
-	return said(
-		action + " answers a change the command-line program knows, and it answers active changes only. \"" + name + "\" lives in the archive at "
-		+ arch.dir + ". Its artifacts are the files in that directory. 0 commands ran.",
-		{ archived: arch.dir, cliRuns: 0 },
-	);
-}
-
-
-function tasksPath(deps: Deps, root: string, change: string): string {
-	return change === "" || change === "." ? join(root, "openspec", "tasks.md") : join(changesDir(deps, root), change, "tasks.md");
-}
-
-// A file the answer quotes only if it is there: a change made by hand may keep no README.md at all, and a
-// quote that is missing is answered in words, not as an empty line.
-function readOrEmpty(deps: Deps, file: string): string {
-	try {
-		return deps.readFile(file);
-	} catch {
-		return "";
-	}
-}
-
-/** The counts the CLI does not report: rows are counted here, in the call that read the file (D4). */
-function rowSummary(deps: Deps, file: string) {
-	let text = "";
-	try {
-		text = deps.readFile(file);
-	} catch {
-		return { present: false, open: 0, done: 0, total: 0, rows: [] as ReturnType<typeof core.parseTasks> };
-	}
-	const rows: ReturnType<typeof core.parseTasks> = core.parseTasks(text);
-	const open = (rows as { done: boolean }[]).filter((r) => !r.done);
-	return { present: true, open: open.length, done: rows.length - open.length, total: rows.length, rows: rows };
-}
-
-function queryParameters() {
-	return {
-		type: "object",
-		properties: {
-			action: {
-				type: "string",
-				// The write verbs sit in the action table for the tools that ask for a named word first; this
-				// enum offers only what a read may ask (core.WRITE_ACTIONS names them).
-				enum: Object.keys(core.ACTIONS).filter(core.isReadOnlyAction),
-				// A change's own work - what is next, what is attached to it, what blocks it - is not this
-				// tool's question. It belongs to openspec_work, asked with { action: "next", change: "<change>" };
-				// the two tools answer different questions and each names the other's call.
-					description:
-						"What to ask: changes (every active change with its open/closed counts), rows (one change's open rows as the file holds them), status, linked (one call, six parts: identity, artifact states, open rows as the file holds them, the delta's capabilities, validation, and the counts), validate, show, spec, list, context, instructions, schemas, doctor. A write verb (new, archive, init) is refused here and belongs to openspec_change / openspec_project. Which row of a change is next to work, and what is attached to it, is not answered here: that is openspec_work, asked with { action: \"next\", change: \"<change>\" }.",
-			},
-			args: {
-				type: "object",
-				additionalProperties: true,
-				// One value, one meaning, whichever word the caller already knows: the synonym is stated here as
-				// well as in the tool description, because this is where an agent looks after a refusal. Measured
-				// 2026-11-14: 2 of 14 openspec_read calls in one session were refused for giving validate the name
-				// every other action of this tool uses.
-				description:
-					"The action's own arguments, and what each one changes in the answer. change and item name the same thing - a change for rows/status/linked/instructions/validate, a change or a spec for show/spec - and either word is accepted where the action reads the other, as long as the two do not disagree. requirements (a flag, on show or spec) asks for the spec with its scenarios left out; requirement (a whole number above 0) reads one requirement by the number the list printed - a number above the count is answered with the count. kind names which instructions to return (proposal, specs, design, tasks, apply). strict asks the CLI's own strict check on validate; for the standalone validation question there is a door of its own, openspec_validate, and this action stays for batch questions and the linked set. specs, changes and sort are the list action's own filters; archived: true on changes lists the archive. store is a registered store id - only the actions whose CLI takes --store accept it - and project names a repository by path.",
-			},
-			project: { type: "string", description: "Which OpenSpec project this question is about: leave it out for the working directory's own, name another repository when the question is about it - it names a project, never a file inside one. The command runs in that project. It is read here, in an action's own args, or in one question of the list." },
-			store: { type: "string", description: "Which OpenSpec root this call reads, named by its registered store id. It may sit here, in an action's own args, or in one question of the list; the levels it sits at cannot name different roots." },
-			root: { type: "string", description: "Accepted as the same thing as store: the OpenSpec root this call works in, named by its id. store wins when both are present (row 1.1 of the-workbench-tools-take-the-shape-they-name)." },
-			calls: { type: "array", description: "Several questions in one call: a list of { action, args } objects, answered in order under their own headings, each read from the root its own arguments name and the call's root filling those that name none. the list alone is a complete call; with an action beside it that question answers first, and one the list already carries is answered once. Up to " + core.MAX_BATCH_CALLS + " at a time - a longer list is refused whole with the count it reached. A batch never writes." },
-		},
-		// A list of questions is a whole call on its own. The schema asked for `action` beside `calls`, and the
-		// harness refused the call before this file ever saw it: measured 2026-11-15 at call #661 of one session,
-		// three questions in the list refused for want of an action, one call lost to the refusal and one to redoing it.
-		required: [],
-	};
-}
-
-function changeParameters() {
-	return {
-		type: "object",
-		properties: {
-			action: { type: "string", enum: ["new", "archive"], description: "new opens a change directory, archive moves a finished one into openspec/changes/archive and syncs the specs." },
-			change: { type: "string", description: "The change the call is about: for new the name to create (one kebab-case word), for archive the change to move." },
-			confirm: { type: "string", description: "For archive only: the change name repeated exactly. Without it nothing runs." },
-			schema: { type: "string", description: "Optional workflow schema for new; leave it out for the project's own default." },
-			description: { type: "string", description: "Optional one-line description stored with a new change, and read back by the change's own answers." },
-			whose: { type: "string", description: "For new only: the hand the reader's word stands on - \"the reader\". A change opens only with his word on the explore findings, and the creation call carries it." },
-			reason: { type: "string", description: "For new only: his words on the explore findings, carried beside the creation and kept in the record beside the approval." },
-			// Row 1.2 of the-tool-surface-answers-its-own-failures: the fields are taken from beside the action or
-			// under args, so a call that nests them reaches this tool instead of being refused before it runs.
-			args: { type: "object", additionalProperties: true, description: "This tool's own fields carried under args instead of beside the action: change, confirm, schema, description, store." },
-			store: { type: "string", description: "Optional store id: a registered store is the OpenSpec root the change lives in. Both actions pass it to the CLI, which takes --store for new change and archive." },
-			root: { type: "string", description: "Accepted as the same thing as store: the OpenSpec root this call works in, named by its id. store wins when both are present (row 1.1 of the-workbench-tools-take-the-shape-they-name)." },
-			project: { type: "string", description: "Which OpenSpec project; leave it out for the working directory's own." },
-		},
-		required: ["action", "change"],
-	};
-}
-
-function closeParameters() {
-	return {
-		type: "object",
-		properties: {
-			change: { type: "string", description: "The change whose row is closing." },
-			row: { type: "string", description: "Which row: its number (2.1), its title, or a distinctive part of a title." },
-			evidence: {
-				type: "string",
-				description:
-					"What was measured, in the words you would quote in the report: the test named and its result, the commit, the command and its number. Required - a tick without evidence is refused.",
-			},
-			store: { type: "string", description: "Which OpenSpec root this call works in: a registered store id, or the name of a sub-project of the working directory that holds an openspec/ directory of its own. Leave it out for the working directory's own root." },
-			root: { type: "string", description: "Accepted as the same thing as store: the OpenSpec root this call works in, named by its id. store wins when both are present (row 1.1 of the-workbench-tools-take-the-shape-they-name)." },
-			project: { type: "string", description: "Which OpenSpec project; leave it out for the working directory's own." },
-		},
-		required: ["change", "row", "evidence"],
-	};
-}
-
-function updateParameters() {
-	return {
-		type: "object",
-		properties: {
-			confirm: {
-				type: "string",
-				description: "Leave this out to get the plan. Give the exact target version (for example 1.16.1) to run openspec install - and only when the reader named the update in this conversation.",
-			},
-		},
-		required: [],
-	};
-}
-
-async function upstreamFacts(deps: Deps) {
-	const cached = deps.readJson(deps.stateFile);
-	const age = cached && typeof cached.at === "number" ? deps.now() - (cached.at as number) : null;
-	if (cached && age !== null && age <= deps.ttlMs && (cached.tag || cached.unreachable)) {
-		return { tag: (cached.tag as string) || null, date: (cached.date as string) || null, at: cached.at as number, fresh: true };
-	}
-	const got = await deps.fetchUpstream();
-	const stamp = deps.now();
-	deps.writeJson(deps.stateFile, { at: stamp, tag: got.tag, date: got.date, unreachable: got.tag === null });
-	return { tag: got.tag, date: got.date, at: stamp, fresh: false };
-}
-
-/**
- * What one session is working on, held outside any tool call so that the work tool and the pushing at the
- * work read one answer.
- *
- * `heldChange` is the change this session last asked about or wrote to. The settle-boundary continuation
- * (change-work-continuity) reads the same value, so the tool that hands the next task and the loop that
- * hands it again cannot disagree about which change a run is working in.
- *
- * `archives` is what this session archived and has not been offered an analysis for yet: the archive
- * branch of openspec_change writes one entry per change it moved, the settle boundary hands one offer for the
- * entries it finds there, and only the reader's word turns that offer into an analysis (row 2 of
- * the-analysis-run-and-the-readers-words-are-kernel-work).
- *
- * `rulesTextLast`, `rulesMoved` and `rulesOutOfDate` are the standing machine rules as this session last read
- * them, which rules moved since, and whether the request about to leave has to be rewritten. The watch over the
- * rules file sets them; so does a rule written into that file by this session's own tool call (row 3 of
- * the-analysis-run-and-the-readers-words-are-kernel-work), because a write is a fact and a file watch noticing it
- * in time is not.
- */
-// One change this session archived: the directory the archive moved it into, read back off the filesystem, and
-// the two files an analysis would start from there.
-export type SessionArchive = { change: string; root: string; dir: string };
-
 export type MovedRule = { number: string; state: string; body: string };
 
 export type MovedRuleText = { added: string[]; gone: string[]; truncated: boolean };
 
-export type WorkState = { heldChange: string; briefedFor: string; sawToolCall: boolean; declaredRest: boolean; modeNoticed: boolean; archives: SessionArchive[]; archiveOffered: string[]; owedOffered: string[]; rulesTextLast: string; rulesMoved: string[] | null; rulesMovedEntries: MovedRule[] | null; rulesMovedText: MovedRuleText | null; rulesOutOfDate: boolean; readerMessages: number; steppedOverBound: boolean; };
+export type WorkState = { rulesTextLast: string; rulesMoved: string[] | null; rulesMovedEntries: MovedRule[] | null; rulesMovedText: MovedRuleText | null; rulesOutOfDate: boolean; readerMessages: number; steppedOverBound: boolean; };
 
 export function makeWorkState(): WorkState {
-	return { heldChange: "", briefedFor: "", sawToolCall: false, declaredRest: false, modeNoticed: false, archives: [], archiveOffered: [], owedOffered: [], rulesTextLast: "", rulesMoved: null, rulesMovedEntries: null, rulesMovedText: null, rulesOutOfDate: false, readerMessages: 0, steppedOverBound: false, };
+	return { rulesTextLast: "", rulesMoved: null, rulesMovedEntries: null, rulesMovedText: null, rulesOutOfDate: false, readerMessages: 0, steppedOverBound: false, };
 }
 
-/**
- * Which of the run's own boundaries stand right now (row 1.1 of
- * self-analysis-starts-at-a-boundary-and-ends-in-a-named-outcome). Both answers are read off state the extension
- * already holds - a session that called tools and is settling, a session that moved a change into the archive - and
- * neither is asked of the run: the withdrawn 2026-11-13 finish guard is why this stays a fact the machine sees
- * rather than a question put to a run about what it left open.
- */
-export function runBoundariesOf(_deps: Deps, work: WorkState): Record<string, boolean> {
-	return { "run-ending": work.sawToolCall, "change-archived": work.archives.length > 0 };
-}
-
-/**
- * A rule written into the machine's own rules file by this session's own call (row 3 of
- * the-analysis-run-and-the-readers-words-are-kernel-work): the held text is dropped, the session is marked
- * as carrying rules that moved, and the two boundaries that read that mark - the request about to leave and
- * the settle notice - do the rest. The watch over the rules file sets the same mark; neither route needs
- * the other one to notice in time, and a text that did not move marks nothing.
- */
 export function rulesWrittenDuringRun(deps: Deps, work: WorkState, after: string) {
 	forgetRulesReadingOf(deps, liveRulesPathOf(deps));
 	if (after === work.rulesTextLast) return;
@@ -1274,567 +466,8 @@ export function rulesWrittenDuringRun(deps: Deps, work: WorkState, after: string
 	if (work.rulesMovedEntries === null) work.rulesMovedEntries = entries;
 	if (work.rulesMovedText === null) work.rulesMovedText = movedText;
 	work.rulesOutOfDate = true;
-	deps.log("rules write: the machine's rules text at " + liveRulesPathOf(deps) + " gained a rule in this run" + (moved.length ? " (rules " + moved.join(", ") + ")" : " (a rule's wording)") + "; the request this run sends next is rewritten with it");
+	deps.log("rules write: the global rules text at " + liveRulesPathOf(deps) + " gained a rule in this run" + (moved.length ? " (rules " + moved.join(", ") + ")" : " (a rule's wording)") + "; the request this run sends next is rewritten with it");
 }
-
-// What the settle boundary hands the decision, as plain data: where the run works, which change this session
-// took, whether the run was aborted, and the conversation - which is the only place a question to the reader
-// can be seen, and the only honest source for whether it has been answered.
-export type BoundaryFacts = { project?: string; change?: string; aborted?: boolean; messages?: unknown[]; piClosesOption?: boolean };
-
-// The three answers the boundary can take: ask for one further turn with this entry, stop the pushing and say
-// which end it took, or ask for nothing at all.
-export type BoundaryAnswer = { kind: "continue" | "end" | "none"; entry: Record<string, unknown> | null; say: string };
-
-// The decision at the boundary where a run would finish. The ends of the pushing are states, never a count of
-// turns: every row closed, the goal set to blocked or paused, no open row left actionable, the reader stopping
-// the run, and a question the reader has not answered. pi's own docs warn that an unconditional `continue: true`
-// "can create an endless loop", and they are right - which is why every hand names the call that ends it, and
-// why a row nobody can close is a row whose record says so before the loop stops.
-export function boundaryContinue(deps: Deps, work: WorkState) {
-	// The decision itself, unchanged in shape: it answers continue, end, or none and says why in one line.
-	const decide = async (facts: BoundaryFacts): Promise<BoundaryAnswer> => {
-		if (facts.aborted) return { kind: "none", entry: null, say: "the reader stopped this run: the loop asks for nothing over a run he stopped" };
-		const asked = core.questionOutstanding(facts.messages || []);
-		if (asked.open) return { kind: "none", entry: null, say: "a question to the reader is still standing in this conversation, and the pushing waits for his answer" };
-		const where = rootsForWork(deps, facts.project);
-		if (where.reason !== "") return { kind: "none", entry: null, say: "no OpenSpec root to ask about: " + where.reason };
-		const target = workTarget(deps, facts.change || work.heldChange, where);
-		if (target.change === "" && target.pairs.length === 0) return { kind: "none", entry: null, say: target.source + ": there is no work here for the loop to carry on" };
-		if (target.change === "") {
-			// Two changes open and neither taken - inside one root or across several of them: the loop does not
-			// guess which one a run is working on. It hands the choice up, and the session asks the reader (row 4.1).
-			return { kind: "continue", entry: { type: "custom_message", customType: "openspec-work-choose-change", content: core.pushChoose({ open: target.pairs, source: target.source }), display: false }, say: target.source };
-		}
-		const root = target.root;
-		const change = target.change;
-		const tasksFile = tasksPath(deps, root, change);
-		const recordFile = recordPath(deps, root, change);
-		let tasksText = "";
-		// A change that holds no checklist at all is a state the boundary now reads rather than a state it stops
-		// on: row 2.4 of the-machine-arms-the-goal-and-the-goal-carries-the-run hands it the artifact it owes.
-		let tasksMissing = false;
-		try {
-			tasksText = deps.readFile(tasksFile);
-			}
-		catch {
-			tasksMissing = true;
-		}
-		const recordText = readRecord(deps, recordFile);
-		// Row 2.1-2.2 of the-goal-starts-only-after-confirmation-of-the-change: the reader's word of 2026-12-09
-		// («the goal starts only after the change is confirmed») holds the push behind his confirmation. A change whose
-		// record holds no approval of its explore stage is not pushed: the end names the change and the missing
-		// confirmation, and no row of it is handed and no goal armed on it.
-		const recorded = core.parseWork(recordText);
-		if (!core.stageApproved(recorded.stages, core.CHANGE_STAGES[0])) {
-			return { kind: "end", entry: null, say: change + ": the pushing ends - its record holds no approval of its " + core.CHANGE_STAGES[0] + " stage, so the work plan reaches the reader and his confirmation is required before the work continues (openspec_work { action: \"approve\", change: " + JSON.stringify(change) + ", stage: \"explore\", whose: \"the reader\", reason: \"<his words>\" })" + rootNote(target) };
-		}
-		const n = core.nextTask(tasksText, recordText);
-		let goal = n.record.goal;
-		if (goal && (goal.state === "blocked" || goal.state === "paused" || goal.state === "interrupted")) {
-			return { kind: "end", entry: null, say: change + ": its goal is " + goal.state + (goal.reason ? " - " + goal.reason : " - the record names no reason for it") + " - the work is at rest by the agent's own record" + rootNote(target) };
-		}
-		// Rows 2.3-2.4: an active goal over a checklist that holds no row is a change that owes an artifact, not
-		// a change that is done. The hand names the first one missing in the order the standing pipeline states -
-		// proposal, the specs delta, design, the checklist - with the call that writes it. The state that used to
-		// answer "holds no tasks.md" and ask for nothing is a handed turn when the goal is standing; with no goal
-		// recorded it keeps the answer it gave today.
-		if ((n.noOpen && n.counts.total === 0) || tasksMissing) {
-			const owed = goal && goal.state === "active" ? core.owedArtifactOf(changeArtifacts(deps, join(changesDir(deps, root), change))) : null;
-			if (owed) {
-				const owedKey = root + "/" + change + "/" + owed.kind;
-				const handed = work.owedOffered.includes(owedKey);
-				work.owedOffered.push(owedKey);
-				const owedContent = core.pushOwedArtifact({
-					change: change, owed: owed, goal: goal,
-					counts: { done: n.counts.done, open: n.counts.open, total: n.counts.total },
-					store: target.store, root: root,
-				});
-				return { kind: "continue", entry: { type: "custom_message", customType: "openspec-work-owed-artifact", content: owedContent, display: false }, say: change + " holds no row to work and owes " + owed.label + " at " + owed.file + (handed ? " - the hand was made before in this session and the change still holds no row" : "") + " (named from " + target.source + ")" + rootNote(target) };
-			}
-			if (tasksMissing) return { kind: "end", entry: null, say: change + " holds no tasks.md at " + tasksFile + ": the checklist is the work, and there is none to hand - the pushing ends naming the missing checklist" + rootNote(target) };
-		}
-		if (n.noOpen) {
-			// Rows 2.1-2.2 of the-open-change-holds-the-run-until-it-is-archived: closed rows are not an end while
-			// the change still stands in openspec/changes - the archive is the step that clears its goal, and the
-			// hand repeats at every settling until the change is archived. The once-per-session guard that ended the
-			// pushing after one hand is the shape the reader named: the agent takes the hand once, the run ends, and
-			// the change stands open. The session keeps the fact of the hand, and the line names it when it repeats.
-			const key = root + "/" + change;
-			if (n.counts.total > 0) {
-				const handed = work.archiveOffered.includes(key);
-				work.archiveOffered.push(key);
-				const closedCounts = core.shareOf(n.counts);
-				const archiveContent = core.pushArchiveHand({
-					change: change,
-					counts: { done: n.counts.done, open: n.counts.open, total: n.counts.total, share: closedCounts.percent },
-					goal: goal, store: target.store, root: root,
-				});
-				return { kind: "continue", entry: { type: "custom_message", customType: "openspec-work-archive-change", content: archiveContent, display: false }, say: "every row of this change is closed (" + change + "): the archive is the step that clears its goal (named from " + target.source + ")" + (handed ? " - the archive was handed before in this session and the change still stands" : "") + rootNote(target) };
-			}
-			return { kind: "end", entry: null, say: "every row of this change is closed (" + change + "): the change is done, and the archive is the run's own next step" + rootNote(target) };
-		}
-		if (n.noneActionable) {
-			return { kind: "end", entry: null, say: "no open row of the change is actionable: " + n.blocked.map((b: any) => b.id + " " + b.reason + " (" + b.whose + ")").join("; ") + rootNote(target) };
-		}
-		if (!n.row) return { kind: "end", entry: null, say: "no open row of " + change + " is handed: the checklist answered nothing - the pushing ends on that state" + rootNote(target) };
-		const counts = n.counts;
-		const share = core.shareOf(counts);
-		// A row handed again is the work moving: the archive hand this session already made for this change is
-		// spent, so a change that took a new row is offered the archive again when its rows close a second time.
-		work.archiveOffered = work.archiveOffered.filter((k) => k !== root + "/" + change);
-		// Row 3.1 of the-machine-arms-the-goal-and-the-goal-carries-the-run (design D2): the hand of a row is the
-		// machine taking the work, and a record holding no goal gets its goal from that act - active, the machine's
-		// own hand named, the moment to the second, and a reason naming the row whose hand armed it. A rest is not
-		// reached here (the rest branch ends the pushing first), so the rest the run left stands where it was;
-		// the pair handed up as a choice never reaches this line either (row 3.3).
-		if (!goal) {
-			const armed = core.renderWork(recordText, {
-				kind: "goal", change: change, state: "active",
-				reason: "armed at the hand of row " + n.row.id + ": the machine took this change and its record held no goal",
-				setBy: "agent", holder: deps.sessionId() || "", setAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
-			}, core.parseTasks(tasksText)) as unknown as {
-				error?: string;
-				text?: string;
-				goal?: { state: string; reason: string; at: string; set_at: string; set_by: string; left_row: string; unfinished_at: string; unfinished_row: string; holder: string; history: { state: string; reason: string; at: string; set_at: string; set_by: string; left_row: string; holder: string }[] } | null;
-			};
-			if (!armed.error && armed.text && armed.goal) {
-				deps.writeFile(recordFile, armed.text);
-				goal = armed.goal;
-				deps.log("openspec-work-loop: the hand of row " + n.row.id + " of " + change + " armed the goal its record held none for - active, set by " + armed.goal.set_by + " at " + armed.goal.set_at);
-			} else {
-				deps.log("openspec-work-loop: the hand of row " + n.row.id + " of " + change + " left the record's goal as it stood: " + (armed.error || "the write answered no goal"));
-			}
-		}
-		const work0 = n.context || {};
-		const content = core.pushHand({
-			change: change,
-			next: { id: n.row.id, title: n.row.title, note: (work0.notes || []).join("; ") || core.rowNote(n.row), files: work0.files || [], block: null },
-			counts: { done: counts.done, open: counts.open, total: counts.total, share: share.percent },
-			goal: goal,
-			blocked: n.blocked,
-			store: target.store,
-			root: root,
-		});
-		return { kind: "continue", entry: { type: "custom_message", customType: "openspec-work-next-task", content: content, display: false }, say: "row " + n.row.id + " of " + change + " is still open (named from " + target.source + ")" + rootNote(target) };
-	};
-	// Every decision is written down, the asking-for-nothing included. Measured 2026-11-17: three hours of a
-	// session holding a change with open rows and an active goal carried no `openspec-work-loop` line at all, and
-	// that silence cannot be read afterwards as anything specific - a boundary that never fired and a boundary
-	// that decided to ask for nothing look identical in the journal. One line per decision, in the words the
-	// decision already uses, is what makes the question answerable next time: row 5.1 of
-	// work-resumes-on-the-readers-word.
-	return async (facts: BoundaryFacts): Promise<BoundaryAnswer> => {
-		const a = await decide(facts);
-		let line;
-		if (a.kind === "continue") line = "openspec-work-loop: continue - " + a.say + "; one further turn asked for";
-		else if (a.kind === "end") line = "openspec-work-loop: the pushing ends - " + a.say;
-		else line = "openspec-work-loop: none - " + a.say;
-		// Row 5.3 of work-resumes-on-the-readers-word: pi's canContinue flag describes the context at the moment it
-		// was computed - before the boundary's drafts - and pi re-checks it after they are committed
-		// (dist/core/agent-session.js:683 and 1641). It is carried into the same line as the decision the state of
-		// the work took, so one journal line holds both facts and a reading cannot confuse the loop's own end with
-		// pi's closed option.
-		if (facts && facts.piClosesOption) line += " (pi reported canContinue false at this boundary)";
-		deps.log(line);
-		return a;
-	};
-}
-
-// Row 7.3 of work-resumes-on-the-readers-word: a run that settles without the session naming a stop leaves a mark
-// in the record and the goal stays active. The prose is never censored - only the pretence that the work came to
-// rest by itself is refused. A run the reader stopped himself is his own act and owes no mark.
-// Row 1 of the-goal-asks-an-interruption-reason-before-a-run-ends: the cap bounds the telling of an end
-// the session did not name per user turn, so a run that keeps ending without working is not carried forever.
-const UNFINISHED_TELL_CAP = 3;
-
-function markUnannouncedEnd(deps: Deps, work: WorkState, facts: { project: string; aborted: boolean }): { change: string; row: string } | null {
-	if (facts.aborted || work.declaredRest) return null;
-	const where = rootsForWork(deps, facts.project);
-	if (where.reason !== "") return null;
-	// Row 1.2: the mark belongs to the change this session was working, in the root that holds it - a session
-	// above child roots used to reach no root at all and leave no mark.
-	const target = workTarget(deps, work.heldChange, where);
-	const root = target.root;
-	if (target.open.length === 0) return null;
-	const change = target.change || target.open[0];
-	let tasksText = "";
-	try {
-		tasksText = deps.readFile(tasksPath(deps, root, change));
-	}
-	catch {
-		return null;
-	}
-	const file = recordPath(deps, root, change);
-	const recordText = readRecord(deps, file);
-	if (recordText === "") return null;
-	const held = core.parseWork(recordText);
-	if (!held.goal || String(held.goal.state || "") !== "active") return null;
-	const n = core.nextTask(tasksText, recordText);
-	if (n.noOpen) return null;
-	// SAFETY: the pure module answers with a refusal shape or with this whole shape, never a mix; the cast states
-	// which of the two the lines below read.
-	const written = core.renderWork(recordText, {
-		kind: "unfinished_run", change: change, leftRow: n.row ? n.row.id : "",
-		setAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
-	}, core.parseTasks(tasksText)) as unknown as { error?: string; text?: string; unfinished?: { at: string; row: string } | null };
-	if (written.error || !written.text) {
-		deps.log("openspec-work-unfinished: " + change + " - the record refused the mark: " + (written.error || "no text came back"));
-		return null;
-	}
-	deps.writeFile(file, written.text);
-	const mark = written.unfinished || { at: "", row: "" };
-	deps.log("openspec-work-unfinished: " + change + " - the run settled without naming a stop, at " + mark.at
-		+ (mark.row === "" ? "" : ", leaving row " + mark.row + " open") + "; the goal stays active");
-	// Row 1 of the-goal-asks-an-interruption-reason-before-a-run-ends: the mark names the change and the row
-	// it was left on, so the settle boundary tells the ending agent the work is not finished.
-	return { change: change, row: mark.row };
-}
-
-// Row 3.1 of work-resumes-on-the-readers-word: a rest the agent declared on his own judgement is the one the
-// reader's word lifts. The clearing lives in the extension because the extension is the only writer of the work
-// record, and it runs where his word arrives - the start of a run. The hand the record names is what decides:
-// readersWordClears in the pure module keeps a state the reader set himself, and one the record cannot name a hand
-// for, and says why in the line this writes into the journal.
-// Row 4.3 of work-resumes-on-the-readers-word: a rest that keeps standing while no clearing ran must say so. The
-// measured hole: the reader's own message of 11:13 reached a record whose goal stood "interrupted", set by the agent
-// on row 4.2, and the extension wrote no line at all - five silent returns and one run shape the handler does not
-// recognise can each do that. One line per run that leaves a rest standing, naming the state that stands, the hand
-// that set it, the row it was left on and the check that stopped the clearing. A record with no rest standing owes
-// no line: that silence is the right answer, not the hole this row closes.
-function restStanding(deps: Deps, work: WorkState, facts: { project: string; why: string }): void {
-	const where = rootsForWork(deps, facts.project);
-	if (where.reason !== "") {
-		deps.log("openspec-work-rest: a rest may stand and no openspec root was found for "
-			+ (facts.project === "" ? "this conversation" : facts.project) + "; the clearing did not run: " + facts.why);
-		return;
-	}
-	// Row 1.2: the roots under this session's directory are read, so a rest standing in a child root is met by
-	// the line instead of by the silence that "no root here" used to answer with.
-	const target = workTarget(deps, work.heldChange, where);
-	const root = target.root;
-	// The change is named by the session's own hand when it holds one, so a project whose open-change list came back
-	// empty is not silently let off while a rest stands in the change this session was working.
-	const change = work.heldChange !== "" ? work.heldChange : (target.change || (target.open.length === 0 ? "" : target.open[0]));
-	if (change === "" || root === "") return;
-	const recordText = readRecord(deps, recordPath(deps, root, change));
-	if (recordText === "") {
-		deps.log("openspec-work-rest: " + change + " - a rest may stand and there is no work record to read; the clearing did not run: " + facts.why);
-		return;
-	}
-	// SAFETY: the pure module's decode answers with a loose shape; the lines below read three fields by name and
-	// test each for absence before printing it.
-	const g = core.parseWork(recordText).goal as any;
-	if (!g) return;
-	const standing = String(g.state || "");
-	if (standing === "" || standing === "active") return;
-	deps.log("openspec-work-rest: " + change + " - the goal stands " + standing + " set by "
-		+ (String(g.set_by || "") === "" ? "a hand this record does not name" : String(g.set_by))
-		+ (String(g.left_row || "") === "" ? "" : ", leaving row " + String(g.left_row))
-		+ "; the clearing did not run: " + facts.why);
-}
-
-function clearAgentRest(deps: Deps, work: WorkState, facts: { project: string; session: string }): { change: string; state: string; reason: string; set_by: string; left_row: string } | null {
-	const where = rootsForWork(deps, facts.project);
-	if (where.reason !== "") {
-		restStanding(deps, work, { project: facts.project, why: "no openspec root was found for this conversation: " + where.reason });
-		return null;
-	}
-	// Row 1.2: his word lifts the rest of the change this session works, wherever that change's root stands -
-	// in the directory itself or in a child of it.
-	const target = workTarget(deps, work.heldChange, where);
-	const root = target.root;
-	const open = target.open;
-	if (open.length === 0) {
-		restStanding(deps, work, { project: facts.project, why: "no open change was listed under " + root });
-		return null;
-	}
-	const change = core.chooseChange({ sessionChange: work.heldChange, activeChanges: open, goals: goalStates(deps, root) }).change || open[0];
-	let tasksText = "";
-	try {
-		tasksText = deps.readFile(tasksPath(deps, root, change));
-	}
-	catch {
-		restStanding(deps, work, { project: facts.project, why: "the checklist could not be read: " + tasksPath(deps, root, change) });
-		return null;
-	}
-	const file = recordPath(deps, root, change);
-	const recordText = readRecord(deps, file);
-	if (recordText === "") {
-		restStanding(deps, work, { project: facts.project, why: "the work record is empty at " + relative(root, file) });
-		return null;
-	}
-	// A goal that is active or absent is not a rest, so the run is not met with a sentence about nothing moving.
-	const held = core.parseWork(recordText);
-	if (!held.goal || String(held.goal.state || "") === "active") return null;
-	// SAFETY: the pure module answers with a refusal shape or with this whole shape, never a mix; the cast states
-	// which of the two the lines below read.
-	const written = core.renderWork(recordText, {
-		kind: "readers_word", change: change, agentHands: ["agent", facts.session], holder: facts.session, setBy: "agent",
-		at: new Date().toISOString().slice(0, 10), setAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
-	}, core.parseTasks(tasksText)) as unknown as {
-		error?: string; text?: string; kept?: string;
-		cleared?: { state: string; reason: string; set_by: string; left_row: string } | null;
-	};
-	if (written.error) {
-		deps.log("openspec-work-cleared: " + change + " - the record refused the write: " + written.error);
-		return null;
-	}
-	const lifted = written.cleared || null;
-	if (!lifted) {
-		deps.log("openspec-work-cleared: " + change + " - nothing lifted: " + (written.kept || "the record holds no goal state"));
-		return null;
-	}
-	deps.writeFile(file, written.text || "");
-	deps.log("openspec-work-cleared: " + change + " - the goal was " + lifted.state + (lifted.reason ? " (" + lifted.reason + ")" : "")
-		+ " set by " + (lifted.set_by || "a hand this record does not name") + "; the reader's word returned it to active");
-	return { change: change, state: lifted.state, reason: lifted.reason, set_by: lifted.set_by, left_row: lifted.left_row };
-}
-
-// The mark a previous run left when it settled without naming a stop (row 7.3 of
-// work-resumes-on-the-readers-word), or null when the record carries none.
-function leftOpenMark(recordText: string): { at: string; row: string } | null {
-	if (recordText === "") return null;
-	const g = core.parseWork(recordText).goal as any;
-	if (!g || String(g.unfinished_at || "") === "") return null;
-	return { at: String(g.unfinished_at), row: String(g.unfinished_row || "") };
-}
-
-// The mark is spent by the run it was written for: one unannounced end buys one meeting at the start of a run,
-// not a notice repeated for the rest of the session.
-function spendLeftMark(deps: Deps, file: string, recordText: string, change: string): void {
-	// SAFETY: the pure module answers with a refusal shape or with this whole shape, never a mix; the cast states
-	// which of the two the lines below read.
-	const spent = core.renderWork(recordText, { kind: "unfinished_read", change: change }, core.parseTasks("")) as unknown as { error?: string; text?: string; unfinished?: { at: string; row: string } | null };
-	if (spent.error || !spent.text) {
-		deps.log("openspec-work-unfinished: " + change + " - the mark could not be spent: " + (spent.error || "no text came back"));
-		return;
-	}
-	deps.writeFile(file, spent.text);
-	const mark = spent.unfinished || { at: "", row: "" };
-	deps.log("openspec-work-unfinished-read: " + change + " - the mark of the run that ended at " + mark.at + " was handed to this run"
-		+ (mark.row === "" ? "" : " with row " + mark.row));
-}
-
-// The briefing a session's first run is handed, so a fresh context window starts from the state of the work
-// instead of spending its first turns rediscovering it (row 5.1). One briefing per session, in one project.
-export function workBriefing(deps: Deps, work: WorkState) {
-	return (facts: { project?: string; cleared?: { change: string; state: string; reason: string; set_by: string; left_row: string } | null }): Record<string, unknown> | null => {
-		const where = locateRoot(deps, facts.project);
-		if (where.reason !== "") {
-			// A session standing above several OpenSpec roots is told which ones it can write in (row 4.1 of
-			// an-extension-writes-its-own-openspec-change): here it used to be handed nothing at all, and it found
-			// its own sub-projects by running ls.
-			const above = isAbsolute(String(facts.project || "")) ? String(facts.project) : deps.cwd();
-			const roots = subProjectRoots(deps, above);
-			if (roots.length === 0 || work.briefedFor === above) return null;
-			work.briefedFor = above;
-			deps.log("openspec-work-briefing: above " + roots.length + " roots - " + roots.map((r) => r.id).join(", ") + ", handed to this session's first run unasked");
-			return {
-				customType: "openspec-work-briefing",
-				content: core.rootsAboveBriefingText({ dir: above, roots: roots }),
-				display: false,
-				// Row 1.3 of the-greeting-names-each-root-by-its-path: the paths the greeting names are the paths
-				// its details carry, so a run that reads the structured answer needs no second read of the tree.
-				details: { aboveRoots: roots.map((r) => r.id), aboveRootPaths: roots.map((r) => r.root), open: roots.reduce((n, r) => n + r.open, 0), quiet: false },
-			};
-		}
-		const root = where.root;
-		// Row 6.1: the once-per-session guard answers only the first briefing. A later run in a project whose goal
-		// is active is met with the same facts restated, unless the run before it read one of the OpenSpec tools -
-		// a state the session asked for a minute ago is not a state it needs handed to it again.
-		const sawToolCall = work.sawToolCall;
-		work.sawToolCall = false;
-		const firstRun = work.briefedFor !== root;
-		const open = activeChanges(deps, root);
-		if (open.length === 0) return quietBriefing(deps, work, root, null);
-		const goals = goalStates(deps, root);
-		const picked = core.chooseChange({ sessionChange: work.heldChange, activeChanges: open, goals: goals });
-		const change = picked.change === "" ? open[0] : picked.change;
-		const tasksFile = tasksPath(deps, root, change);
-		let tasksText = "";
-		try {
-			tasksText = deps.readFile(tasksFile);
-		}
-		catch {
-			return null;
-		}
-		const recordText = readRecord(deps, recordPath(deps, root, change));
-		// Row 7.3 of work-resumes-on-the-readers-word: the guard that keeps a run from being handed the state it
-		// asked for a minute ago yields to a mark that the last run never named its own end. That is not a state the
-		// session went looking for.
-		const left = leftOpenMark(recordText);
-		if (!firstRun && sawToolCall && left === null) return null;
-		const n = core.nextTask(tasksText, recordText);
-		if (n.noOpen) {
-			const share = core.shareOf(n.counts);
-			return quietBriefing(deps, work, root, {
-				change: change,
-				counts: { done: n.counts.done, open: n.counts.open, total: n.counts.total, share: share.percent === null ? 0 : share.percent },
-			});
-		}
-		work.briefedFor = root;
-		const counts = n.counts;
-		const share = core.shareOf(counts);
-		const goalActive = !!(n.record.goal && n.record.goal.state === "active");
-		// A reminder is met to a goal that is being carried on. Without an active goal the restatement would be a
-		// sentence about counts and a row with nothing holding them together, and the quiet answer is better.
-		if (!firstRun && !goalActive) return null;
-		// SAFETY: the pure module's row entries are keyed by row number, and TypeScript cannot see that key type
-		// through the JavaScript it is written in. The cast states the shape the module always writes.
-		const taskEntries = n.record.tasks as unknown as Record<string, { files?: unknown; notes?: unknown } | undefined>;
-		// The row the goal was left on comes back before the checklist's own next row, when that row is still open
-		// and nobody has it blocked: his word lifted the rest, and the work resumes where it stood (row 3.1).
-		let rowForHand: any = n.row;
-		let labelLeftRow = false;
-		const lifted = facts.cleared || null;
-		const leftOnRow = !!(lifted && String(lifted.left_row || "") !== "");
-		if (lifted && leftOnRow) {
-			const wanted = String(lifted.left_row);
-			// SAFETY: the pure module's findRow answers with { row } when the number or title matches and with
-			// { error, nearest } when it does not; the cast states which of the two the lines below read, and
-			// TypeScript cannot see the either/or the module keeps.
-			const back = core.findRow(core.parseTasks(tasksText), wanted) as unknown as { error?: string; row?: { id: string; title: string; verify: string; done: boolean } };
-			const backRow = back.row;
-			const blockedIds = n.blocked || [];
-			if (!back.error && backRow && !backRow.done && !blockedIds.some((b: any) => b.id === backRow.id)) rowForHand = backRow;
-		}
-		// The label is only owed when the row handed is not the checklist's own next row: when they are the same row,
-		// saying it twice would be a second name for one thing. The comparison is by the row's number, because the
-		// two objects come from different reads of the same checklist.
-		labelLeftRow = !rowForHand || !n.row ? false : String(rowForHand.id) !== String(n.row.id);
-		const rowEntry = rowForHand ? taskEntries[rowForHand.id] : undefined;
-		const hand = {
-			change: change,
-			root: root,
-			counts: { done: counts.done, open: counts.open, total: counts.total, share: share.percent },
-			goal: n.record.goal,
-			cleared: lifted,
-			unfinished: left,
-			openRows: left === null ? [] : (core.parseTasks(tasksText).filter(function (r: any) { return !r.done; }).slice(0, 12) as any[]),
-			blocked: (n.blocked || []).map(function (b: any) { return { id: b.id, reason: b.reason || "", whose: b.whose || "" }; }),
-			leftOnRow: labelLeftRow,
-			next: rowForHand
-				? {
-					id: rowForHand.id, title: rowForHand.title, verify: rowForHand.verify,
-					files: rowEntry && Array.isArray(rowEntry.files) ? rowEntry.files : [],
-					notes: rowEntry && Array.isArray(rowEntry.notes) ? rowEntry.notes : [],
-				}
-				: {},
-			now: deps.now(),
-			metBefore: !firstRun,
-			stages: n.record.stages,
-		};
-		if (firstRun) {
-			// A message the reader never sees and never asked for should at least be nameable afterwards: the journal
-			// says what was injected, on whose first run, and how big it was.
-			deps.log("openspec-work-briefing: " + change + " - the state of the work handed to this session's first run, unasked");
-		} else {
-			deps.log("openspec-work-reminder: " + change + " - the goal, its age and the row handed to this run, because the run before it read none of the OpenSpec tools");
-		}
-		// The mark is spent here, after the text carrying it was composed: one unannounced end buys one meeting, not
-		// a notice repeated for the rest of the session (row 7.3).
-		if (left !== null) spendLeftMark(deps, recordPath(deps, root, change), recordText, change);
-		return {
-			customType: firstRun ? "openspec-work-briefing" : "openspec-work-reminder",
-			content: core.briefingText(hand),
-			display: false,
-			details: { change: change, root: root, open: counts.open, done: counts.done, total: counts.total },
-		};
-	};
-}
-
-// The quiet half of the briefing: what a session is told when the project it opened in holds no open row. The
-// archive is read newest-first and stops at the first checklist it can count, because an archived change is named
-// by a date-prefixed directory and reading every archive entry to find the last one is work the answer does not need.
-function quietBriefing(deps: Deps, work: WorkState, root: string, active: { change: string; counts: { done: number; open: number; total: number; share: number } } | null) {
-	if (work.briefedFor === root) return null;
-	const archiveDir = join(changesDir(deps, root), "archive");
-	let names: string[] = [];
-	try {
-		names = deps.listDir(archiveDir).filter((n) => !n.startsWith("."));
-	} catch {
-		names = [];
-	}
-	names.sort();
-	let recent = null;
-	for (let i = names.length - 1; i >= 0; i -= 1) {
-		const text = readOrEmpty(deps, join(archiveDir, names[i], "tasks.md"));
-		if (text === "") continue;
-		const c = core.countRows(text);
-		recent = { change: names[i], counts: { done: c.done, open: c.open, total: c.total, share: core.shareOf(c).percent ?? 0 } };
-		break;
-	}
-	work.briefedFor = root;
-	deps.log("openspec-work-briefing: quiet - the project holds no open row (active: " + (active ? active.change : "none") + ", most recent archive: " + (recent ? recent.change : "none") + "), handed to this session's first run unasked");
-	return {
-		customType: "openspec-work-briefing",
-		content: core.quietBriefingText({ root: root, active: active, recent: recent }),
-		display: false,
-		details: { change: active ? active.change : "", quiet: true, archived: recent ? recent.change : "", open: active ? active.counts.open : 0 },
-	};
-}
-
-// Where a change's work record lives: beside its checklist, in the change's own directory (design D2).
-/**
- * The session this process runs in, as the harness names it (the-goal-keeps-up-with-the-work, row 1.2).
- *
- * The name used to be read from process.env.PI_SESSION_ID, which pi sets for the subprocess of a tool and not
- * for the process the extension itself runs in - so a session resumed after a bridge restart had nothing to
- * name, and the work record refused to say its change was being worked. Measured 2026-11-16: the goal of
- * render-agent-markdown-whole-in-telegram stayed paused across two restarts for that reason alone, while the
- * rows were being closed in between. The session manager the harness hands every tool call is the first name;
- * the environment is the second, for a harness that names no session at all.
- */
-function sessionName(deps: Deps, ctx?: any): string {
-	const named = ctx && ctx.sessionManager && typeof ctx.sessionManager.getSessionId === "function" ? String(ctx.sessionManager.getSessionId() || "") : "";
-	return named || deps.sessionId();
-}
-
-function recordPath(deps: Deps, root: string, change: string): string {
-	return join(changesDir(deps, root), change, core.WORK_FILE);
-}
-
-// The record, or "" when the change has none. An absent record is a state of the work, not an error: the
-// checklist answers alone, and the answer says so.
-function readRecord(deps: Deps, file: string): string {
-	try {
-		return deps.readFile(file);
-	} catch {
-		return "";
-	}
-}
-
-// Every open change's goal state, read from whichever records exist. One project carries one active goal, and
-// the question "which change is this project's work on" is answered from these, never from a guess.
-function goalStates(deps: Deps, root: string) {
-	return activeChanges(deps, root).map((name) => {
-		const w = core.parseWork(readRecord(deps, recordPath(deps, root, name)));
-		// Row 1.3 of the-goal-follows-his-approval-and-the-archive: the approval state travels with the goal state, so
-		// the goal loop's own checks (which change to hand, what the machine works on) see both.
-		return { change: name, state: w.goal ? w.goal.state : "", holder: w.goal ? w.goal.holder : "", reason: w.goal ? w.goal.reason : "", setBy: w.goal ? w.goal.set_by : "", stages: w.stages };
-	});
-}
-
-// Row 2.2 of agent-tool-surface-rework, decision 6. The three OpenSpec setup tools were measured at ZERO
-// calls over the last 30 days of this machine's own session transcripts (48 files, 12 projects, 14732 tool
-// calls, counted 2026-11-17), and they cost 4362 characters on every request of every session on this
-// machine. `exposure: "deferred"` (pi's own reach field, docs/extensions.md "Tool Exposure", pi 1.5.2) keeps
-// a tool registered and callable - a codemode script reaches it the moment it is registered - while leaving
-// it undeclared to the model, and the built-in `tool_search` finds it and declares it for the next call.
-// The one-line class below is what a caller reads instead of the three tools' prose; the longer guidance
-// travels in `instructions`, which pi does not list and a codemode script reads with describeNamespace.
-// No loader of our own is added: measured in the same window, `tool_search` was called 119 times and
-// `codemode` 2224 times, while a hand-made activation meta-tool (pi-lens's pi_lens_activate_tools) was
-// called 0 times. Discovery goes through the two entries the agent already reaches for.
-const openspecSetupNamespace = {
-	name: "openspec_setup",
-	aliases: ["openspec", "setup"],
-	description:
-		"the OpenSpec install and its project root: which stores are registered, what templates a schema resolves to, a project made an OpenSpec root behind a repeated path, and the installed version read against upstream",
-	instructions:
-		"A store is an argument (args.store), never a flag copied through prose; which stores exist is openspec_project action=stores. init runs only when confirm repeats the project's absolute path, and only when the reader wants a root there; it configures no agent instruction files, so the tool surface stays the surface. Never pass confirm on an update from your own judgement - the update replaces the binary a running agent may be using - and never on a version you did not read from the state answer. Quote the version pair from the answer, not from memory, and say whether the upstream facts were fresh or stale.",
-};
 
 // Rows 2.1, 2.2, 2.3 and 3.1 of the-workbench-runs-background-work-and-reports-its-ends: the background queue
 // lives in this process. It cannot live in a codemode script - a call started there is cancelled the moment that
@@ -1937,1553 +570,6 @@ function programOnPath(program: string): boolean {
 }
 
 export function buildTools(deps: Deps, work: WorkState = makeWorkState(), mode: string = SCRIPT_ONLY_MODE) {
-	// The lines about the record itself that every answer reading it says in the same words: whether it is
-	// there, what it complains about, which of its entries name no row of the checklist.
-	const recordLines = (record: { present: boolean; problems: string[]; stages?: Record<string, { state: string; set_by: string; set_at: string; reason: string } | null> | null }, stale: string[]) => {
-		const out: string[] = [];
-		if (!record.present) out.push("record: no " + core.WORK_FILE + " for this change, so the checklist answers alone (attaching context to a row is openspec { action: \"note\" })");
-		// Row 1.3 of the-goal-follows-his-approval-and-the-archive: every answer that reads the record says which
-		// stages the reader has cleared, in the same words it uses for the goal and its reason.
-		if (record.stages) out.push(core.approvalLine(record.stages));
-		for (const p of record.problems) out.push("  the record complains: " + p);
-		if (stale.length) out.push("  entries that name no row of the checklist: " + stale.join(", ") + " - reported, and left where they are");
-		return out;
-	};
-	// One question, answered exactly as a single call would answer it: the same argv, the same refusals,
-	// the same clip. The batch branch and the single branch share this function, so a question asked inside
-	// a list cannot come back shaped differently from the same question asked alone (design D1).
-	async function answerOne(
-		action: string,
-		args: Record<string, unknown>,
-		root: string,
-		signal?: AbortSignal,
-		countRun?: (n: number) => void,
-	): Promise<{ text: string; details: Record<string, unknown>; refused: boolean }> {
-		const refuse = (msg: string, details: Record<string, unknown>) => ({
-			text: "openspec: " + msg,
-			details: Object.assign({ refused: true }, details),
-			refused: true,
-		});
-		// openspec_read answers reads. The write verbs live in the same action table because the argv must
-		// come from what the CLI declares, and they are refused here (measured 2026-11-10: a query carrying
-		// action "archive" built "archive <name> --json --yes" and ran it, so a read answered with an archive
-		// and never asked for the reader's named word).
-		if (!core.isReadOnlyAction(action)) {
-			// The table is a plain JS object keyed by action name; the key here is any string the call carried.
-			if (!(core.ACTIONS as Record<string, unknown>)[action]) {
-				const built0 = core.buildArgv(action, args);
-				return refuse(built0.error || "unknown action " + JSON.stringify(action), { actions: Object.keys(core.ACTIONS) });
-			}
-			return refuse(
-				action + " writes to the project; a read of openspec never writes. Ask it as openspec with action " + JSON.stringify(action) + ", which asks for the name to be repeated first. 0 commands ran.",
-				{ cliRuns: 0, action: action },
-			);
-		}
-		const built = core.buildArgv(action, args);
-		if (built.error) return refuse(built.error, { actions: Object.keys(core.ACTIONS) });
-		// Finished work is readable through this tool (design decision 1 of
-		// the-read-tool-answers-finished-work-and-takes-store-either-way): the command-line program answers active
-		// changes only, so a change standing in openspec/changes/archive/ is answered from the files that moved
-		// there, and a question whose answer is the CLI's own artifact state is refused naming what can be answered.
-		const archived = archiveAnswer(deps, core, root, action, args);
-		if (archived) return archived;
-		// An instruction belongs to one change (measured 2026-11-09: the CLI answers "Missing required
-		// option --change" whenever a second change is active). One active change is filled in; several are
-		// listed and the caller picks; none is the CLI's own answer to give.
-		if (action === "instructions" && !args.change) {
-			const many = activeChanges(deps, root);
-			if (many.length > 1) {
-				return refuse(
-					"the instructions for " + JSON.stringify(args.kind || "") + " belong to one change, and this root holds " + many.length + " active changes: " + many.join(", ") + ". Name it in args.change.",
-					{ changes: many },
-				);
-			}
-			if (many.length === 1) built.argv = built.argv.slice(0, 2).concat(["--change", many[0], "--json"]);
-		}
-		// The root the call named is the directory the CLI runs in. Measured 2026-11-10: the CLI was spawned
-		// with no cwd, so a call that named another repository got that repository's rows (read through deps)
-		// and this process's own CLI answer in the same response - two roots in one reply, which is exactly
-		// what a caller cannot see and cannot correct.
-		const ran = await deps.runCli(built.argv, deps.callTimeoutMs, signal, root);
-		if (countRun) countRun(1);
-		const answer = core.interpretRun(ran);
-		// One requirement, asked by the number the title list prints. The CLI answers that question with its own
-		// envelope holding the one requirement and its scenarios; a number above the count is a failure the CLI
-		// names ("Requirement 999 not found", measured 2026-11-14), and this answers it with the count the
-		// caller should have stayed inside, not with the code.
-		if ((action === "show" || action === "spec") && args.requirement !== undefined) {
-			const asked = String(args.item !== undefined ? args.item : args.change || "");
-			// The raw stdout, not the interpreted one: a run that exits 1 keeps its envelope in stdout, and that
-			// envelope is the sentence worth quoting (interpretRun would hand back only its first words).
-			const raw = String(ran.stdout || "");
-			const picked = core.requirementAnswered(raw);
-			if (picked.ok) {
-				return {
-					text: "requirement " + String(args.requirement) + " of " + asked + ", in the CLI's own answer to openspec " + built.argv.join(" ") + " (" + raw.length + " characters, its scenarios included):" + "\n" + clip(raw, deps.maxAnswerChars),
-					details: { root: root, argv: built.argv, cliRuns: 1, requirement: Number(args.requirement), chars: raw.length },
-					refused: false,
-				};
-			}
-			const narrow = core.buildArgv(action, Object.assign({}, args, { requirement: undefined, requirements: true }));
-			let said = "the CLI answered the number asked (" + String(args.requirement) + ") with: " + picked.error;
-			let runs = 1;
-			if (!narrow.error) {
-				runs = 2;
-				const narrowRan = await deps.runCli(narrow.argv, deps.callTimeoutMs, signal, root);
-				if (countRun) countRun(1);
-				const narrowAns = core.interpretRun(narrowRan);
-				const facts = narrowAns.ok ? core.specTitles(narrowAns.stdout) : { ok: false as const, count: 0, titles: [] as string[], error: narrowAns.message };
-				if (facts.ok) said = "requirement " + String(args.requirement) + " is above the count: " + asked + " holds " + facts.count + " requirements, so the numbers that read one run 1 to " + facts.count + ". The CLI's own words were: " + picked.error;
-				else said += ", and the question that would have counted them answered: " + facts.error;
-			}
-			return {
-				text: said + ". Nothing else ran. Ask a number inside that count, or ask this item with no number at all and the answer is the numbered list of its requirements.",
-				details: { root: root, argv: built.argv, cliRuns: runs, requirement: Number(args.requirement) },
-				refused: false,
-			};
-		}
-		if (!answer.ok) {
-			// Row 2.1 of a-refused-read-question-names-the-call-and-where-it-stopped: a whole-tree check keeps its
-			// per-item verdicts in the answer the CLI printed even when it exits non-zero. Measured 2026-11-26 in the
-			// bridge root: the answer was the CLI's first sentence with no item named, over a tree holding ten queued
-			// changes, and it read as a verdict about the project.
-			const tree = action === "validate" && args.item === undefined ? core.wholeTreeVerdicts(String(ran.stdout || "")) : { ok: false as const };
-			if (tree.ok) {
-				const failed = tree.failed.map((f: { id: string; kind: string; message: string }) => "  " + f.id + " (" + f.kind + "): " + f.message).join("\n");
-				return {
-					text: clip(
-						"the whole-tree check refused these items:\n" + failed +
-						"\ncounts: " + tree.failed.length + " failed of " + tree.items + " items (" + tree.passed + " passed) - the verdict is about these items, not about the project."
-						+ "\nAsk one item on its own with args: { item: \"<change>\" } for its own verdict and issues."
-						+ "\n(the command that ran: openspec " + built.argv.join(" ") + ")",
-						deps.maxAnswerChars,
-					),
-					details: { root: root, argv: built.argv, cliRuns: 1, failed: tree.failed.length, passed: tree.passed, items: tree.items, command: "openspec " + built.argv.join(" ") },
-					refused: false,
-				};
-			}
-			return refuse(answer.message || "the CLI answered with no message at all", { exit: (answer as any).exit ?? null, argv: built.argv, cliRuns: 1 });
-		}
-		// Two shapes of one question, both about size. Measured 2026-11-14 on this repository's biggest spec,
-		// telegram-bridge: its whole JSON answer is 153,615 characters against the bound this tool keeps of
-		// 24,000, and the clipped answer carried 88 of its 122 requirement names, stopped mid-string, with the
-		// requirement the session had just archived in the part it stopped short of - which is why that session
-		// went and read the file by hand. The bound is what keeps one reply from eating the session, so it
-		// stays; what changes is that the tool asks the CLI's own narrower question when the whole one will not
-		// fit, and says in the answer what it narrowed and how to read the rest.
-		if (action === "show" || action === "spec") {
-			const whole = String(answer.stdout);
-			const asked = String(args.item !== undefined ? args.item : args.change || "");
-			// The whole answer will not fit: ask the same item in the CLI's narrowed shape and answer with the
-			// titles, numbered by the number that reads one.
-			if (whole.length > deps.maxAnswerChars) {
-				const narrow = core.buildArgv(action, Object.assign({}, args, { requirements: true }));
-				if (!narrow.error) {
-					const narrowRan = await deps.runCli(narrow.argv, deps.callTimeoutMs, signal, root);
-					if (countRun) countRun(1);
-					const narrowAns = core.interpretRun(narrowRan);
-					const facts = narrowAns.ok ? core.specTitles(narrowAns.stdout) : { ok: false as const, count: 0, titles: [] as string[], error: narrowAns.message };
-					if (facts.ok) {
-						const askLine = "args: { item: " + JSON.stringify(asked) + ", requirement: <n> }";
-						const listed = core.titleListAnswer(asked, facts, whole.length, deps.maxAnswerChars, askLine, specFileHint(root, asked));
-						return {
-							text: listed.overBound ? clip(listed.text, deps.maxAnswerChars) : listed.text,
-							details: { root: root, argv: built.argv, narrowArgv: narrow.argv, cliRuns: 2, wholeChars: whole.length, requirements: listed.count, titlesShown: listed.shown, titlesLeftOut: listed.leftOut, overBound: listed.overBound },
-							refused: false,
-						};
-					}
-					// The item named no requirements to list, so it is a change rather than a spec. The clipped
-					// whole answer stays, and the answer says that is what happened instead of hiding it.
-					return {
-						text: clip(whole, deps.maxAnswerChars) + "\n\nopenspec-workflow-access: this item names no requirements to list (" + facts.error + "), so the answer above is the whole answer clipped at " + deps.maxAnswerChars + " characters, from openspec " + built.argv.join(" ") + ".",
-						details: { root: root, argv: built.argv, narrowArgv: narrow.argv, cliRuns: 2, wholeChars: whole.length },
-						refused: false,
-					};
-				}
-			}
-		}
-		// The counts are the wrapper's job (D4): the CLI reports artifact states, the project's completion
-		// criterion is a row count, so they are added here, in the call that read them.
-		if (action === "changes") {
-			const list = activeChanges(deps, root);
-			const lines: string[] = ["Active changes in " + root];
-			let openTotal = 0;
-			let fromNote = 0;
-			let fromProposal = 0;
-			let fromNothing = 0;
-			for (const name of list) {
-				const s = rowSummary(deps, tasksPath(deps, root, name));
-				openTotal += s.open;
-				lines.push("  " + name + ": " + (s.present ? s.open + " open of " + s.total + " tasks (" + s.done + " closed)" : "no tasks.md yet"));
-				// What the change is about, in its own files (D7): the note its README.md keeps, else the
-				// opening of its proposal. This is the reading a session paid for in shell on 2026-11-14.
-				const dir = join(changesDir(deps, root), name);
-				const a = core.changeAbout(readOrEmpty(deps, join(dir, "README.md")), readOrEmpty(deps, join(dir, "proposal.md")));
-				if (!a.present) {
-					fromNothing++;
-					lines.push("      what it is about: this change keeps no words about itself - no note in its README.md, no opening paragraph under ## Why in its proposal.md");
-					continue;
-				}
-				if (a.source === "README.md") fromNote++; else fromProposal++;
-				const cut = a.truncated ? " (kept to " + core.CHANGE_ABOUT_MAX + " of " + a.wholeChars + " characters; " + a.leftOut + " left out)" : "";
-				const stamp = a.source === "README.md" ? "" : " - words from proposal.md, the plan as it was written rather than a summary of the work";
-				lines.push("      what it is about: " + a.text + cut + stamp);
-			}
-			if (list.length === 0) lines.push("  (no active changes)");
-			lines.push("open rows across active changes: " + openTotal);
-			lines.push("the counts are counted from each change's tasks.md and the words come from its own README.md note, the one `openspec new change --description` writes there, or else from the opening of its proposal.md, each kept to " + core.CHANGE_ABOUT_MAX + " characters: one CLI command for the list, the rest read from the files.");
-			return { text: clip(lines.join("\n"), deps.maxAnswerChars), details: { root: root, changes: list.length, openRows: openTotal, aboutNote: fromNote, aboutProposal: fromProposal, aboutNone: fromNothing, argv: built.argv, cliRuns: 1 }, refused: false };
-		}
-		if (action === "rows") {
-			const change = String(args.change || "");
-			const file = tasksPath(deps, root, change);
-			const s = rowSummary(deps, file);
-			if (!s.present) return refuse("no tasks.md for change " + JSON.stringify(change) + " under " + changesDir(deps, root), { file: file });
-			// A limit cuts the list and never the counts: the answer says 23 open whether it lists 5 or 23, and
-			// what it left out is named with the call that lists the rest (row 6.1 of the change).
-			const listed = rowListLines(core, s, args.limit, change);
-			const cut = listed.cut;
-			const lines: string[] = ["Change " + change + ": " + cut.open + " open of " + s.total + " tasks (" + s.done + " closed) - " + file, ...listed.lines];
-			return { text: clip(lines.join("\n"), deps.maxAnswerChars), details: { root: root, change: change, open: cut.open, shown: cut.shown, omitted: cut.omitted, done: s.done, total: s.total, file: file, argv: built.argv, cliRuns: 1 }, refused: false };
-		}
-		if (action === "linked") {
-			const change = String(args.change || "");
-			const source = "openspec " + built.argv.join(" ");
-			const file = tasksPath(deps, root, change);
-			const s = rowSummary(deps, file);
-			let status: any = null;
-			try {
-				status = JSON.parse(answer.stdout);
-			} catch {
-				status = null;
-			}
-			const lines: string[] = ["Linked answer for " + change + " - one call, six parts, each stamped with where it came from."];
-			// Part 1: identity. The CLI's own words, not a re-derivation.
-			lines.push("");
-			lines.push("identity (from " + source + "):");
-			if (status) {
-				lines.push("  change: " + (status.changeName || change) + "; schema: " + (status.schemaName || "unknown") + "; planning home: " + ((status.planningHome && status.planningHome.kind) || "unknown"));
-				lines.push("  root: " + ((status.planningHome && status.planningHome.root) || root));
-			} else lines.push("  the CLI answer was not JSON; its own words: " + String(answer.stdout).slice(0, 200));
-			// Part 2: artifact states, in the CLI's words.
-			lines.push("");
-			lines.push("artifacts (from " + source + "):");
-			if (status && Array.isArray(status.artifacts)) {
-				for (const a of status.artifacts) lines.push("  " + a.id + ": " + a.status);
-				if (status.artifacts.length === 0) lines.push("  (none)");
-			} else lines.push("  the CLI answer named no artifacts");
-			// Part 3: the open rows, listed as the checklist holds them - the project's own work list.
-			lines.push("");
-			const rel = relative(root, file);
-			if (!s.present) lines.push("open rows (from " + rel + "): no tasks.md for this change");
-			else {
-				const open = s.rows.filter((r: any) => !r.done);
-				const cut = core.cutRowList(open, Number(args.limit || 0));
-				lines.push("open rows (from " + rel + "): " + cut.open + " of " + s.total);
-				for (const r of cut.listed) {
-					const label = r.title.startsWith(r.id + " ") ? r.title : r.id + " " + r.title;
-					lines.push("  [ ] " + label);
-				}
-				if (cut.open === 0) lines.push("  (every row is closed)");
-				const left = core.rowListOmission({ change: change, open: cut.open, shown: cut.shown });
-				if (left !== "") lines.push("  " + left);
-			}
-			// Part 4: the capabilities the delta touches - the one read the tool did not have before this
-			// change, so the answer can say "no specs/" instead of being silent about it.
-			lines.push("");
-			const specsDir = join(root, "openspec", "changes", change, "specs");
-			const caps: string[] = [];
-			for (const name of deps.listDir(specsDir).sort()) {
-				if (name.startsWith(".") || !deps.existsDir(join(specsDir, name))) continue;
-				const files = deps.listDir(join(specsDir, name)).filter((n) => n.endsWith(".md"));
-				caps.push("  " + name + " - " + files.map((n) => "specs/" + name + "/" + n).join(", "));
-			}
-			lines.push("delta capabilities (under openspec/changes/" + change + "/specs/):");
-			if (caps.length) lines.push(...caps);
-			else lines.push("  no specs/ directory for this change: its delta touches no capability");
-			// Part 5: validation, in the same call. A refusal here is an answer, not a missing part.
-			lines.push("");
-			const vBuilt = core.buildArgv("validate", { item: change });
-			let validationState = "not asked";
-			const validationSource = "openspec " + (vBuilt.error ? "(not asked)" : vBuilt.argv.join(" "));
-			let cliRuns = 2;
-			if (!vBuilt.error) {
-				const vRan = await deps.runCli(vBuilt.argv, deps.callTimeoutMs, signal, root);
-				const vAns = core.interpretRun(vRan);
-				if (vAns.ok) {
-					let vJson: any = null;
-					try {
-						vJson = JSON.parse(vAns.stdout);
-					} catch {
-						vJson = null;
-					}
-						const t = vJson && vJson.summary && vJson.summary.totals ? vJson.summary.totals : null;
-					validationState = t ? (t.failed ? "FAILED: " + t.failed + " of " + t.items + " items" : "passed (" + t.passed + " of " + t.items + " items)") : "answered without a summary";
-				} else {
-					// A refusal is an answer here, in the CLI's own words: the row's completion criterion reads
-					// this part, and silence about a failing validation is the wrong-number shape this change stops.
-					validationState = "refused - " + vAns.message;
-				}
-			} else validationState = "not asked: " + vBuilt.error;
-			lines.push("validation (from " + validationSource + "): " + validationState);
-			// Part 6: the counts - the row numbers the report quotes.
-			lines.push("");
-			lines.push("counts (from " + rel + "): " + (s.present ? s.open + " open, " + s.done + " closed, " + s.total + " total" : "no tasks.md, so no counts"));
-			return {
-				text: clip(lines.join("\n"), deps.maxAnswerChars),
-				details: { root: root, change: change, open: s.open, done: s.done, total: s.total, capabilities: caps.length, cliRuns: cliRuns, argv: built.argv },
-				refused: false,
-			};
-		}
-		// The validation answer carries the command it ran, because the strict check is now a word the caller
-		// chooses and an answer that does not say which check answered leaves the caller guessing. The CLI's own
-		// JSON is kept whole; the stamp goes under it, in the voice the linked answer stamps its parts with.
-		if (action === "validate") {
-			const command = "openspec " + built.argv.join(" ");
-			const which = args.strict === undefined
-				? (args.item ? "strict by default for one named item, as this action has run it since 2026-11-09; pass strict: false for the CLI's own default check" : "the CLI's default check for a whole-tree validation; pass strict to ask it strictly")
-				: args.strict ? "strict asked" : "strict asked as false: the CLI's default check";
-			return { text: clip(String(answer.stdout).trimEnd() + "\n(the command that ran: " + command + " - " + which + ")", deps.maxAnswerChars), details: { root: root, argv: built.argv, cliRuns: 1, command: command }, refused: false };
-		}
-		const storesHealth = action === "stores" ? missingStoreRootsLine(deps, String(answer.stdout || "")) : "";
-		return { text: clip(String(answer.stdout) + storesHealth, deps.maxAnswerChars), details: { root: root, argv: built.argv, cliRuns: 1, storesWithoutRoot: storesHealth === "" ? "none" : "named" }, refused: false };
-	}
-
-	const openspecQuery = {
-		name: "openspec_read",
-		label: "OpenSpec query",
-		description:
-			"Ask this OpenSpec project about itself without a shell - it never writes:" +
-			" what changes are active, how many rows each has open and what each one is" +
-			" about in its own words, which rows of one change are open, each one" +
-			" listed as the file holds it, status, a spec, validate with strict, doctor, the" +
-			" linked set. rows and status read args.change; validate reads args.item" +
-			" (args.change names the same value); show and spec read args.item narrowed" +
-			" by args.requirements or args.requirement. Several questions travel in one" +
-			" call as a `calls` list: a call carrying that list without its own action" +
-			" is answered from the list alone. The `project` argument names the" +
-			" repository the command runs in, so a question about another repository is" +
-			" answered there. A spec too big for the" +
-			" bound comes back as the numbered list of its requirements, never as half" +
-			" a spec; that number reads one whole. Ask { action: 'changes' } once, and" +
-			" every active change" +
-			" comes back with its open and closed row counts and with the words it keeps" +
-			" about itself: the note in its README.md, else the opening of its" +
-			" proposal.md. A shell loop over each change's proposal.md to learn what" +
-			" each is about, and a read of a change's tasks.md with grep, cat or a" +
-			" program counting lines, are the same question this call answers. In the" +
-			" shell this is `openspec list`, `status`, `show`, `validate`, `doctor` and" +
-			" those two readings, plus finished work: a change that lives in openspec/changes/archive/ is" +
-			" answered by the row question read from that directory, and args.archived: true on changes lists" +
-			" each archived change with its counts. A full-text search of the archive is not asked here, and a store" +
-			" may sit inside args or at the top of the call - either names the root the answer" +
-			" reads." +
-			" " + core.toolNote("openspec_read"),
-		promptSnippet: "Ask an OpenSpec project: active changes with row counts, a change's open rows as the file holds them, status, validate, linked set.",
-		promptGuidelines: [
-			"For what is open across changes, or a change's open rows as the file holds them, call openspec { action: \"changes\" } or { action: \"rows\" } instead of grepping tasks.md files.",
-			"A rows answer is the completion criterion: quote its open count in a report from the answer, not from memory.",
-			"When the read says there is no OpenSpec root here, believe it: it checked the directory and created nothing. Name the path of the project you meant.",
-			"To open a change or archive one, use openspec { action: \"new\" } or { action: \"archive\" }, not the shell: it checks the name before anything runs.",
-			"The pipeline is propose (openspec { action: \"new\" }, then write proposal, spec delta, design, tasks), apply (work the rows, close each with openspec { action: \"close\" } and its measured evidence), archive (openspec { action: \"archive\" }, the run's own step once every row is closed, with the change name repeated). Implementation belongs to the apply step, never to the propose step.",
-			"Where an artifact's own guidance is wanted, ask for it: action=instructions with kind proposal|specs|design|tasks|apply and the change name. The CLI writes it, the tool passes it through; no skill restates it.",
-			"A store is an argument of the call - args.store or store at the top of the call - never a flag copied through prose. Which stores exist is openspec { action: \"stores\" }.",
-			"Finished work is readable: action=rows on a change under openspec/changes/archive/ counts the checklist that moved there, and action=changes with args.archived: true lists the archive; status, linked, validate and instructions about an archived change are refused naming that directory.",
-			"A call that carries both an action and a list answers the action first, then the list; the same question in both places runs once. A list over the cap is refused whole with the count it reached.",
-		],
-		parameters: queryParameters(),
-		async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal) {
-			const action = String(params.action || "");
-			// An argument belongs under args. Measured 2026-11-09: a validate asked with `item` at the top level was
-			// dropped without a word, the call ran `validate --all`, and the whole tree came back as the answer to a
-			// question about one change. This is the one mistake in the file that costs a wrong answer instead of a
-			// refusal, so it is refused and nothing runs.
-			// The store names the root a call works in - the same decision `project` makes, which this shape already
-			// takes at the top of a call - so it is accepted at either level (row 1.2 of
-			// the-read-tool-answers-finished-work-and-takes-store-either-way). An argument that belongs to one action,
-			// like `item`, is a different thing and stays refused: measured 2026-11-09, a top-level item on validate
-			// ran `validate --all` and returned the whole tree as the answer about one change.
-			// Row 1.1 of the-workbench-tools-take-the-shape-they-name: `root` is the name this tool prints in its own
-			// answer for the store it read, so a call that names the store under it is unambiguous and is taken.
-			// Row 1.2 of the-tool-surface-answers-its-own-failures: the action's own arguments are read from
-			// whichever level the call put them at. Only a name standing at both levels with different values is
-			// refused, and the refusal below says which name and both shapes that would settle it.
-			const callFields = argsOfCall(params);
-			params = callFields.call;
-			const stray = callFields.conflict !== "" ? callFields.conflict.split(", ") : [];
-			if (stray.length > 0) {
-				// Row 1.1 of a-refused-read-question-names-the-call-and-where-it-stopped: the corrected shape has to name
-				// an action. Measured 2026-11-26, a call carrying a calls list and a top-level store was answered
-				// "{ action: "", args: { store: ... } }" - the shape it hands back named nothing the caller had written.
-				const askedList = Array.isArray(params.calls)
-					? (params.calls as Record<string, unknown>[]).map((c) => String((c && c.action) || ""))
-						.filter((a) => a !== "")
-					: [];
-				const shape = action !== ""
-					? "as { action: " + JSON.stringify(action) + ", args: { " + stray[0] + ": ... } }"
-					: askedList.length > 0
-						? "as { action: " + JSON.stringify(askedList[0]) + ", args: { " + stray[0] + ": ... } } inside each element it belongs to"
-						: "as { action: \"<one of " + Object.keys(core.ACTIONS).join(", ") + ">\", args: { " + stray[0] + ": ... } }";
-				const named = askedList.length > 0
-					? " The list this call carries asks: " + askedList.join(", ") + "."
-					: "";
-				return textResult("openspec: " + stray.map((k) => JSON.stringify(k)).join(", ") + " stands at both levels of this call saying different things - pass it once, " + shape + "." + named + " No command ran.", { refused: true, stray: stray, cliRuns: 0, actions: askedList });
-			}
-			// Neither a question of its own nor a list: the refusal names both shapes the call could have taken,
-			// instead of reporting an unknown action the caller never wrote.
-			if (action === "" && params.calls === undefined) {
-				return textResult("openspec_read: the call asks nothing - give it action (one of " + Object.keys(core.ACTIONS).join(", ") + ") or calls (a list of { action, args } questions, answered in one call). No command ran.", { refused: true, cliRuns: 0, argv: null });
-			}
-			// A call names its root, or works in the directory it stands in. When that directory sits above several
-			// OpenSpec roots, a batch is still answerable - every entry of one names its own root - so the refusal is
-			// held back and each entry is asked on its own (row 3.2 of an-extension-writes-its-own-openspec-change).
-			// A root-naming argument may sit at either level, so the two levels have to agree: store and project are
-			// two names of one decision, and a call that names two different roots is refused, not pointed at one.
-			const disagreeTwice = (name: string) => {
-				const top = String(((params as Record<string, unknown>)[name] || "") as string).trim();
-				const inner = String((((params.args as Record<string, unknown>) || {})[name] || "") as string).trim();
-				return top !== "" && inner !== "" && top !== inner
-					? name + "=" + JSON.stringify(top) + " at the top of the call, args." + name + "=" + JSON.stringify(inner)
-					: "";
-			};
-			const twice = ["store", "project"].map(disagreeTwice).filter((s) => s !== "");
-			if (twice.length > 0) {
-				return textResult("openspec_read: the root argument" + (twice.length > 1 ? "s" : "") + " arrived twice and the two names disagree - " + twice.join("; ") + ". Name one of them. No command ran.", { refused: true, cliRuns: 0 });
-			}
-			const named = await rootNamed(deps, params);
-			const aboveRoots = named.reason !== "" && params.calls !== undefined;
-			if (named.reason !== "" && !aboveRoots) return textResult("openspec: " + named.reason, { refused: true, created: false, store: named.store });
-			const root = named.root;
-			if (params.calls !== undefined) {
-				if (!Array.isArray(params.calls)) {
-					return textResult("openspec_read: calls must be a list of { action, args }; it arrived as " + (params.calls === null ? "null" : typeof params.calls) + ". 0 commands ran.", { refused: true, cliRuns: 0 });
-				}
-				const list = params.calls as unknown[];
-				// An agent that asks several questions at once may name one of them as the call's own action, or
-				// leave the list to stand alone; both shapes are answered. Measured 2026-11-13: a call with both
-				// alone and said nothing about the question it had dropped, and the agent paid two further calls for
-				// it - the second for an argument name that action does not read. So the call's own action is the
-				// first question of the batch it carries, unless the list already carries that same question, which
-				// is what an agent does when it copies the first element into the field the schema demands.
-				const topArgs = (params.args || {}) as Record<string, unknown>;
-				// Object key order is not a question: two entries with the same action, arguments and resolved root
-				// are one read, even when the caller wrote the arguments in a different order.
-				const batchIdentity = (value: unknown): string => {
-					if (value === undefined) return "undefined";
-					if (value === null || typeof value !== "object") {
-						const primitive = JSON.stringify(value);
-						return primitive === undefined ? String(value) : primitive;
-					}
-					if (Array.isArray(value)) return "[" + value.map(batchIdentity).join(",") + "]";
-					const record = value as Record<string, unknown>;
-					return "{" + Object.keys(record).sort().map((key) => JSON.stringify(key) + ":" + batchIdentity(record[key])).join(",") + "}";
-				};
-				const sameQuestion = (v: unknown) =>
-					!!v && typeof v === "object" && !Array.isArray(v) && String((v as Record<string, unknown>).action || "") === action && batchIdentity((v as Record<string, unknown>).args || {}) === batchIdentity(topArgs);
-				const asked: unknown[] = [];
-				let joinedNote = "";
-				if (action !== "") {
-					if (list.some(sameQuestion)) joinedNote = "note: the call's own action " + JSON.stringify(action) + " is already in the list, so it was asked once.";
-					else asked.push({ action: action, args: topArgs });
-				}
-				for (const el of list) asked.push(el);
-				if (asked.length === 0) return textResult("openspec_read: calls arrived as an empty list, so there is nothing to answer. 0 commands ran.", { refused: true, cliRuns: 0 });
-				if (asked.length > core.MAX_BATCH_CALLS) {
-					return textResult("openspec_read: a batch of " + asked.length + " questions is over the cap this call answers at once (" + core.MAX_BATCH_CALLS + "); split it into two calls. 0 commands ran.", { refused: true, asked: asked.length, cap: core.MAX_BATCH_CALLS, cliRuns: 0 });
-				}
-				// Resolve and validate the whole batch before starting independent reads. A small worker pool keeps
-				// the OpenSpec processes bounded; exact duplicates share one result but keep their own headings.
-				type BatchResult = { text: string; refused: boolean };
-				type BatchItem = { action: string; args: Record<string, unknown>; root: string; result: BatchResult | null };
-				type Prepared =
-					| { kind: "immediate"; label: string; text: string; refused: boolean }
-					| { kind: "work"; item: BatchItem };
-				const groups = new Map<string, BatchItem>();
-				const work: BatchItem[] = [];
-				const prepared: Prepared[] = [];
-				const prepare = async (elAction: string, elArgs: Record<string, unknown>, elLabel: string): Promise<Prepared> => {
-					// Each entry carries its own root when it names one. Resolution stays sequential so a bad root
-					// refuses only that entry and no read is started for it.
-					let elRoot = root;
-					if (String(elArgs.store || "").trim() !== "" || String(elArgs.project || "").trim() !== "" || elRoot === "") {
-						const elWhere = await rootNamed(deps, { args: elArgs });
-						if (elWhere.reason !== "") {
-							return { kind: "immediate", label: elLabel, text: "openspec: " + elWhere.reason + " No command ran for this element.", refused: true };
-						}
-						elRoot = elWhere.root;
-					}
-					const key = batchIdentity({ action: elAction, args: elArgs, root: elRoot });
-					let item = groups.get(key);
-					if (!item) {
-						item = { action: elAction, args: elArgs, root: elRoot, result: null };
-						groups.set(key, item);
-						work.push(item);
-					}
-					return { kind: "work", item: item };
-				};
-				for (let i = 0; i < asked.length; i++) {
-					const el = asked[i];
-					if (!el || typeof el !== "object" || Array.isArray(el)) {
-						prepared.push({ kind: "immediate", label: "element " + (i + 1), text: "openspec_read: element " + (i + 1) + " of the batch is not an { action, args } object, so nothing ran for it.", refused: true });
-						continue;
-					}
-					const element = el as Record<string, unknown>;
-					const elStray = Object.keys(element).filter((k) => k !== "action" && k !== "args");
-					if (elStray.length > 0) {
-						// Row 1.1 of a-refused-read-question-names-the-call-and-where-it-stopped: the element's own action
-						// belongs in the refusal, so the caller can write the element again without guessing which part of
-						// its own call was meant.
-						const elName = String(element.action || "");
-						prepared.push({
-							kind: "immediate",
-							label: "element " + (i + 1),
-							refused: true,
-							text: "openspec: " + elStray.map((k) => JSON.stringify(k)).join(", ") + " arrived at the top level of batch element " + (i + 1) + ""
-								+ (elName !== "" ? " (the action it carries: " + JSON.stringify(elName) + "), " : ", ")
-								+ "an action's own arguments belong under args"
-								+ (elName !== "" ? ", as { action: " + JSON.stringify(elName) + ", args: { " + elStray[0] + ": ... } }" : "")
-								+ ". No command ran for it.",
-						});
-						continue;
-					}
-					const elAction = String(element.action || "");
-					const elArgs = (element.args || {}) as Record<string, unknown>;
-					prepared.push(await prepare(elAction, elArgs, core.batchLabel(elAction || "(no action)", elArgs)));
-				}
-				let cliRuns = 0;
-				let nextWork = 0;
-				const runNext = async () => {
-					while (nextWork < work.length) {
-						const item = work[nextWork++];
-						const one = await answerOne(item.action, item.args, item.root, signal, (n: number) => {
-							cliRuns += n;
-						});
-						item.result = { text: one.text, refused: one.refused };
-					}
-				};
-				await Promise.all(Array.from({ length: Math.min(3, work.length) }, () => runNext()));
-				let refusedCount = 0;
-				const answers: { label: string; text: string }[] = [];
-				for (const entry of prepared) {
-					if (entry.kind === "immediate") {
-						answers.push({ label: entry.label, text: entry.text });
-						if (entry.refused) refusedCount++;
-						continue;
-					}
-					const result = entry.item.result;
-					if (!result) throw new Error("a prepared OpenSpec read finished without an answer");
-					answers.push({ label: core.batchLabel(entry.item.action || "(no action)", entry.item.args), text: result.text });
-					if (result.refused) refusedCount++;
-				}
-				const said = core.composeBatch(answers) + (joinedNote ? "\n\n" + joinedNote : "");
-				if (asked.length > list.length) {
-					return textResult(clip(said + "\n\nnote: the call's own action " + JSON.stringify(action) + " ran as question 1 of the batch, before its " + list.length + " question" + (list.length === 1 ? "" : "s") + ".", deps.maxAnswerChars), {
-						root: root,
-						questions: asked.length,
-						answered: asked.length - refusedCount,
-						refused: refusedCount,
-						topLevelAsked: true,
-						cliRuns: cliRuns,
-					});
-				}
-				return textResult(clip(said, deps.maxAnswerChars), {
-					root: root,
-					questions: asked.length,
-					answered: asked.length - refusedCount,
-					refused: refusedCount,
-					cliRuns: cliRuns,
-				});
-			}
-			const one = await answerOne(action, (params.args || {}) as Record<string, unknown>, root, signal);
-			// Row 1.1 of the-workbench-tools-take-the-shape-they-name: a call that named its root - under `store`
-			// or under the name this tool prints in its own answer, `root` - is answered with the root it went to, said out loud.
-			return textResult(
-				one.text + (named.store !== "" ? "\nroot: " + root + " - named by store " + JSON.stringify(named.store) + "." : ""),
-				one.details,
-			);
-		},
-	};
-
-	// The door named for the validate question (validate-stands-as-its-own-tool): an agent thinking "validate
-	// this" looks for a tool called validate, and the question leaked to the shell most of all - 4 of the 6 shell
-	// runs of tool-answered questions were `openspec validate` (measured 2026-11-09, recorded above LEAK_COVERED).
-	// One answer path, two doors: the execute delegates to the same answerOne the read tool runs, so the strict
-	// stamp, the per-item verdicts and the bounds cannot drift between them.
-	const openspecValidate = {
-		name: "openspec_validate",
-		label: "OpenSpec validate",
-		description:
-			"Check that an OpenSpec change or the whole tree still validates, without a shell - it never writes. " +
-			"In the shell this is `openspec validate <change> --type change --strict` for one change and " +
-			"`openspec validate --all` for the tree; reaching for the shell here is what this tool is for. " +
-			"item names one change (change is accepted as the same value) and the answer is the CLI's own verdict " +
-			"for it, validated strictly; leave item out and the whole tree is validated with the CLI's default " +
-			"check, and a refusal names each item with the reason the CLI gave it. strict asks the strict check " +
-			"for the whole tree, and strict: false takes --strict off a named change. store names the OpenSpec root " +
-			"to read, as everywhere on this surface. What it does not answer is a change's rows, status or " +
-			"artifacts - those are openspec_read, which keeps a validate action for batch questions and the linked set.",
-		promptSnippet: "Validate one OpenSpec change or the whole tree: the CLI's own verdict, strict or default, with the command that ran.",
-		promptGuidelines: [
-			"For the validation of one change or of the whole tree, call openspec_validate instead of `openspec validate` in a shell.",
-			"A whole-tree refusal names the items it refused; ask one item on its own with item for its own verdict and issues.",
-		],
-		parameters: {
-			type: "object",
-			additionalProperties: true,
-			properties: {
-				item: {
-					type: "string",
-					description:
-						"The change to validate, alone and strictly. change names the same value and is accepted. Leave it out and the whole tree is validated with the CLI's default check.",
-				},
-				strict: {
-					type: "boolean",
-					description:
-						"The CLI's strict check by name: set it for the whole tree, or false to take --strict off a named change, which validates strictly by default. The answer names the command that ran and which check it carried.",
-				},
-				store: {
-					type: "string",
-					description: "Which OpenSpec root this call reads, named by its registered store id or by the name of a sub-project that holds an openspec/ directory of its own. Leave it out for the working directory's own.",
-				},
-				project: {
-					type: "string",
-					description: "Which repository the command runs in, by path: a question about another repository is answered there.",
-				},
-			},
-			required: [],
-		},
-		async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal) {
-			const named = await rootNamed(deps, params);
-			if (named.reason !== "") return textResult("openspec: " + named.reason, { refused: true, created: false, store: named.store });
-			const args: Record<string, unknown> = {};
-			const item = params.item !== undefined ? params.item : params.change;
-			if (item !== undefined) args.item = item;
-			if (params.strict !== undefined) args.strict = params.strict;
-			const one = await answerOne("validate", args, named.root, signal);
-			// The shared answer path prefixes its refusals with the read tool's name; through this door the
-			// refusal names this door, so a caller reading it is not sent back to a call it just made.
-			const said = one.refused ? one.text.replace(/^openspec_read: /, "openspec: ") : one.text;
-			return textResult(
-				said + (named.store !== "" ? "\nroot: " + named.root + " - named by store " + JSON.stringify(named.store) + "." : ""),
-				one.details,
-			);
-		},
-	};
-
-// The calls that pay what a step owes, named by the tools that perform the step (rules-are-kept-by-reminders-at-
-// the-step, row 2.1). The kernel names the debt; the tool that carries it names the payment, because this file is
-// the half that owns the planning tools.
-// The reminder line, with its price named (row 2.2). The line names the action the step performed, what the step
-// owes, and the call that pays it. It names no rule by its number: the number is an index into a moving text, and
-// the run is told what the step owes at the step, not asked to look the rule up. Every action the step reaches is
-// composed in, and no length bound cuts the line (row 5.1 of the-machine-stops-measuring-its-runs).
-function stepReminderLineOf(owed: { action: string; owes: string }[]): string {
-	const parts: string[] = [];
-	for (const entry of owed) {
-		const pays = STEP_PAYS[entry.action] || "the step's own tool";
-		parts.push(entry.action + ": " + entry.owes + " - paid by " + pays);
-	}
-	return STEP_REMINDER_MARK + " " + parts.join("; ") + ".";
-}
-
-const STEP_PAYS: Record<string, string> = {
-	"write-planning-record": "openspec { action: \"close\" } with measured evidence, or openspec { action: \"row\" } for a new row",
-	"research-step": "web_search or web_fetch naming the engine and the day, journal, agent_files, vcc_recall - recorded with openspec { action: \"note\" }",
-	"edit-file": "read, read_symbol, read_enclosing",
-};
-
-	const openspecRowClose = {
-		name: "openspec_close",
-		label: "OpenSpec row close",
-		description:
-			"Through the consolidated openspec tool's close action, tick one task row in a change's tasks.md and write the evidence under it, in the shape this repository already uses. Evidence is required: a tick without measured evidence is refused, and the refusal quotes the row's Verify line. A close never refuses for a reading the change lacks: it ticks the row and names the gap in its own answer, with the files it read for a reading and the calls that would pay it. It writes two files and says so: the checklist, and one line of the change's work record - the goal, which the closing of a row carries back to active unless open rows of that change are still declared blocked. In the shell this is an editor over one line of a tasks.md, a note written by hand in the shape of the notes around it, and a grep to count what the tick changed. It answers one row per call, and its own arguments are those four: the change, the row by number or by a part of its title, the evidence that satisfies that row's Verify line, and the project when the work is not in the working directory. What it does not answer is the state of a change - that is openspec_read, whose `rows` and `linked` answers count the rows and quote the Verify lines - and no other OpenSpec file is written.",
-		promptSnippet: "Close one OpenSpec task row: tick it, write the measured evidence as its note, return the diff and the new counts.",
-		promptGuidelines: [
-			"Put in the evidence what was measured - the test named and its result, the commit, the number measured - in the words you would quote in the report.",
-			"quote those counts from the answer.",
-			"If the closer refuses for want of evidence, the row stays open: say so in the report instead of ticking it.",
-			"If the answer carries the line naming a reading the change lacks, pay it in the same change - web_search or web_fetch naming the engine and the day, journal, agent_files - and record it with openspec_work action \"note\". The close is not stopped by the gap, and the gap is not left unspoken.",
-		],
-			parameters: closeParameters(),
-		async execute(_id: string, params: Record<string, unknown>, _signal?: AbortSignal, _onUpdate?: unknown, ctx?: any) {
-			// The root the call names - a store, a sub-project, a path - the way the reading tools read it.
-			const where = await rootNamed(deps, params);
-			if (where.reason !== "") return textResult("openspec: " + where.reason, { refused: true, created: false });
-			const change = String(params.change || "");
-			const file = tasksPath(deps, where.root, change);
-			const rel = relative(where.root, file);
-			if (!core.isWritablePath(rel)) return textResult("openspec: refusing to write " + rel + "; the only file this tool writes is a change's tasks.md", { refused: true });
-			let text: string;
-			try {
-				text = deps.readFile(file);
-			} catch {
-				return textResult("openspec: no tasks.md for change " + JSON.stringify(change) + " at " + file, { refused: true, file: file });
-			}
-			// Row 1.1-1.2 of the-goal-starts-only-after-confirmation-of-the-change: the reader's word of 2026-12-09
-			// («the goal starts only after the change is confirmed») holds the close of a row behind his confirmation.
-			// A change whose record holds no approval of its explore stage is not closed: the refusal names explore and
-			// the call that carries his word, and nothing is written.
-			const staged = core.parseWork(readRecord(deps, recordPath(deps, where.root, change)));
-			if (!core.stageApproved(staged.stages, core.CHANGE_STAGES[0])) {
-				return textResult(
-					"openspec: " + change + " holds no approval of its " + core.CHANGE_STAGES[0] + " stage, so its rows are not closed: " + core.approvalLine(staged.stages) + ". The work plan reaches the reader and his confirmation is required before the work continues - openspec_work { action: \"approve\", change: " + JSON.stringify(change) + ", stage: \"explore\", whose: \"the reader\", reason: \"<his words>\" }. Nothing was written.",
-				{ refused: true, created: false, waitsOn: core.CHANGE_STAGES[0], change: change },
-				);
-			}
-			const res = core.renderClose(text, params.row as string, params.evidence as string, { now: new Date(deps.now()).toISOString().slice(0, 10) });
-			// Row 1.2 of the-verify-line-leaves-the-checklist: a close refusal carries the row it refused and the
-			// file it did not touch - no criterion travels with it.
-			if (res.error) return textResult("openspec: " + res.error, { refused: true, row: String(params.row || ""), file: file });
-			// What the refusal used to gate, now carried as a line instead (rules-are-kept-by-reminders-at-the-step,
-			// row 1.1; the reader's word of 2026-11-30: rules are established, tools are not restricted). The explore
-			// stage owes one reading taken from outside the checkout; a close that finds the change holds none ticks the
-			// row anyway and says so in its own answer, naming the files it read and the calls that would pay.
-			const changeDir = dirname(file);
-			const gateFiles: { file: string; text: string }[] = [];
-			for (const name of ["proposal.md", "design.md", "tasks.md", "work.json"]) {
-				try {
-					gateFiles.push({ file: name, text: deps.readFile(join(changeDir, name)) });
-				} catch {
-					gateFiles.push({ file: name, text: "" });
-				}
-			}
-			try {
-				for (const cap of readdirSync(join(changeDir, "specs"))) {
-					const deltaPath = join(changeDir, "specs", cap, "spec.md");
-					try {
-						gateFiles.push({ file: join("specs", cap, "spec.md"), text: deps.readFile(deltaPath) });
-					} catch {
-						gateFiles.push({ file: join("specs", cap, "spec.md"), text: "" });
-					}
-				}
-			} catch {
-				// A change that carries no spec delta folder has no delta to read.
-			}
-			const gate = core.researchReadingOf(gateFiles);
-			// The rules of this run's own rules text that govern the step this call is (rules-are-kept-by-reminders-at-
-			// the-step, row 2.1): the line names the rule number, the action, what the step owes, and the call that pays
-			// it. It quotes no rule wording and stops nothing - the row is ticked before the run reads it.
-			const stepOwed = stepReminderOf(rulesReading(deps).text, gate.found.length ? ["write-planning-record"] : ["write-planning-record", "research-step"]);
-			const readingLine = [
-				stepOwed.length ? stepReminderLineOf(stepOwed) : "",
-				gate.found.length ? "" : "change " + JSON.stringify(change) + " names no reading beyond its own checkout. The calls that pay one are web_search or web_fetch (naming the engine and the day it was read), journal, agent_files, vcc_recall; record it with openspec_work { action: \"note\", change: " + JSON.stringify(change) + ", row: " + JSON.stringify(String(params.row)) + ", notes: [\"<what was read, where it came from, and the day>\"] }. Read for it in: " + gateFiles.map((entry) => entry.file + (entry.text === "" ? " (absent)" : "")).join(", ") + "; looked for: " + gate.looked.join("; ") + ".",
-			].filter((line) => line !== "").map((line) => "  " + line).join("\n");
-			// SAFETY: renderClose answers with the refusal shape or with this whole shape, never a mix, and the
-			// refusal shape was returned a line ago - so every field named below is present on this path. The
-			// pure module keeps that either/or (openspec-core.js renderClose), which is what TypeScript cannot see.
-			const closed = res as unknown as { rowId: string; before: string; after: string; note: string; diff: string; text: string; counts: { open: number; done: number; total: number } };
-			deps.writeFile(file, closed.text);
-			// The goal of the change moves with the row that closed (the-goal-keeps-up-with-the-work, row 2.4).
-			// One line of the work record is written here and nowhere else in this call; the checklist above is
-			// already on disk, and the refusal of a row without evidence returned a line ago.
-			const recordFile = recordPath(deps, where.root, change);
-			// SAFETY: the pure module answers with a refusal shape or with this whole shape, never a mix; the cast
-			// states which of the two the lines below read. TypeScript cannot see the either/or it keeps.
-			const moved = core.renderWork(readRecord(deps, recordFile), {
-				kind: "close",
-				change: change,
-				row: closed.rowId,
-				holder: sessionName(deps, ctx),
-				// The hand that sets a goal state through this tool is the agent at work, and the record says so: the
-				// reader's next message clears a state the agent set and leaves a pause he set himself alone, and that
-				// judgment needs the record to name the hand rather than a later reader to guess it.
-				setBy: "agent",
-				at: new Date(deps.now()).toISOString().slice(0, 10),
-			}, core.parseTasks(closed.text)) as unknown as {
-				error?: string;
-				text?: string;
-				goal?: { state: string; reason: string; at: string; holder: string } | null;
-				goalMoved?: boolean;
-				goalHeld?: { id: string; reason: string; whose: string }[];
-			};
-			let goalLine = "";
-			if (moved.error) {
-				goalLine = "the work record was not moved: " + moved.error;
-			} else if (moved.text) {
-				deps.writeFile(recordFile, moved.text);
-				if (moved.goalMoved) {
-					goalLine = "goal: active - the closing of row " + closed.rowId + " carried the record back to active" + (moved.goal && moved.goal.holder ? " (held by session " + moved.goal.holder + ")" : ", held by an unnamed session until a call names one");
-				} else if (moved.goalHeld && moved.goalHeld.length) {
-					goalLine = "goal left where it was: " + moved.goalHeld.map((h) => "row " + h.id + " is blocked, in the hands of " + (h.whose || "someone")).join("; ");
-				} else {
-					goalLine = "goal: " + (moved.goal ? moved.goal.state : "none recorded") + ", unchanged by this row";
-				}
-			}
-			const lines = [
-				"Closed row " + closed.rowId + " of change " + change + " (" + file + ")",
-				"  before: " + closed.before.trim(),
-				"  after:  " + closed.after.trim(),
-				"  note:   " + closed.note.trim(),
-				"counts now: " + closed.counts.open + " open, " + closed.counts.done + " closed, " + closed.counts.total + " total",
-				...(readingLine ? [readingLine] : []),
-				...(goalLine ? [goalLine] : []),
-				"diff:",
-				closed.diff,
-			];
-			return textResult(clip(lines.join("\n"), deps.maxAnswerChars), {
-				change: change,
-				row: closed.rowId,
-				open: closed.counts.open,
-				done: closed.counts.done,
-				total: closed.counts.total,
-				file: file,
-				record: recordFile,
-				goal: moved.goal ? moved.goal.state : "",
-				goalMoved: !!moved.goalMoved,
-			});
-		},
-	};
-
-	// The writing tool (artifacts-are-written-through-the-tool, row 1.1): the four artifacts of a change and one
-	// row of its checklist, written through the same root resolution the read tool uses. It does not shell out:
-	// the CLI's surface already has its own tool, and a second copy of it is what this project's spec forbids.
-	// Every refusal returns before a single byte is written.
-	const openspecWrite = {
-		name: "openspec_write",
-		label: "OpenSpec write",
-		description:
-			"Write an OpenSpec change's artifacts through the tool instead of by hand - its proposal.md, design.md and tasks.md, and a delta under specs/<capability>/spec.md - from content the call carries, written whole. The same tool adds a task row to that change's checklist together with the context it was created with: the files the row touches go in `files`, what the next session would otherwise rediscover go in `notes`, and a call that carries neither is refused. A refused call writes no byte, and the answer carries the checklist's counts as they stand after the write." + " " + core.toolNote("openspec_write"),
-		promptSnippet: "Write one OpenSpec artifact whole, or create one task row with the context it was created with; a refusal writes nothing.",
-		promptGuidelines: [
-		"Write artifacts with openspec_write, not by hand: first ask openspec_read for the shape the kind keeps - openspec_read { action: \"instructions\", args: { kind: \"proposal | specs | design | tasks | apply\" }, change: ... } - then write it whole in one call.",
-		"A comment of the reader's about how the agent should behave is a rule (a rule answers HOW, work answers WHAT) and goes into a live rules text in the same run, through agent_rules: the call names its place by target - machine, user or project - and carries the one sentence. A rule that binds every project the machine works in goes to the machine's or the reader's rules text, and a rule about how one project is worked goes to that project's AGENTS.md, named by the optional path when the working root holds several projects. Work that belongs to one repository is worked as its OpenSpec change.",
-		],
-		parameters: {
-			type: "object",
-			properties: {
-				change: { type: "string", description: "The change the artifact or the row belongs to (one kebab-case word)." },
-				action: {
-					type: "string",
-					description:
-						"\"artifact\" writes one artifact whole into the change directory; \"row\" adds one task row to that change's checklist with the context it was created with; \"requirement\" replaces one requirement of a delta whole. A standing rule is not written here: that write belongs to agent_rules, and a call asking for it is refused. This tool takes no other action, and the questions it does not answer live in the tools its description names: openspec_read for the project's own questions and the guidance a kind keeps, openspec_work for the next row to work, openspec { action: \"close\" } to close a row with its evidence, openspec_change to open or archive a change."
-				},
-				kind: { type: "string", description: "For action artifact: proposal | design | tasks | specs (specs is the delta under specs/<capability>/spec.md)." },
-				capability: { type: "string", description: "For a specs delta: the capability it is about - a directory name under openspec/specs/. A delta of ADDED requirements may open a capability the project does not hold yet; a MODIFIED or REMOVED delta aimed at an absent one is refused." },
-				heading: { type: "string", description: "For action requirement: the requirement the call replaces whole, named by the heading its delta carries (\"A planted requirement\"). The `content` is the whole block - the `### Requirement:` heading, its body and every `#### Scenario:` under it." },
-				content: { type: "string", description: "For action artifact: the whole text of the artifact, its sections included, in one call." },
-				title: { type: "string", description: "For action row: the row's own line of work in the shape that checklist already uses - a sentence naming what gets done, not a heading over one." },
-				verify: { type: "string", description: "For action row: the criterion that says the row is done - the test named and run, or the command with the number it prints, or the document read. A row enters a checklist carrying one." },
-				group: { type: "string", description: "For action row: which numbered group of the checklist takes the row, given by its number (\"2\"); leave it out and the row joins the last group the file holds." },
-				files: { type: "array", items: { type: "string" }, description: "For action row: the paths this row touches." },
-				notes: { type: "array", items: { type: "string" }, description: "For action row: what the row needs that its title does not say - the fact a later session would otherwise rediscover." },
-				store: { type: "string", description: "Which OpenSpec root this call works in: a registered store id, or the name of a sub-project of the working directory that holds an openspec/ directory of its own. Leave it out for the working directory's own root." },
-				root: { type: "string", description: "Accepted as the same thing as store: the OpenSpec root this call works in, named by its id. store wins when both are present (row 1.1 of the-workbench-tools-take-the-shape-they-name)." },
-				project: { type: "string", description: "Which OpenSpec project; leave it out for the working directory's own." },
-			},
-			// Row 1.2 of the-workbench-tools-take-the-shape-they-name: the action is no longer required by the
-			// argument shape, because a call whose arguments can mean one action only is taken; writeActionOf below
-			// works out which one, and a call that could mean two is refused by the dispatch, naming both.
-		},
-		async execute(_id: string, params: Record<string, unknown>, _signal?: AbortSignal, _onUpdate?: unknown, _ctx?: any) {
-			// Rows 1.1-1.3 of a-readers-message-becomes-work-or-a-rule: a message the reader sends during work lands in
-			// a row, the rules text, or a new proposal. The rules-text route left this tool (row 2.1 of
-			// the-rule-the-readers-word-is-written-by-its-own-tool): the dispatch below works out which action the
-			// arguments mean, and a rule shape is refused here and named to agent_rules.
-			const writeAction = writeActionOf(params);
-			// Row 1.2 of the-rule-the-readers-word-is-written-by-its-own-tool: a standing rule is not OpenSpec work - the
-			// reader's word of 2026-11-30 - so this tool refuses the shape and names the tool that answers it. The write
-			// itself stands in rulesWriteAnswer, reached from agent_rules.
-			if (writeAction === "rule") return textResult("openspec_write: a standing rule is not OpenSpec work - the reader's word of 2026-11-30 - and this tool no longer writes one. agent_rules answers the write: agent_rules { action: \"write\", target: <machine | user | project>, rule: <one sentence> }, with the optional path naming the project when the call targets the project place and the working root holds several. Nothing was written here.", { refused: "rule write belongs to agent_rules", wrote: false, useTool: "agent_rules" });
-			// The root the call names - a store, a sub-project, a path - the way the reading tools read it.
-			const where = await rootNamed(deps, params);
-			if (where.reason !== "") return textResult("openspec: " + where.reason, { refused: true, created: false });
-			const change = String(params.change || "");
-			const named = core.changeNameProblem(change);
-			if (named) return textResult("openspec: " + named, { refused: true, created: false });
-			const changeDir = join(changesDir(deps, where.root), change);
-			if (!deps.existsDir(changeDir)) {
-				return textResult(
-					"openspec_write: the project holds no change named " + JSON.stringify(change) + " at " + changeDir +
-					": an artifact belongs to a change the project already holds.",
-					{ refused: true, created: false });
-			}
-			const action = writeAction;
-			// Row 1.1 of the-goal-follows-his-approval-and-the-archive: the artifacts and the checklist of a change
-			// are written only after he has approved its explore - the reading he then judges. His word is taken by
-			// openspec_work action=approve, and the refusal says that call out in full.
-			// The shape check comes first: a directory the project keeps no change under is refused for what it holds,
-			// not for an approval it never had a chance to carry.
-			const heldChange = [".openspec.yaml", "proposal.md", "README.md", core.WORK_FILE].some((name) => {
-				try { return deps.readFile(join(changeDir, name)).trim() !== ""; } catch { return false; }
-			});
-			if ((action === "artifact" || action === "row" || action === "requirement") && heldChange) {
-				const staged = core.parseWork(readRecord(deps, recordPath(deps, where.root, change)));
-				if (!core.stageApproved(staged.stages, "explore")) {
-					return textResult(
-						"openspec: " + change + " holds no approval of its explore stage, so its artifacts and its checklist are not written: " + core.approvalLine(staged.stages) + ". Nothing was written.",
-						{ refused: true, created: false, waitsOn: "explore", change: change },
-					);
-				}
-			}
-			if (action === "artifact") return writeArtifactAnswer(deps, where.root, change, params, where.store);
-			if (action === "row") return writeRowAnswer(deps, where.root, change, params, work);
-			if (action === "requirement") return writeRequirementAnswer(deps, where.root, change, params, where.store);
-			return textResult(
-				"openspec_write: this tool writes no action " + JSON.stringify(action) + (String(params.action || "") === "" ? " - the call named none, and what it carries could mean " + writeActionCandidates(params).join(" or ") + "; name the action you meant. " : ". ") + "It takes \"artifact\" (kind: " + core.ARTIFACT_KINDS.join(" | ") + ", with `content`, and `capability` for a delta), \"row\" (`title`, `verify`, and either `files` or `notes`) and \"requirement\" (`capability`, `heading`, and `content` - the whole block). The rest of the surface: openspec_read asks the project's questions, openspec_work answers where the work stands, openspec { action: \"close\" } closes a row with its evidence, openspec_change opens or archives a change.",
-				{ refused: true, created: false });
-		},
-	};
-
-	const openspecInstallState = {
-		name: "openspec_installed",
-		label: "OpenSpec tool state",
-		exposure: "deferred",
-		namespace: openspecSetupNamespace,
-		description:
-			"Say what OpenSpec this machine runs and what upstream has: installed version, when the binary was built, the newest release tag and its date, whether the install is behind, and the age of the cached upstream facts. Reads only - it never updates anything. In the shell this is `openspec --version` read next to the install cache and the release channel, by hand, twice a session. It answers one thing: the install and its upstream. The update itself belongs to openspec_update, which prints a plan and runs nothing without the reader's named version, and nothing here changes a byte on disk.",
-		promptSnippet: "Report the installed OpenSpec version against the newest upstream release, with the cache age; reads only.",
-		promptGuidelines: [
-			"Ask openspec_installed before blaming the CLI for a surprise in its answers: a behind install explains a missing command.",
-			"Quote the version pair from the answer, never from memory, and say whether the upstream facts were fresh or stale.",
-		],
-		parameters: { type: "object", properties: {}, required: [] },
-		async execute() {
-			const facts = await upstreamFacts(deps);
-			const installed = deps.installedVersion();
-			const answer = core.stateAnswer({
-				installed: installed,
-				binaryDate: deps.binaryDate(),
-				upstream: facts.tag,
-				upstreamDate: facts.date,
-				cachedAt: facts.at,
-				now: deps.now(),
-				ttlMs: deps.ttlMs,
-			});
-			return textResult(answer.text + "\nthis answer read no project files and wrote nothing", { behind: answer.behind, fresh: facts.fresh, installed: installed });
-		},
-	};
-
-	const openspecChange = {
-		name: "openspec_change",
-		label: "OpenSpec change lifecycle",
-		description:
-			"Open a change directory or archive a finished one through the CLI, without a shell. Opening refuses a name that is not one kebab-case word, or one already taken, and opens only with the reader's word on the explore findings: `whose` names the hand (\"the reader\") and `reason` carries his words; a creation without them is refused and creates nothing, and an explore that owes no change makes no call. Archiving refuses until the caller repeats the change name exactly, and says how many rows are still open: an archive moves the directory and syncs the specs, so the name is repeated, and the caller that closed every row of a change is the one who archives it. Its own arguments: `action` is new or archive; `change` is the name in both cases; `confirm` is the change name repeated, and without it nothing runs; `schema` and `description` belong to new only (a workflow schema, and a one-line note kept with the change); `store` is a registered store id when the change lives in one; `project` names another repository. Ask openspec_read first when you are not sure the change is open or whether its rows are shut: its `linked` answer arrives with the open rows and their Verify lines, and the refusal that quotes them is cheaper than an archive that will be refused. In the shell this is `openspec new change <name>` and `openspec archive <name>`, with the name and the open-row count checked by eye first. What this tool never does is write inside a change: proposal.md, tasks.md, design.md and the spec deltas are files, and a row is closed by openspec { action: \"close\" }.",
-		promptSnippet: "Open a change, or archive one behind a repeated name; refuses on a bad name and quotes the open rows.",
-		promptGuidelines: [
-			"Archive a change whose rows are all closed yourself, passing confirm equal to the change name, and report the CLI's own answer about what it moved and synced; a refusal naming open rows is the completion criterion speaking.",
-			"A refusal that names open rows is the completion criterion speaking: close the rows, do not pass confirm to get past it.",
-		],
-		parameters: changeParameters(),
-		async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal) {
-			// Row 1.2 of the-tool-surface-answers-its-own-failures: the fields this tool names beside the action are
-			// read from either level, and the refusal that stays quotes the shape in a form the next call copies.
-			const callFields = argsOfCall(params);
-			if (callFields.conflict !== "") {
-				return textResult('openspec_change: ' + callFields.conflict + ' stands at both levels of this call saying different things - pass it once, either beside the action or under args. Nothing was created.', { refused: true, ran: false });
-			}
-			params = callFields.call;
-			const action = String(params.action || "");
-			const name = String((params.change as string) || String(((params.args as Record<string, unknown>) || {}).change || ""));
-			// Rows 1.1-1.2 of the-change-tool-takes-the-root-the-other-tools-take: the root comes from the same
-			// resolver every other tool uses, so a registered store id or a sub-project name reaches this tool too.
-			// Measured 2026-11-26 before this line existed: an archive asked with store "pi-translator" was refused for
-			// want of a root, and units/workbench/change-tool-root.test.mjs showed an unregistered store id archiving
-			// in the session's own directory instead of refusing.
-			const where = await rootNamed(deps, params);
-			if (where.reason !== "") return textResult("openspec: " + where.reason, { refused: true, ran: false });
-			if (action === "new") {
-				const problem = core.changeNameProblem(name);
-				if (problem) {
-					const shape = name === "" ? ' Pass the name as { action: "new", change: "<kebab-name>" }, or the same field under args: { action: "new", args: { change: "<kebab-name>" } }.' : "";
-					return textResult("openspec: " + problem + ";" + shape + " Nothing was created.", { refused: true, created: false });
-				}
-				if (name === "archive") return textResult('openspec_change: "archive" names the directory finished changes move into, so it is not a change name.', { refused: true, created: false });
-				// Rows 1.1-1.2 of the-change-opens-only-after-his-word-on-the-explore: the reader's word of 2026-12-05
-				// («a change is created only after the user has approved the findings made in the explore step») moves
-				// the gate from the artifacts to the change itself: the creation call carries his word - whose names the hand
-				// and reason his words - and the record the opening writes is born holding the explore approval with the goal
-				// armed under his hand. An explore that owes no change asks for no word and creates nothing.
-				const hand = String(params.whose || "").trim();
-				const words = String(params.reason || "").replace(/\s+/g, " ").trim();
-				if (hand !== core.APPROVAL_HAND || words === "") {
-					return textResult(
-						"openspec_change: a change opens only with the reader's word on the explore findings - the call carries whose: \"the reader\" and reason: \"<his words>\" beside { action: \"new\", change: " + JSON.stringify(name) + " }. A creation without them is work started he never started. Nothing was created.",
-						{ refused: true, created: false, waitsOn: "explore", change: name },
-					);
-				}
-				const armed = goalStates(deps, where.root).filter((g) => g.state === "active" && g.change !== name);
-				if (armed.length) {
-					return textResult(
-						"openspec: " + name + " cannot be armed by his approval of the explore stage while " + armed.map((o) => o.change + (o.holder ? " (held by session " + o.holder + ")" : "")).join(" and ") + " already holds this project's active goal. One project carries one active goal. Put that one to rest first - openspec_work { action: \"goal\", change: " + JSON.stringify(armed[0].change) + ", state: \"paused\", reason: \"<why>\" } - and nothing was created.",
-						{ refused: true, created: false, activeGoal: armed[0].change, wouldArm: name },
-					);
-				}
-				const target = join(changesDir(deps, where.root), name);
-				// Rows 1.1-1.2 of opening-a-change-claims-its-name-before-the-cli-does: what used to sit here was a look
-				// (deps.existsDir(target) refused) and a create by another process - a check and a create in two acts,
-				// the window pi-lens names toctou, measured twice on 2026-11-26 at line 1920 and again at 1847 before
-				// the store-root mend. The CLI already claims the name: in a scratch root at /tmp/claim-test, with
-				// openspec/changes/pre-made standing, `openspec new change pre-made` answered «✖ Error: Change
-				// 'pre-made' already exists at .../pre-made» on stderr and created nothing. So the claim is asked of the
-				// CLI and its answer is read as this tool's refusal - and a tool that mkdir'd the name first would break
-				// the very command that fills it.
-				const asked: Record<string, string> = { name: name };
-				if (params.schema) asked.schema = String(params.schema);
-				if (params.description) asked.description = String(params.description);
-				// The store rides the command only when it is a registered id; a sub-project name is this wrapper's
-				// reading of the directory and the CLI would refuse it as unknown_store.
-				if (where.store !== "" && !where.subProject) asked.store = where.store;
-				const built = core.buildArgv("new", asked);
-				if (built.error) return textResult("openspec: " + built.error, { refused: true, created: false });
-				const answer = core.interpretRun(await deps.runCli(built.argv, deps.callTimeoutMs, signal, where.root));
-				if (!answer.ok) {
-					// The CLI's refusal of a name it could not claim is said in this tool's own words, the ones the
-					// spec quotes: the name, the path it is taken at, and that nothing was created.
-					if (/already exists/i.test(String(answer.message || ""))) {
-						return textResult("openspec_change: change " + JSON.stringify(name) + " already exists at " + target + "; the CLI refused the claim and nothing was created.", { refused: true, created: false, path: target, argv: built.argv });
-					}
-					return textResult("openspec: " + answer.message, { refused: true, created: false, exit: (answer as any).exit ?? null, argv: built.argv });
-				}
-				// The record the opening writes is born holding his approval: the same renderWork the work tool's approve
-				// walks, so the one word arrives in one act - approval recorded, goal armed under his hand (design decision
-				// 4 of this change). A change opened before this gate still carries its word through openspec_work approve.
-				const recordFile = recordPath(deps, where.root, name);
-				const born = core.renderWork("", { kind: "approve", change: name, whose: hand, reason: words, stage: core.CHANGE_STAGES[0], holder: sessionName(deps), setBy: core.APPROVAL_HAND, at: new Date().toISOString().slice(0, 10) }, []) as unknown as { error?: string; text?: string };
-				if (born.error) {
-					return textResult(
-						"openspec_change: the change is open but its record was not written: " + born.error + " Carry the word again with openspec_work { action: \"approve\", change: " + JSON.stringify(name) + ", stage: \"explore\", whose: \"the reader\", reason: \"<his words>\" }.",
-						{ refused: true, created: true, root: where.root, change: name },
-					);
-				}
-				deps.mkdir(dirname(recordFile));
-				deps.writeFile(recordFile, String(born.text || ""));
-				return textResult(
-					clip(answer.stdout, deps.maxAnswerChars) + "\nthe work record for " + name + " was written at " + relative(where.root, recordFile) + " born holding the explore approval: " + core.approvalLine(core.parseWork(String(born.text || "")).stages) + ", and the goal was armed by it under his hand.",
-					{ created: true, root: where.root, change: name, argv: built.argv, record: recordFile },
-				);
-			}
-			if (action === "archive") {
-				// Row 2.1-2.2 of the-goal-starts-only-after-confirmation-of-the-change: the reader's word of 2026-12-09
-				// («the goal starts only after the change is confirmed») holds the archive behind his confirmation. A change
-				// whose record holds no approval of its explore stage is not moved: the refusal names explore and the call
-				// that carries his word, and nothing runs and nothing moved.
-				const staged = core.parseWork(readRecord(deps, recordPath(deps, where.root, name)));
-				if (!core.stageApproved(staged.stages, core.CHANGE_STAGES[0])) {
-					return textResult(
-						"openspec_change: " + name + " holds no approval of its " + core.CHANGE_STAGES[0] + " stage, so it is not archived: " + core.approvalLine(staged.stages) + ". The work plan reaches the reader and his confirmation is required before the work continues - openspec_work { action: \"approve\", change: " + JSON.stringify(name) + ", stage: \"explore\", whose: \"the reader\", reason: \"<his words>\" }. Nothing was moved.",
-					{ refused: true, moved: false, ran: false, waitsOn: core.CHANGE_STAGES[0], change: name },
-					);
-				}
-				const s = rowSummary(deps, tasksPath(deps, where.root, name));
-				if (String(params.confirm || "") !== name || name === "") {
-					return textResult(
-						"openspec_change: archive needs confirm equal to the change name " + JSON.stringify(name) + " - the name repeated is what the caller that closed every row of the change pays to move it. Nothing ran. " +
-							(s.present ? "Its open rows: " + s.open + " of " + s.total + " - the change's own completion criterion." : "No tasks.md was found for it at " + tasksPath(deps, where.root, name) + "."),
-						{ refused: true, moved: false, open: s.open, total: s.total, ran: false },
-					);
-				}
-				const archiveAsked: Record<string, string> = { change: name };
-				if (where.store !== "" && !where.subProject) archiveAsked.store = where.store;
-				// Row 1.2 of archive-refuses-while-a-named-capability-has-no-delta: the promise in proposal.md is
-				// checked against the deltas this change holds, before any command is built. Measured 2026-11-19:
-				// without this, a change naming a capability and holding no delta was archived in silence (the CLI
-				// answered specsUpdated false and the wrapper said nothing), and the requirement never reached the
-				// live spec.
-				const promisedDir = join(changesDir(deps, where.root), name);
-				let promisedProposal = "";
-				try { promisedProposal = deps.readFile(join(promisedDir, "proposal.md")); } catch { promisedProposal = ""; }
-				const promised = core.checkCapabilityDeltas(promisedProposal, specDeltaCapabilities(deps, promisedDir));
-				if (promised.missing.length) {
-					return textResult(
-						"openspec_change: the proposal names capabilities whose delta this change does not hold - " +
-						promised.missing.map((c: string) => c + " (expected " + join(promisedDir, "specs", c, "spec.md") + ")").join("; ") +
-						". Nothing ran and nothing moved: an archive that syncs no delta drops the promise the proposal made. Write the delta with openspec_write action=artifact kind=specs, or take the capability out of the proposal.",
-						{ refused: true, moved: false, ran: false, missing: promised.missing, named: promised.named },
-					);
-				}
-				const built = core.buildArgv("archive", archiveAsked);
-				if (built.error) return textResult("openspec: " + built.error, { refused: true, moved: false });
-				const answer = core.interpretRun(await deps.runCli(built.argv, deps.callTimeoutMs, signal, where.root));
-				if (!answer.ok) return textResult("openspec: " + answer.message, { refused: true, moved: false, exit: (answer as any).exit ?? null, argv: built.argv });
-				// A delta no capability line promised (row 1.3): the archive still runs - a change that documents
-				// more than it promised is not punished - but the answer says which spec change arrived unpromised.
-				const unpromisedNote = promised.unpromised.length
-					? "\n\nspec deltas this change holds that no capability line in its proposal names: " + promised.unpromised.join(", ") + " - the sync applies them; the proposal did not promise them."
-					: "";
-				// Row 2.3 of the-session-analysis-names-what-keeps-repeating: the Purpose the archive writes in place of
-				// one, named by the answer that wrote it. Measured 2026-11-27 in this repository's own archive step: the
-				// archive created a capability spec whose Purpose was "TBD - created by archiving change ... Update
-				// Purpose after archive.", the suite's guard failed on it, and two calls went into reading that guard to
-				// learn it asks for at least two sentences.
-				const placeholderSpecs = promised.named.concat(promised.unpromised).map((cap: string) => ({ cap: cap, at: join(where.root, "openspec", "specs", cap, "spec.md"), line: core.purposePlaceholder(readOrEmpty(deps, join(where.root, "openspec", "specs", cap, "spec.md"))) })).filter((p: { line: string }) => p.line !== "");
-				const purposeNote = placeholderSpecs.length
-					? "\n\nthe archive left a placeholder Purpose in " + placeholderSpecs.map((p: { cap: string; at: string; line: string }) => relative(where.root, p.at) + ": " + JSON.stringify(p.line)).join("; ") + ". Write a Purpose of at least two sentences there - the guard over this repository's own specs fails its suite while the placeholder stands."
-					: "";
-				// Row 2 of the-analysis-run-and-the-readers-words-are-kernel-work: the archive is marked on this session's
-				// memory, and the settle boundary turns the mark into one offer. What is marked is what the archive did - the
-				// directory it moved the change into, read back with the same helper the read tools use - and nothing else:
-				// no row is re-read here, no change is opened, no rules text is written, because starting the analysis is the
-				// reader's word alone.
-				const moved = archivedChangeDir(deps, where.root, name);
-				// Row 2.1 of the-goal-follows-his-approval-and-the-archive: the archive clears the goal of the change it
-				// moves. The moved record holds no goal of its own, the state it held closes that record's cleared trail,
-				// and the journal names the change whose goal went with the move. A change that holds no work record is
-				// moved as it stands, and no record is written for it.
-				const movedRecord = moved.dir === "" ? "" : join(moved.dir, core.WORK_FILE);
-				const heldRecord = movedRecord === "" ? "" : readOrEmpty(deps, movedRecord);
-				const clearedGoal = heldRecord === "" ? null : clearMovedGoal(deps, movedRecord, name);
-				const clearedNote = moved.dir === ""
-					? "\n\nno archived directory was found under " + changesDir(deps, where.root) + " after the move, so no work record was cleared."
-					: heldRecord === ""
-						? "\n\nthe change held no " + core.WORK_FILE + ", so it held no goal to clear and no record was written for it."
-						: clearedGoal === null
-							? "\n\nthe record the archive moved held no goal to clear: " + relative(where.root, movedRecord) + " stands as it was."
-							: "\n\nthe archive cleared the goal " + name + " held - " + clearedGoal.state + (clearedGoal.set_by ? ", set by " + clearedGoal.set_by : "") + (clearedGoal.set_at ? " at " + clearedGoal.set_at : "") + ": " + relative(where.root, movedRecord) + " now holds no goal of its own, and the state it held closes its cleared trail.";
-				work.archives.push({
-						change: name,
-						root: where.root,
-						dir: moved.dir,
-				});
-				deps.log("session-analysis: the archive of " + name + " in " + where.root + " is recorded for this run; nothing is offered to the session at this boundary, and an analysis starts only on the reader's word");
-								return textResult(clip(answer.stdout + unpromisedNote + purposeNote + clearedNote, deps.maxAnswerChars), { moved: true, change: name, argv: built.argv, unpromised: promised.unpromised, placeholderPurposes: placeholderSpecs.map((p: { cap: string; at: string }) => p.cap), archivedDir: moved.dir, goalCleared: clearedGoal ? clearedGoal.state : "" });
-			}
-			return textResult("openspec_change: action is new or archive, not " + JSON.stringify(action), { refused: true, ran: false });
-		},
-	};
-
-	const openspecInstallUpdate = {
-		name: "openspec_update",
-		label: "OpenSpec update plan",
-		exposure: "deferred",
-		namespace: openspecSetupNamespace,
-		description:
-			"Print the command that would bring the OpenSpec install up to the newest release tag, and what it replaces, and write nothing. It runs the install only when the exact target version is given as confirm - and that belongs to the reader's named word in this conversation, because a running agent may be mid-task on the old version. In the shell this is `openspec install <version>` - the command this tool prints instead, and runs only on the reader's named version. It answers one question, the update; the state of the install is openspec_installed, and the version numbers a report quotes come from that answer rather than from memory. A project's changes are nobody's business here: openspec_read reads them and openspec_change moves them.",
-		promptSnippet: "Plan the OpenSpec update in words (runs nothing); apply it only on the reader's named version.",
-		promptGuidelines: [
-			"Never pass confirm on your own judgement: the update replaces the binary a running agent may be using. Ask the reader first.",
-			"After an approved run, report the version before and after from the answer.",
-		],
-		parameters: updateParameters(),
-		async execute(_id: string, params: Record<string, unknown>) {
-			const before = deps.installedVersion();
-			const facts = await upstreamFacts(deps);
-			const target = facts.tag ? String(facts.tag).replace(/^[vV]/, "") : null;
-			const bin = deps.binPath();
-			if (!target) {
-				return textResult("openspec_update: the newest upstream release is unknown right now (the release channel did not answer), so there is nothing to plan. Nothing was run.", { refused: true, installed: before });
-			}
-			const cmp = core.compareVersions(before, facts.tag);
-			const plan = [
-				"plan: openspec install " + target,
-				"effect: replaces " + bin + " (currently " + (before || "not installed") + ", dated " + (deps.binaryDate() || "unknown") + ")",
-				"upstream: " + facts.tag + (facts.date ? ", published " + facts.date : ""),
-				"behind: " + (cmp.behind === null ? "unknown - " + cmp.note : cmp.behind ? "yes" : "no - this install is already at or past " + target),
-				"this call ran nothing and wrote nothing; confirm=" + JSON.stringify(target) + " runs it, and only after the reader names the update in this conversation.",
-			];
-			const confirm = String(params.confirm || "");
-			if (confirm === "") return textResult(plan.join("\n"), { planned: target, installed: before, behind: cmp.behind, ran: false });
-			if (confirm !== target) {
-				return textResult(
-					"openspec_update: confirm must be the exact target version (" + target + ") - and only the reader's named word entitles it. Nothing was run.",
-					{ refused: true, expected: target, got: confirm, ran: false },
-				);
-			}
-			const ran = deps.runInstall(target);
-			const after = deps.installedVersion();
-			// SAFETY: runInstall answers with the same record runCli does - code, stdout, stderr, killed,
-			// failedToStart - and the tests build both by hand in that shape. The cast states that invariant;
-			// nothing in this call reads a field the two do not share.
-			const answer = core.interpretRun(ran as unknown as RunResult);
-			const lines = [
-				"ran: openspec install " + target,
-				"version before: " + (before || "not installed"),
-				"version after:  " + (after || "unknown"),
-				"replaced: " + bin,
-				"the agent's own next question to openspec_installed will report the new version",
-			];
-			if (!answer.ok) lines.push("the CLI said: " + answer.message);
-			return textResult(clip(lines.join("\n"), deps.maxAnswerChars), { ran: true, before: before, after: after, ok: answer.ok });
-		},
-	};
-
-	function projectParameters() {
-		return {
-			type: "object",
-			properties: {
-				action: { type: "string", enum: ["stores", "templates", "init"], description: "stores (which stores are registered on this machine), templates (the artifact templates a schema resolves to), init (make a project an OpenSpec root)." },
-				project: { type: "string", description: "For init: the project to initialize, given as its absolute path. Left out for the reads." },
-				schema: { type: "string", description: "For templates: which schema to resolve (the CLI's default otherwise)." },
-				confirm: { type: "string", description: "For init only: the same absolute path, repeated exactly. Without it nothing runs - this is the one action of this tool that writes a directory." },
-			},
-			required: ["action"],
-		};
-	}
-
-	const openspecProject = {
-		name: "openspec_project",
-		label: "OpenSpec project questions",
-		exposure: "deferred",
-		namespace: openspecSetupNamespace,
-		description:
-			"The three OpenSpec questions that were steps in the shell until now: which stores are registered, what templates a schema resolves to, and making a project into an OpenSpec root. Initialization configures no agent instruction files (--tools none), so a project initialized through this tool does not acquire a set of generated skills with it: the tools are the surface. init runs only when confirm repeats that project's path exactly - the `project` argument names the project, never a file inside it. In the shell this is `openspec store list`, `openspec templates` and `openspec init <project>`. What it does not do is move a change: opening and archiving belong to openspec_change, which takes a store id as an argument too. And of the three actions here, only `init` writes, and only on that repeated path - read it as the question that needs the reader's word, not as a step to take on the side of another one.",
-		promptSnippet: "Which stores exist, what a schema's templates are, and a project root created only on a repeated path.",
-		promptGuidelines: [
-			"A project without a root is initialized with action=init and confirm equal to its absolute path, and only when the reader wants a root there. Never initialize on the side of another question.",
-		],
-		parameters: projectParameters(),
-		async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal) {
-			const action = String(params.action || "");
-			if (action === "init") {
-				const target = String(params.project || "");
-				if (!isAbsolute(target)) return textResult("openspec_project: init needs the project in project, given as its absolute path (it was " + JSON.stringify(target) + "); nothing ran.", { refused: true, created: false, ran: false });
-				if (String(params.confirm || "") !== target) {
-					return textResult(
-						"openspec_project: init writes an openspec/ directory into " + target + " and configures no agent instruction files (--tools none). It runs only when confirm repeats that path exactly - creating a root belongs to the reader's named word, not to a question that failed. Nothing ran.",
-						{ refused: true, created: false, ran: false, path: target },
-					);
-				}
-				const built = core.buildArgv("init", { project: target });
-				if (built.error) return textResult("openspec: " + built.error, { refused: true, created: false });
-				const answer = core.interpretRun(await deps.runCli(built.argv, deps.callTimeoutMs, signal));
-				if (!answer.ok) return textResult("openspec: " + answer.message, { refused: true, created: false, exit: (answer as any).exit ?? null, argv: built.argv });
-				return textResult(clip(answer.stdout, deps.maxAnswerChars), { created: true, root: target, agentFiles: "none", argv: built.argv });
-			}
-			const asked: Record<string, string> = {};
-			if (action === "templates" && params.schema) asked.schema = String(params.schema);
-			const built = core.buildArgv(action, asked);
-			if (built.error) return textResult("openspec: " + built.error, { refused: true, argv: null });
-			const answer = core.interpretRun(await deps.runCli(built.argv, deps.callTimeoutMs, signal));
-			if (!answer.ok) return textResult("openspec: " + answer.message, { refused: true, exit: (answer as any).exit ?? null, argv: built.argv });
-			// The registry is one half of the stores answer. The OpenSpec roots standing under the directory this
-			// call works in are the other half (row 2.2 of an-extension-writes-its-own-openspec-change).
-			const storesHealth = action === "stores" ? missingStoreRootsLine(deps, String(answer.stdout || "")) : "";
-			const subs = action === "stores" ? subProjectRoots(deps, deps.cwd()) : [];
-			const subsLine = subs.length === 0 ? "" : "\nsub-projects of " + deps.cwd() + " holding an OpenSpec root (" + subs.length + "):\n" + subs.map((r) => "  " + r.id + " - sub-project, " + r.changes + " active change" + (r.changes === 1 ? "" : "s") + ", " + r.open + " open of " + r.total + " rows").join("\n");
-			return textResult(clip(String(answer.stdout) + storesHealth + subsLine, deps.maxAnswerChars), { action: action, argv: built.argv, subProjects: subs.map((r) => r.id), storesWithoutRoot: storesHealth === "" ? "none" : "named" });
-		},
-	};
-
-	// The work tool: one change's work in one call. It takes its counts and its rows from the same pure
-	// functions the wiring of the goal loop calls, so the task it hands a run and the task the loop would
-	// hand it again are the same row, and the progress it quotes is the progress the footer quotes.
-	const openspecWork = {
-		name: "openspec_work",
-		label: "OpenSpec work state",
-		description:
-			"Where one change's work stands, in one call: which row to work now (its number, its title, the files and notes attached to it) and how far the checklist has come (closed, open, total, and their share, counted from the file); everything the work record holds (the goal state with its reason and holder, each row's attached context, the blocked rows and whose hands they are in); whether the change can be carried to its close at all (the preflight: artifacts, strict validation, rows with no Verify line, rows waiting on a still-open row of the same change); and how to move that record (note, block, unblock, goal, approve - his approval of one stage, the explore, is what the artifacts, the rows and the archive of that change stand on). In the shell this is a hand read of tasks.md and a grep for the next unchecked box: the reading this replaces. The record is one file beside the checklist, openspec/changes/<change>/" + core.WORK_FILE + ", and a write here never touches the checklist: the row, its Verify line, its tick and its Measured evidence stay in tasks.md, and a row closes only through openspec { action: \"close\" }. " + " " + core.toolNote("openspec_work"),
-		promptSnippet: "One change's work: the next task with its attached context, its preflight, its blockers and its goal state.",
-		promptGuidelines: [
-			"When you learn something about a row that the next session would otherwise rediscover - which files it touches, a trap in it - record it with openspec_work action=note; say why a row is blocked with openspec_work action=block instead of leaving it open silently.",
-			"openspec_work action=ready is the question to ask before starting work on a change: it names the rows nobody can close, the rows with nothing attached, and the rows that wait on a still-open row of the same change.",
-			"An interruption is declared for two reasons only: a question nobody on this side can answer, whose hand is the reader's or another change's, or a finding the explore stage missed that you are compensating while working. openspec_work { action: \"goal\", state: \"interrupted\", reason: \"<the question, or what the explore stage missed>\" } then names the row it leaves open. A report of where the work stands is not a reason: a run that ends with a report declares nothing, the goal stays active, and the open rows are read back to the next run.",
-		],
-		parameters: {
-			type: "object",
-			properties: {
-				action: {
-					type: "string",
-					enum: ["next", "state", "ready", "note", "block", "unblock", "goal", "approve"],
-					description:
-						"What to ask or write about one change's work: next (the row to work now, whole, with what is attached to it), state (the work record as it stands), ready (the preflight: can this change be carried to its close), note (attach files and notes to a row), block (declare a row blocked, with its reason and whose hands it is in), unblock (lift that block and offer the row again), goal (set the change's goal state: active, blocked, paused or interrupted - the guideline says what an interruption may be said for), approve (record his word for the one stage he approves, named by `stage`; that word arms the goal and carries the change to its archive). A reason written in the reader's voice names the hand it claims (whose: the reader or agent), and while another change of the project holds a rest whose reason names his word, no new active goal is taken here - lifting it is his act. The project's own OpenSpec questions - every change's counts, one change's whole open row list, status, instructions, doctor, and above all strict validation - are openspec_read's questions, asked there with { action: \"validate\", args: { item: \"<change>\" } }; a write to the change itself (new, archive) belongs to openspec_change.",
-				},
-				change: { type: "string", description: "Which change the question is about. Leave it out when this session already took one, or when the project holds exactly one open change: two open changes with no goal recorded are answered by naming both, not by a guess." },
-				store: { type: "string", description: "Which OpenSpec root this call works in: a registered store id, or the name of a sub-project of the working directory that holds an openspec/ directory of its own. Leave it out for the working directory's own root." },
-				root: { type: "string", description: "Accepted as the same thing as store: the OpenSpec root this call works in, named by its id. store wins when both are present (row 1.1 of the-workbench-tools-take-the-shape-they-name)." },
-				project: { type: "string", description: "Which OpenSpec project: leave it out for the working directory's own; it names a project, never a file inside one." },
-				row: { type: "string", description: "For note, block and unblock: the row the writing belongs to - its number (2.1), its title, or a distinctive part of a title. A row the checklist does not hold is refused with the numbers it does hold." },
-				files: { type: "array", items: { type: "string" }, description: "For note: the paths this row touches, as paths - the files a session would otherwise go and find again. Stored against the row's number in the record, never in the checklist." },
-				notes: { type: "array", items: { type: "string" }, description: "For note: what the row needs that its title does not say - a trap in it, an invariant to hold, the seam to use - one short sentence each. These travel with the row to whoever works it next." },
-				reason: { type: "string", description: "For block, goal and approve: why. A blocked row's reason and a blocked or paused goal's reason are what /status quotes and what the next session reads first; a state set without one is refused." },
-				whose: { type: "string", description: "For block: whose hands the row is in - the reader, another change, another row. It is what makes a block an end rather than a pause. For goal: the hand that set the state - \"the reader\" when his word chose it, a pause he asked for or a rest he agreed to; left out (or \"agent\") when your own judgement did. An approval names only \"the reader\". The clearing at the start of his next run answers to this name, and an unrecognised one is refused rather than guessed." },
-				stage: { type: "string", enum: [...core.CHANGE_STAGES], description: "For approve: the one stage his word clears - the explore, the reading he judges - and that same word arms the goal and carries the change to its archive; a call naming any other stage is refused." },
-				state: { type: "string", enum: ["active", "blocked", "paused", "interrupted"], description: "For goal: the state to set. active means the work is being carried on, and one project holds one active goal; blocked means it cannot be carried on from this side and names a reason; paused means someone with a hand on it chose to stop it; interrupted is for the two cases that stop the work rather than pausing it - an unresolvable question whose hand is outside this session, or an explore-stage miss being compensated while working - and it names the reason and the row it leaves open. It is never the shape a report of where the work stands takes: after a report the goal stays active and the next run is met with the open rows." },
-			},
-			required: ["action"],
-		},
-		async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal, _onUpdate?: unknown, ctx?: any) {
-			const action = String(params.action || "");
-			// The root the call names - a store, a sub-project, a path - the way the reading tools read it.
-			const where = await rootNamed(deps, params);
-			if (where.reason !== "") return textResult("openspec: " + where.reason, { refused: true, ran: false });
-			const root = where.root;
-			const open = activeChanges(deps, root);
-			const goals = goalStates(deps, root);
-			const asked = String(params.change || "").trim();
-			let change = asked;
-			let source = asked !== "" ? "named in the call" : "";
-			if (change === "") {
-				const picked = core.chooseChange({ sessionChange: work.heldChange, activeChanges: open, goals: goals });
-				if (picked.change === "") {
-					return textResult(
-						"openspec: " + picked.source + ". Name the change the question is about: { action: " + JSON.stringify(action) + ", change: \"<change>\" }. " + (picked.open.length ? "Open here: " + picked.open.join(", ") + "." : "Nothing is open in " + root + "."),
-						{ refused: true, changes: picked.open, ran: false },
-					);
-				}
-				change = picked.change;
-				source = picked.source;
-			}
-			const changeDir = join(changesDir(deps, root), change);
-			if (!deps.existsDir(changeDir)) {
-				return textResult("openspec_work: no change " + JSON.stringify(change) + " is open in " + root + "; open here: " + (open.join(", ") || "(none)") + ". Nothing was written.", { refused: true, changes: open, ran: false });
-			}
-			// The session has taken this change: from here the goal loop, the footer and the next answer all
-			// speak of the same one.
-			work.heldChange = change;
-			const tasksFile = tasksPath(deps, root, change);
-			let tasksText = "";
-			let tasksPresent = true;
-			try {
-				tasksText = deps.readFile(tasksFile);
-			} catch {
-				tasksPresent = false;
-			}
-			const file = recordPath(deps, root, change);
-			const recordText = readRecord(deps, file);
-			const rows = core.parseTasks(tasksText);
-
-			if (action === "next") {
-				// Row 1.3 of the-explore-approval-carries-the-change-to-its-archive: the reader's word of 2026-12-03 -
-				// one approval, at the explore, and the change is worked to its archive without another confirmation. No
-				// row is offered while the change holds no approval of its explore stage, and the refusal names the call
-				// that carries his word instead of leaving the run to guess which hand is missing.
-				const staged = core.parseWork(recordText);
-				if (!core.stageApproved(staged.stages, core.CHANGE_STAGES[0])) {
-					return textResult(
-						"openspec: " + change + " holds no approval of its " + core.CHANGE_STAGES[0] + " stage, so no row of it is offered: " + core.approvalLine(staged.stages) + ". Nothing was offered and nothing was written.",
-						{ refused: true, ran: false, waitsOn: core.CHANGE_STAGES[0], change: change, cliRuns: 0 },
-					);
-				}
-				const n = core.nextTask(tasksText, recordText);
-				const goal = n.record.goal;
-				const lines: string[] = [
-					"next task in " + change + " - " + (n.share.text === "" ? "no checklist at " + relative(root, tasksFile) : n.share.text + " closed") + ", " + n.counts.open + " open of " + n.counts.total + " (the change is " + source + ")",
-					core.goalLine(goal),
-				];
-				if (n.row) {
-					lines.push("row " + n.row.id + ": " + n.row.title);
-							const c = n.context;
-					if (c && (c.files.length || c.notes.length)) {
-						if (c.files.length) lines.push("  files this row touches: " + c.files.join(", "));
-						for (const note of c.notes) lines.push("  note: " + note);
-					} else lines.push("  no attached context for this row: the first thing it asks is which files it touches (openspec_work action=note, or a note under the row in tasks.md, which openspec_work also reads)");
-					if (n.follow.length) lines.push("  what follows it, by number: " + n.follow.join(", "));
-					lines.push("  close it with openspec { action: \"close\", change: " + JSON.stringify(change) + ", row: " + JSON.stringify(n.row.id) + ", evidence: \"<what you measured>\" }");
-				} else if (n.noneActionable) {
-				lines.push("no row of the change is actionable: every open row is declared blocked. The reader's /status carries the change with the reason; ending the work is openspec_work action=goal.");
-				} else {
-					lines.push("every row of this change is closed - " + n.counts.done + " of " + n.counts.total + ". Take the archive yourself - openspec { action: \"archive\", change: " + JSON.stringify(change) + ", confirm: " + JSON.stringify(change) + " }: the run that closed every row of a change is the one that moves it.");
-				}
-				if (n.blocked.length) {
-					lines.push("blocked rows passed over: " + n.blocked.length);
-					for (const b of n.blocked) lines.push("  " + b.id + ": " + (b.reason || "no reason recorded") + " - in the hands of " + (b.whose || "not recorded") + " (lift it with openspec_work { action: \"unblock\", change: " + JSON.stringify(change) + ", row: " + JSON.stringify(b.id) + " })");
-				}
-				lines.push(...recordLines(n.record, n.stale));
-				return textResult(clip(lines.join("\n"), deps.maxAnswerChars), { root: root, change: change, row: n.row ? n.row.id : "", open: n.counts.open, done: n.counts.done, total: n.counts.total, percent: n.share.percent, blocked: n.blocked.length, goal: goal ? goal.state : "", cliRuns: 0 });
-			}
-
-			if (action === "state") {
-				const w = core.parseWork(recordText);
-				const counts = core.countRows(tasksText);
-				const share = core.shareOf(counts);
-				const known: Record<string, boolean> = {};
-				for (const r of rows) known[r.id] = true;
-				const recordTasks = w.tasks as Record<string, { files: string[]; notes: string[]; block?: { reason: string; whose: string } }>;
-				const entries = Object.keys(recordTasks);
-				const lines: string[] = ["the work record of " + change + " (the change is " + source + ")", "counts: " + (share.text === "" ? "no checklist at " + relative(root, tasksFile) : share.text + " closed, " + counts.open + " open of " + counts.total)];
-				lines.push(core.goalLine(w.goal));
-				lines.push("rows with an entry in the record: " + (entries.length ? entries.join(", ") : "none"));
-				for (const id of entries) {
-					const e = recordTasks[id];
-					const bits: string[] = [];
-					if (e.files.length) bits.push(e.files.length + " file" + (e.files.length === 1 ? "" : "s") + ": " + e.files.join(", "));
-					if (e.notes.length) bits.push(e.notes.length + " note" + (e.notes.length === 1 ? "" : "s") + ": " + e.notes.join(" | "));
-					if (e.block) bits.push("blocked - " + (e.block.reason || "no reason recorded") + " (in the hands of " + (e.block.whose || "not recorded") + ")");
-					lines.push("  " + id + (known[id] ? "" : " (this entry names no row of the checklist, so it is stale)") + ": " + (bits.join("; ") || "an empty entry"));
-				}
-				lines.push(...recordLines(w, core.staleWorkEntries(w, rows)));
-				return textResult(clip(lines.join("\n"), deps.maxAnswerChars), { root: root, change: change, goal: w.goal ? w.goal.state : "", entries: entries.length, stale: core.staleWorkEntries(w, rows).length, open: counts.open, done: counts.done, total: counts.total, cliRuns: 0 });
-			}
-
-			if (action === "ready") {
-				const p = core.preflightRows(tasksText, recordText);
-				const artifacts = ["proposal.md", "tasks.md", "design.md"].map((n) => n + ": " + (readOrEmpty(deps, join(changeDir, n)) !== "" ? "present" : "absent"));
-				const specsDir = join(changeDir, "specs");
-				const caps = deps.existsDir(specsDir) ? deps.listDir(specsDir).filter((n) => deps.existsDir(join(specsDir, n))).length : -1;
-				artifacts.push("specs/: " + (caps < 0 ? "absent" : caps + (caps === 1 ? " capability" : " capabilities")));
-				const vBuilt = core.buildArgv("validate", { item: change });
-				let validation = "not asked: " + (vBuilt.error || "");
-				let totals: { items: number; passed: number; failed: number } | null = null;
-				if (!vBuilt.error) {
-					const ans = core.interpretRun(await deps.runCli(vBuilt.argv, deps.callTimeoutMs, signal, root));
-					if (ans.ok) {
-						let j: any = null;
-						try {
-							j = JSON.parse(ans.stdout);
-						} catch {
-							j = null;
-						}
-						totals = j && j.summary && j.summary.totals ? j.summary.totals : null;
-						if (!totals) validation = "the CLI answered without a summary";
-						else if (totals.failed) {
-							// The CLI's own words, not a paraphrase: the issue lines are what says which part of the
-							// change has to be fixed before a row of it can be carried to a close.
-							const issues: string[] = [];
-							for (const it of (j.items || [])) {
-								if (it.valid) continue;
-								for (const iss of it.issues || []) {
-									if (issues.length >= 3) break;
-									issues.push((iss.level ? iss.level + ": " : "") + (iss.message || "") + (iss.path ? " (" + iss.path + ")" : ""));
-								}
-							}
-							validation = "the CLI refuses it: " + totals.failed + " of " + totals.items + " item(s) failed" + (issues.length ? " - " + issues.join("; ") : "");
-						} else validation = "valid: " + totals.passed + " of " + totals.items + " item(s), the CLI's strict check";
-					} else validation = "the CLI refuses it: " + ans.message;
-				}
-				const lines: string[] = ["the preflight for " + change + " - can this change be carried to its close?", "artifacts (" + relative(root, changeDir) + "): " + artifacts.join(", ")];
-				lines.push("validation (openspec " + (vBuilt.argv ? vBuilt.argv.join(" ") : "not asked") + "): " + validation);
-				// Row 2.2 of the-session-analysis-names-what-keeps-repeating: what the archive would refuse, said where a
-				// run can still fix it. Measured 2026-11-27 in this repository's own archive step: a capability the proposal
-				// named with no delta held, and a delta emptying a live capability with no retirement declared, were both
-				// found only when the archive ran, the second one after an edit to a file no earlier check had read.
-				const archiveCaps = specDeltaCapabilities(deps, changeDir);
-				const promisedHere = core.checkCapabilityDeltas(readOrEmpty(deps, join(changeDir, "proposal.md")), archiveCaps);
-				const retireDeclared = /retire_capabilities:\s*true/.test(readOrEmpty(deps, join(changeDir, ".openspec.yaml")));
-				const retirements = core.checkRequirementRetirements(
-					archiveCaps.map((cap: string) => ({ capability: cap, deltaText: readOrEmpty(deps, join(changeDir, "specs", cap, "spec.md")), liveSpecText: readOrEmpty(deps, join(root, "openspec", "specs", cap, "spec.md")) })),
-					retireDeclared,
-				);
-				const archiveBlockers: string[] = promisedHere.missing.map((c: string) => c + " - the proposal names it and this change holds no delta at " + join(changeDir, "specs", c, "spec.md"));
-				for (const it of retirements) archiveBlockers.push(it.capability + " - its delta removes every requirement the live spec holds (" + it.removed.join(", ") + "); declare retire_capabilities: true in " + relative(root, join(changeDir, ".openspec.yaml")) + " or leave one requirement standing");
-				lines.push(archiveBlockers.length
-					? "the archive would refuse: " + archiveBlockers.join("; ")
-					: "the archive has nothing to refuse: every capability the proposal names holds its delta, and every requirement a delta removes has its retirement declared.");
-				if (!tasksPresent) {
-					lines.push("no tasks.md at " + relative(root, tasksFile) + ": the change has no checklist to carry to a close, so there are no rows to name and no numbers to quote");
-					return textResult(clip(lines.join("\n"), deps.maxAnswerChars), { root: root, change: change, ready: false, noContext: 0, waiting: 0, validation: validation, cliRuns: 1 });
-				}
-				// Row 1.3 of the-verify-line-leaves-the-checklist: what the preflight names is a row created with nothing
-				// attached to it - no files and no notes in the record - and it says the call that attaches them.
-				if (p.noContext.length) {
-					lines.push("open rows with nothing attached: " + p.noContext.length + " - whoever works one starts by finding its files again; attach them with openspec_work { action: \"note\", change: " + JSON.stringify(change) + ", row: \"<number>\", files: [<paths>], notes: [<what was learned>] }:");
-					for (const r of p.noContext.slice(0, 20)) lines.push("  " + r.id + ": " + r.title);
-					if (p.noContext.length > 20) lines.push("  (" + (p.noContext.length - 20) + " more: openspec_read { action: \"rows\", args: { change: " + JSON.stringify(change) + " } })");
-				} else lines.push("open rows with nothing attached: none");
-				if (p.waiting.length) {
-					lines.push("open rows that wait on another open row of this change: " + p.waiting.length + " - a checklist should not carry a dependency of that shape, and it blocks the row asked for next:");
-					for (const w of p.waiting) lines.push("  " + w.id + " waits on " + w.waitsOn + ", which is still open: put the rows in order, or open a change for what waits");
-				} else lines.push("open rows that wait on another open row of this change: none - the checklist does not hold that shape");
-				const goal = core.parseWork(recordText).goal;
-				if (goal && (goal.state === "blocked" || goal.state === "paused" || goal.state === "interrupted")) lines.push(core.goalLine(goal) + (goal.state === "interrupted" ? " - the agent stopped working in order to speak, and this change's work waits on that answer" : ", so this change's work is not being carried on from here"));
-				const ready = !p.noContext.length && !p.waiting.length && !totals?.failed;
-				const nextRow = ready && p.open ? core.nextTask(tasksText, recordText).row : null;
-				lines.push("answer: " + (ready ? "ready - " + (nextRow ? "work row " + nextRow.id + " first" : "nothing is open") : "not ready: the parts named above are what has to be fixed before the first row of work"));
-				lines.push(...recordLines(core.parseWork(recordText), p.stale));
-				return textResult(clip(lines.join("\n"), deps.maxAnswerChars), { root: root, change: change, ready: ready, noContext: p.noContext.length, waiting: p.waiting.length, validation: validation, cliRuns: 1 });
-			}
-
-			if (!["note", "block", "unblock", "goal", "approve"].includes(action)) {
-				return textResult(
-					"openspec_work: action is next, state, ready, note, block, unblock, goal or approve - not " + JSON.stringify(action) + ". A stage of a change is his to approve: { action: \"approve\", change: \"<change>\", stage: \"explore\", whose: \"the reader\", reason: \"<his words>\" }. The project's own questions (every change's counts, the whole row list, status, instructions, doctor, validation) are openspec_read's, and a change's archive belongs to openspec_change, taken by the run that closed every row of it with the change name repeated.",
-					{ refused: true, ran: false },
-				);
-			}
-			// Row 3.3 of work-resumes-on-the-readers-word: the hand that set a goal state is the fact the clearing at
-			// the start of a run answers to - his word lifts a rest the agent declared and leaves a rest he chose
-			// standing. Two names are recognised; a third is refused rather than guessed, because guessing one decides
-			// silently whether his next message lifts the rest.
-			// Row 1.3 of the-explore-approval-carries-the-change-to-its-archive: the one approval his word writes is
-			// the arming, so the guard against a second armed goal stands on that approval. The stage list is the
-			// core's: a call naming a stage he no longer approves is refused by the core before it reaches the record.
-			if (action === "approve" && core.CHANGE_STAGES.includes(String(params.stage || "").trim())) {
-				const armed = goals.filter((g) => g.state === "active" && g.change !== change);
-				if (armed.length) {
-					return textResult(
-						"openspec: " + change + " cannot be armed by his approval of the " + core.CHANGE_STAGES[0] + " stage while " + armed.map((o) => o.change + (o.holder ? " (held by session " + o.holder + ")" : "")).join(" and ") + " already holds this project's active goal. One project carries one active goal. Put that one to rest first - openspec_work { action: \"goal\", change: " + JSON.stringify(armed[0].change) + ", state: \"paused\", reason: \"<why>\" } - and nothing was written for " + change + ".",
-						{ refused: true, ran: false, activeGoal: armed[0].change, wouldArm: change },
-					);
-				}
-			}
-			let goalHand = "agent";
-			if (action === "goal") {
-				const named = String(params.whose || "").trim();
-				if (named !== "" && named !== "agent" && named !== "the reader") {
-					return textResult(
-						"openspec_work: the hand that set a goal state is either left out - your own judgement, written as \"agent\" - or named \"the reader\" when his word chose it: got " + JSON.stringify(named) + ". Nothing was written.",
-						{ refused: true, ran: false, hands: ["agent", "the reader"] },
-					);
-				}
-				goalHand = named === "" ? "agent" : named;
-			}
-			if (action === "goal" && String(params.state || "") === "active") {
-				const others = goals.filter((g) => g.state === "active" && g.change !== change);
-				if (others.length) {
-					return textResult(
-						"openspec: " + change + " cannot take an active goal: " + others.map((o) => o.change + (o.holder ? " (held by session " + o.holder + ")" : "")).join(" and ") + " already " + (others.length === 1 ? "holds" : "hold") + " this project's active goal. One project carries one active goal, or the machine pushing at the work cannot say which change it is pushing on. Put that one to rest first: openspec_work { action: \"goal\", change: " + JSON.stringify(others[0].change) + ", state: \"paused\", reason: \"<why>\" }. Nothing was written.",
-						{ refused: true, activeGoal: others[0].change, active: goals.filter((g) => g.state === "active").map((g) => g.change), ran: false },
-					);
-				}
-				// Row 1.2 of a-goal-that-moves-on-says-who-moved-it: a rest whose reason names the reader's word is his
-				// to lift, and the standing rule counted only another ACTIVE goal. Measured 2026-11-26: the same run put
-				// its finished change's goal to blocked at 04:46:23Z - «6 of 6 rows closed; the archive is the reader's
-				// word» - and wrote an active goal on a change it had created itself at 05:23:42Z, so the machine was
-				// pushing on new work in a project that still held a decision it did not own.
-				const awaitingHim = goals.filter((g) => g.change !== change && g.state !== "" && g.state !== "active" && core.goalReasonNamesReader(String(g.reason || "")));
-				if (awaitingHim.length && goalHand !== "the reader") {
-					const named = awaitingHim.map((g) => g.change + " holds " + g.state + ": " + JSON.stringify(g.reason) + (g.setBy ? " (set by " + g.setBy + ")" : "")).join("; ");
-					return textResult(
-						"openspec: " + change + " cannot take an active goal while " + named + " stands in this project. That rest names the reader's word, so lifting it is his act and not the machine's. Close what his word has already finished - openspec_change { action: \"archive\", change: " + JSON.stringify(awaitingHim[0].change) + ", confirm: " + JSON.stringify(awaitingHim[0].change) + " } - or carry his words into the record: openspec_work { action: \"goal\", change: " + JSON.stringify(awaitingHim[0].change) + ", state: \"active\", reason: \"<his words>\", whose: \"the reader\" }. Nothing was written.",
-						{ refused: true, ran: false, heldForReader: awaitingHim.map((g) => g.change), goals: goals.map((g) => g.change + ":" + g.state) },
-					);
-				}
-				// The holder used to be a precondition of this branch, and the name it wanted came from a variable
-				// the harness does not hand this process - so a session resumed after a restart was told its own
-				// work was not active (the-goal-keeps-up-with-the-work, row 1.1). The state of the work is the
-				// fact the record owes; the missing name is a detail the answer says out loud instead of a refusal.
-			}
-			// SAFETY: the pure module answers with a refusal shape or with this whole shape, never a mix; the cast
-			// states which of the two the lines below read, and TypeScript cannot see the either/or it keeps.
-			const written = core.renderWork(
-				recordText,
-				{ kind: action, change: change, row: String(params.row || ""), files: params.files as string[] | undefined, notes: params.notes as string[] | undefined, reason: String(params.reason || ""), whose: String(params.whose || ""), state: String(params.state || ""), stage: String(params.stage || ""), holder: sessionName(deps, ctx), setBy: goalHand, at: new Date().toISOString().slice(0, 10) },
-				rows,
-			) as unknown as {
-				error?: string;
-				text?: string;
-				goal?: { state: string; reason: string; at: string; holder: string } | null;
-				goalMoved?: boolean;
-				goalHeld?: { id: string; reason: string; whose: string }[];
-				approved?: { stage: string; entry: { state: string; set_by: string; set_at: string; reason: string } | null; goalArmed: boolean };
-			};
-			if (written.error) return textResult("openspec: " + written.error + " Nothing was written.", { refused: true, ran: false });
-			deps.writeFile(file, written.text || "");
-			if (action === "goal" && String(params.state || "") !== "active") {
-				// Row 7.3: the session named where it stopped, so the settle boundary owes no mark for this run.
-				work.declaredRest = true;
-			}
-			const after = core.parseWork(written.text || "");
-			const share = core.shareOf(core.countRows(tasksText));
-			const lines = ["the record for " + change + " was written at " + relative(root, file) + " (" + (share.text === "" ? "no checklist read" : share.text + " closed") + ")"];
-			if (after.goal) lines.push(core.goalLine(after.goal));
-			if (after.goal && after.goal.state === "active" && !after.goal.holder) {
-				lines.push("the holder is unnamed: this process was given no session to name, and the next call that knows one writes it into the record");
-			}
-			if (written.goalMoved) {
-				lines.push("the goal moved with this call: the work on this change is carried on again");
-			} else if (written.goalHeld && written.goalHeld.length) {
-				lines.push("the goal was left where it was: " + written.goalHeld.map((h) => "row " + h.id + " is blocked, in the hands of " + (h.whose || "someone")).join("; "));
-			}
-			if (action === "approve") {
-				lines.push(core.approvalLine(after.stages));
-				if (written.approved && written.approved.goalArmed) lines.push("the goal was armed by this approval: his word on " + written.approved.stage + " started the work on this change, under his hand at " + String((after.goal && after.goal.set_at) || ""));
-				// Row 1.3 of the-explore-approval-carries-the-change-to-its-archive: the sentence that used to say an
-				// approval armed nothing is gone with the stage it spoke of - every approval this tool takes arms.
-			}
-			if (action !== "goal" && action !== "approve") {
-				const found = core.findRow(rows, String(params.row || ""));
-				const id = found.row ? found.row.id : String(params.row || "");
-				const e = (after.tasks as Record<string, { files: string[]; notes: string[]; block?: { reason: string; whose: string } }>)[id];
-				const bits = e ? [e.files.length ? e.files.length + " file(s) attached: " + e.files.join(", ") : "", e.notes.length ? e.notes.length + " note(s): " + e.notes.join(" | ") : "", e.block ? "blocked - " + e.block.reason + " (in the hands of " + e.block.whose + ")" : "", action === "unblock" ? "the block is lifted: the row is offered again, and work may be taken up again where it stopped" : ""].filter(Boolean).join("; ") : "no entry left for it";
-				lines.push("row " + id + ": " + bits);
-			}
-			lines.push("the checklist was not touched: a row closes with openspec { action: \"close\" } and its measured evidence");
-			return textResult(clip(lines.join("\n"), deps.maxAnswerChars), { root: root, change: change, record: file, goal: after.goal ? after.goal.state : "", cliRuns: 0 });
-		},
-	};
-
-	// Where the machine's own installed agent files come from. Deferred on purpose (decision 6 of this change):
-	// the question is asked when a session is carrying a finding against an installed copy, not on every request,
-	// and a deferred tool is reachable from a codemode script the moment it is registered - measured the same day,
-	// one script call answered the deferred stores question with no search at all.
 	const agentFilesTool = {
 		name: "agent_files",
 		label: "Name the checkout the installed agent surface was built from",
@@ -3585,7 +671,7 @@ const STEP_PAYS: Record<string, string> = {
 					const shape = reported as Record<string, unknown>;
 					if (typeof reported === "string") { entries.push(name); continue; }
 					const parameters = shape.parameters && typeof shape.parameters === "object" ? shape.parameters as Record<string, unknown> : undefined;
-					const declaredShape = parameters ? core.declarationShape(parameters) : { args: [], actionValues: null };
+					const declaredShape = parameters ? coreHelpers.declarationShape(parameters) : { args: [], actionValues: null };
 					const args = Array.isArray(shape.args) ? (shape.args as unknown[]).map(String) : declaredShape.args;
 					// A reported tool whose parameter list the harness does not answer stays a bare name: the shape
 					// it prints then comes from TOOL_SHAPE_EXCEPTIONS, and the answer never says "no arguments" about
@@ -3634,7 +720,7 @@ const STEP_PAYS: Record<string, string> = {
 			const machineText = readTextOr(deps, join(agentHome, "MACHINE_RULES.md"));
 			const heldSkills = skillsListedFor(deps, [join(agentHome, "skills"), join(deps.sourceRoot(), "skills"), join(agentHome, "packages", "pi-workbench", "skills")]);
 			const routes = skillRoutesOf(machineText, heldSkills).map((route: { skill: string; file: string; line: string }) => ({ skill: route.skill, file: route.file, rulesText: join(agentHome, "MACHINE_RULES.md"), situation: routeSituationOf(route.line) }));
-			const place = core.foreignPlaceReadingOf({ name: String(params.name || ""), work: String(params.work || ""), package: String(params.package || "") }, routes, declaredPackageSkills(deps), join(deps.sourceRoot(), "skills"));
+			const place = coreHelpers.foreignPlaceReadingOf({ name: String(params.name || ""), work: String(params.work || ""), package: String(params.package || "") }, routes, declaredPackageSkills(deps), join(deps.sourceRoot(), "skills"));
 			return textResult("the finding tool: " + place.name + " - " + place.home + (place.package ? " (shipped by " + place.package + ")" : "") + (place.grows !== "" ? "; the skill file this machine would have to grow: " + place.grows + ", not grown" : "") + ". Nothing was written.", { home: place.home, entrySkill: place.entrySkill, rulesText: place.rulesText, package: place.package, grows: place.grows, wrote: false });
 		}
 		if (action === "offer") {
@@ -3646,7 +732,7 @@ const STEP_PAYS: Record<string, string> = {
 		return textResult("Tools this process reports outside this unit: " + rows.length + ". " + lines.join("\n"), { foreign: rows.length });
 	};
 	// Row 1.1 of the-rule-the-readers-word-is-written-by-its-own-tool: a standing rule is written by a tool that
-	// answers no OpenSpec question - the reader's word of 2026-11-30. Row 1.3 of the-rules-tool-writes-to-a-named-
+	// answers no tool-specific planning question - the reader's word of 2026-11-30. Row 1.3 of the-rules-tool-writes-to-a-named-
 	// place names its place by target - machine, user or project - and derives the file from it, by the reader's
 	// word of 2026-12-05. The guards the write keeps: the two bounds, the duplicate refusal, the refusal of a call
 	// naming no target or a file path instead of one, the path refusing the places that are not the project's, and
@@ -3655,14 +741,14 @@ const STEP_PAYS: Record<string, string> = {
 		name: "agent_rules",
 		label: "Write a standing rule",
 		description:
-			"Write one standing rule into a rules text, through a tool that answers no OpenSpec question. " +
-			"action write takes target - machine (the machine's own rules text), user (the reader's rules text) or project (the AGENTS.md of the project) - and rule (one sentence in the voice that file already uses), plus an optional path that works only for the project target and names which project under the working root the rule belongs to when that root holds several; the path must name a directory that exists. It creates a rules file that does not exist with a Rules heading, refuses a rule the file already carries, a call naming no target or a file path instead of one, a path handed to the machine's or the reader's place, a path naming no existing directory, and a text whose bound this write would cross - and it writes nothing in any refusal. The answer names the file it wrote, the rule it wrote and how many rules that file now holds. The artifacts of a change go to openspec_write.",
+			"Write one standing rule into a rules text. " +
+			"action write takes rule (one sentence in the voice that file already uses). The tool reads the owner from the sentence: workbench-owned tools, skills and mechanisms go to MACHINE_RULES.md, global reader behavior goes to the reader's global AGENTS.md, and one-project behavior or a project skill route goes to that project's local AGENTS.md. target - machine, user or project - is an optional fallback for a plain sentence; an optional path works only for the project place and names which project under the working root the rule belongs to. It refuses ambiguous homes, a rule the file already carries, a file path instead of a place, a path handed to the machine's or the reader's place, a path naming no existing directory, and a text whose bound this write would cross - and it writes nothing in any refusal. The answer names the file it wrote, the rule it wrote, the home fact and how many rules that file now holds.",
 		promptSnippet: "Append one standing rule to a rules text; every refusal writes nothing.",
 		parameters: {
 			type: "object",
 			properties: {
 				action: { type: "string", description: "write is the only action this tool answers today: it appends one rule sentence to the rules file the target names." },
-				target: { type: "string", description: "For action write: the place the rule goes - machine (the machine's own rules text), user (the reader's rules text) or project (the AGENTS.md of the project under the working directory).", enum: ["machine", "user", "project"] },
+				target: { type: "string", description: "Optional fallback for a plain sentence: machine, user or project. The sentence itself normally chooses the home.", enum: ["machine", "user", "project"] },
 				rule: { type: "string", description: "For action write: the standing sentence, one sentence, in the voice the rules file already uses. A rule the file already carries is refused." },
 				path: { type: "string", description: "For action write aimed at the project place only: the project directory under the working root the rule belongs to, when that root holds several. It must name a directory that exists; leave it out for the working directory itself." },
 			},
@@ -3676,93 +762,7 @@ const STEP_PAYS: Record<string, string> = {
 		},
 		exposure: "deferred",
 	};
-	// openspec-procedure-lives-in-native-skills: the ten OpenSpec tools stand as one. The `action` argument selects
-	// the question and the role that answers it; the read actions never write, and the write actions carry the name
-	// they change, so the read-never-writes guarantee stands through the action names and this description. The role
-	// executors are unchanged - this tool dispatches to them - and the deferred namespace of the three install tools
-	// is retired with their registrations: one description rides the request where nine did.
-	const OPENSPEC_ROLES: Record<string, { execute: (...args: any[]) => Promise<any> }> = {
-		changes: openspecQuery, rows: openspecQuery, status: openspecQuery, linked: openspecQuery,
-		show: openspecQuery, spec: openspecQuery, list: openspecQuery, context: openspecQuery,
-		instructions: openspecQuery, schemas: openspecQuery, doctor: openspecQuery,
-		validate: openspecQuery,
-		close: openspecRowClose,
-		artifact: openspecWrite, row: openspecWrite, requirement: openspecWrite,
-		next: openspecWork, state: openspecWork, ready: openspecWork, note: openspecWork,
-		block: openspecWork, unblock: openspecWork, goal: openspecWork, approve: openspecWork,
-		new: openspecChange, archive: openspecChange,
-		stores: openspecProject, templates: openspecProject, init: openspecProject,
-		installed: openspecInstallState,
-		update: openspecInstallUpdate,
-	};
-	const openspecTool = {
-		name: "openspec",
-		label: "OpenSpec",
-		description:
-			"The one OpenSpec tool: `action` selects the question and the tool answers it with a bounded reading. " +
-			"Reads - never writing: changes (every active change, its open and closed rows and what it is about), rows (one change's open rows as the file holds them), status, linked (identity, artifacts, open rows, delta capabilities, validation and counts in one call), show and spec (a change or a spec, narrowed by requirements or requirement), list, context, instructions, schemas, doctor, validate (the verdict of one change or of the whole tree, strict by argument). Several reads travel in one call as a `calls` list - a list of questions without its own action is answered in full, in the order given. " +
-		"a change that lives in openspec/changes/archive/ is answered by the row question, and the answer names the archive. " +
-			"Writes - each carries the name it changes: artifact (a whole artifact: proposal, specs delta, design, tasks), row (a checklist row with its Verify line, files and notes), requirement (one requirement of a delta). " +
-			"The work record: close (tick one row with the measured evidence that satisfies its Verify line - the arguments are change, row, evidence, and the project when the work is not in the working directory), next, state, ready, note, block, unblock, goal and approve (one change's work, record and goal). " +
-			"The lifecycle: new (open a change) and archive (move it to the archive, confirm repeating its name). " +
-			"The install and the root: installed (the installed version and its state), update (plan the update in words; confirm with the exact target version runs it, and only on the reader's named word), stores, templates and init (a project made an OpenSpec root, confirm repeating its absolute path). " +
-			"Which stores exist is openspec { action: \"stores\" }; a store may sit inside args or at the top of the call (store or args.store), never a flag copied through prose, and the archive reading answers a change that stands in openspec/changes/archive/ by name. " +
-			"In the shell these are greps over openspec/ and the reads of tasks.md and specs/, openspec validate, openspec new, openspec archive, openspec store list, openspec templates and openspec init - the tool asks them with its own quoting and reads its own exit code. An argument arrives at the top of the call or under args, and a call carrying both an action and a calls list answers the action first. " +
-			"What it does not answer: any question outside the OpenSpec root the call reads. " +
-			core.toolNote("openspec"),
-		promptSnippet: "One OpenSpec tool: action selects the question - the reads, the writes, the row close, the work record, the change lifecycle and the install.",
-		promptGuidelines: [
-			"openspec action=ready is the question to ask before starting work on a change: it names the rows nobody can close.",
-			"Put in the close call's evidence what was measured - openspec { action: \"close\" } with the row number, the test named and its result.",
-			"Never pass confirm on your own judgement: openspec update replaces the binary a running agent may be using, and openspec archive moves a change only after every row is closed.",
-			"The pipeline is propose (openspec { action: \"new\" }, then write proposal, spec delta, design, tasks), apply (work the rows, close each with openspec { action: \"close\" } and its measured evidence), archive (openspec { action: \"archive\" }, the run's own step once every row is closed, with the change name repeated). Implementation belongs to the apply step, never to the propose step.",
-			"Where an artifact's own guidance is wanted, ask for it: action=instructions with kind proposal|specs|design|tasks|apply and the change name. The CLI writes it, the tool passes it through; no skill restates it.",
-			"A store is an argument of the call - args.store or store at the top of the call - never a flag copied through prose. Which stores exist is openspec { action: \"stores\" }.",
-			"A project without a root is initialized with openspec { action: \"init\" } and confirm equal to its absolute path, and only when the reader wants a root there. Never initialize on the side of another question.",
-			"An interruption is declared for two reasons only - a question nobody on this side can answer, or an explore-stage miss you compensate while working: openspec { action: \"goal\", state: \"interrupted\", reason } names the row it leaves open. A report of where the work stands is not a reason.",
-			"A call that carries both an action and a list answers the action first, then the list; the same question in both places runs once. A list over the cap is refused whole with the count it reached.",
-			"A change that stands in openspec/changes/archive/ is answered by the row question (action=rows) with the change name, and the answer names the archive directory - the active-change questions do not reach it.",
-		],
-		parameters: {
-			type: "object",
-			properties: Object.assign(
-				{},
-				...(([openspecValidate, openspecRowClose, openspecWrite, openspecWork, openspecChange, openspecInstallState, openspecInstallUpdate, openspecProject, openspecQuery] as any[]).map((t) => (t.parameters && t.parameters.properties) || {})),
-				{
-					action: {
-						type: "string",
-						enum: Object.keys(OPENSPEC_ROLES),
-						description: "The question this call asks: one of the read, write, record, lifecycle, install and root actions the description names, and the tool answers it with a bounded reading.",
-					},
-				},
-			),
-			required: [],
-		},
-		async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal, _onUpdate?: unknown, ctx?: any) {
-			let action = String((params && params.action) || "").trim();
-			let role = OPENSPEC_ROLES[action];
-			// A call carrying no action is read for the write shape its fields mean, the way openspec_write read
-			// them; the rule shape is openspec_write's to refuse, naming agent_rules.
-			if (!role && !action && params && !Array.isArray(params.calls)) {
-				const inferred = writeActionOf(params);
-				if (inferred !== "") {
-					action = inferred;
-					role = inferred === "rule" ? openspecWrite : OPENSPEC_ROLES[inferred];
-				}
-			}
-			if (!role && action === "rule") role = openspecWrite;
-			if (!role) {
-				const candidates = writeActionCandidates(params);
-				if (!action && candidates.length > 1) {
-					return textResult("openspec: the call named no action and what it carries could mean " + candidates.join(" or ") + "; name the action you meant. It takes \"artifact\" (kind, with content), \"row\" (title and verify, with files or notes) and \"requirement\" (capability, heading and content). No command ran.", { refused: true, cliRuns: 0, actions: Object.keys(OPENSPEC_ROLES) });
-				}
-				if (params && Array.isArray(params.calls)) return openspecQuery.execute(_id, params, signal);
-				return textResult("openspec: the call asks nothing this tool answers - give it action (one of " + Object.keys(OPENSPEC_ROLES).join(", ") + ") or a calls list of them" + (action === "" ? "." : ", not " + JSON.stringify(action) + ".") + " No command ran.", { refused: true, cliRuns: 0, actions: Object.keys(OPENSPEC_ROLES) });
-			}
-			return role.execute(_id, params, signal, _onUpdate, ctx);
-		},
-	};
-	const tools = [openspecTool, agentFilesTool, findTool, agentRulesTool];
+	const tools = [agentFilesTool, findTool, agentRulesTool];
 	if (mode !== "codemode-only") return tools;
 	return tools.map((tool: Record<string, unknown>) => ({ ...tool, exposure: "deferred" }));
 }
@@ -4262,9 +1262,9 @@ export type CatalogGroup = {
 
 // Rows 2.1-2.3 of a-run-reaches-a-tool-by-its-own-words: the table of hand-copied argument lines is gone. Every
 // shape the catalog prints is composed from the declaration the process reports for that tool
-// (core.declarationShape over pi.getAllTools(), read in sessionToolInventory), so no argument name and no action
+// (coreHelpers.declarationShape over pi.getAllTools(), read in sessionToolInventory), so no argument name and no action
 // word in the message is a copy a later change has to keep honest - and the copy that stood here named
-// `row` for openspec_write, an argument that tool does not take. One exception is stated in the open rather
+// an argument a removed planning tool did not take. One exception is stated in the open rather
 // than hidden in a shape: pi-lens registers its marking tool only after pi_lens_activate_tools runs, so when the
 // notice is composed the process reports no declaration for it, and the line says what a run has to do first.
 export const TOOL_SHAPE_EXCEPTIONS: Record<string, string> = {
@@ -4313,14 +1313,10 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	{ work: "a file found by the name it is written with", tools: ["find"], replaces: "find and fd through the shell" },
 	{ work: "the contents of a directory, listed by name", tools: ["ls"], replaces: "ls over a path through the shell" },
 	{ work: "a command run in the working directory, and the shell work no narrower call answers - counting lines, moving a file, a pipeline of both", tools: ["bash"], replaces: "nothing in the shell - this is the call the shell work goes to when no narrower tool answers it" },
-	{ work: "what a change holds and where it stands, and the verdict that an OpenSpec change or the whole tree still validates", tools: ["openspec"], replaces: "grep over openspec/ and the reading of tasks.md and specs/, and openspec validate through the shell with its quoting and its exit code read by hand" },
 	// Row 3.1 of validate-stands-as-its-own-tool: the validate question is a kind of work of its own, because the route
 	// it replaces is a command the run measured reaching for - 4 of the 6 shell runs of tool-answered questions were
-	// `openspec validate` (session record 2026-11-09). The tool answers through the read tool's own glue.
+	// a shell validation command (session record 2026-11-09). The tool answers through the read tool's own glue.
 
-	{ work: "which row is next, and the preflight before the first edit", tools: ["openspec_work"], replaces: "the openspec command line, and a guess read off tasks.md" },
-	{ work: "a change's artifacts, its checklist rows and their close", tools: ["openspec"], replaces: "editing proposal.md and tasks.md by hand, and git add of what they write" },
-	{ work: "the project root, its stores and the OpenSpec install", tools: ["openspec_project", "openspec_installed", "openspec_update"], replaces: "ls over openspec/ and the install files read by hand" },
 	{ work: "the machine's own service: its log and its process state", tools: ["journal"], replaces: "journalctl and systemctl in a shell" },
 	{ work: "the process that runs this session", tools: ["restart_host"], replaces: "a kill of the bridge, or a restart typed by hand" },
 	// Rows 1.1 and 2.1 of the-background-tools-get-their-catalog-line. The kind is its own because the route it
@@ -4337,7 +1333,7 @@ export const TOOL_CATALOG: CatalogGroup[] = [
 	// Row 1.1 of the-rule-tool-is-findable-and-named-in-its-skill, on the reader's word of 2026-12-05: the rules
 	// tool the skills already name stands in no group, so the finding answer could not name it however often a run
 	// asked for that work - measured live, «write a standing rule into a rules text» answered agent_files alone.
-	{ work: "writing one standing rule into a rules text", tools: ["agent_rules"], replaces: "the agent home's rules file appended by hand, and the openspec_write call that refuses the rule write" },
+	{ work: "writing one standing rule into a rules text", tools: ["agent_rules"], replaces: "the agent home's rules file appended by hand" },
 	// Rows 1.2-1.3 of a-python-tool-shaped-like-bash: the work is its own kind, because the route it replaces is not a
 	// command of the shell - it is a here-document, with its quoting and its temp file.
 	{ work: "running python the way the bash tool runs a command", tools: ["python"], replaces: "a python here-document through bash, with its quoting, its escaping and its temp file", runs: { programs: ["python", "python3"] } },
@@ -4379,17 +1375,932 @@ export const SHELL_SEARCH_VERBS = SHELL_SEARCH_ROWS.reduce((all: string[], group
 export type CallPlace = { kind: string; detail: string };
 export type CallCoverageReading = { readings: { call: string; places: CallPlace[] }[]; uncovered: string[] };
 
+export type SurfaceAuditProblem = { source: string; message: string };
+export type SurfaceAuditTool = { name: string; exposure: string; source: string; origin: string; description: string; parameters?: Record<string, unknown> };
+export type SurfaceAuditSkill = { name: string; file: string; description: string; body: string; source: string; origin: string; enabled: boolean };
+export type SurfaceAuditCommand = { name: string; description: string; source: string; path: string };
+export type SurfaceAuditSnapshot = {
+	tools?: SurfaceAuditTool[] | null;
+	declaredTools?: string[] | null;
+	commands?: SurfaceAuditCommand[] | null;
+	skills?: SurfaceAuditSkill[] | null;
+	rulesTexts?: { path: string; text: string }[];
+	shapeText?: string;
+	catalogGroups?: { work: string; tools: string[]; search?: { nameTool: string; shapeTool: string } }[];
+	problems?: SurfaceAuditProblem[];
+	reviews?: SurfaceAuditReviewInput[];
+};
+export type SurfaceAuditScope = "uncovered" | "all";
+export type SurfaceAuditPlanOptions = { scope?: SurfaceAuditScope; reviews?: SurfaceAuditReviewInput[]; pathOptions?: SurfaceAuditPathOptions };
+export type SurfaceAuditProposal = { home: string; text: string; wrote: false };
+export type SurfaceAuditRow = {
+	kind: "tool" | "skill";
+	name: string;
+	file: string;
+	source: string;
+	covered: boolean;
+	places: CallPlace[];
+	hidden: boolean;
+	enabled: boolean;
+	state: string;
+	proposal: SurfaceAuditProposal | null;
+	analysis: SurfaceAuditRuleProposal | null;
+	tool?: SurfaceAuditTool;
+	skill?: SurfaceAuditSkill;
+};
+export type SurfaceAuditCollision = { kind: string; name: string; paths: string[] };
+export type SurfaceAuditPlan = {
+	scope: SurfaceAuditScope;
+	tools: SurfaceAuditRow[];
+	skills: SurfaceAuditRow[];
+	commands: SurfaceAuditCommand[];
+	declaredTools: string[];
+	problems: SurfaceAuditProblem[];
+	collisions: SurfaceAuditCollision[];
+	complete: boolean;
+};
+
+export const SURFACE_AUDIT_READER_HOME = '~/.pi/agent/AGENTS.md';
+export type SurfaceAuditGraphAction = 'stand' | 'add' | 'move' | 'retire';
+export type SurfaceAuditPathOptions = { resolvePath?: (path: string) => boolean; paths?: string[] };
+export type SurfaceAuditGraphPlanInput = {
+	item?: string; source?: string; action?: SurfaceAuditGraphAction; current?: string; target?: string; route?: string; parent?: string;
+};
+export type SurfaceAuditGraphPlan = {
+	item: string; source: string; action: SurfaceAuditGraphAction; current: string; target: string; route: string;
+	wrote: false; valid: boolean; problems: string[];
+};
+export type SurfaceAuditProposalInput = {
+	item: string; source?: string; rule?: string; text?: string; home?: string | string[]; homes?: string[];
+	placement?: string; graph?: SurfaceAuditGraphPlanInput | null; homeApproved?: boolean;
+};
+export type SurfaceAuditReviewInput = SurfaceAuditProposalInput & { kind?: "tool" | "skill" };
+export type SurfaceAuditRuleProposal = {
+	item: string; source: string; rule: string; text: string; home: string; homeAlternatives?: string[];
+	placement: string; graph: SurfaceAuditGraphPlan | null; homeApproved?: boolean; wrote: false; valid: boolean; problems: string[];
+};
+
+function surfaceAuditMachineHome(home: string): boolean {
+	const value = home.toLowerCase();
+	return value.includes('machine_rules.md') || value.includes('machine-rules.md') || (value.includes('machine') && value.includes('rules'));
+}
+
+function surfaceAuditMinimalMachineRoute(rule: string): boolean {
+	return /(audit-surface|workbench_audit|workbench audit|place-the-instruction|rule-addition)/i.test(rule) && !/(add|move|retire) +(the +)?(tool|skill) +[a-z0-9_-]+/i.test(rule);
+}
+
+function surfaceAuditPathMentioned(value: string): boolean {
+	return value.includes('SKILL.md') || value.startsWith('/') || value.startsWith('~') || value.startsWith('./') || value.includes('/');
+}
+
+function surfaceAuditPathResolved(value: string, options: SurfaceAuditPathOptions): boolean {
+	try {
+		if (options.resolvePath) return options.resolvePath(value);
+		if (options.paths) return options.paths.some((path) => surfaceAuditSameFile(path, value));
+		const candidate = value.startsWith('~/') ? join(homedir(), value.slice(2)) : value;
+		return existsSync(candidate);
+	} catch { return false; }
+}
+
+function surfaceAuditPathProblem(value: string, options: SurfaceAuditPathOptions): string | null {
+	return surfaceAuditPathMentioned(value) && !surfaceAuditPathResolved(value, options) ? 'unresolved path: ' + value : null;
+}
+
+export function validateSurfaceAuditGraphPlan(plan: SurfaceAuditGraphPlan, options: SurfaceAuditPathOptions = {}): string[] {
+	const problems: string[] = [];
+	if (!plan.item.trim()) problems.push('graph item is missing');
+	if (!plan.source.trim()) problems.push('graph item source is missing');
+	if (!['stand', 'add', 'move', 'retire'].includes(plan.action)) problems.push('graph action is invalid: ' + plan.action);
+	if (['add', 'move', 'retire'].includes(plan.action) && !plan.target.trim()) problems.push('graph target or parent is missing');
+	if (['move', 'retire'].includes(plan.action) && !plan.route.trim()) problems.push('graph route to move or retire is missing');
+	for (const value of [plan.current, plan.target, plan.route]) {
+		const problem = surfaceAuditPathProblem(value, options);
+		if (problem) problems.push(problem);
+	}
+	return problems;
+}
+
+export function surfaceAuditGraphPlanOf(input: SurfaceAuditGraphPlanInput = {}, options: SurfaceAuditPathOptions = {}): SurfaceAuditGraphPlan {
+	const current = String(input.current || input.route || '');
+	const plan: SurfaceAuditGraphPlan = {
+		item: String(input.item || ''), source: String(input.source || ''), action: input.action || 'stand',
+		current, target: String(input.target || input.parent || ''), route: String(input.route || current),
+		wrote: false, valid: true, problems: [],
+	};
+	const problems = validateSurfaceAuditGraphPlan(plan, options);
+	return { ...plan, valid: problems.length === 0, problems };
+}
+
+export function validateSurfaceAuditProposal(proposal: SurfaceAuditRuleProposal, options: SurfaceAuditPathOptions = {}): string[] {
+	const problems: string[] = [];
+	if (!proposal.item.trim()) problems.push('proposal item is missing');
+	if (!proposal.source.trim()) problems.push('proposal item source is missing');
+	if ((proposal.homeAlternatives || []).length > 1) problems.push('ambiguous homes: ' + (proposal.homeAlternatives || []).join(' | '));
+	if (!proposal.home.trim()) problems.push('proposal home is missing');
+	if (surfaceAuditMachineHome(proposal.home) && !proposal.homeApproved && !surfaceAuditMinimalMachineRoute(proposal.rule)) problems.push('machine rules may carry only a minimal audit or rule-addition route');
+	if (!proposal.rule.trim()) problems.push('proposal English rule text is missing');
+	else if (carriesNonLatinScript(proposal.rule) || !/[A-Za-z]/.test(proposal.rule)) problems.push('proposal rule text must be English');
+	if (!proposal.placement.trim()) problems.push('proposal placement is missing');
+	const placementProblem = surfaceAuditPathProblem(proposal.placement, options);
+	if (placementProblem) problems.push(placementProblem);
+	if (proposal.graph) problems.push(...validateSurfaceAuditGraphPlan(proposal.graph, options).map((problem) => 'graph: ' + problem));
+	return problems;
+}
+
+export function surfaceAuditProposalOf(input: SurfaceAuditProposalInput, options: SurfaceAuditPathOptions = {}): SurfaceAuditRuleProposal {
+	const alternatives = input.homes || (Array.isArray(input.home) ? input.home : [input.home === undefined ? SURFACE_AUDIT_READER_HOME : input.home]);
+	const graph = input.graph ? surfaceAuditGraphPlanOf({ ...input.graph, item: input.graph.item || input.item, source: input.graph.source || input.source }, options) : null;
+	const proposal: SurfaceAuditRuleProposal = {
+		item: String(input.item || ''), source: String(input.source || ''), rule: String(input.rule || input.text || ''),
+		text: String(input.rule || input.text || ''), home: alternatives.length === 1 ? String(alternatives[0] || '') : '',
+		homeAlternatives: alternatives.map(String), homeApproved: Boolean(input.homeApproved), placement: String(input.placement || ''), graph, wrote: false, valid: true, problems: [],
+	};
+	const problems = validateSurfaceAuditProposal(proposal, options);
+	return { ...proposal, valid: problems.length === 0, problems };
+}
+
+export function renderSurfaceAuditGraphPlan(plan: SurfaceAuditGraphPlan): string {
+	if (!plan.valid) return 'graph ' + (plan.item || 'unknown') + ' invalid: ' + plan.problems.join('; ') + '; wrote false';
+	return 'graph ' + plan.item + ' [' + plan.source + ']: ' + plan.action + '; current ' + plan.current + '; target ' + plan.target + '; route ' + plan.route + '; wrote false';
+}
+
+export function renderSurfaceAuditProposal(proposal: SurfaceAuditRuleProposal): string {
+	if (!proposal.valid) return 'proposal ' + (proposal.item || 'unknown') + ' invalid: ' + proposal.problems.join('; ') + '; wrote false';
+	const graph = proposal.graph ? '; ' + renderSurfaceAuditGraphPlan(proposal.graph) : '';
+	return 'proposal ' + proposal.item + ' [' + proposal.source + ']: ' + proposal.rule + '; home ' + proposal.home + '; placement ' + proposal.placement + graph + '; wrote false';
+}
+
+export type SurfaceAuditVariantId = 'agent' | 'reader';
+export type SurfaceAuditVariant = { id: SurfaceAuditVariantId; proposal: SurfaceAuditRuleProposal };
+export type SurfaceAuditVariantsInput = {
+	item: string; agent: SurfaceAuditProposalInput; reader?: SurfaceAuditProposalInput;
+	selected?: SurfaceAuditVariantId | null; approved?: boolean;
+};
+export type SurfaceAuditVariantSelection = {
+	item: string; variants: SurfaceAuditVariant[]; selected: SurfaceAuditVariantId | null; selectedPlacement: string;
+	approvalRequired: boolean; differs: boolean; approved: boolean; wrote: false; valid: boolean; problems: string[];
+};
+
+export function surfaceAuditVariantsOf(input: SurfaceAuditVariantsInput, options: SurfaceAuditPathOptions = {}): SurfaceAuditVariantSelection {
+	const agent = surfaceAuditProposalOf({ ...input.agent, item: input.agent.item || input.item }, options);
+	const reader = input.reader ? surfaceAuditProposalOf({ ...input.reader, item: input.reader.item || input.item }, options) : null;
+	const variants: SurfaceAuditVariant[] = reader ? [{ id: 'agent', proposal: agent }, { id: 'reader', proposal: reader }] : [{ id: 'agent', proposal: agent }];
+	const problems = [...agent.problems.map((problem) => 'agent: ' + problem), ...(reader ? reader.problems.map((problem) => 'reader: ' + problem) : [])];
+	const differs = reader ? agent.item !== reader.item || agent.source !== reader.source || agent.rule !== reader.rule || agent.home !== reader.home || JSON.stringify(agent.homeAlternatives) !== JSON.stringify(reader.homeAlternatives) || agent.homeApproved !== reader.homeApproved || agent.placement !== reader.placement || JSON.stringify(agent.graph) !== JSON.stringify(reader.graph) : false;
+	const approvalRequired = Boolean(reader && differs && !input.approved);
+	if (input.selected && !input.approved) problems.push('variant selection requires reader approval');
+	if (input.approved && input.selected && (!reader || !differs)) problems.push('selected variant is not a differing reader alternative');
+	const selected = input.approved && input.selected && reader && differs ? input.selected : null;
+	const selectedVariant = selected ? variants.find((variant) => variant.id === selected) : null;
+	const valid = problems.length === 0 && variants.every((variant) => variant.proposal.valid);
+	return { item: input.item, variants, selected, selectedPlacement: selectedVariant ? selectedVariant.proposal.placement : '', approvalRequired, differs, approved: Boolean(input.approved), wrote: false, valid, problems };
+}
+
+export function renderSurfaceAuditVariants(selection: SurfaceAuditVariantSelection): string {
+	const lines = selection.variants.map((variant) => 'variant ' + variant.id + ': ' + renderSurfaceAuditProposal(variant.proposal));
+	if (selection.selected) lines.push('selected ' + selection.selected + '; placement ' + selection.selectedPlacement + '; wrote false');
+	else if (selection.differs) lines.push('selection: explicit reader selection and approval required; wrote false');
+	else lines.push('selection: no differing reader alternative; wrote false');
+	if (selection.problems.length > 0) lines.push('problems: ' + selection.problems.join('; '));
+	return lines.join(String.fromCharCode(10));
+}
+
+function surfaceAuditCanonical(path: string): string {
+	let value = String(path || "").replace(/\\/g, "/").trim();
+	while (value.startsWith("./")) value = value.slice(2);
+	return value.replace(/\/+$/, "");
+}
+
+function surfaceAuditSameFile(left: string, right: string): boolean {
+	const a = surfaceAuditCanonical(left);
+	const b = surfaceAuditCanonical(right);
+	return a !== "" && b !== "" && a === b;
+}
+
+function surfaceAuditResolveSkills(reference: string, skills: SurfaceAuditSkill[]): SurfaceAuditSkill[] {
+	const named = surfaceAuditCanonical(reference);
+	if (named === "" || named === "SKILL.md") return [];
+	const exact = skills.filter((skill) => surfaceAuditSameFile(skill.file, named));
+	if (exact.length > 0) return exact;
+	const parts = named.split("/");
+	const tail = parts.slice(-2).join("/");
+	if (tail === "SKILL.md") return [];
+	return skills.filter((skill) => surfaceAuditCanonical(skill.file).endsWith("/" + tail));
+}
+
+function surfaceAuditSkillReferences(text: string): string[] {
+	const found = String(text || "").match(/[A-Za-z0-9._~/-]*SKILL\.md/g) || [];
+	return [...new Set(found)];
+}
+
+function surfaceAuditMark(row: SurfaceAuditRow, place: CallPlace): void {
+	row.covered = true;
+	if (!row.places.some((held) => held.kind === place.kind && held.detail === place.detail)) row.places.push(place);
+}
+
+function surfaceAuditCollisionsOf(tools: SurfaceAuditTool[], skills: SurfaceAuditSkill[]): SurfaceAuditCollision[] {
+	const collisions: SurfaceAuditCollision[] = [];
+	const groups = new Map<string, { kind: string; name: string; paths: string[] }>();
+	for (const skill of skills) {
+		const key = "name:" + skill.name;
+		const held = groups.get(key) || { kind: "skill-name", name: skill.name, paths: [] };
+		held.paths.push(skill.file);
+		groups.set(key, held);
+	}
+	for (const tool of tools) {
+		const key = "tool:" + tool.name;
+		const held = groups.get(key) || { kind: "tool-name", name: tool.name, paths: [] };
+		held.paths.push(tool.origin || tool.source);
+		groups.set(key, held);
+	}
+	for (const held of groups.values()) {
+		if (held.paths.length > 1 && (held.kind === "skill-name" || held.kind === "tool-name")) collisions.push(held);
+	}
+	const files = new Map<string, string[]>();
+	for (const skill of skills) {
+		const key = surfaceAuditCanonical(skill.file);
+		files.set(key, (files.get(key) || []).concat(skill.name));
+	}
+	for (const [file, names] of files) if (names.length > 1) collisions.push({ kind: "skill-file", name: file, paths: names });
+	return collisions;
+}
+
+function surfaceAuditReviewForRow(row: SurfaceAuditRow, reviews: SurfaceAuditReviewInput[], scope: SurfaceAuditScope, options: SurfaceAuditPathOptions): SurfaceAuditRuleProposal | null {
+	if (scope === "uncovered" && row.covered) return null;
+	const supplied = reviews.find((review) => review.item === row.name && (!review.kind || review.kind === row.kind));
+	if (!supplied && scope === "uncovered" && (row.hidden || !row.enabled)) return null;
+	if (supplied) return surfaceAuditProposalOf({ ...supplied, item: row.name, source: row.source }, options);
+	const current = row.places.length > 0 ? row.places.map((place) => place.kind + " (" + place.detail + ")").join("; ") : (row.file || "gap");
+	const stands = row.covered || row.hidden || !row.enabled;
+	const placement = stands ? current : row.kind === "tool" ? "a catalog group or an entry skill" : "an entry skill route or a skill command";
+	const action = stands ? "stand" : "add";
+	const rule = stands ? "Keep " + row.name + " at its current placement." : "Add " + row.name + " through " + placement + ".";
+	return surfaceAuditProposalOf({ item: row.name, source: row.source, rule, placement, graph: { action, current: stands ? current : "gap", target: placement, route: current } }, options);
+}
+
+// Pure reading of the installed surface. It never reads a file and never writes a route: the caller supplies
+// the host inventory and the files it read. A missing inventory is a problem, not an empty successful audit.
+export function surfaceAuditPlanOf(snapshot: SurfaceAuditSnapshot = {}, options: SurfaceAuditScope | SurfaceAuditPlanOptions = "uncovered"): SurfaceAuditPlan {
+	const scope = typeof options === "string" ? options : (options.scope || "uncovered");
+	const suppliedReviews = (snapshot.reviews || []).concat(typeof options === "object" && options.reviews ? options.reviews : []);
+	const pathOptions: SurfaceAuditPathOptions = typeof options === "object" && options.pathOptions ? options.pathOptions : { resolvePath: () => true };
+	const problems: SurfaceAuditProblem[] = [];
+	const problemKeys = new Set<string>();
+	const addProblem = (source: string, message: string) => {
+		const key = source + "\u0000" + message;
+		if (problemKeys.has(key)) return;
+		problemKeys.add(key);
+		problems.push({ source, message });
+	};
+	for (const problem of snapshot.problems || []) addProblem(String(problem.source || "inventory"), String(problem.message || "unknown problem"));
+	if (!Array.isArray(snapshot.tools)) addProblem("pi.getAllTools", "tool inventory is unavailable");
+	if (!Array.isArray(snapshot.commands)) addProblem("pi.getCommands", "command inventory is unavailable");
+	if (!Array.isArray(snapshot.skills)) addProblem("skill files", "skill inventory is unavailable");
+	if (!Array.isArray(snapshot.declaredTools)) addProblem("pi.getActiveTools", "active tool inventory is unavailable");
+	const tools = Array.isArray(snapshot.tools) ? snapshot.tools : [];
+	const skills = Array.isArray(snapshot.skills) ? snapshot.skills : [];
+	const commands = Array.isArray(snapshot.commands) ? snapshot.commands : [];
+	const rulesTexts = Array.isArray(snapshot.rulesTexts) ? snapshot.rulesTexts : [];
+	const collisions = surfaceAuditCollisionsOf(tools, skills);
+	const skillRows: SurfaceAuditRow[] = skills.map((skill) => ({
+		kind: "skill", name: skill.name, file: skill.file, source: skill.source,
+		covered: false, places: [], hidden: false, enabled: skill.enabled !== false, state: skill.enabled === false ? "disabled" : "enabled", proposal: null, analysis: null, skill,
+	}));
+	const declaredTools = Array.isArray(snapshot.declaredTools) ? snapshot.declaredTools.map(String) : null;
+	const toolRows: SurfaceAuditRow[] = tools.map((tool) => {
+		const exposure = String(tool.exposure || "unknown");
+		const state = exposure === "direct" ? (declaredTools && declaredTools.includes(tool.name) ? "active" : declaredTools ? "inactive" : "direct") : exposure;
+		return {
+			kind: "tool", name: tool.name, file: tool.origin || tool.source, source: tool.source,
+			covered: false, places: [], hidden: exposure === "hidden", enabled: true, state, proposal: null, analysis: null, tool,
+		};
+	});
+	const entryFiles = new Set<string>();
+
+	// A skill command is a route only when its command or its source path identifies this skill file. A bare
+	// name with two files is a collision, not permission to mark both covered.
+	for (const row of skillRows) {
+		const matches = commands.filter((command) => command.source === "skill" &&
+			(command.name === "skill:" + row.name || surfaceAuditSameFile(command.path, row.file)));
+		if (matches.length === 0) continue;
+		const pathMatches = matches.filter((command) => surfaceAuditSameFile(command.path, row.file));
+		const sameName = skills.filter((skill) => skill.name === row.name);
+		if (pathMatches.length > 0 || sameName.length === 1) {
+			surfaceAuditMark(row, { kind: "a skill command", detail: matches[0].name });
+		} else {
+			collisions.push({ kind: "skill-command", name: row.name, paths: matches.map((command) => command.path) });
+		}
+	}
+
+	// Rules routes and entry-skill references are followed to a fixed point. The body is read only after the
+	// skill is reached by an entry route; a leaf is not promoted to an entry merely because it exists.
+	const listed = skills.map((skill) => ({ name: skill.name, file: skill.file, characters: skill.body.length, description: skill.description }));
+	for (const rules of rulesTexts) {
+		for (const route of skillRoutesOf(rules.text, listed)) {
+			const targets = surfaceAuditResolveSkills(route.named, skills);
+			if (!route.holds || targets.length === 0) {
+				addProblem(rules.path, "dangling skill route: " + route.line);
+				continue;
+			}
+			if (targets.length > 1) {
+				collisions.push({ kind: "skill-route", name: route.named, paths: targets.map((skill) => skill.file) });
+				continue;
+			}
+			const target = targets[0];
+			const row = skillRows.find((candidate) => candidate.skill === target);
+			if (row) surfaceAuditMark(row, { kind: "a rules route", detail: rules.path + ": " + route.line });
+			entryFiles.add(surfaceAuditCanonical(target.file));
+		}
+	}
+	let changed = true;
+	while (changed) {
+		changed = false;
+		for (const row of skillRows) {
+			if (!row.skill || row.enabled === false || !entryFiles.has(surfaceAuditCanonical(row.file))) continue;
+			for (const reference of surfaceAuditSkillReferences(row.skill.body)) {
+				const targets = surfaceAuditResolveSkills(reference, skills);
+				if (targets.length === 0) {
+					addProblem(row.file, "entry skill names a skill file that is not held: " + reference);
+					continue;
+				}
+				if (targets.length > 1) {
+					collisions.push({ kind: "skill-reference", name: reference, paths: targets.map((skill) => skill.file) });
+					continue;
+				}
+				const target = targets[0];
+				const targetRow = skillRows.find((candidate) => candidate.skill === target);
+				if (targetRow) surfaceAuditMark(targetRow, { kind: "an entry skill names this file", detail: row.name });
+				if (!entryFiles.has(surfaceAuditCanonical(target.file))) {
+					entryFiles.add(surfaceAuditCanonical(target.file));
+					changed = true;
+				}
+			}
+		}
+	}
+
+	const coverage = callCoverageReadingOf(tools.map((tool) => tool.name), {
+		shapeText: snapshot.shapeText || rulesTexts.map((rules) => rules.text).join("\n"),
+		bodies: skills.filter((skill) => skill.enabled !== false).map((skill) => ({ skill: skill.name, text: skill.body })),
+		commands,
+		catalogGroups: snapshot.catalogGroups,
+	});
+	const readings = new Map(coverage.readings.map((reading) => [reading.call, reading.places]));
+	for (const row of toolRows) {
+		const places = readings.get(row.name) || [];
+		for (const place of places) surfaceAuditMark(row, place);
+		if (!row.covered && !row.hidden) {
+			row.proposal = { home: "a catalog group or an entry skill", text: "Add " + row.name + " to a catalog group, or name the call in an entry skill body.", wrote: false };
+		}
+	}
+	for (const row of toolRows.concat(skillRows)) row.analysis = surfaceAuditReviewForRow(row, suppliedReviews, scope, pathOptions);
+	for (const row of skillRows) {
+		if (row.covered || row.hidden || !row.enabled) continue;
+		row.proposal = { home: "an entry skill route or a skill command", text: "Add " + row.file + " to an entry skill route, or load /skill:" + row.name + ".", wrote: false };
+	}
+	return {
+		scope, tools: toolRows, skills: skillRows, commands, declaredTools: declaredTools || [],
+		problems, collisions, complete: problems.length === 0 && collisions.length === 0,
+	};
+}
+
+export function renderSurfaceAuditPlan(plan: SurfaceAuditPlan): string {
+	const lines = ["workbench audit" + (plan.scope === "all" ? " force" : "") + ": " + (plan.complete ? "complete" : "incomplete"),
+		...(plan.scope === "all" ? ["scope: all (force); covered and uncovered items"] : []),
+		"tools: " + plan.tools.length + "; skills: " + plan.skills.length + "; commands: " + plan.commands.length];
+	for (const problem of plan.problems) lines.push("problem " + problem.source + ": " + problem.message);
+	for (const collision of plan.collisions) lines.push("collision " + collision.kind + " " + collision.name + ": " + collision.paths.join(" | "));
+	for (const row of plan.tools.concat(plan.skills)) {
+		const state = row.covered ? "covered by " + row.places.map((place) => place.kind + " (" + place.detail + ")").join("; ") : "gap";
+		const hidden = row.hidden ? "; hidden" : "";
+		const exposure = row.kind === "tool" && !row.hidden ? "; state " + row.state : "";
+		const enabled = row.enabled === false ? "; disabled" : "";
+		const proposal = row.analysis ? " -> " + renderSurfaceAuditProposal(row.analysis) : row.proposal ? " -> " + row.proposal.text : "";
+		lines.push(row.kind + " " + row.name + " [" + row.source + (row.file ? "; " + row.file : "") + "]: " + state + hidden + exposure + enabled + proposal);
+	}
+	return lines.join("\n");
+}
+
+type SurfaceAuditDeclaration = { source: string; scope: "user" | "project"; settingsPath: string; filters?: Record<string, unknown> };
+
+function surfaceAuditMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+function surfaceAuditReadJson(path: string, problems: SurfaceAuditProblem[]): any {
+	try {
+		return JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""));
+	} catch (error) {
+		if ((error as { code?: string }).code === "ENOENT") return null;
+		problems.push({ source: path, message: surfaceAuditMessage(error) });
+		return null;
+	}
+}
+
+function surfaceAuditSkillMetadata(text: string, file: string): { name: string; description: string; body: string; disable: boolean } | null {
+	let front = "";
+	let body = text;
+	if (text.startsWith("---")) {
+		const end = text.indexOf("\n---", 3);
+		if (end < 0) return null;
+		front = text.slice(3, end);
+		body = text.slice(end + 4).trim();
+	}
+	const descriptionMatch = front.match(/^description:[ \t]*(.*)$/m);
+	if (!descriptionMatch) return null;
+	let description = descriptionMatch[1].trim();
+	if (/^[|>]/.test(description)) {
+		const rest = front.slice(front.indexOf(descriptionMatch[0]) + descriptionMatch[0].length);
+		const folded = rest.split(/\r?\n/).filter((line) => /^[ \t]+\S/.test(line)).map((line) => line.trim()).join(" ");
+		if (folded !== "") description = folded;
+	}
+	if (description === "") return null;
+	const clean = (value: string) => value.trim().replace(/^(["'])(.*)\1$/, "$2");
+	description = clean(description);
+	const nameMatch = front.match(/^name:[ \t]*(.*)$/m);
+	const name = nameMatch ? clean(nameMatch[1]) : basename(dirname(file));
+	if (name === "") return null;
+	return { name, description, body, disable: /^disable-model-invocation:[ \t]*true\s*$/m.test(front) };
+}
+
+function surfaceAuditFilesAt(path: string, problems: SurfaceAuditProblem[], includeRootFiles = true): string[] {
+	let stats;
+	try { stats = statSync(path); } catch (error) {
+		problems.push({ source: path, message: surfaceAuditMessage(error) });
+		return [];
+	}
+	if (stats.isFile()) return path.endsWith(".md") ? [path] : [];
+	if (!stats.isDirectory()) return [];
+	const files: string[] = [];
+	const walk = (dir: string, includeFiles: boolean) => {
+		let names: string[];
+		try { names = readdirSync(dir).sort(); } catch (error) {
+			problems.push({ source: dir, message: surfaceAuditMessage(error) });
+			return;
+		}
+		const skill = join(dir, "SKILL.md");
+		if (existsSync(skill)) {
+			try { if (statSync(skill).isFile()) { files.push(skill); return; } } catch { /* the entry loop reports what it can read */ }
+		}
+		for (const name of names) {
+			if (name.startsWith(".") || name === "node_modules") continue;
+			const full = join(dir, name);
+			let entryStats;
+			try { entryStats = statSync(full); } catch (error) {
+				problems.push({ source: full, message: surfaceAuditMessage(error) });
+				continue;
+			}
+			if (entryStats.isDirectory()) walk(full, false);
+			else if (entryStats.isFile() && includeFiles && name.endsWith(".md")) files.push(full);
+		}
+	};
+	walk(path, includeRootFiles);
+	return files;
+}
+
+function surfaceAuditAddSkillFiles(
+	files: string[], source: string, origin: string, enabled: boolean | Set<string>,
+	problems: SurfaceAuditProblem[], seen: Map<string, SurfaceAuditSkill>,
+): void {
+	for (const file of files) {
+		const key = surfaceAuditCanonical(file);
+		let real = key;
+		try { real = surfaceAuditCanonical(realpathSync(file)); } catch { /* the original path is the key when realpath is unavailable */ }
+		const prior = seen.get(real);
+		const isEnabled = typeof enabled === "boolean" ? enabled : enabled.has(surfaceAuditCanonical(file));
+		if (prior) {
+			if (isEnabled) prior.enabled = true;
+			continue;
+		}
+		let text: string;
+		try { text = readFileSync(file, "utf8"); } catch (error) {
+			problems.push({ source: file, message: surfaceAuditMessage(error) });
+			continue;
+		}
+		const metadata = surfaceAuditSkillMetadata(text, file);
+		if (!metadata) {
+			problems.push({ source: file, message: "not a loadable skill: frontmatter description is required" });
+			continue;
+		}
+		seen.set(real, {
+			name: metadata.name, file, description: metadata.description, body: metadata.body,
+			source, origin, enabled: isEnabled,
+		});
+	}
+}
+
+function surfaceAuditSettingsAt(path: string, scope: "user" | "project", problems: SurfaceAuditProblem[]): { declarations: SurfaceAuditDeclaration[]; skillPaths: string[] } {
+	const raw = surfaceAuditReadJson(path, problems);
+	if (!raw || typeof raw !== "object") return { declarations: [], skillPaths: [] };
+	const declarations: SurfaceAuditDeclaration[] = [];
+	if (raw.packages !== undefined && !Array.isArray(raw.packages)) problems.push({ source: path, message: "packages is not an array" });
+	for (const entry of Array.isArray(raw.packages) ? raw.packages : []) {
+		if (typeof entry === "string") declarations.push({ source: entry, scope, settingsPath: path });
+		else if (entry && typeof entry === "object" && typeof entry.source === "string") declarations.push({ source: entry.source, scope, settingsPath: path, filters: entry as Record<string, unknown> });
+		else problems.push({ source: path, message: "package declaration has no string source" });
+	}
+	const skillPaths = Array.isArray(raw.skills) ? raw.skills.filter((entry: unknown): entry is string => typeof entry === "string") : [];
+	return { declarations, skillPaths };
+}
+
+function surfaceAuditLocalPath(value: string, base: string, home = homedir()): string {
+	let path = String(value || "").trim();
+	if (path === "~") path = home;
+	else if (path.startsWith("~/")) path = join(home, path.slice(2));
+	return isAbsolute(path) ? path : resolve(base, path);
+}
+
+function surfaceAuditNpmName(source: string): string {
+	const spec = source.slice(4).trim();
+	if (spec.startsWith("@")) {
+		const slash = spec.indexOf("/");
+		const at = spec.indexOf("@", slash < 0 ? 0 : slash);
+		return at < 0 ? spec : spec.slice(0, at);
+	}
+	const at = spec.indexOf("@");
+	return at < 0 ? spec : spec.slice(0, at);
+}
+
+function surfaceAuditDeclarationDir(declaration: SurfaceAuditDeclaration, agentHome: string, cwd: string, problems: SurfaceAuditProblem[], home = homedir()): string | null {
+	const source = declaration.source.trim();
+	const base = declaration.scope === "project" ? cwd : agentHome;
+	let directory = "";
+	if (source.startsWith("npm:")) {
+		const name = surfaceAuditNpmName(source);
+		if (name === "") problems.push({ source: declaration.settingsPath, message: "npm package has no name: " + source });
+		else directory = declaration.scope === "project" ? join(cwd, ".pi", "npm", "node_modules", name) : join(agentHome, "npm", "node_modules", name);
+	} else if (source.startsWith("git:")) {
+		let rest = source.slice(4).trim().replace(/^https?:\/\//, "").replace(/^git@/, "").replace(":", "/");
+		const parts = rest.split("/").filter(Boolean);
+		const host = parts.shift() || "";
+		const repository = parts.join("/").replace(/\.git$/, "");
+		if (!host || !repository) problems.push({ source: declaration.settingsPath, message: "cannot resolve git package: " + source });
+		else directory = declaration.scope === "project" ? join(cwd, ".pi", "git", host, repository) : join(agentHome, "git", host, repository);
+	} else {
+		directory = surfaceAuditLocalPath(source, base, home);
+	}
+	if (directory === "") return null;
+	if (!existsSync(directory)) {
+		problems.push({ source: declaration.settingsPath, message: "declared package is not installed: " + source + " (" + directory + ")" });
+		return null;
+	}
+	return directory;
+}
+
+function surfaceAuditPatternPaths(pattern: string, baseDir: string, cache: Map<string, Set<string>>): Set<string> {
+	const key = surfaceAuditCanonical(baseDir) + "\u0000" + pattern;
+	const prior = cache.get(key);
+	if (prior) return prior;
+	const matches = new Set<string>();
+	const normalized = pattern.replace(/\\/g, "/");
+	const variants = [normalized];
+	if (!isAbsolute(normalized) && !normalized.startsWith("**/")) variants.push("**/" + normalized);
+	for (const variant of variants) {
+		let found: string[];
+		try { found = globSync(variant, { cwd: baseDir }); } catch { continue; }
+		for (const match of found) {
+			const absolute = resolve(baseDir, match);
+			const rel = relative(baseDir, absolute);
+			if (rel === "" || (!rel.startsWith("..") && !isAbsolute(rel))) matches.add(surfaceAuditCanonical(absolute));
+		}
+	}
+	cache.set(key, matches);
+	return matches;
+}
+
+function surfaceAuditPatternMatches(file: string, pattern: string, baseDir: string, cache: Map<string, Set<string>>): boolean {
+	const fileKey = surfaceAuditCanonical(file);
+	for (const match of surfaceAuditPatternPaths(pattern, baseDir, cache)) {
+		if (match === fileKey) return true;
+		try { if (statSync(match).isDirectory() && fileKey.startsWith(match + "/")) return true; } catch { /* a vanished match cannot cover a file */ }
+	}
+	return false;
+}
+
+function surfaceAuditExactMatch(file: string, pattern: string, baseDir: string): boolean {
+	const normalized = pattern.replace(/^\.\//, "").replace(/\\/g, "/");
+	const rel = relative(baseDir, file).replace(/\\/g, "/");
+	const absolute = surfaceAuditCanonical(file);
+	if (normalized === rel || normalized === absolute) return true;
+	if (basename(file) === "SKILL.md") {
+		const parent = relative(baseDir, dirname(file)).replace(/\\/g, "/");
+		return normalized === parent || normalized === surfaceAuditCanonical(dirname(file));
+	}
+	return false;
+}
+
+function surfaceAuditApplyPatterns(files: string[], patterns: string[], baseDir: string): Set<string> {
+	if (patterns.length === 0) return new Set<string>();
+	const includes: string[] = [];
+	const excludes: string[] = [];
+	const forceIncludes: string[] = [];
+	const forceExcludes: string[] = [];
+	for (const pattern of patterns) {
+		if (pattern.startsWith("+")) forceIncludes.push(pattern.slice(1));
+		else if (pattern.startsWith("-")) forceExcludes.push(pattern.slice(1));
+		else if (pattern.startsWith("!")) excludes.push(pattern.slice(1));
+		else includes.push(pattern);
+	}
+	const cache = new Map<string, Set<string>>();
+	const matches = (file: string, list: string[]) => list.some((pattern) => surfaceAuditPatternMatches(file, pattern, baseDir, cache));
+	let result = files.filter((file) => includes.length === 0 || matches(file, includes));
+	result = result.filter((file) => !matches(file, excludes));
+	for (const file of files) {
+		if (!result.some((held) => surfaceAuditSameFile(held, file)) && forceIncludes.some((pattern) => surfaceAuditExactMatch(file, pattern, baseDir))) result.push(file);
+	}
+	result = result.filter((file) => !forceExcludes.some((pattern) => surfaceAuditExactMatch(file, pattern, baseDir)));
+	return new Set(result.map((file) => surfaceAuditCanonical(file)));
+}
+
+function surfaceAuditCollectPackage(declaration: SurfaceAuditDeclaration, directory: string, problems: SurfaceAuditProblem[], seen: Map<string, SurfaceAuditSkill>): void {
+	let manifest: any = null;
+	const manifestPath = join(directory, "package.json");
+	try { manifest = JSON.parse(readFileSync(manifestPath, "utf8").replace(/^\uFEFF/, "")); } catch (error) {
+		if ((error as { code?: string }).code !== "ENOENT") problems.push({ source: manifestPath, message: surfaceAuditMessage(error) });
+	}
+	const pi = manifest && typeof manifest.pi === "object" && manifest.pi !== null ? manifest.pi : {};
+	const fields = ["extensions", "skills", "prompts", "themes"];
+	const hasManifest = fields.some((field) => Array.isArray(pi[field]));
+	let candidates: string[] = [];
+	let enabled = new Set<string>();
+	if (hasManifest) {
+		if (Array.isArray(pi.skills)) {
+			const entries = pi.skills.filter((entry: unknown): entry is string => typeof entry === "string");
+			const sources = entries.filter((entry: string) => !/^[!+-]/.test(entry));
+			const overrides = entries.filter((entry: string) => /^[!+-]/.test(entry));
+			const resolved: string[] = [];
+			const cache = new Map<string, Set<string>>();
+			for (const entry of sources) {
+				if (entry.includes("*") || entry.includes("?")) {
+					for (const match of surfaceAuditPatternPaths(entry, directory, cache)) resolved.push(match);
+				} else resolved.push(resolve(directory, entry));
+			}
+			for (const entry of resolved) candidates.push(...surfaceAuditFilesAt(entry, problems, true));
+			enabled = overrides.length > 0 ? surfaceAuditApplyPatterns(candidates, overrides, directory) : new Set(candidates.map((file) => surfaceAuditCanonical(file)));
+		}
+	} else {
+		const conventional = join(directory, "skills");
+		if (existsSync(conventional)) candidates = surfaceAuditFilesAt(conventional, problems, true);
+		enabled = new Set(candidates.map((file) => surfaceAuditCanonical(file)));
+	}
+	const filters = declaration.filters;
+	if (filters) {
+		const patterns = Array.isArray(filters.skills) ? filters.skills.filter((entry): entry is string => typeof entry === "string") : null;
+		if (filters.autoload === false) enabled = patterns ? surfaceAuditApplyPatterns(candidates, patterns, directory) : new Set<string>();
+		else if (patterns) enabled = surfaceAuditApplyPatterns(candidates, patterns, directory);
+	}
+	surfaceAuditAddSkillFiles(candidates, "package", declaration.source, enabled, problems, seen);
+}
+
+function surfaceAuditHostTool(tool: any): SurfaceAuditTool {
+	const info = tool && tool.sourceInfo ? tool.sourceInfo : {};
+	return {
+		name: String((tool && tool.name) || ""),
+		exposure: String((tool && tool.exposure) || ""),
+		source: String(info.source || (tool && tool.source) || "unknown"),
+		origin: String(info.path || (tool && tool.source) || ""),
+		description: String((tool && tool.description) || ""),
+		parameters: tool && tool.parameters && typeof tool.parameters === "object" ? tool.parameters : undefined,
+	};
+}
+
+export async function collectSurfaceAuditSnapshot(deps: Deps, pi: any): Promise<SurfaceAuditSnapshot> {
+	const problems: SurfaceAuditProblem[] = [];
+	let tools: SurfaceAuditTool[] | null = null;
+	let declaredTools: string[] | null = null;
+	let commands: SurfaceAuditCommand[] | null = null;
+	const host = pi || {};
+	try {
+		let all: any[] | null = null;
+		if (typeof host.getAllTools === "function") all = await host.getAllTools();
+		if (!Array.isArray(all) && typeof deps.sessionToolInventory === "function") {
+			const inventory = deps.sessionToolInventory();
+			if (inventory && Array.isArray(inventory.registered)) all = inventory.registered;
+			if (inventory && Array.isArray(inventory.declared)) declaredTools = inventory.declared.map(String);
+		}
+		if (!Array.isArray(all)) throw new Error("getAllTools and sessionToolInventory answered no registered tools");
+		tools = all.map(surfaceAuditHostTool);
+	} catch (error) {
+		tools = null;
+		problems.push({ source: "pi.getAllTools", message: surfaceAuditMessage(error) });
+	}
+	try {
+		let declared = declaredTools;
+		if (!Array.isArray(declared) && typeof host.getActiveTools === "function") declared = await host.getActiveTools();
+		if (!Array.isArray(declared)) throw new Error("getActiveTools and sessionToolInventory answered no declared tools");
+		declaredTools = declared.map(String);
+	} catch (error) {
+		declaredTools = null;
+		problems.push({ source: "pi.getActiveTools", message: surfaceAuditMessage(error) });
+	}
+	try {
+		if (typeof host.getCommands !== "function") throw new Error("getCommands is not available");
+		const values = await host.getCommands();
+		if (!Array.isArray(values)) throw new Error("getCommands answered no array");
+		commands = values.map((command: any) => ({
+			name: String(command && command.name || ""),
+			description: String(command && command.description || ""),
+			source: String(command && command.source || ""),
+			path: String(command && command.sourceInfo && command.sourceInfo.path || ""),
+		}));
+	} catch (error) {
+		commands = null;
+		problems.push({ source: "pi.getCommands", message: surfaceAuditMessage(error) });
+	}
+
+	const seen = new Map<string, SurfaceAuditSkill>();
+	let agentHome = "";
+	let cwd = "";
+	let sourceRoot = "";
+	const home = typeof deps.homeDir === "function" ? String(deps.homeDir()) : homedir();
+	try { agentHome = String(deps.agentHome()); cwd = String(deps.cwd()); } catch (error) {
+		problems.push({ source: "paths", message: surfaceAuditMessage(error) });
+	}
+	try { sourceRoot = String(deps.sourceRoot()); } catch { /* the agent home and cwd still stand */ }
+	const addRoot = (path: string, source: string, origin: string) => {
+		if (!existsSync(path)) return;
+		const files = surfaceAuditFilesAt(path, problems, true);
+		surfaceAuditAddSkillFiles(files, source, origin, true, problems, seen);
+	};
+	try {
+		addRoot(join(agentHome, "skills"), "user", "agent home skills");
+		addRoot(join(cwd, ".pi", "skills"), "project", "project skills");
+		addRoot(join(cwd, ".agents", "skills"), "project", "project agent skills");
+		addRoot(join(home, ".agents", "skills"), "user", "home agent skills");
+		if (sourceRoot) {
+			addRoot(join(sourceRoot, "skills"), "path", "workbench source skills");
+			addRoot(join(sourceRoot, ".agents", "skills"), "path", "workbench source agent skills");
+		}
+		let parent = dirname(cwd);
+		while (parent !== cwd && parent !== dirname(parent)) {
+			if (sourceRoot && parent === sourceRoot) break;
+			if (existsSync(join(parent, ".git"))) break;
+			const candidate = join(parent, ".agents", "skills");
+			if (existsSync(candidate)) addRoot(candidate, "project", "ancestor agent skills");
+			parent = dirname(parent);
+		}
+		for (const scope of ["user", "project"] as const) {
+			const settingsPath = scope === "user" ? join(agentHome, "settings.json") : join(cwd, ".pi", "settings.json");
+			const settings = surfaceAuditSettingsAt(settingsPath, scope, problems);
+			for (const skillPath of settings.skillPaths) {
+				const resolved = surfaceAuditLocalPath(skillPath, cwd, home);
+				if (!existsSync(resolved)) problems.push({ source: settingsPath, message: "skill path does not exist: " + skillPath });
+				else addRoot(resolved, "path", settingsPath);
+			}
+			for (const declaration of settings.declarations) {
+				const directory = surfaceAuditDeclarationDir(declaration, agentHome, cwd, problems, home);
+				if (directory) surfaceAuditCollectPackage(declaration, directory, problems, seen);
+			}
+		}
+	} catch (error) {
+		problems.push({ source: "skill files", message: surfaceAuditMessage(error) });
+	}
+
+	const rulesTexts: { path: string; text: string }[] = [];
+	// The audit reads the same watched set as the running extension: global AGENTS.md, applicable local AGENTS.md
+	// files and MACHINE_RULES.md. It no longer opens the retired RULES.md or a directory of unrelated settings.
+	for (const path of watchedRulesTextsOf(deps)) {
+		if (!existsSync(path)) continue;
+		try { rulesTexts.push({ path, text: String(deps.readFile(path)) }); } catch (error) {
+			problems.push({ source: path, message: surfaceAuditMessage(error) });
+		}
+	}
+	return {
+		tools, declaredTools, commands, skills: [...seen.values()], rulesTexts,
+		shapeText: rulesTexts.map((rules) => rules.text).join("\n"), problems,
+	};
+}
+
+function workbenchInitSettingsCheck(deps: Deps, home: string): { lines: string[]; missing: number } {
+	const lines: string[] = [];
+	let missing = 0;
+	try {
+		const settings = JSON.parse(deps.readFile(join(home, "settings.json")));
+		const dt = settings.defaultTools;
+		const okTools = Array.isArray(dt) && dt.length === 4 && dt[0] === "+codemode" && dt[1] === "+grep" && dt[2] === "+find" && dt[3] === "+ls";
+		lines.push("  defaultTools: " + (okTools ? "ok" : "MISSING " + JSON.stringify(dt)));
+		if (!okTools) missing += 1;
+	} catch (e) {
+		lines.push("  settings.json: cannot read (" + (e instanceof Error ? e.message : String(e)) + ")");
+		missing += 1;
+	}
+	return { lines, missing };
+}
+
+function workbenchInitRulesCheck(deps: Deps, home: string): { lines: string[]; missing: number } {
+	const lines: string[] = [];
+	let missing = 0;
+	let rulesText = "";
+	let rulesRead = true;
+	try {
+		rulesText = String(deps.readFile(join(home, "MACHINE_RULES.md")));
+	} catch {
+		rulesRead = false;
+	}
+	// The entry skills the machine rules text itself names: each route line names the file a run opens, so
+	// the stand-up reads the skills the rules send a run to, not a list kept beside them. A check beside the
+	// rules drifts from them; a check that reads them cannot.
+	const named = routeSkillNamesOf(rulesText);
+	if (!rulesRead) {
+		lines.push("  MACHINE_RULES.md: cannot read");
+		missing += 1;
+	} else if (named.length === 0) {
+		lines.push("  rules catalogue (MACHINE_RULES.md): MISSING - no skill route lines");
+		missing += 1;
+	} else {
+		lines.push("  rules catalogue (MACHINE_RULES.md): ok - " + named.length + " route lines");
+		const skillRoots = [join(home, "skills"), join(deps.sourceRoot(), "skills"), join(home, "packages", "pi-workbench", "skills")];
+		for (const s of named) {
+			const ok = skillRoots.some((r) => existsSync(join(r, s, "SKILL.md")));
+			lines.push("  skill " + s + ": " + (ok ? "ok" : "MISSING"));
+			if (!ok) missing += 1;
+		}
+	}
+	return { lines, missing };
+}
+
+type SurfaceAuditCommandResult = {
+	text: string;
+	audit: {
+		scope: SurfaceAuditScope;
+		complete: boolean;
+		problems: SurfaceAuditProblem[];
+		collisions: SurfaceAuditCollision[];
+		tools: number;
+		skills: number;
+	};
+};
+
+async function surfaceAuditResultOf(deps: Deps, pi: any, scope: SurfaceAuditScope = "uncovered"): Promise<SurfaceAuditCommandResult> {
+	const snapshot = await collectSurfaceAuditSnapshot(deps, pi);
+	const plan = surfaceAuditPlanOf(snapshot, { scope });
+	return {
+		text: renderSurfaceAuditPlan(plan),
+		audit: { scope: plan.scope, complete: plan.complete, problems: plan.problems, collisions: plan.collisions, tools: plan.tools.length, skills: plan.skills.length },
+	};
+}
+
+async function workbenchInitHandler(deps: Deps, pi: any, ctx: any): Promise<SurfaceAuditCommandResult> {
+	const home = deps.agentHome();
+	const settings = workbenchInitSettingsCheck(deps, home);
+	const rules = workbenchInitRulesCheck(deps, home);
+	const lines = [...settings.lines, ...rules.lines];
+	const missing = settings.missing + rules.missing;
+	const head = "workbench init: " + (missing === 0 ? "all checks pass" : missing + " missing");
+	const initText = [head, ...lines].join("\n");
+	const audit = await surfaceAuditResultOf(deps, pi);
+	const text = [initText, audit.text].join("\n");
+	const level = missing === 0 && audit.audit.complete ? "info" : "warning";
+	if (ctx && ctx.ui && typeof ctx.ui.notify === "function") ctx.ui.notify(text, level);
+	return { text, audit: audit.audit };
+}
+
+function registerWorkbenchInitCommand(commandHost: { registerCommand: (name: string, def: unknown) => void }, deps: Deps, pi: any): void {
+	commandHost.registerCommand("workbench_init", {
+		description: "Check the workbench install and audit the installed tool and skill surface.",
+		handler: async (_args: unknown, ctx: any) => workbenchInitHandler(deps, pi, ctx),
+	});
+}
+
+function surfaceAuditScopeFromArgs(args: unknown): SurfaceAuditScope {
+	if (typeof args === "string") return args.trim() === "force" ? "all" : "uncovered";
+	if (args && typeof args === "object") {
+		const value = args as Record<string, unknown>;
+		if (value.force === true || value.force === "force" || value.args === "force" || value.argument === "force" || value.input === "force") return "all";
+	}
+	return "uncovered";
+}
+
+function registerSurfaceAuditCommand(commandHost: { registerCommand: (name: string, def: unknown) => void }, deps: Deps, pi: any): void {
+	commandHost.registerCommand("workbench_audit", {
+		description: "Audit installed tools and skills for routes; read only. Replaces grep and find over rules and skill files. Use the literal force argument to review every item.",
+		handler: async (args: unknown, ctx: any) => {
+			const result = await surfaceAuditResultOf(deps, pi, surfaceAuditScopeFromArgs(args));
+			if (ctx && ctx.ui && typeof ctx.ui.notify === "function") ctx.ui.notify(result.text, result.audit.complete ? "info" : "warning");
+			return result;
+		},
+	});
+}
+
 export function callCoverageReadingOf(
 	calls: string[],
-	input: { shapeText: string; pairs: { skill: string; calls: string[] }[]; bodyOf: (skill: string) => string },
+	input: {
+		shapeText?: string;
+		pairs?: { skill: string; calls: string[] }[];
+		bodyOf?: (skill: string) => string;
+		bodies?: { skill: string; text: string }[];
+		commands?: { name: string; description?: string }[];
+		catalogGroups?: { work: string; tools: string[]; search?: { nameTool: string; shapeTool: string } }[];
+	},
 ): CallCoverageReading {
 	const standing = new Map<string, string>();
 	for (const span of standingCallSpansOf(String((input && input.shapeText) || ""))) {
-		const named = String(span).match(/tools\.([a-z_]+)\x28/);
+		const named = String(span).match(/tools\.([a-zA-Z0-9_]+)\x28/);
 		if (named && !standing.has(named[1])) standing.set(named[1], span);
 	}
+	const catalogGroups = (input && input.catalogGroups) || TOOL_CATALOG;
 	const stepSentences = new Map<string, string>();
-	for (const group of SHELL_SEARCH_ROWS) {
+	const searchRows = input && input.catalogGroups ? catalogGroups.filter((group) => group.search) : SHELL_SEARCH_ROWS;
+	for (const group of searchRows) {
 		if (!group.search) continue;
 		for (const tool of [group.search.nameTool, group.search.shapeTool]) {
 			const name = String(tool || "");
@@ -4399,17 +2310,34 @@ export function callCoverageReadingOf(
 	if (!stepSentences.has("find_tool")) stepSentences.set("find_tool", "the sentence a shell step that found nothing travels with");
 	const readings: { call: string; places: CallPlace[] }[] = [];
 	const uncovered: string[] = [];
+	const namesCall = (call: string, text: string) => {
+		const escaped = call.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		return new RegExp("(^|[^A-Za-z0-9_-])" + escaped + "($|[^A-Za-z0-9_-])").test(text);
+	};
 	for (const raw of calls || []) {
 		const call = String(raw);
 		if (call === "") continue;
 		const places: CallPlace[] = [];
 		if (standing.has(call)) places.push({ kind: "the standing text names the call", detail: standing.get(call) || "" });
-		for (const group of TOOL_CATALOG) if (group.tools.includes(call)) places.push({ kind: "a catalog group the finding answer ranks from", detail: group.work });
+		for (const group of catalogGroups) if (group.tools.includes(call)) places.push({ kind: "a catalog group the finding answer ranks from", detail: group.work });
 		if (stepSentences.has(call)) places.push({ kind: "the words a step travels with", detail: stepSentences.get(call) || "" });
+		const bodySkills = new Set<string>();
 		for (const row of (input && input.pairs) || []) {
 			if (!(row.calls || []).includes(call)) continue;
 			const body = String((input && typeof input.bodyOf === "function" ? input.bodyOf(row.skill) : "") || "");
-			if (new RegExp("\\b" + call + "\\b").test(body)) places.push({ kind: "the body of the skill whose procedure uses it", detail: row.skill });
+			if (namesCall(call, body)) {
+				places.push({ kind: "the body of the skill whose procedure uses it", detail: row.skill });
+				bodySkills.add(row.skill);
+			}
+		}
+		for (const row of (input && input.bodies) || []) {
+			if (bodySkills.has(row.skill) || !namesCall(call, String(row.text || ""))) continue;
+			places.push({ kind: "the body of the skill whose procedure uses it", detail: row.skill });
+			bodySkills.add(row.skill);
+		}
+		for (const command of (input && input.commands) || []) {
+			const text = String(command.name || "") + " " + String(command.description || "");
+			if (namesCall(call, text)) places.push({ kind: "a command the reader can name", detail: command.name });
 		}
 		if (places.length === 0) { uncovered.push(call); continue; }
 		readings.push({ call, places });
@@ -4559,7 +2487,7 @@ export const FINDING_ANSWER_CANDIDATES = 3;
 // Row 4.3 of the same change: the bound the answer keeps for its own text, measured rather than picked. Read over
 // this unit's own declarations (bun /dev/shm/pi-drafts/answer-len.mjs and answer-len2.mjs, 2026-12-02): a
 // one-candidate answer stands at 843 to 1839 characters, a three-candidate answer at 4344 to 4369 for the asks that
-// reach the openspec tools, and 5401 for "read a change's status and write its proposal, design and tasks". The
+// reach a planning tool family, and 5401 for a planning-status question. The
 // bound sits above the common three-candidate answer and below the heavy one, so the answer shows three when three
 // fit and says which one it left out when they do not.
 export const FINDING_ANSWER_CHAR_LIMIT = 4500;
@@ -4682,7 +2610,7 @@ export function findingAnswerOf(entries: CatalogEntry[], query: string, skillRea
 	// Row 3.2 of the-rule-tool-is-findable-and-named-in-its-skill, on the reader's word of 2026-12-05: the name
 	// reading folds the separators of both sides - a question of the whole name meets the name cut the one way the
 	// question's words are cut - because a raw word can never equal a name carrying a separator, and the bonus read
-	// this way was dead for every openspec_*, agent_* and bg_* name the machine reports.
+	// this way was dead for every name carrying a separator that the machine reports.
 	const discoveryEntries = [...reported.values()].map(toDiscoveryEntry);
 	const groupTextOf = (name: string) => { const group = TOOL_CATALOG.find((g) => g.tools.includes(name)); return group ? group.work : undefined; };
 	// A question that names a tool by its whole name in any spelling reaches that tool (looseName, suffix branch).
@@ -4812,8 +2740,6 @@ function declareCodePatternTools(deps: Deps) {
 // between them, and four offered names never opened - which is why the choice is stated rather than the list cut:
 // the four that stood unused in that window are the ones a source-search run opens, and nothing at run start knows
 // which moment is coming.
-const SKILL_SELECTION_MARK = "Skills in play for this session:";
-const PIPELINE_SKILLS = ["openspec-entry"];
 
 
 // Row 3.3 of the-rule-the-readers-word-is-written-by-its-own-tool: the two live rules texts and the skills every
@@ -4836,14 +2762,6 @@ function declaredPackageSkills(deps: Deps): { id: string; skillsDir: string; nam
 	return found;
 }
 
-export function skillSelectionOf(deps: Deps, dir: string): { carrying: string[]; because: string } {
-	const where = locateRoot(deps, dir);
-	if (where.reason !== "") return { carrying: [], because: "this session stands where it holds no OpenSpec root of its own" };
-	const open = activeChanges(deps, where.root);
-	if (!open.length) return { carrying: [], because: "no change is open in " + where.root };
-	return { carrying: PIPELINE_SKILLS, because: "an active change stands in " + where.root + ": " + open[0] };
-}
-
 export function skillSelectionSection(deps: Deps, _work?: WorkState) {
 	return async function onRunStart(event: any, ctx: any): Promise<void> {
 		const options = event && event.systemPromptOptions;
@@ -4852,16 +2770,6 @@ export function skillSelectionSection(deps: Deps, _work?: WorkState) {
 			deps.log("skill-selection: the run hands no skills section, so the choice of skills is not stated to this run");
 			return;
 		}
-		const chosen = skillSelectionOf(deps, (ctx && ctx.cwd) || deps.cwd());
-		const said = chosen.carrying.length ? chosen.carrying.join(" and ") + " - " + chosen.because : "none - " + chosen.because;
-		// pi patches the section that changed and keeps the rest of the prompt the model already carries, so a section
-		// this extension rewrote at an earlier run can arrive already holding its line: the mark is cut before it is
-		// restated, so a session is told once per run rather than once per run plus every run before it.
-		const base = String(sections.skills);
-		const at = base.indexOf(SKILL_SELECTION_MARK);
-		const kept = (at >= 0 ? base.slice(0, at) : base).replace(/\s+$/, "");
-		sections.skills = kept + "\n" + SKILL_SELECTION_MARK + " " + said + ". The rest of the list stands for the moment its own description names.";
-		deps.log("skill-selection: " + (chosen.carrying.length ? chosen.carrying.join(", ") : "none") + " - " + chosen.because);
 				// Row 1.6 of rules-are-complied-with-and-reconciled-at-every-boundary (the reader's word of 2026-11-30:
 		// "we give up on triggers"): no situation is computed for a skill and no body of one is carried
 		// into the run. Row 1.7 of the same change stands in its place - the reader's own rules text names a skill
@@ -4869,19 +2777,21 @@ export function skillSelectionSection(deps: Deps, _work?: WorkState) {
 		// its own description names the moment.
 		const skillDirs = [join(deps.agentHome(), "skills"), join(deps.sourceRoot(), "skills"), join(deps.agentHome(), "packages", "pi-workbench", "skills")];
 		const heldSkills = skillsListedFor(deps, skillDirs);
-		const named = ruleNamedSkillsOf(rulesReading(deps).text, heldSkills);
+		const contextPaths = [];
+		for (const file of (options.contextFiles || [])) contextPaths.push(String(file && file.path !== undefined ? file.path : file || ""));
+		for (const file of (ctx && ctx.contextFiles) || []) contextPaths.push(String(file && file.path !== undefined ? file.path : file || ""));
+		const readings = rulesReadingsOf(deps, contextPaths).watched;
+		const named = ruleNamedSkillsOf(readings.map((entry) => entry.text).join("\n"), heldSkills);
 		sections.skills += "\n" + SKILL_RULE_SECTION_MARK + " " + (named.length
 			? named.map((skill: { name: string }) => skill.name).join(", ") + " - named by a rule of the rules text this run works under, opened by the run when its own description names the moment; no body is carried."
 			: "none - the rules text this run works under names no skill by name.");
 		deps.log("skill-rules: " + (named.length ? named.map((skill: { name: string }) => skill.name).join(", ") : "none") + " named by a rule of the reader's rules text");
 		// Row 3.3 of the-rule-the-readers-word-is-written-by-its-own-tool: the same reading states a rule that
 		// names a skill this machine does not hold - with the path a declared package gives when one carries it.
-		const agentHome = deps.agentHome();
-		const machineText = readTextOr(deps, join(agentHome, "MACHINE_RULES.md"));
-		const dangling = ruleSkillsDanglingOf([
-			{ path: join(agentHome, "RULES.md"), text: rulesReading(deps).text },
-			{ path: join(agentHome, "MACHINE_RULES.md"), text: machineText },
-		], heldSkills, declaredPackageSkills(deps));
+		const dangling = ruleSkillsDanglingOf(
+			readings.map((entry) => ({ path: entry.livePath, text: entry.text })),
+			heldSkills, declaredPackageSkills(deps),
+		);
 		sections.skills += "\n" + SKILL_RULE_DANGLING_MARK + " " + (dangling.length
 			? dangling.map((entry: { name: string; path: string; rulesText: string }) => entry.name + " (" + (entry.path !== "" ? entry.path : "no skill file the machine holds") + ", named in " + entry.rulesText + ")").join("; ")
 			: "no rule names a skill the machine does not hold");
@@ -4891,6 +2801,15 @@ export function skillSelectionSection(deps: Deps, _work?: WorkState) {
 // The longest directory path shared by every recorded source. For a one-line record that is the directory of that
 // one source, and the answer says so by naming the path it checked: the point is not a tidy repository root, it is
 // a path the reader can cd into, or an honest statement that it is not there.
+function sessionName(deps: Deps, ctx?: any): string {
+	const named = ctx && ctx.sessionManager && typeof ctx.sessionManager.getSessionId === "function" ? String(ctx.sessionManager.getSessionId() || "") : "";
+	return named || deps.sessionId();
+}
+
+function readRecord(deps: Deps, file: string): string {
+	try { return deps.readFile(file); } catch { return ""; }
+}
+
 function commonSourceDir(deps: Deps, paths: string[]): string | null {
 	if (!paths.length) return null;
 	const parts = paths.map((p) => p.split("/"));
@@ -4920,86 +2839,6 @@ export type PiHost = {
 	on?: (name: string, handler: (event: any, ctx?: any) => Promise<unknown> | unknown) => void;
 	appendEntry?: (customType: string, data?: unknown) => void;
 };
-
-/**
- * The shell pointer (change the-openspec-skills-call-the-tools-not-the-shell).
- *
- * The six generated openspec-* skills name the CLI 110 times, 84 of them questions the tools here answer;
- * a measurement window of 130 tool calls still held 6 shell runs of those same questions (openspec-core.js,
- * the LEAK_COVERED table, carries the numbers). The skills cannot be edited - they are regenerated by
- * "openspec update" - so the pointer lives here. Row 1.4 of guards-declare-instead-of-refusing moved it off
- * pi's blocking half of tool_call onto the channel beside a call that ran: the reader's word of 2026-11-20 is
- * that this side does not stop a tool call, and a shell run of an OpenSpec question means the declaration of
- * the tools did not reach the run that wrote the shell line. The advice - the exact call to make instead -
- * travels with the result, and one journal line stands per event.
- *
- * Removing the block also removes the damage the block did on its own: measured 2026-11-18 at call 3167 of
- * one session, "openspec validate ... && git commit -q -F /tmp/msg.txt" was refused and the commit went with
- * the line without a word. A line that runs loses nothing.
- */
-export function shellPointer(deps: Deps, pointers: Map<string, string>) {
-	return async function onToolCall(event: any): Promise<unknown> {
-		if (!isShellStep(event)) return undefined;
-		const command = event.input && typeof event.input.command === "string" ? event.input.command : "";
-		const leak = core.shellLeak(command);
-		if (!leak) return undefined;
-		const advice =
-			"openspec " + leak.verb + " is a question the openspec tool answers. Make this call instead: " + leak.callText +
-			" This shell line ran as it was written, with whatever stood chained to it; nothing was stopped with it.";
-		if (event && typeof event.toolCallId === "string" && event.toolCallId) {
-			if (pointers.size >= 256) pointers.clear();
-			pointers.set(event.toolCallId, advice);
-		}
-		deps.log("openspec-pointer: a shell run of openspec " + leak.verb + " ran; the call that asks the same question is " + leak.callText + " and travels with the result");
-		return undefined;
-	};
-}
-
-/**
- * A row ticked by hand meets the closer first (2026-11-12, the reader's "why write instead of the openspec tools").
- *
- * Measured that day over three transcripts: 16 `edit` calls ticked rows of `tasks.md` while `openspec_close`
- * was called 9 times - and every hand tick is a closed row with no evidence under it, which is the exact defect
- * the closer was built to refuse. The shell leak of the same family (an `openspec` command in a shell) has had a
- * pointer since change 6; the edit path had nothing, because the census only looked at the shell.
- *
- * Row 1.4 of guards-declare-instead-of-refusing read this guard against the reader rule of 2026-11-20 and it
- * stayed a refusal, for the reason the row states: what it demands - the evidence a closed row carries - is
- * something the very same call can carry, through `openspec { action: "close" }`. What was taken out is the second chance
- * of a byte-identical repeat: a repeat of a tick with no evidence is the same defect asked twice, and letting
- * it through on the second ask is the shape the reader named as wrong. The refusal says the requirement, so the
- * run answers it in the call rather than by insisting.
- */
-/** The marker guard, standing with the shell pointer and the row-tick guard: a writing tool whose text still
- *  carries the escape a template literal leaves behind is answered before the tool runs, and each such event
- *  leaves one journal line. The shape list and the wording of the refusal live with the other writing rules, in
- *  openspec-core.js, so the guard, the tool and the tests read one table and cannot name different arguments.
- *  One deliberate difference from the two guards beside it: an identical repeat is answered the same way rather
- *  than let through. For a shell line a repeat means the agent insists on a question the tool could answer; for a
- *  write the repeat would write the leak, which is the thing being refused. A false refusal is answered by
- *  changing the text - the shape quoted inside backticks is documentation of it, and the archived session
- *  analysis writes it that way - so the guard still costs one call and cannot wedge a run.
- *
- *  A shell line is not read here on purpose: splitting one line into its commands is what the archived change's
- *  row on chained shell lines showed to be unreliable, and a shape inside a commit message wants a different fix
- *  (the message is not a file this machine writes).
- */
-export function markerGuard(deps: Deps) {
-	return async function onWriteCall(event: any): Promise<unknown> {
-		const name = String((event && event.toolName) || "");
-		if (name !== "openspec") return undefined;
-		// The host hands a tool call's arguments in `input`; `args` is what the wiring fixtures of this repository
-		// send. Reading either keeps the guard from silently doing nothing when one of the two shapes changes.
-		const input = (event && (event.input || event.args)) || {};
-		const hit = core.markerInParams(name, input);
-		if (!hit) return undefined;
-		deps.log(
-			"openspec-marker: " + name + " refused before the file; " + hit.piece + " carries " + hit.where.shape +
-			" at line " + hit.where.line + ", character " + hit.where.character + " of the text (" + hit.where.sighted + ")"
-		);
-		return { block: true, reason: hit.text };
-	};
-}
 
 // Row 1.3 of the-doors-write-whole-refuse-unknown-ground-and-stop-in-time: a writing call is checked whole before
 // any part of it reaches the file. The harness applies the edits of one call in order and commits the ones that
@@ -5124,380 +2963,77 @@ export function editCallWholeGuard(deps: Deps, hooks?: { on?: (name: string, han
 		return { block: true, reason: reason };
 	};
 }
-export function rowTickGuard(deps: Deps) {
-	const TICK_TOOLS = ["edit", "multiedit", "multi_edit", "write", "create_file", "write_file", "str_replace"];
-	return async function onTick(event: any): Promise<unknown> {
-		const name = String((event && event.toolName) || "").toLowerCase();
-		if (!TICK_TOOLS.includes(name)) return undefined;
-		const input = (event && event.input) || {};
-		const rawPath = String(input.path || input.file_path || input.filePath || "");
-		if (rawPath === "" || core.activeTasksChange(rawPath) === null) return undefined;
-		const where = isAbsolute(rawPath) ? rawPath : resolve(deps.cwd(), rawPath);
-		let disk: string | null = null;
-		try {
-			disk = deps.readFile(where);
-		} catch {
-			disk = null;
-		}
-		const hit = core.handTickedRows({ toolName: name, input: { ...input, path: where } }, disk);
-		if (!hit) return undefined;
-		if (hit.ticks.every((t: any) => t.evidence === true)) {
-			deps.log("openspec-rowtick: a hand tick of row(s) " + hit.ticks.map((t: any) => t.id).join(", ") + " of " + hit.change + " carried measured evidence and was allowed");
-			return undefined;
-		}
-		const ids = hit.ticks.map((t: any) => t.id);
-		const lines = hit.ticks.map((t: any) =>
-			"  - " + t.id + ": " + t.title.slice(0, 80) +
-			" - open in the checklist, and this call would tick it by hand"
-		);
-		const one = hit.ticks[0];
-		deps.log("openspec-rowtick: a hand tick of row(s) " + ids.join(", ") + " of " + hit.change + " was refused; the closer is openspec { action: \"close\" }");
-		return {
-			block: true,
-			reason:
-				"A row of an OpenSpec change closes with its evidence, and this call ticks the box without carrying any, so nothing ran. " +
-				"It came to close, by hand, " + hit.ticks.length + " row(s) of " + hit.change + ":\n" + lines.join("\n") +
-				"\nMake this call instead: openspec { action: \"close\", change: " + JSON.stringify(hit.change) + ", row: " + JSON.stringify(one.id) +
-				", evidence: \"<what you measured>\" } - it ticks the row and writes the evidence under it, in the shape this repository already uses."
-				+ (hit.ticks.length > 1 ? " (one call per row, so each row keeps its own evidence)" : "") +
-				" The file stays yours to edit: prose, a new row, a retitle all pass untouched. A hand tick with no evidence under it is refused every time it is asked, and the call above is the one that carries the evidence."
-		};
-	};
-}
-
-// The artifact half of the writing tool: the four artifacts of one change, each at the path the project's layout
-// names, from content the call carries. It reads what the rules need before asking the pure writer - the
-// capabilities the project holds (the directory names under openspec/specs/) and this change's checklist, whose
-// counts come back with the answer - and it writes only after the guard on the path has passed. A refusal writes
-// no byte: every return before the writeFile line leaves the disk as it was.
-// Row 1.2 of the-workbench-tools-take-the-shape-they-name: a call whose arguments can mean exactly one action
-// is taken without the action named. A call whose arguments could mean two are not guessed - the dispatch in
-// openspec_write refuses them, and writeActionCandidates below is what the refusal names.
-function writeActionCandidates(params: Record<string, unknown>): string[] {
-	const carried = (key: string) => params[key] !== undefined && String(params[key] || "").trim() !== "";
-	const shapes: string[] = [];
-	if (carried("kind") && carried("content")) shapes.push("artifact");
-	if ((carried("title") && carried("verify")) || carried("files") || carried("notes")) shapes.push("row");
-	if (carried("file") && carried("rule")) shapes.push("rule");
-	if (carried("heading") && carried("content")) shapes.push("requirement");
-	return shapes;
-}
-
-function writeActionOf(params: Record<string, unknown>): string {
-	const named = String(params.action || "").trim();
-	if (named !== "") return named;
-	const shapes = writeActionCandidates(params);
-	return shapes.length === 1 ? shapes[0] : "";
-}
-
-// The reading that follows every write to a change artifact (row 1.2 of
-// change-artifacts-are-written-by-the-tools-that-own-them): the file is read back and compared with the text it
-// carried before the write. A collapse is raised from the version the repository history holds and reported as an
-// incident naming the file and what went missing; the extension never retypes an artifact from memory, and where the
-// history holds nothing it says that instead of restoring something.
-async function artifactWriteGuard(deps: Deps, root: string, file: string, rel: string, kind: string, before: string): Promise<string[]> {
-	let after = "";
-	try { after = deps.readFile(file); } catch { after = ""; }
-	const problem = core.artifactCollapseOf(kind, before, after) as { lost: string[] };
-	if (!problem.lost.length) return [];
-	const gitRel = relative(root, file);
-	const lines = ["incident: " + rel + " lost " + problem.lost.join("; ") + " after this write."];
-	const search = await deps.runProgram(["git", "log", "-1", "--format=%H", "--", gitRel], deps.callTimeoutMs, undefined, root);
-	const hash = search.code === 0 ? String(search.stdout || "").trim().split("\n")[0] : "";
-	if (!/^[0-9a-f]{7,40}$/.test(hash)) {
-		lines.push("no history version of " + gitRel + " was found in this repository, so nothing was restored: the file stands as this write left it, and the version to raise it from is the reader's to name.");
-		deps.log("openspec-collapse: " + rel + " lost " + problem.lost.join("; ") + "; no history version found");
-		return lines;
-	}
-	const held = await deps.runProgram(["git", "show", hash + ":" + gitRel], deps.callTimeoutMs, undefined, root);
-	if (held.code !== 0 || String(held.stdout || "").trim() === "") {
-		lines.push("no history version of " + gitRel + " was readable at " + hash + ", so nothing was restored: the file stands as this write left it.");
-		deps.log("openspec-collapse: " + rel + " lost " + problem.lost.join("; ") + "; " + hash + " unreadable");
-		return lines;
-	}
-	deps.writeFile(file, String(held.stdout));
-	lines.push("restored from the history version " + hash + " of " + gitRel + "; the artifact was not retyped.");
-	deps.log("openspec-collapse: " + rel + " restored from " + hash);
-	return lines;
-}
-
 // Row 1.1 of the-rule-the-readers-word-is-written-by-its-own-tool: the standing-rule write is one body that the
 // rules tool reaches, so the guards stand in one place. Row 1.2 closed the old action with a refusal naming
 // agent_rules, and row 2.1 moved the texts that pointed at that action. The tool name travels into every
 // refusal, so an answer says which tool spoke.
 async function rulesWriteAnswer(deps: Deps, work: WorkState, params: Record<string, unknown>, toolName: string) {
-		// Row 1.3 of the-rules-tool-writes-to-a-named-place: the call names its place by target - machine, user
-		// or project - and the file is derived from it. A file argument is refused, not mapped: one shape for one
-		// thing (the reader's word of 2026-12-05).
-		const ruleText = String(params.rule || "").trim();
-		if (ruleText === "") return textResult(toolName + ": the write needs the sentence to write - pass rule. Nothing was written.", { refused: true, wrote: false, missing: "rule" });
-		// The reader's word of 2026-12-12: «let all rules be written in English». A rule line carrying non-Latin
-		// script is refused at the write, before a byte stands: the rules texts are English, and the vocabulary that
-		// matches a rule to a step is English words, so a non-English line names nothing and the reminder never reaches it.
-		if (carriesNonLatinScript(ruleText)) return textResult(toolName + ": a rule line is written in English - the rule this call would write carries non-Latin script (Cyrillic, the Japanese syllabaries, CJK, Arabic or Hangul) and is refused. Name the rule in English. Nothing was written.", { refused: true, wrote: false, missing: "english" });
-		const legacyFile = String(params.file || "").trim();
-		const target = String(params.target || "").trim();
-		const pathArg = String(params.path || "").trim();
-		const liveRules = liveRulesPathOf(deps);
-		const machineText = machineRulesPathOf(deps);
-		if (legacyFile !== "") return textResult(toolName + ": the write names its place by target, not by a file path - the reader's word of 2026-12-05. The places are machine (the machine's own rules text at " + machineText + "), user (the reader's rules text at " + liveRules + ") and project (the AGENTS.md of the project, named by an optional path when the working root holds several). Pass target with rule. Nothing was written.", { refused: true, wrote: false, missing: "target" });
-		let ruleFile = "";
-		if (target === "machine" || target === "user") {
-			if (pathArg !== "") return textResult(toolName + ": the path argument works for the project's place alone - it names which project under the working root a rule belongs to when that root holds several. The " + target + " place stands at " + (target === "machine" ? machineText : liveRules) + " and needs no path. Nothing was written.", { refused: true, wrote: false, missing: "path" });
-			ruleFile = target === "machine" ? machineText : liveRules;
-		} else if (target === "project") {
-			const dir = pathArg === "" ? deps.cwd() : (pathArg.startsWith("/") ? pathArg : join(deps.cwd(), pathArg));
-			if (pathArg !== "" && !deps.existsDir(dir)) return textResult(toolName + ": the path names no existing directory - " + dir + " is not a directory this machine holds, and the write mints no directory for a path. Name a project the root already holds, or leave the path out for the working directory. Nothing was written.", { refused: true, wrote: false, missing: "path" });
-			ruleFile = join(dir, "AGENTS.md");
-		} else {
-			return textResult(toolName + ": the write names its place by target - machine (the machine's own rules text at " + machineText + "), user (the reader's rules text at " + liveRules + ") or project (the AGENTS.md of the project under the working directory, or under a path naming one of the projects the root holds). Got " + JSON.stringify(target) + ". Nothing was written.", { refused: true, wrote: false, missing: "target" });
-		}
-		const path = ruleFile;
-		// Row 3.1 of the-rule-the-readers-word-is-written-by-its-own-tool: the four homes an instruction can
-		// live in are weighed before a byte is written, and the chosen home travels into the answer with the
-		// fact the choice was read from. A situation an entry skill of the machine carries is answered, not written.
-		const heldSkills = skillsListedFor(deps, [join(deps.agentHome(), "skills"), join(deps.sourceRoot(), "skills"), join(deps.agentHome(), "packages", "pi-workbench", "skills")]);
-		const homeReading = core.ruleHomeReadingOf(ruleText, ruleFile, heldSkills);
-		if (homeReading.home === "skill") {
-				return textResult(toolName + ": the situation belongs to a skill this machine holds at " + homeReading.path + " - no rules sentence was written. The sentence that skill body would carry: " + homeReading.sentence + ". A skill body moves through the change that carries it.", { wrote: false, refused: false, home: "skill", skillFile: homeReading.path });
-		}
-		// Row 1.3 of the-rules-tool-writes-to-a-named-place: the guards that existed for the shapes a fixed
-		// target cannot make left with those shapes - the ~ path, the relative resolution, the skill file, the
-		// source tree and the scope ritual. The live rules text keeps the mark that reaches the run about to
-		// leave: a rule written into it during a run is carried by that run's next request.
-		const forUser = ruleFile === liveRules;
-		let held: string | null = null;
-		try { held = deps.readFile(path); } catch { held = null; }
-		if (held !== null && core.ruleAlreadyPresent(held, ruleText)) {
-			return textResult(toolName + ": the rule is already carried by " + path + "; nothing was written. " + core.ruleLine(ruleText), { refused: true, wrote: false, path: path });
-		}
-		const written = core.appendRule(held, ruleText);
-		// Row 1.2 of the-standing-rules-block-is-placed-and-counted: the bounds are measured on the text
-		// this call would produce, so a run that would push the rules text past one says so instead of writing,
-		// and the refusal names the rule it could not keep beside the ones already held.
-		// Row 2.3 of rules-carry-routes-and-machine-rules-stand-alone: the bound measured is the one belonging to
-		// the file this call writes - the machine rules text carries its own figures, not the reader's.
-		const crossed = rulesLimitsViolationFor(path, written.text);
-		if (crossed !== null) {
-			return textResult(
-				toolName + ": " + path + " would carry " + crossed.held + " " + crossed.limit + " and its own bound is " + crossed.bound + " (RULES_LIMITS and MACHINE_RULES_LIMITS in units/workbench/kernel.js). The rule this call would add cannot be kept beside the ones already held: " + core.ruleLine(ruleText) + ". Nothing was written - trade it for a rule the file already carries, or write it into the rules file of the repository it belongs to.",
-				{ refused: true, wrote: false, path: path, limit: crossed.limit, held: crossed.held, bound: crossed.bound },
-			);
-		}
-		deps.mkdir(dirname(path));
-		deps.writeFile(path, written.text);
-		// Row 3: the write is the fact, not a file watch that happens to notice it. When the machine's own rules
-		// text moved, this session is marked, and the boundary that reads the mark rewrites the request about to
-		// leave. Row 1.1 of a-changed-rules-file-rebuilds-context-and-prompt removed the second thing that mark
-		// used to drive: the run is told nothing about the move.
-		if (forUser) rulesWrittenDuringRun(deps, work, written.text);
-		return textResult(
-			toolName + ": " + (written.created ? "created " : "appended to ") + path + (written.created ? " and wrote the rule into it" : " with the rule") + ". " + core.ruleLine(ruleText) +
-			(written.created ? "\n\nThe file had no rules of its own before this call, so it starts with a Rules heading." : "") +
-				"\n\nThe file now carries " + rulesShapeOf(written.text).rules + " rules." +
-				"\n\nHome weighed: " + homeReading.home + " - " + homeReading.fact +
-			(forUser ? "\n\nThis is the one rules text every project's runs are greeted with: the standing text this run is met with and the request it sends next carry the rule, and nothing about the move is written into the session. It carries rules that hold for every project, not for one repository." : ""),
-			{ wrote: true, created: written.created, path: path, rules: rulesShapeOf(written.text).rules, liveRulesFile: forUser },
-		);
+const ruleText = String(params.rule || "").trim();
+if (ruleText === "") return textResult(toolName + ": the write needs the sentence to write - pass rule. Nothing was written.", { refused: true, wrote: false, missing: "rule" });
+if (carriesNonLatinScript(ruleText)) return textResult(toolName + ": a rule line is written in English - the rule this call would write carries non-Latin script (Cyrillic, the Japanese syllabaries, CJK, Arabic or Hangul) and is refused. Name the rule in English. Nothing was written.", { refused: true, wrote: false, missing: "english" });
+const legacyFile = String(params.file || "").trim();
+const target = String(params.target || "").trim();
+const pathArg = String(params.path || "").trim();
+const liveRules = liveRulesPathOf(deps);
+const machineText = machineRulesPathOf(deps);
+if (legacyFile !== "") return textResult(toolName + ": the write names its place by target or by the owner of the rule, not by a file path. The places are machine (the machine's own rules text at " + machineText + "), user (the reader's global AGENTS.md at " + liveRules + ") and project (the AGENTS.md of the project, named by an optional path when the working root holds several). Pass rule and, for a plain unrouted sentence, target. Nothing was written.", { refused: true, wrote: false, missing: "target" });
+if (target !== "" && !["machine", "user", "project"].includes(target)) return textResult(toolName + ": the write names its place by target - machine, user or project - or lets the rule itself name its owner. Got " + JSON.stringify(target) + ". Nothing was written.", { refused: true, wrote: false, missing: "target" });
+if ((target === "machine" || target === "user") && pathArg !== "") return textResult(toolName + ": the path argument works for the project's place alone - it names which project under the working root a rule belongs to when that root holds several. The " + target + " place stands at " + (target === "machine" ? machineText : liveRules) + " and needs no path. Nothing was written.", { refused: true, wrote: false, missing: "path" });
+let projectDir = "";
+if (target === "project" || (target === "" && pathArg !== "")) {
+projectDir = pathArg === "" ? deps.cwd() : (pathArg.startsWith("/") ? pathArg : join(deps.cwd(), pathArg));
+if (pathArg !== "" && !deps.existsDir(projectDir)) return textResult(toolName + ": the path names no existing directory - " + projectDir + " is not a directory this machine holds, and the write mints no directory for a path. Name a project the root already holds, or leave the path out for the working directory. Nothing was written.", { refused: true, wrote: false, missing: "path" });
 }
-
-async function writeArtifactAnswer(deps: Deps, root: string, change: string, params: Record<string, unknown>, namedStore?: string) {
-	const caps = deps.listDir(join(root, "openspec", "specs")).filter((n: string) => deps.existsDir(join(root, "openspec", "specs", n)));
-	let tasksText = "";
-	try { tasksText = deps.readFile(tasksPath(deps, root, change)); } catch { tasksText = ""; }
-	// SAFETY: the pure writer answers with a refusal shape or with this whole shape, never a mix; the cast states
-	// which of the two the lines below read. TypeScript cannot see the either/or the module keeps.
-	const res = core.renderArtifactWrite(
-		{ kind: params.kind, capability: params.capability, content: params.content },
-		{ capabilities: caps, tasksText: tasksText },
-	) as unknown as { error?: string; file?: string; text?: string; kind?: string; newCapability?: boolean; counts?: { open: number; done: number; total: number } };
-	if (res.error) return textResult("openspec: " + res.error, { refused: true, created: false });
-	const rel = join("changes", change, String(res.file)).split("\\").join("/");
-	if (!core.isArtifactPath(rel)) {
-		return textResult("openspec_write: refusing to write " + rel + ": openspec_write writes only a change's proposal.md, design.md, tasks.md and specs/<capability>/spec.md - never a path outside one change directory.", { refused: true, created: false });
-	}
-	const file = join(root, "openspec", "changes", change, String(res.file));
-	const chars = String(res.text);
-	// The text the file carried before this write is what the reading after the write is compared with.
-	let carriedArtifact = "";
-	try { carriedArtifact = deps.readFile(file); } catch { carriedArtifact = ""; }
-	deps.mkdir(dirname(file));
-	deps.writeFile(file, chars);
-	// The number named here is the length of the text the call carried, in characters. It is not the size of the
-	// file on disk: this project's prose holds em-dashes, and a UTF-8 file with them is larger in bytes than the
-	// string it was written from (measured 2026-11-17: the answer said 7,061 for a file wc counts at 7,067).
-	deps.log("openspec-write: wrote " + rel + " (" + chars.length + " characters) of " + change);
-	// For a rewritten checklist the counts the answer carries are the counts of the file the call just wrote -
-	// "after the write" is not "before it" (the row-creation requirement says so in as many words).
-	const counts = (res.kind === "tasks" ? core.countRows(chars) : res.counts) as { open: number; done: number; total: number };
-	// Rows 2.1-2.2 of a-checklist-rewrite-refuses-to-drop-rows: a checklist the tool did write is checked against the
-	// record beside it, because that record is keyed by row number and a whole-file rewrite can leave entries naming no
-	// row. The entries are reported, never pruned - a record entry is context a run attached to a row.
-	let recordLine = "";
-	let staleCount = 0;
-	if (res.kind === "tasks") {
-		const work = core.parseWork(readRecord(deps, recordPath(deps, root, change)));
-		const written = core.parseTasks(chars);
-		const entries = Object.keys(work.tasks);
-		const stale = core.staleWorkEntries(work, written);
-		staleCount = stale.length;
-		recordLine = work.present
-			? "\nthe record beside the checklist was checked against it: " + entries.length + " record entries over " +
-				written.length + " rows, " + (entries.length - stale.length) + " naming a row of the checklist just written" +
-				(stale.length ? "; " + stale.length + " name no row of it: " + stale.join(", ") +
-					" (re-attach one with openspec_work { action: \"note\", change, row }, or remove it by hand beside a row you mean to retire)" : "") + "."
-			: "\nthe record beside the checklist was checked against it: this change holds no record yet - a row written with { action: \"row\", ... } writes its entry in the same act.";
-	}
-	// A capability the project has never held is written here as a delta inside the change; the directory under
-	// openspec/specs/ is the archive's act, and the answer says which of the two this call did (row 1.2 of
-	// an-extension-writes-its-own-openspec-change).
-	const newCapabilityLine = res.newCapability
-		? "\ncapability " + String(params.capability) + " is new to this project: this call wrote the delta inside the change, and the archive is what creates openspec/specs/" + String(params.capability) + "/spec.md."
-		: "";
-	// Row 1.2: the write is followed by a reading of the file back, before any counts are quoted.
-	const guardLines = await artifactWriteGuard(deps, root, file, rel, String(res.kind), carriedArtifact);
-	return textResult(
-		"openspec_write: wrote " + rel + " (" + chars.length + " characters), kind " + res.kind + ".\n" + countsLine(change, counts) +
-			(namedStore ? "\nroot: " + root + " - named by store " + JSON.stringify(namedStore) + "." : "") + newCapabilityLine +
-		(tasksText === "" && res.kind !== "tasks"
-			? " - this change holds no tasks.md yet: write it with { action: \"artifact\", kind: \"tasks\", ... }, then its rows with { action: \"row\" }, each carrying its files or its notes."
-			: "") + recordLine +
-		(guardLines.length ? "\n" + guardLines.join("\n") : ""),
-		{ file: file, rel: rel, kind: res.kind, counts: counts, recordStale: staleCount, incident: guardLines.length > 0, created: true, refused: false });
+const projectPath = projectDir === "" ? "" : join(projectDir, "AGENTS.md");
+const explicitFile = target === "machine" ? machineText : target === "user" ? liveRules : target === "project" ? projectPath : "";
+const heldSkills = skillsListedFor(deps, skillDirectoriesOf(deps));
+const homeReading = coreHelpers.ruleHomeReadingOf(ruleText, explicitFile, heldSkills, {
+target: target,
+machinePath: machineText,
+readerPath: liveRules,
+projectPath: projectPath,
+});
+if (homeReading.home === "ambiguous") {
+const candidates = (homeReading.candidates || []).map((candidate: any) => candidate.home + (candidate.path ? " at " + candidate.path : "") + " - " + candidate.fact).join("; ");
+return textResult(toolName + ": no byte was written because more than one home fits. " + homeReading.fact + (candidates ? " Candidates: " + candidates : "") + ". Name the owner in the rule or choose one candidate explicitly.", { refused: true, wrote: false, home: "ambiguous", candidates: homeReading.candidates || [] });
 }
-
-// The delta half of the writing tool: one requirement of a change's spec delta, replaced whole. The file is read
-// before the pure writer is asked, so a refusal can name the requirements the delta actually holds, and a refusal
-// leaves the file exactly as it stood (row 1.1 of change-artifacts-are-written-by-the-tools-that-own-them).
-async function writeRequirementAnswer(deps: Deps, root: string, change: string, params: Record<string, unknown>, namedStore?: string) {
-	const caps = deps.listDir(join(root, "openspec", "specs")).filter((n: string) => deps.existsDir(join(root, "openspec", "specs", n)));
-	// SAFETY: specsDeltaFile answers with a refusal shape or with this whole shape, never a mix; the cast states which
-	// of the two the lines below read. TypeScript cannot see the either/or the pure module keeps.
-	const delta = core.specsDeltaFile({ capability: params.capability }, { capabilities: caps }) as unknown as { error?: string; file?: string };
-	if (delta.error) return textResult("openspec: " + delta.error, { refused: true, created: false });
-	const rel = join("changes", change, String(delta.file)).split("\\").join("/");
-	if (!core.isArtifactPath(rel)) {
-		return textResult("openspec_write: refusing to write " + rel + ": openspec_write writes only a change's proposal.md, design.md, tasks.md and specs/<capability>/spec.md - never a path outside one change directory.", { refused: true, created: false });
-	}
-	const file = join(root, "openspec", "changes", change, String(delta.file));
-	let held: string | null = null;
-	try { held = deps.readFile(file); } catch { held = null; }
-	if (held === null || held.trim() === "") {
-		return textResult(
-			"openspec: " + rel + " holds no delta to take a requirement replacement: " + (held === null ? "the change carries no file at that path" : "the file is empty") + ". A whole delta is written with { action: \"artifact\", kind: \"specs\", capability, content }. Nothing was written.",
-			{ refused: true, created: false, file: file });
-	}
-	// SAFETY: the pure writer answers with a refusal shape or with this whole shape, never a mix; the cast states which
-	// of the two the lines below read.
-	const res = core.renderRequirementReplacement(held, { heading: params.heading, content: params.content }) as unknown as { error?: string; text?: string; heading?: string; before?: string; after?: string; requirements?: number; scenarios?: number };
-	if (res.error) return textResult("openspec: " + res.error, { refused: true, created: false, file: file });
-	deps.writeFile(file, String(res.text));
-	deps.log("openspec-write: replaced one requirement of " + change + " in " + rel);
-	// Row 1.2: the delta is read back beside the text it carried, before the answer quotes what it now holds.
-	const deltaGuard = await artifactWriteGuard(deps, root, file, rel, "specs", String(held));
-	return textResult(
-		"openspec_write: replaced " + JSON.stringify(String(res.heading)) + " whole in " + rel + " - the delta after this write carries " + String(res.requirements) + " requirement(s) and " + String(res.scenarios) + " scenario(s).\n" +
-		"before:\n" + String(res.before) + "\nafter:\n" + String(res.after) +
-		(namedStore ? "\nroot: " + root + " - named by store " + JSON.stringify(namedStore) + "." : "") +
-		(deltaGuard.length ? "\n" + deltaGuard.join("\n") : ""),
-		{ file: file, rel: rel, heading: res.heading, incident: deltaGuard.length > 0, refused: false, created: true, requirements: res.requirements, scenarios: res.scenarios });
+if (homeReading.home === "skill") {
+return textResult(toolName + ": the situation belongs to a skill this machine holds at " + homeReading.path + " - no rules sentence was written. The sentence that skill body would carry: " + homeReading.sentence + ". A skill body moves through the change that carries it.", { wrote: false, refused: false, home: "skill", skillFile: homeReading.path });
 }
-
-// The checklist a row writes when the change holds none: the heading every checklist of this repository carries,
-// and the group the call named - by its number or by the title it carries - or the first group titled with the
-// row's own title. A name the store holds no change under is refused here, rather than answered with the path
-// of a file nobody asked for.
-function freshChecklistFor(deps: Deps, root: string, change: string, params: Record<string, unknown>): { text?: string; heading?: string; refusal?: string } {
-	const dir = join(changesDir(deps, root), change);
-	const held = [".openspec.yaml", "proposal.md", "README.md", core.WORK_FILE].some((name) => {
-		try {
-			return deps.readFile(join(dir, name)).trim() !== "";
-		} catch {
-			return false;
-		}
-	});
-	if (!held) {
-		return {
-			refusal: "openspec: " + JSON.stringify(change) + " under " + changesDir(deps, root) + " holds nothing this project keeps as a change" +
-				" - no .openspec.yaml, no proposal.md, no README.md note, no " + core.WORK_FILE + ": a row joins the checklist of a change.",
-		};
-	}
-	const named = String(params.group === undefined || params.group === null ? "" : params.group).trim();
-	const asNumber = Number(named);
-	const number = named !== "" && Number.isFinite(asNumber) && asNumber >= 1 ? String(Math.floor(asNumber)) : "1";
-	const ownTitle = String(params.title || "").trim().replace(/\s+/g, " ");
-	const title = named !== "" && !Number.isFinite(asNumber) ? named : ownTitle;
-	const heading = "## " + number + ". " + title;
-	return { text: "# Tasks\n\n" + heading + "\n\n", heading: heading };
-}
-// The row half of the writing tool: one act for both halves, the checklist gaining the row and the record beside it
-// gaining the context that row was created with, under the number the checklist actually gave the row. A refusal in
-// either half wrote nothing at all, which is what this tool exists to make impossible.
-async function writeRowAnswer(deps: Deps, root: string, change: string, params: Record<string, unknown>, work: WorkState) {
-	const file = tasksPath(deps, root, change);
-	let tasksText = "";
-	try {
-		tasksText = deps.readFile(file);
-	} catch {
-		tasksText = "";
-	}
-	// What the checklist carried before this call is what the reading after the write is compared with; a checklist
-	// this call writes for the first time carried nothing, and there is nothing for it to lose.
-	const carriedTasks = tasksText;
-	// A row asked of a change that holds no checklist is the state every change begins in: the proposal is
-	// written and the run reaches for its first row. Refusing that costs a call to write a skeleton and one
-	// refused call per row - measured 2026-11-27, five row calls refused in one script against
-	// a-blocked-wake-up-asks-again-before-it-names-the-block - so the checklist is written here, for a change
-	// the store actually holds. A name it holds no change under stays refused, and says that is what is missing.
-	let wroteChecklist = "";
-	if (tasksText.trim() === "") {
-		const fresh = freshChecklistFor(deps, root, change, params);
-		if (fresh.refusal) return textResult(fresh.refusal, { refused: true, created: false });
-		tasksText = String(fresh.text);
-		wroteChecklist = String(fresh.heading);
-	}
-	const recordFile = recordPath(deps, root, change);
-	// SAFETY: composeRowWrites answers with a refusal shape or with this whole shape, never a mix; the cast states
-	// which of the two the lines below read. TypeScript cannot see the either/or the pure module keeps.
-	const res = core.composeRowWrites(tasksText, readRecord(deps, recordFile), {
-		group: params.group, title: params.title, files: params.files, notes: params.notes,
-	}) as unknown as { error?: string; verify?: string; tasksText?: string; workText?: string; rowId?: string; title?: string; counts?: { open: number; done: number; total: number }; context?: { files: string[]; notes: string[] } };
-	if (res.error) return textResult("openspec: " + res.error, { refused: true, created: false });
-	deps.writeFile(file, String(res.tasksText));
-	deps.mkdir(dirname(recordFile));
-	deps.writeFile(recordFile, String(res.workText));
-	// Row 1.2: the checklist is read back beside the text it carried, before the answer quotes its counts.
-	const rowGuard = await artifactWriteGuard(deps, root, file, join("changes", change, "tasks.md").split("\\").join("/"), "tasks", carriedTasks);
-	const attached = res.context || { files: [], notes: [] };
-	deps.log("openspec-write: added row " + res.rowId + " of " + change + " with " + attached.files.length + " file(s) and " + attached.notes.length + " note(s)");
-	// The row just written is the row the work tool offers next, and the change is now the one this session holds.
-	work.heldChange = change;
-	const counts = res.counts as { open: number; done: number; total: number };
-	return textResult(
-		"openspec_write: wrote row " + res.rowId + " of " + change + " (" + res.title + ") with " + attached.files.length +
-		" file(s) and " + attached.notes.length + " note(s) attached in " + core.WORK_FILE + ".\n" + countsLine(change, counts) +
-		(wroteChecklist === "" ? "" : "\nthis call wrote the checklist itself at " + file + ": the change held none, and the row joins the group " + wroteChecklist + " written with it.") +
-		"\nAsk openspec_work for it: openspec_work { action: \"next\", change: " + JSON.stringify(change) + " }." +
-		(rowGuard.length ? "\n" + rowGuard.join("\n") : ""),
-		{ rowId: res.rowId, checklistWritten: wroteChecklist !== "", counts: counts, files: attached.files, notes: attached.notes, file: file, record: recordFile, created: true, refused: false });
-}
-
-// What the writing tool answers about the checklist it just changed: the same counts the project tool answers for
-// that change, in the words the work tool uses.
-function countsLine(change: string, c: { open: number; done: number; total: number }) {
-	return "the checklist of " + change + " after this write: " + c.done + "/" + c.total + " closed, " + c.open + " open of " + c.total;
+const path = String(homeReading.path || explicitFile || "");
+if (path === "") return textResult(toolName + ": the rule has no rules-file home. Name target machine, user or project, or make the rule's owner explicit. Nothing was written.", { refused: true, wrote: false, missing: "target" });
+const sentence = String(homeReading.sentence || ruleText);
+const forUser = path === liveRules;
+let held: string | null = null;
+try { held = deps.readFile(path); } catch { held = null; }
+if (held !== null && coreHelpers.ruleAlreadyPresent(held, sentence)) return textResult(toolName + ": the rule is already carried by " + path + "; nothing was written. " + coreHelpers.ruleLine(sentence), { refused: true, wrote: false, path: path });
+const written = coreHelpers.appendRule(held, sentence);
+const crossed = rulesLimitsViolationFor(path, written.text);
+if (crossed !== null) return textResult(toolName + ": " + path + " would carry " + crossed.held + " " + crossed.limit + " and its own bound is " + crossed.bound + " (RULES_LIMITS and MACHINE_RULES_LIMITS in units/workbench/kernel.js). The rule this call would add cannot be kept beside the ones already held: " + coreHelpers.ruleLine(sentence) + ". Nothing was written - trade it for a rule the file already carries, or write it into the rules file of the repository it belongs to.", { refused: true, wrote: false, path: path, limit: crossed.limit, held: crossed.held, bound: crossed.bound });
+deps.mkdir(dirname(path));
+deps.writeFile(path, written.text);
+// A write is a fact, not merely a file event. Invalidate the reading for every home; the next request and the
+// next standing-prompt composition read the new text rather than waiting for a watch callback.
+forgetRulesReadingOf(deps, path);
+work.rulesOutOfDate = true;
+if (forUser) rulesWrittenDuringRun(deps, work, written.text);
+else deps.log("rules write: " + path + " gained a rule in this run; the next request and standing-prompt composition read it");
+const routeNote = homeReading.routeSkill ? "\n\nSkill route written: " + homeReading.routeSkill.name + " at " + homeReading.routeSkill.file + ". The rules text carries the pointer, not the skill body." : "";
+return textResult(
+toolName + ": " + (written.created ? "created " : "appended to ") + path + (written.created ? " and wrote the rule into it" : " with the rule") + ". " + coreHelpers.ruleLine(sentence) +
+(written.created ? "\n\nThe file had no rules of its own before this call, so it starts with a Rules heading." : "") +
+"\n\nThe file now carries " + rulesShapeOf(written.text).rules + " rules." +
+"\n\nHome weighed: " + homeReading.home + " - " + homeReading.fact + routeNote +
+(forUser ? "\n\nThis is the one rules text every project's runs are greeted with: the standing text this run is met with and the request it sends next carry the rule, and nothing about the move is written into the session. It carries rules that hold for every project, not for one repository." : ""),
+{ wrote: true, created: written.created, path: path, rules: rulesShapeOf(written.text).rules, liveRulesFile: forUser, home: homeReading.home, routeSkill: homeReading.routeSkill || null },
+);
 }
 
 export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 	const deps = makeDeps(injected);
-	// One session's memory of which change it is working on: the work tool writes it, the loop at the settle
-	// boundary reads it, and the two cannot disagree about which change a run concerns.
 	const work = makeWorkState();
-	// Row 1.5: a machine that still carries the bridge's name for a setting, or the record the old cache path wrote,
-	// is told which names this process reads. The move happens before any tool reads the state file.
+	// Row 1.5: a machine that still carries the bridge's name for a setting is told which names this process reads.
 	for (const line of legacySettingWarnings(process.env)) deps.log(line);
-	const movedRecord = legacyStateFileMove(legacyStateFileFor(deps.stateFile), deps.stateFile);
-	if (movedRecord) deps.log(movedRecord);
 	// Rows 3.1 to 3.3 of the-rules-name-the-way-to-a-tool-not-the-tools: three readings of the harness this process
 	// runs under, wired before the tools are built because two of them decide what gets built. The mode is pi's own
 	// setting, the surface is the two tool lists pi answers, and the declared set is something an extension is allowed
@@ -5531,56 +3067,10 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 	// /workbench_init - the command a reader runs after an install to check the stand-up: settings, rules
 	// catalogue, entry skills. pi does not run lifecycle scripts on a package install (docs/quickstart.md: "Pi does
 	// not require dependency lifecycle scripts for a normal npm installation"), so this command carries the check.
-	const commandHost = pi as unknown as { registerCommand?: (name: string, def: unknown) => void };
+	const commandHost = pi as unknown as { registerCommand: (name: string, def: unknown) => void };
 	if (typeof commandHost.registerCommand === "function") {
-		commandHost.registerCommand("workbench_init", {
-			description: "Check the workbench install: settings, rules catalogue, entry skills.",
-			handler: async (_args: unknown, ctx: any) => {
-				const home = deps.agentHome();
-				const lines: string[] = [];
-				let missing = 0;
-				try {
-					const settings = JSON.parse(deps.readFile(join(home, "settings.json")));
-					const dt = settings.defaultTools;
-					const okTools = Array.isArray(dt) && dt.length === 4 && dt[0] === "+codemode" && dt[1] === "+grep" && dt[2] === "+find" && dt[3] === "+ls";
-					lines.push("  defaultTools: " + (okTools ? "ok" : "MISSING " + JSON.stringify(dt)));
-					if (!okTools) missing += 1;
-				} catch (e) {
-					lines.push("  settings.json: cannot read (" + (e instanceof Error ? e.message : String(e)) + ")");
-					missing += 1;
-				}
-				let rulesText = "";
-				let rulesRead = true;
-				try {
-					rulesText = String(deps.readFile(join(home, "MACHINE_RULES.md")));
-				} catch {
-					rulesRead = false;
-				}
-				// The entry skills the machine rules text itself names: each route line names the file a run opens, so
-				// the stand-up reads the skills the rules send a run to, not a list kept beside them. A check beside the
-				// rules drifts from them; a check that reads them cannot.
-				const named = routeSkillNamesOf(rulesText);
-				if (!rulesRead) {
-					lines.push("  MACHINE_RULES.md: cannot read");
-					missing += 1;
-				} else if (named.length === 0) {
-					lines.push("  rules catalogue (MACHINE_RULES.md): MISSING - no skill route lines");
-					missing += 1;
-				} else {
-					lines.push("  rules catalogue (MACHINE_RULES.md): ok - " + named.length + " route lines");
-					const skillRoots = [join(home, "skills"), join(deps.sourceRoot(), "skills"), join(home, "packages", "pi-workbench", "skills")];
-					for (const s of named) {
-						const ok = skillRoots.some((r) => existsSync(join(r, s, "SKILL.md")));
-						lines.push("  skill " + s + ": " + (ok ? "ok" : "MISSING"));
-						if (!ok) missing += 1;
-					}
-				}
-				const head = "workbench init: " + (missing === 0 ? "all checks pass" : missing + " missing");
-				const text = [head, ...lines].join("\n");
-				if (ctx && ctx.ui && typeof ctx.ui.notify === "function") ctx.ui.notify(text, missing === 0 ? "info" : "warning");
-				return { text };
-			},
-		});
+		registerWorkbenchInitCommand(commandHost, deps, pi);
+		registerSurfaceAuditCommand(commandHost, deps, pi);
 	}
 	// Row 2.2 of the-rules-and-tools-are-measured-then-cut used to hand the measures of this repository to the run
 	// as a tool. Row 1.2 of the-machine-stops-measuring-its-runs took that registration out: nothing here runs a
@@ -5603,7 +3093,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 			// catalog and the pointer are composed from that, not from a table copied into this file.
 			return {
 				registered: (all as any[]).map((t: any) => {
-					const shape = core.declarationShape(t.parameters);
+					const shape = coreHelpers.declarationShape(t.parameters);
 					return { name: String(t.name), exposure: String(t.exposure ?? ""), source: String((t.sourceInfo && t.sourceInfo.path) || ""), args: shape.args, actionValues: shape.actionValues, description: typeof t.description === "string" ? t.description : "", parameters: t.parameters };
 				}),
 				declared: (active as any[]).map(String),
@@ -5625,11 +3115,8 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		const boundedCalls = new Map<string, number>();
 		const searchAdvised = new Set<string>();
 		const callAdvice = carryCallAdvice(deps, callPointers);
-		const guards = [shellPointer(deps, callPointers), rowTickGuard(deps), editCallWholeGuard(deps, pi), markerGuard(deps), shellStepToolNotice(deps, callPointers, searchAdvised)];
+		const guards = [editCallWholeGuard(deps, pi), shellStepToolNotice(deps, callPointers, searchAdvised)];
 		pi.on("tool_call", async (event: any) => {
-			// Row 6.1 keeps one memory of its own: whether the run that just finished asked the OpenSpec tools
-			// anything. A run that did already holds the state of the work, so the next one is not handed it again.
-			if (event && typeof event.toolName === "string" && event.toolName.startsWith("openspec")) work.sawToolCall = true;
 			// Rows 1.1-1.3 of no-foreground-shell-step-runs-unbounded: the bound is written into the call in place
 			// before the guards read its command text (docs/extensions.md: tool_call.input is an in-place mutation
 			// later handlers see).
@@ -5704,157 +3191,153 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// Row 1.1: the standing machine rules ride the run's prompt as one named section. Its own subscription, because
 		// it mutates systemPromptOptions.sections in place instead of injecting a message (docs/extensions.md,
 		// before_agent_start: collections are mutable, and later handlers see the change).
+		// Every watched rules text is read through the same path inventory. Pi's contextFiles can name a second
+		// worktree; ancestry discovery covers the ordinary local and ancestor AGENTS.md files.
+		let rulesContextPaths: string[] = [];
+		const contextPathsFrom = (...values: any[]): string[] => {
+			const paths: string[] = [];
+			const add = (value: any) => {
+				if (typeof value === "string") {
+					if (basename(value).toLowerCase() === "agents.md" && !paths.includes(value)) paths.push(value);
+					return;
+				}
+				if (Array.isArray(value)) { for (const entry of value) add(entry); return; }
+				if (!value || typeof value !== "object") return;
+				if (typeof value.path === "string") add(value.path);
+				for (const key of ["contextFiles", "files"]) if (Array.isArray(value[key])) add(value[key]);
+				for (const key of ["systemPromptOptions", "projectContext"]) if (value[key] && typeof value[key] === "object") add(value[key]);
+			};
+			for (const value of values) add(value);
+			return paths;
+		};
+		const rememberContextPaths = (paths: string[]) => {
+			for (const path of paths) if (!rulesContextPaths.includes(path)) rulesContextPaths.push(path);
+		};
 		const rulesSection = machineRulesSection(deps);
-		// Rows 1.2 and 1.5 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives: the named moments - a session that
-		// starts or is replaced, a move through the tree, a compaction that failed, a conversation another handler
-		// rewrote - each ask for a look, and one look stands before every request. A look compares the held reading with
-		// the block this session was last met with and reads no rules file: the held reading is what the block is built
-		// from. What was examined, rewritten and already right is named when the run ends, so silence is not an answer.
 		const carrier = { examined: 0, rewritten: 0, right: 0 };
 		let carriedBlock = "";
-		const rulesLook = (moment: string, quiet: boolean) => {
-			let block = "";
-			try { block = markedRulesBlock(deps); } catch { block = ""; }
+		const freshRulesBlock = () => {
+			try { return markedWatchedRulesBlocks(deps, rulesContextPaths).join("\n\n"); } catch { return ""; }
+		};
+		const rulesLook = (moment: string, quiet: boolean, ...values: any[]) => {
+			rememberContextPaths(contextPathsFrom(...values));
+			const block = freshRulesBlock();
 			if (block === "") return;
 			const standing = carriedBlock !== "" && carriedBlock === block;
 			carriedBlock = block;
 			if (standing && quiet) return;
-			deps.log("rules check at " + moment + ": " + (standing ? "the held reading already stands in the block this session carries" : "the block is restated for the next request"));
+			deps.log("rules check at " + moment + ": " + (standing ? "the held reading already stands in the blocks this session carries" : "the blocks are restated for the next request"));
 		};
 		pi.on("before_agent_start", async (event: any, ctx: any) => {
-			let block = "";
-			try { block = markedRulesBlock(deps); } catch { block = ""; }
-			carriedBlock = block;
+			rememberContextPaths(contextPathsFrom(event, ctx));
+			carriedBlock = freshRulesBlock();
 			let outcome = "skipped";
-			try { outcome = String((await rulesSection(event, ctx)) || "skipped"); } catch { outcome = "skipped"; }
+			try { outcome = String((await rulesSection(event, ctx, rulesContextPaths)) || "skipped"); } catch { outcome = "skipped"; }
 			carrier.examined += 1;
 			if (outcome === "added" || outcome === "replaced") carrier.rewritten += 1;
 			else if (outcome === "already right") carrier.right += 1;
 		});
-		pi.on("session_tree", async () => { rulesLook("session tree", false); });
-		pi.on("session_compact_failed", async () => { rulesLook("failed compaction", false); });
-		pi.on("session_start", async (event: any) => {
-			// Row 1.1 of measures-of-a-run-wait-for-the-readers-word, the reader's word of 2026-12-01: no
-			// boundary answers a run over a window any more, so no window is stamped at the session start.
-			if (event && event.reason !== "startup") rulesLook("session " + String(event.reason || "replaced"), false);
+		pi.on("session_tree", async (event: any, ctx: any) => { rulesLook("session tree", false, event, ctx); });
+		pi.on("session_compact_failed", async (event: any, ctx: any) => { rulesLook("failed compaction", false, event, ctx); });
+		pi.on("session_start", async (event: any, ctx: any) => {
+			if (event && event.reason !== "startup") rulesLook("session " + String(event.reason || "replaced"), false, event, ctx);
 		});
-
-
-		// The watch over the live rules texts, on the reader's word of 2026-12-01 («put it back silent») and his word of
-		// 2026-12-02 that it stands on the two rules files and on nothing more. One watch per watched rules text -
-		// the reader's own file and the machine's - because the home those files stand in is the agent home, which
-		// holds the machine's own state beside the rules. Measured on this machine 2026-12-02, a watch over that home
-		// wrote 307 lines in one day over settings.json and its .lock siblings, trust.json.lock, auth.json.lock,
-		// models-store.json.lock, pibot-runs.json and its .tmpNNNN-NN write siblings and pibot-poll.json, and every
-		// one of them retired the held reading: 54 request rewrites that day, each logging "no rule had moved since
-		// the last reading". A retired reading costs nothing when the text stands (kernel.js keeps the moment of the
-		// reading a re-read answers unchanged), the request guard is what carries a text that moved, and no message
-		// about the change is produced.
-		// Opened with the session and closed with it, never from the factory: pi documents that a factory must not start a
-		// watcher, because no session shutdown closes a watcher made before a session exists.
-		let rulesWatchers: { close: () => void }[] = [];
-		pi.on("session_start", () => {
-			if (rulesWatchers.length > 0) return;
-			const watched = watchedRulesTextsOf(deps);
-			for (const path of watched) {
-				rulesWatchers.push(deps.watchFile(path, (file) => {
-					forgetRulesReadingOf(deps, path);
-					work.rulesOutOfDate = true;
-					deps.log(`rules watch: ${file || path} changed - the reading this session held of it is retired and the standing text is out of date`);
-				}));
+		pi.on("context", async (event: any, ctx: any) => { rulesLook("a conversation another handler rewrote", true, event, ctx); });
+		
+		// One watch per watched file, never a watch over the agent home or a project directory. The registry is
+		// reconciled when Pi hands a new context inventory, and every handle is closed at session shutdown.
+		const rulesWatchers = new Map<string, { close: () => void }>();
+		const closeRulesWatcher = (path: string) => {
+			const key = resolve(path);
+			const handle = rulesWatchers.get(key);
+			if (handle) { try { handle.close(); } catch { /* already gone */ } }
+			rulesWatchers.delete(key);
+		};
+		const syncRulesWatches = (suppliedPaths: string[] = []) => {
+			rememberContextPaths(suppliedPaths);
+			let paths: string[] = [];
+			try { paths = watchedRulesTextsOf(deps, rulesContextPaths); } catch (error) {
+				deps.log(`rules watch: cannot inventory watched rules: ${error instanceof Error ? error.message : String(error)}`);
 			}
-			deps.log(`rules watch: watching ${watched.join(", ")} for the life of this session`);
-		});
-
-
+			const desired = new Set(paths.map((path) => resolve(path)));
+			for (const key of [...rulesWatchers.keys()]) if (!desired.has(key)) closeRulesWatcher(key);
+			for (const path of paths) {
+				const key = resolve(path);
+				if (rulesWatchers.has(key)) continue;
+				try {
+					const handle = deps.watchFile(path, (file) => {
+						forgetRulesReadingOf(deps, path);
+						work.rulesOutOfDate = true;
+						deps.log(`rules watch: ${file || path} changed - the reading this session held of it is retired and the standing text is out of date`);
+					});
+					if (handle) rulesWatchers.set(key, handle);
+				} catch (error) {
+					deps.log(`rules watch: cannot watch ${path}: ${error instanceof Error ? error.message : String(error)}`);
+				}
+			}
+		};
+		pi.on("session_start", (event: any, ctx: any) => { syncRulesWatches(contextPathsFrom(event, ctx)); });
+		pi.on("before_agent_start", (event: any, ctx: any) => { syncRulesWatches(contextPathsFrom(event, ctx)); });
 		pi.on("session_shutdown", () => {
-			for (const handle of rulesWatchers) {
-				try { handle.close(); } catch { /* already gone */ }
-			}
-			rulesWatchers = [];
+			for (const key of [...rulesWatchers.keys()]) closeRulesWatcher(key);
 		});
-		pi.on("context", async () => { rulesLook("a conversation another handler rewrote", true); });
-		// Row 1.3 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives, on the reader's word of 2026-11-29:
-		// an invalidated prompt cache is the right price for the right rules text. pi asks this hook before each refresh
-		// with its own decision filled in (dist/core/cache-warmer.d.ts), and the answer here is one field: stop warming
-		// a prompt whose rules text no longer matches what this extension holds.
+		
+		// An invalidated prompt cache is the right price for the right rules text. The decision reads the same
+		// complete set as the request guard; a local AGENTS.md cannot be left out of that comparison.
 		pi.on("cache_warming_decision", async (_event: any) => {
-			let block = "";
-			try { block = markedRulesBlock(deps); } catch { block = ""; }
+			const block = freshRulesBlock();
 			if (block === "" || carriedBlock === block) return undefined;
-			deps.log("cache warming: the standing rules moved since the block this run was met with; the out-of-date prompt is not kept warm (cache_warming_decision answered stop)");
+			deps.log("cache warming: the standing rules moved since the blocks this run was met with; the out-of-date prompt is not kept warm (cache_warming_decision answered stop)");
 			return { action: "stop" };
 		});
-		// Rows 1.1-1.2 of compaction-leaves-the-summary-to-its-writer stand here instead of a subscription: no
-		// session_before_compact handler answers any more. The stub this change measured on 2026-12-11 won every
-		// compaction scanned on this machine and replaced the writer's summary - pi-vcc's structured summary among
-		// them - with a chain of copies of the block. The summary stands as its writer wrote it, and the carry below
-		// puts the block back after any summary that holds none, whoever wrote the summary (rows 2.1-2.2: the handler
-		// answers from the saved summary alone - the fromExtension skip left an extension's summary without the block,
-		// measured with pi-vcc on this machine, and the mark check is the whole answer).
+		
+		// A compaction summary is never rewritten. Each fresh watched block is restored as its own entry only when
+		// the summary does not already carry a block naming that same file. Thus a summary with no marks receives
+		// the complete set, and a summary with one mark does not receive a second copy of that file.
 		pi.on("session_compact", async (event: any, ctx: any) => {
-			const block = markedRulesBlock(deps);
-			if (block === "") return undefined;
-			const carried = event && event.compactionEntry && carriesRulesMark(event.compactionEntry.summary);
-			if (carried) return undefined;
-			const host = ctx && ctx.pi;
+			const blocks = markedWatchedRulesBlocks(deps, rulesContextPaths);
+			if (blocks.length === 0) return undefined;
+			const summary = String(event && event.compactionEntry && event.compactionEntry.summary || "");
+			const summaryFiles = markedBlocksOf(summary).map((entry) => entry.file).filter((file) => file !== "");
+			const missing = blocks.filter((block) => {
+				const file = blockFileOf(block);
+				return file === "" || !summaryFiles.some((held) => held === file);
+			});
+			if (missing.length === 0) return undefined;
+			const host = ctx && (ctx.pi || ctx);
 			if (!host || typeof host.sendMessage !== "function") {
-				deps.log("rules carry: the session hands no pi of its own, so the block cannot be injected after a summary that holds no block");
+				deps.log("rules carry: the session hands no pi of its own, so the missing rules blocks cannot be injected after a compaction summary");
 				return undefined;
 			}
-			host.sendMessage({ customType: "workbench-rules", content: block, display: false, details: { reason: String((event && event.reason) || "compact"), injectedAfter: "a compaction summary carrying no rules block" } }, { triggerTurn: false });
-			deps.log("rules carry: the compaction summary left no block behind, so " + block.length + " characters of standing rules were injected as their own entry");
+			for (const block of missing) {
+				await host.sendMessage({ customType: "workbench-rules", content: block, display: false, details: { reason: String((event && event.reason) || "compact"), file: blockFileOf(block), injectedAfter: "a compaction summary" } }, { triggerTurn: false });
+			}
+			deps.log(`rules carry: restored ${missing.length} watched rules block(s) after a compaction summary`);
+			return undefined;
 		});
 		pi.on("agent_end", async () => {
 			if (carrier.examined === 0) return;
 			deps.log("rules carrier: examined " + carrier.examined + ", rewritten " + carrier.rewritten + ", already right " + carrier.right);
 			carrier.examined = 0; carrier.rewritten = 0; carrier.right = 0;
 		});
-		// Row 1.5: pi lets a handler inspect or replace the payload of a request that is about to be sent
-		// (docs/extensions.md, before_provider_request), and a payload's system text is one text built from named sections,
-		// so only the machine_rules block is rewritten and the sections standing beside it are left alone. Once per
-		// change: the flag is cleared when the rewrite is done, and a run whose rules never moved sends the payload it was
-		// given, untouched.
+		
+		// The request guard is the last boundary before the provider. It always offers the complete live set, so a
+		// request that arrived without a section is guarded too, and a changed local file is carried by the next request.
 		pi.on("before_provider_request", async (event: any) => {
-			// Row 1.1 of the-standing-rules-stand-in-every-request-the-run-sends: the reading is held, and every
-			// request is answered from it - replaced where a rules section stands, added where none stands. The flag that
-			// once gated this hook says only that a rule moved, and a request that arrived with no rules in it needed
-			// the same text whether or not anything had moved.
-			// Row 1.1 of the-rules-are-carried-by-the-prompt-mechanisms-pi-gives: this hook is the guard for a request
-			// that carries no rules section. The section carries the marked block, so a request met at its start answers
-			// "unchanged" here and no request is rewritten for nothing.
-			// Row 1.3 of rules-carry-routes-and-machine-rules-stand-alone: the request guard is handed the block of
-			// every watched rules text, so each one is rewritten where it stands instead of a fresh text appended
-			// beside a block that already carries it.
 			let fresh = "";
-			try { fresh = [markedRulesBlock(deps), markedMachineRulesBlock(deps)].filter((block) => block !== "").join("\n\n"); } catch { fresh = ""; }
+			try { fresh = markedWatchedRulesBlocks(deps, rulesContextPaths).join("\n\n"); } catch { fresh = ""; }
 			if (fresh === "") return undefined;
-					const rewritten = payloadWithRules(event && event.payload, fresh);
+			const rewritten = payloadWithRules(event && event.payload, fresh);
 			if (!rewritten.patched) return undefined;
 			work.rulesOutOfDate = false;
-			// What was rewritten is worth one line. On 2026-11-27 the rewrite was followed three times in a row by the
-			// provider answering that the request carried no messages, and the line written then named only how long the
-			// rules text was - it could not say which part of the payload it had touched or what the payload still held.
-			// Row 1.2 of moved-rules-reach-the-request-a-run-actually-sends adds the other half: a reading of a live
-			// session showed that a probe standing on this same hook sees the payload before this rewrite runs, so the
-			// line has to say what the instruction text was, what it became, and whether a piece of the moved rule
-			// stands in it now.
 			const instructionsAfter = systemTextOfPayload(rewritten.payload);
 			const probe = movedTextProbe(work.rulesMovedEntries, work.rulesMovedText);
 			const movedStands = probe !== "" && instructionsAfter.found && instructionsAfter.text.includes(probe);
-							deps.log(`rules carry: the request this run is sending was rewritten with the live rules text (${rewritten.action} in its ${rewritten.where} part; ${work.rulesMoved && work.rulesMoved.length ? "rules moved: " + work.rulesMoved.join(", ") : "no rule had moved since the last reading"}; ${movedStands ? "it now carries the moved text" : (probe === "" ? "nothing had moved to carry" : "the moved text was not found in it")})`);
-			// Row 1.1 of a-changed-rules-file-rebuilds-context-and-prompt: that a rule moved is a fact this
-			// rewrite spends. It says what the request now carries; it is not a thing the run is told, and
-			// nothing keeps it standing for a later boundary.
+			deps.log(`rules carry: the request this run is sending was rewritten with the live rules text (${rewritten.action} in its ${rewritten.where} part; ${work.rulesMoved && work.rulesMoved.length ? "rules moved: " + work.rulesMoved.join(", ") : "no rule had moved since the last reading"}; ${movedStands ? "it now carries the moved text" : (probe === "" ? "nothing had moved to carry" : "the moved text was not found in it")})`);
 			work.rulesMovedEntries = null;
 			work.rulesMovedText = null;
 			work.rulesMoved = null;
-			// Row 2.2 of a-rules-rewrite-hands-back-a-wrapper-not-a-request: pi assigns the value a handler returns
-			// AS the payload (dist/core/extensions/runner.js, emitBeforeProviderRequest: currentPayload =
-			// handlerResult), so the answer to this hook is the request itself. An answer shaped { payload: ... }
-			// replaces the request with a one-field object carrying no messages and no model of its own, and the
-			// provider answers that the request carried no messages: four runs of this machine ended that way on
-			// 2026-11-27 and 2026-11-28, each in the same second as the line above.
+			// Pi assigns this handler's return as the payload itself, never as a { payload } wrapper.
 			return rewritten.payload;
 		});
 		// Rows 1.2-1.3 of a-run-is-told-the-skills-it-chose: the same section mechanism, used to state which of the
@@ -5867,135 +3350,7 @@ export default function activate(pi: PiHost, injected?: Partial<Deps>) {
 		// rules and skill sections so the text it composes carries what those handlers read; the forced text replaces the
 		// whole prompt, and an empty rules text forces nothing (units/workbench/standing-prompt.js).
 		const standingPrompt = standingPromptReplacement(deps);
-		pi.on("before_agent_start", async (event: any) => { await standingPrompt(event); });
-		const brief = workBriefing(deps, work);
-		pi.on("before_agent_start", async (event: any, ctx: any) => {
-			// Row 3.1 of work-resumes-on-the-readers-word: a run begun by the human side of this conversation lifts a
-			// rest the agent declared on his own judgement. pi runs this hook only from _prepareRun, the one place a
-			// prompt begins a run (dist/core/agent-session.js:1552), and a continuation the loop asked for does not go
-			// through it - measured 2026-11-17 at 10:06:50, where the pushed turn wrote no briefing and no reminder -
-			// so a turn the loop asked for cannot be mistaken for his word.
-			const promptText = event && event.messageType === "user" && typeof event.prompt === "string" ? String(event.prompt).trim() : "";
-			// A prompt the harness wrote is not his word, and a rest the agent set on its own judgement stands through
-			// it: the tag names whose hand opened the run.
-			const words = promptText.startsWith(HARNESS_PROMPT_TAG) ? "" : promptText;
-			// A run begins: whatever the last one declared about its own end stops being true of this one.
-			work.declaredRest = false;
-			// Row 4.3: a run that did not come from the reader leaves a rest standing, and that is the answer - but it
-			// is the answer the journal has to give, because the same silence hides the five checks that can stop a
-			// clearing over a message that did come from him.
-			let cleared: { change: string; state: string; reason: string; set_by: string; left_row: string } | null = null;
-			if (words === "") {
-				restStanding(deps, work, {
-					project: (ctx && ctx.cwd) || "",
-					why: "this run is not a reader message (messageType \"" + String((event && event.messageType) || "none") + "\", promptChars="
-						+ (typeof (event && event.prompt) === "string" ? String(event.prompt).length : 0) + ")"
-						+ (promptText.startsWith(HARNESS_PROMPT_TAG)
-							? " - the prompt begins with the harness tag \"" + HARNESS_PROMPT_TAG
-							+ "\", which is how this bridge names the prompts it writes itself, so the clearing answers to the reader's words and not to this one"
-							: ""),
-				});
-			}
-			else {
-				cleared = clearAgentRest(deps, work, { project: (ctx && ctx.cwd) || "", session: sessionName(deps, ctx) });
-			}
-			const handed = brief({ project: (ctx && ctx.cwd) || "", cleared: cleared });
-			return handed ? { message: handed } : undefined;
-		});
-		// The loop that keeps a run at its change: pi's final actionable boundary, where a handler may append
-		// entries and ask for one further turn. pi's docs warn that an unconditional `continue: true` "can create
-		// an endless loop", and they are right - so the decision belongs to the state of the work and its record,
-		// and every hand names the one call that ends the pushing. An aborted run never reaches this boundary:
-		// pi goes from agent_end to agent_settled, skipping it (docs, the lifecycle diagram).
-		// Row 5.4 of work-resumes-on-the-readers-word: the boundary a run ends on is named, not assumed. pi's
-		// lifecycle draws agent_end, then the actionable agent_before_settle, then agent_settled, and its docs say an
-		// aborted run goes from agent_end straight to agent_settled, skipping the middle one. Which of the three
-		// reaches this extension for a run the bridge drove is a line to read rather than a claim to reason out, so
-		// each settle event writes one arrival line at the entry of its handler, before its guards: a reading of one
-		// pid's window then says which arrived, and a missing line means the event never came. Without these lines a
-		// quiet run and an undelivered boundary look identical in the journal, which is how this question stayed open
-		// for three hours of a session holding an active goal.
-		pi.on("agent_end", async (_event: any) => {
-			deps.log("openspec-settle: agent_end reached");
-			// Row 1.1 of run-ending-policy-belongs-to-the-extension: the run says what it reached, into the
-			// record the agent keeps. pi hands this boundary the run's own messages (docs/extensions.md:
-			// event.messages are the messages of that low-level run), so the measurement is made while the
-			// words are still here, and the entry that carries it outlives the process that writes it.
-			// Row 2.2 of bridge-tools-and-session-handoff: the statement of how this run ended is written by the
-			// bridge unit, which subscribes its own agent_end boundary for it. What stays here is the arrival
-			// line, which is what this unit's settle probe reads.
-		});
-		const push = boundaryContinue(deps, work);
-		pi.on("agent_before_settle", async (event: any, ctx: any) => {
-			deps.log("openspec-settle: agent_before_settle reached");
-			// Row 5.3 of work-resumes-on-the-readers-word: this handler used to end itself on pi's flag before it
-			// read the state of the work. Measured 2026-11-17 at 09:43:52 (pid 2112596, one bridge-driven turn): the
-			// arrival lines for agent_end, agent_before_settle and agent_settled all came in the same second, so the
-			// boundary is delivered; and pi computes canContinue from the context before the boundary's drafts, then
-			// re-checks it after they are committed. The entry this loop appends is a custom_message, which is what
-			// makes the context runnable - so pi's first flag is a fact to carry in the line, and the decision belongs
-			// to the work and its record. A real refusal from pi is still reported by pi itself, in its own words.
-			const got = await push({
-				project: (ctx && ctx.cwd) || "",
-				change: work.heldChange,
-				messages: (event && event.context && event.context.contextMessages) || [],
-				piClosesOption: !!(event && event.context && event.context.canContinue === false),
-			});
-			// Row 2 of the-analysis-run-and-the-readers-words-are-kernel-work: a change this session archived is
-			// offered at this same boundary, because the offer is a thing the reader has to be told and this is the
-			// last moment a run can still be asked to say it. The mark is spent when the offer is handed, so the ask
-			// below is one turn per archive and cannot repeat itself.
-			// Row 1.1 of measures-of-a-run-wait-for-the-readers-word, the reader's word of 2026-12-01: a settle or an
-			// archive boundary hands no reading over the run's rules and writes no journal line about handing one. The
-			// nothing at this boundary reaches for a standing reading; an analysis the reader opened reads the run's own record.
-			// The archive mark is spent at the first boundary that stands after it (row 1.1 of
-			// no-analysis-is-offered-to-a-run-unasked): nothing else consumes it now.
-			if (work.archives.length > 0) work.archives = [];
-			const added: Record<string, unknown>[] = [];
-			if (got.kind === "continue" && got.entry) added.push(got.entry);
-			if (added.length === 0) return undefined;
-			// The decider writes the one line this decision deserves; the handler adds nothing else, so a quiet run
-			// leaves one line, a pushing run leaves one line naming the row it handed, and an archive leaves no offer at all.
-			return { entries: [...((event && event.entries) || []), ...added], continue: true };
-		});
-		// The unfinished-work tell of the-goal-asks-an-interruption-reason-before-a-run-ends is
-		// bounded per user turn: a new user turn and a new session clear its counter. The counter
-		// survives the guard removal (row D2 of remove-the-thought-loop-guard).
-		let unfinishedTells = 0;
-		pi.on("input", async () => { unfinishedTells = 0; });
-		pi.on("session_start", async () => { unfinishedTells = 0; });
-		pi.on("agent_settled", (event: any, ctx: any) => {
-			// The arrival line is written here too: agent_end reached, agent_before_settle not reached and
-			// agent_settled reached is the shape of a run pi ended as aborted, and it is only readable if all three
-			// events speak when they come.
-			deps.log("openspec-settle: agent_settled reached");
-			// Row 7.3 of work-resumes-on-the-readers-word: this is where a run is known to have ended without the
-			// session naming a stop, so it is where the mark belongs. The restart ask below is untouched by it.
-			const mark = markUnannouncedEnd(deps, work, { project: (ctx && ctx.cwd) || "", aborted: !!(event && event.aborted) });
-		// Row 1 of the-goal-asks-an-interruption-reason-before-a-run-ends, under the reader's word of
-		// 2026-12-12: the goal must not let a run end with open rows unless it names an interruption reason,
-		// and a report or an answer to the reader is not one. The mark of an end the session did not name
-		// now tells the ending agent too: the work is not finished, the row it was left on, and that ending
-		// owes an interruption reason. The tell is bounded per user turn so a run that keeps ending
-		// without working is not carried forever.
-		if (mark && unfinishedTells < UNFINISHED_TELL_CAP) {
-			unfinishedTells += 1;
-			const host = pi as unknown as { sendMessage?: (message: unknown, options: unknown) => void };
-			if (typeof host.sendMessage === "function") {
-				const words = "The work is not finished: row " + (mark.row || "?") + " is open under an active goal. A run does not end with open rows unless it names an interruption reason - a report or an answer to the reader is not one. Carry the work on from where it stopped.";
-				try {
-					host.sendMessage({ customType: "workbench-work-not-finished", content: words, display: true }, { triggerTurn: true, deliverAs: "followUp" });
-				} catch (err) {
-					deps.log("openspec-work-unfinished: the telling message could not be delivered: " + String(err));
-				}
-			} else {
-				deps.log("openspec-work-unfinished: this harness offers no sendMessage, so the ending agent was not told");
-			}
-		}
-			// Row 2.1 of bridge-tools-and-session-handoff: the armed host-restart ask used to make its one shutdown
-			// request here. The ask and its request now stand together in the bridge unit, which subscribes its own
-			// agent_settled handler for it; this handler keeps only the mark of an end the session did not name.
-		});
+		pi.on("before_agent_start", async (event: any, ctx: any) => { await standingPrompt(event, ctx); });
 	}
 }
 
@@ -6035,7 +3390,7 @@ function sourceSuffixOf(word: string): string {
 	return SOURCE_SUFFIXES.includes(suffix) ? suffix : "";
 }
 
-// One notice per step, then the same step runs: the pointer with a memory the OpenSpec shell leak already uses.
+// One notice per step, then the same step runs: the pointer with a memory the shell leak already uses.
 // A guard that reads a step can be wrong about it, so what it says is said beside a call that ran rather than in
 // front of a call it stopped: the reader's word of 2026-11-20 (in the proposal of guards-declare-instead-of-
 // refusing) is that this side does not block a tool call, and a call the model makes that we did not want means the

@@ -2,12 +2,12 @@
 
 ```text
 units/workbench/index.ts          the extension pi loads (the manifest names it; nothing else loads twice)
-units/workbench/*.js              the verb tables and support the entry point imports
+units/workbench/*.js              support modules the entry point imports
 units/workbench/*.test.mjs        the suite
-skills/                           the pipeline skills the package carries
+skills/                           the skills the package carries
 rules/                            the catalogue the installer writes, and the lines it retires
 docs/                             the documentation the README points to
-openspec/                         this repository's own OpenSpec root
+openspec/                         native OpenSpec planning records owned by the CLI
 install-extension.sh              the full stand-up
 install-settings.mjs              the three settings the script door stands on
 ```

@@ -4,7 +4,7 @@
 // Red first (2026-12-02, before the code): the machine answers no place reading.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { foreignPlaceReadingOf } from "./openspec-core.js";
+import { foreignPlaceReadingOf } from "./core-helpers.js";
 
 const ROUTES = [{ skill: "appeal-to-the-reader", file: "/p/skills/appeal-to-the-reader/SKILL.md", rulesText: "/agent/MACHINE_RULES.md", situation: "an appeal to the reader - a report or a question" }];
 const PACKAGES = [{ id: "other-agent", skillsDir: "/agent/packages/other-agent/skills", names: ["ask-the-master"] }];

@@ -1,0 +1,52 @@
+{
+  "goal": {
+    "state": "active",
+    "reason": "armed by his approval of explore: Применяй",
+    "at": "2026-12-24",
+    "set_at": "2026-12-24T07:22:26Z",
+    "set_by": "the reader",
+    "holder": "01a29a0c-29ea-772f-9ec4-a4fe09d56035",
+    "left_row": "",
+    "unfinished_at": "",
+    "unfinished_row": "",
+    "history": []
+  },
+  "tasks": {
+    "4.2": {
+      "files": [],
+      "notes": [
+        "vcc_recall, current session lineage, read 2026-12-24: entries #7045 and #7049 showed the reader-instruction-routing spec edit and sync belonged to earlier correct-openspec-boundary work; used only to classify the pre-existing diff-check warning."
+      ]
+    },
+    "3.4": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/surface-audit.test.mjs"
+      ],
+      "notes": []
+    },
+    "3.5": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/surface-audit-variants.test.mjs"
+      ],
+      "notes": []
+    },
+    "3.6": {
+      "files": [
+        "units/workbench/index.ts",
+        "units/workbench/surface-audit.test.mjs"
+      ],
+      "notes": []
+    }
+  },
+  "stages": {
+    "explore": {
+      "state": "approved",
+      "at": "2026-12-24",
+      "set_at": "2026-12-24T07:22:26Z",
+      "set_by": "the reader",
+      "reason": "Применяй"
+    }
+  }
+}

@@ -19,31 +19,30 @@ The package manages what a long session loses from attention:
 - The skill tree routes by rule lines: only the route lines reach the system prompt, and a body is opened on
   demand, so the prompt does not grow with the catalogue.
 - We store procedures, not memory: a run needs no memory if it knows how to act. The facts live in artifacts -
-  the openspec notes, the journal, the rules texts, the commits - and the skills and rules carry the procedure to
+  the native OpenSpec notes, the journal, the rules texts, the commits - and the skills and rules carry the procedure to
   find them.
 - Minimalism and self-sufficiency: one core and the layers on it - no external memory service, no model routing,
   no subagent fleet, no persona, no fork of pi.
 
-The working layers sit on top of the core: the OpenSpec planning pipeline whose open change holds the run until its
-archive, guards over written work, background steps and the journal. They are layers, not the core: the package
-loads without an OpenSpec root and the standing context still stands.
+The working layers sit on top of the core: the guards over written work, the background steps and the journal.
+They are layers, not the core: the package loads without a planning root and the standing context still stands.
 
 ## How the rules stand
 
 Two texts at the agent home - the reader's own `RULES.md` and the machine's `MACHINE_RULES.md` - and a replaced
 system prompt that carries them and nothing else the harness would contribute. The machine text is a catalogue of
 the situations a run meets: one line names one situation and the one entry skill that carries it, by the full path
-of the file the run opens. The built-in rules carry five situations - writing code, a step that outlives one turn,
-a tool review, the placement of an instruction, and any research. A rule moves through `agent_rules` at the
+of the file the run opens. The built-in rules carry six situations - writing code, a step that outlives one turn,
+a tool review, the placement of an instruction, any research, and a surface audit. A rule moves through `agent_rules` at the
 reader's word, and the text is watched on disk: an edit reaches the running session without a restart.
 
-The two texts, the catalogue shape, the five built-in rules and the lifecycle: [docs/rules.md](docs/rules.md).
+The two texts, the catalogue shape, the six built-in rules and the lifecycle: [docs/rules.md](docs/rules.md).
 
 ## How the skill tree stands
 
 One situation carries one entry skill; the skills under an entry skill are reached through the body that names
-them, by the full path of its file. The shipped skills: `working-with-code` (the code router), `openspec-entry`
-(the planning stages), `long-steps-go-to-the-background`, `review-agent-tools`, `review-a-change`, `test-driven`,
+them, by the full path of its file. The shipped skills: `working-with-code` (the code router),
+`audit-surface` (the read-only surface audit), `long-steps-go-to-the-background`, `review-agent-tools`, `review-a-change`, `test-driven`,
 `research-and-analysis`, `place-the-instruction` and `build-the-skill-graph` (growing the graph itself). A body
 over the bound splits into children; the graph is built and grown through `build-the-skill-graph`.
 
@@ -52,9 +51,9 @@ The full table and the shape of the tree: [docs/skills.md](docs/skills.md).
 ## The tools a run works through
 
 The script door `codemode` and the persistent repl runtimes it rides live in the companion package `pi-stategate`,
-which stands with this one or alone. Here `find_tool` is the finding door for a tool the session was not shown; one
-`openspec` tool carries every read, write and lifecycle call of the planning pipeline; `agent_files` and
-`agent_rules` stand over the machine's own installed surface; the `python` tool is registered by the companion `pi-stategate` when it is installed, not by this package; and `bg_start`,
+which stands with this one or alone. Here `find_tool` is the finding door for a tool the session was not shown; `agent_files` and
+`agent_rules` stand over the machine's own installed surface; OpenSpec procedure belongs to the native CLI and its
+reader-owned skills, not to a workbench tool; the `python` tool is registered by the companion `pi-stategate` when it is installed, not by this package; and `bg_start`,
 `bg_status`, `bg_take`, `bg_stop` carry a step that outlives one turn.
 
 The whole surface: [docs/tools.md](docs/tools.md).
@@ -101,8 +100,8 @@ lines, and the skill files those lines name. A new pi process is what loads a pa
 extensions and skills a machine loads.
 
 Requirements: a build of pi that loads package-declared extensions; `bun` for the tests and the standing measures;
-Node.js for the installer's settings script. OpenSpec is not required: where a repository holds no OpenSpec root
-the `openspec` tool answers that there is no root here and creates nothing.
+Node.js for the installer's settings script. The native OpenSpec CLI is external to this package and is not
+required for its core rules, skills or audit.
 
 ## Where the rest stands
 

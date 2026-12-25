@@ -19,12 +19,12 @@ const FIXTURE_HOME = join(tmpdir(), "standing-routes-home");
 const DOOR_LINE = "- **The door to a tool the run was not shown.** await tools.find_tool({ query }) answers one tool or names bash; await searchTools(query, { limit }) answers a capped list; describeTool(name) answers one declaration; ALL_TOOLS is read last.";
 
 const MACHINE_ROUTES = [
-	"- **What a run works with.** Open the entry skill openspec-pipeline at " + join(FIXTURE_HOME, "skills", "openspec-pipeline", "SKILL.md") + "; the skills under it are named there.",
+	"- **What a run works with.** Open the entry skill example-pipeline at " + join(FIXTURE_HOME, "skills", "example-pipeline", "SKILL.md") + "; the skills under it are named there.",
 	"- **A step longer than one turn.** Open the entry skill long-steps-go-to-the-background at " + join(FIXTURE_HOME, "skills", "long-steps-go-to-the-background", "SKILL.md") + ".",
 	DOOR_LINE,
 ].join("\n");
 
-const SHIPPED_SKILLS = ["openspec-pipeline", "long-steps-go-to-the-background", "unused-skill-one", "unused-skill-two", "unused-skill-three", "unused-skill-four", "unused-skill-five", "unused-skill-six", "unused-skill-seven", "unused-skill-eight", "unused-skill-nine"];
+const SHIPPED_SKILLS = ["example-pipeline", "long-steps-go-to-the-background", "unused-skill-one", "unused-skill-two", "unused-skill-three", "unused-skill-four", "unused-skill-five", "unused-skill-six", "unused-skill-seven", "unused-skill-eight", "unused-skill-nine"];
 
 function machineOf(machineRules) {
 	const home = FIXTURE_HOME;
@@ -46,9 +46,9 @@ test("the standing text carries a route line naming one entry skill with its fil
 	const outcome = await standingPromptReplacement(deps)(event);
 	const text = String(event.systemPromptOptions.forceSystemPrompt || "");
 	assert.equal(outcome, "forced", "no standing text was composed: " + JSON.stringify({ outcome, logs: deps.logs }));
-	assert.ok(text.includes("skills/openspec-pipeline/SKILL.md"), "the route line naming the entry skill is not in the standing text: " + text.slice(0, 400));
+	assert.ok(text.includes("skills/example-pipeline/SKILL.md"), "the route line naming the entry skill is not in the standing text: " + text.slice(0, 400));
 	assert.ok(text.includes("skills/long-steps-go-to-the-background/SKILL.md"), "the second route line is missing: " + text.slice(0, 400));
-	assert.ok(text.includes(join(home, "skills", "openspec-pipeline", "SKILL.md")), "the route names a skill without the path of the file the run opens: " + text.slice(0, 400));
+	assert.ok(text.includes(join(home, "skills", "example-pipeline", "SKILL.md")), "the route names a skill without the path of the file the run opens: " + text.slice(0, 400));
 	assert.ok(text.includes("What a run works with."), "the standing text does not carry the machine's own route line, only a path: " + text.slice(0, 400));
 	assert.ok(!text.includes("These are the skills this machine ships"), "the plain skill list still stands in the standing text: " + text.slice(0, 400));
 });
@@ -58,7 +58,7 @@ test("no line of the standing text lists the installed skills it was handed", as
 	await standingPromptReplacement(deps)(event);
 	const text = String(event.systemPromptOptions.forceSystemPrompt || "");
 	const listed = SHIPPED_SKILLS.filter((name) => text.includes(name));
-	const routes = ["openspec-pipeline", "long-steps-go-to-the-background"];
+	const routes = ["example-pipeline", "long-steps-go-to-the-background"];
 	const extra = listed.filter((name) => !routes.includes(name));
 	assert.deepEqual(extra, [], "the standing text still composes a line per installed skill: " + extra.join(", "));
 });
@@ -66,8 +66,8 @@ test("no line of the standing text lists the installed skills it was handed", as
 
 test("two route lines naming two entry skills for one situation are named, not carried quietly", async () => {
 	const doubled = [
-		"- **OpenSpec work.** Open the entry skill openspec at " + join(FIXTURE_HOME, "skills", "openspec", "SKILL.md") + ".",
-		"- **OpenSpec work.** Open the entry skill openspec-pipeline at " + join(FIXTURE_HOME, "skills", "openspec-pipeline", "SKILL.md") + ".",
+		"- **Example work.** Open the entry skill example at " + join(FIXTURE_HOME, "skills", "example", "SKILL.md") + ".",
+		"- **Example work.** Open the entry skill example-pipeline at " + join(FIXTURE_HOME, "skills", "example-pipeline", "SKILL.md") + ".",
 	].join("\n");
 	const { deps, event, logs: logsOf } = machineOf(doubled);
 	await standingPromptReplacement(deps)(event);
@@ -75,8 +75,8 @@ test("two route lines naming two entry skills for one situation are named, not c
 	// Row 3.1 of the-standing-text-holds-only-rules-and-machine-rules: the two lines stand where they were read from,
 	// and the machine says the duplication instead of carrying it quietly.
 	assert.ok(logsOf.some((line) => /named by two route lines/i.test(String(line))), "the machine carried two route lines for one situation without saying so: " + logsOf.join(" | "));
-	assert.ok(text.includes("OpenSpec work."), "a route line of the machine rules text is missing from the standing text: " + text.slice(0, 600));
-	assert.ok(text.includes(join(FIXTURE_HOME, "skills", "openspec", "SKILL.md")) && text.includes(join(FIXTURE_HOME, "skills", "openspec-pipeline", "SKILL.md")), "the composition dropped one of the two lines naming one situation: " + text.slice(0, 600));
+	assert.ok(text.includes("Example work."), "a route line of the machine rules text is missing from the standing text: " + text.slice(0, 600));
+	assert.ok(text.includes(join(FIXTURE_HOME, "skills", "example", "SKILL.md")) && text.includes(join(FIXTURE_HOME, "skills", "example-pipeline", "SKILL.md")), "the composition dropped one of the two lines naming one situation: " + text.slice(0, 600));
 });
 
 test("a machine whose rules text names no route says so plainly", async () => {

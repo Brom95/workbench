@@ -54,37 +54,18 @@ test("the unit's own sources carry no name borrowed from the bridge (1.3)", () =
 });
 
 test("a setting name the machine still carries under the bridge's prefix is reported, not ignored (1.5)", async () => {
-	const mod = await import("./index.ts");
-	const warn = mod.legacySettingWarnings;
-	assert.equal(typeof warn, "function", "index.ts must answer legacySettingWarnings(env), which names a setting the unit no longer reads");
-	const env = { PIBOT_OPENSPEC_TTL_MS: "60000", PIBOT_SELF_RESTART_WINDOW_MS: "900000" };
-	const lines = warn(env);
-	assert.equal(lines.length, 2, "two legacy names are set, so two are reported: " + JSON.stringify(lines));
-	for (const line of lines) assert.match(line, /PIBOT_[A-Z_]+/);
-	assert.ok(lines.some((line) => /WORKBENCH_OPENSPEC_TTL_MS/.test(line)), "the report names the new name beside the old one: " + lines.join(" | "));
-	const both = { WORKBENCH_OPENSPEC_TTL_MS: "60000", PIBOT_OPENSPEC_TTL_MS: "60000" };
-	assert.deepEqual(warn(both), [], "the name the unit reads is set too, so the old one is not a silent loss: " + JSON.stringify(warn(both)));
-	assert.deepEqual(warn({}), [], "nothing set, nothing reported");
-});
-
-test("the state file the old path wrote is moved, and the move says where (1.5)", async () => {
-	const mod = await import("./index.ts");
-	const move = mod.legacyStateFileMove;
-	assert.equal(typeof move, "function", "index.ts must answer legacyStateFileMove(oldPath, newPath)");
-	const dir = mkdtempSync(join(tmpdir(), "state-move-"));
-	try {
-		const oldPath = join(dir, "pibot", "openspec-tool-state.json");
-		mkdirSync(join(dir, "pibot"), { recursive: true });
-		writeFileSync(oldPath, JSON.stringify({ at: 1, tag: "v2.2.0" }));
-		const newPath = join(dir, "pi-workbench", "openspec-tool-state.json");
-		assert.equal(mod.legacyStateFileFor(newPath), oldPath, "the old path is read off the one this process was given, so a test that injects a path moves its own file: " + mod.legacyStateFileFor(newPath));
-		const line = move(oldPath, newPath);
-		assert(line, "a state file standing at the old path must be moved, and the move reported");
-		assert.match(line, /pibot[\s\S]*pi-workbench/);
-		assert.ok(!existsSync(oldPath), "the old path must not keep a copy the unit no longer reads: " + oldPath);
-		assert.equal(readFileSync(newPath, "utf8"), JSON.stringify({ at: 1, tag: "v2.2.0" }), "the record moves with its contents");
-		assert.equal(move(oldPath, newPath), "", "nothing at the old path, nothing moved");
-	} finally {
-		rmSync(dir, { recursive: true, force: true });
-	}
+const mod = await import("./index.ts");
+const warn = mod.legacySettingWarnings;
+assert.equal(typeof warn, "function", "index.ts must answer legacySettingWarnings(env)");
+const env = {
+PIBOT_SURFACE_READING_TIMEOUT_MS: "60000",
+PIBOT_SELF_RESTART_WINDOW_MS: "900000",
+};
+const lines = warn(env);
+assert.equal(lines.length, 2, "two legacy names are set, so two are reported: " + JSON.stringify(lines));
+for (const line of lines) assert.match(line, /PIBOT_[A-Z_]+/);
+assert.ok(lines.some((line) => /WORKBENCH_SURFACE_READING_TIMEOUT_MS/.test(line)), "the report names the new name beside the old one: " + lines.join(" | "));
+const both = { WORKBENCH_SURFACE_READING_TIMEOUT_MS: "60000", PIBOT_SURFACE_READING_TIMEOUT_MS: "60000" };
+assert.deepEqual(warn(both), [], "the name the unit reads is set too, so the old one is not a silent loss: " + JSON.stringify(warn(both)));
+assert.deepEqual(warn({}), [], "nothing set, nothing reported");
 });

@@ -42,7 +42,7 @@ the graph holds and the moments that move it.
 - **The criterion for a top-level line.** A situation takes a top-level route line when the run meets it as a
   concern of its own, outside any meta-skill's work - a question that needs evidence, a step longer than one turn,
   a review of the tool surface, a rule to place. A situation that is a step inside one meta-skill's work takes a
-  routing row in that meta-skill's body, not a line of its own: working an OpenSpec change is a step of code work,
+  routing row in that meta-skill's body, not a line of its own: working a planned change is a step of code work,
   so it stands under working-with-code.
 - **Cycles.** A skill may route to another that routes back. The routes are a lookup of situation to skill, not a
   recursion: a run opens the skill for the situation it is in and descends, it does not walk the cycle in one turn.

@@ -51,7 +51,7 @@ function hostFixture(registeredNames) {
 	};
 	const deps = makeDeps({ log: (m) => logs.push(String(m)) });
 	activate(pi, deps);
-	return { pi, handlers, seen, logs, declaredNow: () => declared.slice(), outside: mkdtempSync(join(tmpdir(), "no-openspec-root-")) };
+	return { pi, handlers, seen, logs, declaredNow: () => declared.slice(), outside: mkdtempSync(join(tmpdir(), "no-planning-root-")) };
 }
 
 async function startRun(f) {

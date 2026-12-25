@@ -57,11 +57,14 @@ test("the installer writes the extension into the agent home as a package and re
 	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
 	const manifest = JSON.parse(readFileSync(join(s.pkg, "package.json"), "utf8"));
 	assert((manifest.pi.extensions || []).some((p) => String(p).includes("units/workbench/index.ts")), "the installed manifest names no entry point: " + JSON.stringify(manifest.pi));
-	for (const rel of ["units/workbench/index.ts", "units/workbench/openspec-core.js"]) {
+	for (const rel of ["units/workbench/index.ts", "units/workbench/core-helpers.js", "units/workbench/skill-call-pairs.js"]) {
 		assert(existsSync(join(s.pkg, rel)), "the installed package holds no " + rel + ": " + ran.stdout);
 	}
 	assert(!existsSync(join(s.pkg, "rules", "machine-rules.md")), "the installed package ships a rules text of its own while the machine's rules stand in one file at the agent home: " + join(s.pkg, "rules", "machine-rules.md"));
-	assert(existsSync(join(s.pkg, "skills", "openspec-entry", "SKILL.md")), "the installed package holds none of the skills its manifest declares: " + ran.stdout);
+	assert(existsSync(join(s.pkg, "skills", "working-with-code", "SKILL.md")), "the installed package holds none of the skills its manifest declares: " + ran.stdout);
+	assert(!existsSync(join(s.pkg, "skills", "openspec-entry", "SKILL.md")), "the retired OpenSpec entry skill is still installed: " + ran.stdout);
+	assert(existsSync(join(s.pkg, "skills", "audit-surface", "SKILL.md")), "the installed package does not carry the audit-surface entry skill: " + ran.stdout);
+	assert((manifest.files || []).includes("skills") && (manifest.pi.skills || []).includes("./skills"), "the package manifest does not declare the skills directory input");
 	const lines = readFileSync(s.record, "utf8").trim().split("\n");
 	assert(lines.length >= 7, "the record names too few of the files this installer wrote: " + lines.length);
 	assert(lines.every((l) => String(l.split("\t")[2] || "").startsWith(CHECKOUT)), "a record line names no source in this checkout: " + lines.join(" | "));
@@ -74,9 +77,10 @@ test("the installed copy loads and registers the tools this repository ships (3.
 	const mod = await import(join(s.pkg, "units", "workbench", "index.ts"));
 	const tools = mod.buildTools(mod.makeDeps(), mod.makeWorkState());
 	const names = tools.map((t) => t.name);
-	for (const want of ["openspec", "openspec", "openspec", "agent_files"]) {
+	for (const want of ["agent_files", "agent_rules", "find_tool"]) {
 		assert(names.includes(want), "the installed copy answers no " + want + "; it answers: " + names.join(", "));
 	}
+	assert(!names.includes("openspec"), "the installed copy still registers the retired OpenSpec tool: " + names.join(", "));
 	// The installed copy reads the one rules file the machine owns. Nothing is shipped to seed it: the rules a machine
 	// runs on are written by that machine.
 	const rulesHome = join(s.dir, "rules-home");
@@ -110,11 +114,11 @@ test("a checkout declaration is removed, and a machine that keeps it is not call
 test("the check answers what differs, and a copy somebody else edited is kept until --force (3.1)", () => {
 	const s = agentScratch();
 	assert.equal(runExt([], s).status, 0);
-	const edited = join(s.pkg, "units", "workbench", "openspec-core.js");
+	const edited = join(s.pkg, "units", "workbench", "core-helpers.js");
 	writeFileSync(edited, "fixed in the installed copy by a run\n");
 	const check = runExt(["--check"], s);
 	assert.notEqual(check.status, 0, "a copy that is not what this repository ships did not fail the check: " + check.stdout);
-	assert(check.stdout.includes("differs") && check.stdout.includes("openspec-core.js"), "the differing file is not named: " + check.stdout);
+	assert(check.stdout.includes("differs") && check.stdout.includes("core-helpers.js"), "the differing file is not named: " + check.stdout);
 	assert(readFileSync(edited, "utf8").includes("fixed in the installed copy"), "the check wrote over a copy it only reported on");
 	const plain = runExt([], s);
 	assert.notEqual(plain.status, 0, "an install over an edited copy ran without being told to: " + plain.stdout);
@@ -151,7 +155,7 @@ test("an empty directory a retired name leaves behind is removed, and a declared
 	assert.equal(ran.status, 0, ran.stdout + ran.stderr);
 	assert(!existsSync(retiredSkill), "the empty directory a retired skill name leaves behind still stands: " + ran.stdout);
 	assert(!existsSync(join(s.pkg, "measure")), "the empty directory a retired measure name leaves behind still stands: " + ran.stdout);
-	assert(existsSync(join(s.pkg, "skills", "openspec-entry", "SKILL.md")), "a declared directory was taken with the empty one: " + ran.stdout);
+	assert(existsSync(join(s.pkg, "skills", "working-with-code", "SKILL.md")), "a declared directory was taken with the empty one: " + ran.stdout);
 	rmSync(s.dir, { recursive: true, force: true });
 });
 

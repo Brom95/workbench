@@ -9,7 +9,7 @@ The conventions of this repository, read by a run that works code in this checko
 - **Self-sufficiency.** The package stands on pi and the reader's machine alone: no external memory service, no
   model routing, no subagent fleet, no persona, no fork of pi.
 - **Procedures, not memory.** We store procedures, not memory: a run needs no memory if it knows how to act. The
-  facts live in artifacts - the openspec notes, the journal, the rules texts, the commits - and the skills and
+  facts live in artifacts - the native OpenSpec notes, the journal, the rules texts, the commits - and the skills and
   rules carry the procedure to find them.
 
 ## How the instruction files stand

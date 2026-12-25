@@ -44,7 +44,7 @@ test("with no stategate installed the workbench registers no tool named codemode
 
 test("the workbench's own tools register and answer with no stategate present", () => {
 	const f = hostFixture();
-	for (const own of ["openspec", "agent_files", "agent_rules", "find_tool"]) {
+	for (const own of ["agent_files", "agent_rules", "find_tool"]) {
 		assert.ok(f.names.includes(own), "the workbench no longer registers " + own + "; it holds: " + f.names.join(", "));
 	}
 });

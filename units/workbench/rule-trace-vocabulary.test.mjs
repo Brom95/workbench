@@ -55,8 +55,8 @@ function ruleList(texts) {
 /** A planted trace: two shell steps that repeat a tool's work, one edit that followed a read. */
 function plantedEvents() {
 	return [
-		{ traceKind: "shell-repeats-a-tool", breach: true, detail: "grep -n goal openspec/changes/a-store/tasks.md" },
-		{ traceKind: "shell-repeats-a-tool", breach: true, detail: "openspec list" },
+		{ traceKind: "shell-repeats-a-tool", breach: true, detail: "grep -n goal src/example.txt" },
+		{ traceKind: "shell-repeats-a-tool", breach: true, detail: "cat src/example.txt" },
 		{ traceKind: "edit-after-read", breach: false, detail: "" },
 	];
 }
@@ -93,8 +93,8 @@ test("the reading answers both wordings with the same trace and the same counts 
 		assert.equal(answer.breaches, 2, "rule " + answer.number + " counts " + answer.breaches + " breaches, not the two planted shell steps");
 		assert.equal(answer.traces, 2, "rule " + answer.number + " counts " + answer.traces + " traces, not the two planted shell steps");
 		assert.deepEqual(answer.examples, [
-			"grep -n goal openspec/changes/a-store/tasks.md",
-			"openspec list",
+			"grep -n goal src/example.txt",
+			"cat src/example.txt",
 		], "rule " + answer.number + " quotes " + JSON.stringify(answer.examples));
 		assert(answer.traceNamed === answers[0].traceNamed, "the three wordings were answered with different traces: " + JSON.stringify(answers.map((a) => a.traceNamed)));
 	});

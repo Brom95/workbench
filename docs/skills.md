@@ -18,8 +18,8 @@ carries one entry skill, and the skills beside an entry skill are reached throug
 
 | Skill | What it carries |
 | --- | --- |
+| `audit-surface` | the sequential read-only audit pipeline and explicit approval handoff |
 | `working-with-code` | the entry router for code work - the order a run walks before it writes, what it must not cut for brevity, and the table that names which skill to open for which situation |
-| `openspec-entry` | the OpenSpec stages - explore, propose, apply, sync, archive - routed to the native stage skills `openspec update` generates |
 | `long-steps-go-to-the-background` | a step that outlives one turn runs as a background session of its own, read when it lands, never polled |
 | `review-agent-tools` | the review and writing standards a tool this repository adds to the agent's own session stands on |
 | `review-a-change` | a change judged before it merges across correctness, readability, architecture, security and performance |

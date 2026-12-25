@@ -21,8 +21,9 @@ should hold, a step of a procedure a skill states - and has to decide the home i
 ## What following it consists of
 
 Weigh the homes an instruction can live in, name the one home the sentence chose with the fact the choice was
-read from, say when the sentence belongs to a skill body instead of a rules text, and write it by the hand its
-home names - the rules tool for a rules text, the change that carries the skill for a body.
+read from, and write it by the hand its home names. Reader-owned files - `AGENTS.md`, `RULES.md`, reader-owned
+skills, and other reader-owned text - are edited directly without the planned-change procedure or tests. Machine-owned skills, rules,
+installers, code, and behavior use the change pipeline.
 
 ## What the machine's rules are made of
 
@@ -67,17 +68,19 @@ The reader's own text and the machine's are held to the same shape. The list the
    rule. The answer names the skill file by the path a run opens and the sentence that body would have carried;
    no rules sentence is written.
 4. **The change of the repository the work belongs to** - how one checkout is worked: its build, its tests, the
-   shape of its commits. That is work, not a standing rule, and it is worked as an OpenSpec change there.
+   shape of its commits. Machine-owned skills, rules, installers, code, and behavior use the repository's
+   planned-change procedure; reader-owned configuration and documentation are edited directly.
 
 When a sentence could belong to two homes at once, nothing is written and both readings are named.
 
 ## The writing
 
-- A standing rule is written by the rules tool, not by an OpenSpec tool: `agent_rules { action: "write", target, rule }`,
+- A standing rule is written by the rules tool: `agent_rules { action: "write", target, rule }`,
   where `target` is one of `machine`, `user` or `project` (the reader's word of 2026-12-05), and an optional `path`
   names the checkout when the working root holds several projects. The tool refuses a rule sentence inside a skill file.
-- A rule sentence is never written into a skill file. A skill body moves through the change that carries it, so it
-  arrives as a row of a change and not as an appended line.
+- A rule sentence is never written into a skill file by the rules tool. A machine-owned skill body moves through
+  the change that carries it; reader-owned configuration and documentation are edited directly without the
+  planned-change procedure or tests.
 - The answer of a write names the home it chose and the fact the choice was read from. If a rules text was chosen
   over a skill, the answer names the skill it passed over, or says that no skill of the machine carries the
   situation.

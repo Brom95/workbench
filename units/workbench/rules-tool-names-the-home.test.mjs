@@ -2,18 +2,18 @@
 // instruction can live in and names the one it chose with the fact the choice was read from.
 import { test } from "node:test";
 import assert from "node:assert";
-import { ruleHomeReadingOf } from "./openspec-core.js";
+import { ruleHomeReadingOf } from "./core-helpers.js";
 
 const SKILLS = [
 	{ name: "appeal-to-the-reader", file: "/machine/packages/pi-workbench/skills/appeal-to-the-reader/SKILL.md" },
-	{ name: "openspec-entry", file: "/machine/packages/pi-workbench/skills/openspec-entry/SKILL.md" },
+	{ name: "working-with-code", file: "/machine/packages/pi-workbench/skills/working-with-code/SKILL.md" },
 ];
 
 test("a rule for a situation an entry skill carries chooses the skill and names its path (3.1)", () => {
-	const said = ruleHomeReadingOf("The order of an OpenSpec change's steps is read through the skill openspec-entry", "", SKILLS);
+	const said = ruleHomeReadingOf("The order of code work is read through the skill working-with-code", "", SKILLS);
 	assert.equal(said.home, "skill", "the answer chose " + said.home);
-	assert.equal(said.path, "/machine/packages/pi-workbench/skills/openspec-entry/SKILL.md", "the answer names " + said.path);
-	assert.equal(said.sentence, "The order of an OpenSpec change's steps is read through the skill openspec-entry", "the answer carries no sentence the skill body would carry: " + said.sentence);
+	assert.equal(said.path, "/machine/packages/pi-workbench/skills/working-with-code/SKILL.md", "the answer names " + said.path);
+	assert.equal(said.sentence, "The order of code work is read through the skill working-with-code", "the answer carries no sentence the skill body would carry: " + said.sentence);
 });
 
 test("a rule about one repository chooses that file and names the call that named it (3.1)", () => {

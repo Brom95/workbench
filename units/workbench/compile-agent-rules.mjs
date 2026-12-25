@@ -1,15 +1,18 @@
-// Row 1.2 of the-rules-file-is-one-file-in-the-agent-home: the compile the reader asked for on 2026-11-27 - the
-// rules text the machine keeps under its state home and the text it appends to every run are folded into the one
-// file at the agent home, ~/.pi/agent/RULES.md, and the originals are removed.
+// The old compile command is retired with the RULES.md mechanism. It remains only as a read-only diagnostic for
+// legacy state-home text; reader AGENTS files and legacy RULES.md are never compile inputs or removal targets.
 //
 // Run: bun run units/workbench/compile-agent-rules.mjs            (says what it would fold, writes nothing outside
 //      the compiled file)
-//      bun run units/workbench/compile-agent-rules.mjs --remove-originals
+//      --remove-originals is refused: migration requires reader approval and the audit, not this command.
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { compileRulesText, liveRulesPathOf, otherGlobalRulesTextsOf } from "./kernel.js";
 import { makeDeps } from "./index.ts";
 
 const removeOriginals = process.argv.includes("--remove-originals");
+if (removeOriginals) {
+	console.error("the legacy compile no longer removes originals: reader AGENTS.md and RULES.md migration requires the audit and explicit reader approval; nothing was written");
+	process.exit(2);
+}
 const deps = makeDeps({});
 const live = liveRulesPathOf(deps);
 const base = existsSync(live) ? readFileSync(live, "utf8") : "";

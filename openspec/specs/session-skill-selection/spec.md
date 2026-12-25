@@ -5,20 +5,6 @@ States, at the start of every run, which of the machine's skills carry the work 
 
 ## Requirements
 
-### Requirement: The session is told which of the machine's skills carry its work
-
-The extension MUST state the machine's skills in the standing rules text as routes: a line names one situation and the entry skill that carries it, with the path of the file the run opens. The standing text MUST NOT compose a list of every skill, MUST NOT name a second skill for the same situation, and MUST NOT remove a skill from what the session can reach.
-
-#### Scenario: A session starts on a change
-
-- **WHEN** a run begins in a project holding an active change
-- **THEN** the standing text carries the route line for that work with the entry skill and its file path, and every skill of the machine remains openable by a name a route or that entry skill gives
-
-#### Scenario: A session starts where the machine's skills carry nothing
-
-- **WHEN** a run begins in a directory that holds no OpenSpec root, or in a root with no active change
-- **THEN** the standing text carries no route line, and every skill the machine holds remains openable by its named path
-
 ### Requirement: Telling which skills carry the work removes no skill and leans on no list the harness composes
 
 The statement of which skills carry the work MUST NOT remove a skill from what the session can reach, and it MUST NOT depend on a skill list the harness composes. When the run's prompt hands the extension no skills section at all, the machine's own log names that the choice could not be made for that run.
@@ -162,7 +148,7 @@ The machine SHALL carry one named table pairing each of its skills with the call
 
 ### Requirement: A code-work route line names the entry skill and its exclusions
 
-The standing rules text SHALL carry one route line for code work the run undertakes, naming the entry skill `working-with-code` and the full path of its file. The line SHALL cover reading, changing, generating or deleting code in a project, deciding whether a piece of work is a code change, and working an OpenSpec change. The line SHALL carry the exclusions: a step that only runs an existing command, reads a file to answer a question, or measures the machine's records does not open the skill.
+The standing rules text SHALL carry one route line for code work the run undertakes, naming the entry skill `working-with-code` and the full path of its file. The line SHALL cover reading, changing, generating or deleting code in a project, and deciding whether a piece of work is a code change. The line SHALL carry the exclusions: a step that only runs an existing command, reads a file to answer a question, or measures the machine's records does not open the skill.
 
 #### Scenario: A code-work route opens the entry skill
 
@@ -173,3 +159,12 @@ The standing rules text SHALL carry one route line for code work the run underta
 
 - **WHEN** a step only runs an existing command, reads a file to answer a question, or measures the machine's records
 - **THEN** the route line does not send the run to `working-with-code`, and the skill is not opened for that step
+
+### Requirement: The session states routes only for work the machine owns
+
+The extension MUST state the machine's skills in the standing rules text as routes: a line names one situation and the entry skill that carries it, with the path of the file the run opens. The standing text MUST NOT compose a list of every skill, MUST NOT name a second skill for the same situation, and MUST NOT remove a skill from what the session can reach.
+
+#### Scenario: A session starts where no route applies
+
+- **WHEN** a run begins in a directory that holds no routed work
+- **THEN** the standing text carries no route line, and every skill the machine holds remains openable by its named path

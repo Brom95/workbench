@@ -22,11 +22,11 @@ skill; the skills under an entry skill are named by its own body with their path
 A line stating the steps of a procedure the named body already carries is not written in the rules: it stands in
 that body, and the body moves through a change.
 
-The built-in rules the installer writes carry five situations:
+The built-in rules the installer writes carry six situations:
 
 - **Any code work the run undertakes** - `working-with-code`: reading, changing, generating or deleting code in a project,
-  deciding whether work is a code change, and working an OpenSpec change open the skill before the reading that serves the
-  change or any code is written. A step that only runs an existing command, reads a file to answer a question, or measures
+  deciding whether work is a code change open the skill before the reading that serves the change or any code is
+  written. A step that only runs an existing command, reads a file to answer a question, or measures
   the machine's records does not open it; the skill body carries the order, the brevity rules and the skill table.
 - **A step that needs more time than one turn answers** - `long-steps-go-to-the-background`: the step runs as a
   background session of its own, read when it lands, never polled.
@@ -36,6 +36,8 @@ The built-in rules the installer writes carry five situations:
   belongs.
 - **Any research the run works** - `research-and-analysis`: the investigation order - hypotheses before the
   search, sources read whole, confidence from evidence, named stops.
+- **An audit of the workbench surface** - `audit-surface`: the sequential read-only audit and the explicit approval
+  handoff for its proposals.
 
 Beside the catalogue the machine text carries the lines a run needs at the step of calling a tool: the bounds of
 the script the call is made from, the call that reads a file, and the finding answer for a tool the session was

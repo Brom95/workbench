@@ -33,7 +33,7 @@ function machine() {
 	mkdirSync(workUnit, { recursive: true });
 	mkdirSync(translUnit, { recursive: true });
 	writeFileSync(join(bridgeUnit, "index.ts"), "export default function r(pi) { pi.registerTool({ name: \"ask_user_question\" }); }\n");
-	writeFileSync(join(workUnit, "index.ts"), "export default function r(pi) { pi.registerTool({ name: \"openspec_read\" }); }\n");
+	writeFileSync(join(workUnit, "index.ts"), "export default function r(pi) { pi.registerTool({ name: \"example_read\" }); }\n");
 	writeFileSync(join(translUnit, "index.ts"), "export default function r(pi) { pi.registerTool({ name: \"translation\" }); }\n");
 	writeFileSync(join(agent, "packages", "bridge-package", "package.json"), MANIFEST_BRIDGE);
 	writeFileSync(join(repos, "pi-workbench", "package.json"), MANIFEST_WORKBENCH);
@@ -61,7 +61,7 @@ test("the counts read the declared package the composing extension stands in and
 		sessionToolInventory: () => ({
 			registered: [
 				{ name: "ask_user_question", exposure: "declared", source: join(m.bridgeUnit, "index.ts") },
-				{ name: "openspec", exposure: "deferred", source: join(m.workUnit, "index.ts") },
+				{ name: "example", exposure: "deferred", source: join(m.workUnit, "index.ts") },
 				{ name: "translation", exposure: "declared", source: join(m.translUnit, "index.ts") },
 			],
 			declared: ["ask_user_question", "translation"],
@@ -92,7 +92,7 @@ test("a declared npm package names no unit of this repository (3.1)", async () =
 		sessionToolInventory: () => ({
 			registered: [
 				{ name: "ask_user_question", exposure: "declared", source: join(m.bridgeUnit, "index.ts") },
-				{ name: "openspec", exposure: "deferred", source: join(m.workUnit, "index.ts") },
+				{ name: "example", exposure: "deferred", source: join(m.workUnit, "index.ts") },
 				{ name: "translation", exposure: "declared", source: join(m.translUnit, "index.ts") },
 				{ name: "ast_grep_search", exposure: "declared", source: join(lensDir, "index.ts") },
 			],

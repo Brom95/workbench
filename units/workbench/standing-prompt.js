@@ -3,72 +3,64 @@
 // working directory are written here or reach the run nowhere. Codemode and repl call-shape text belongs to
 // pi-stategate; this file composes neither variant.
 //
-// The rules part keeps the mark the rules unit writes (kernel.js, RULES_MARK_OPEN and RULES_MARK_CLOSE), because a
-// rule that moved mid-session reaches the run through the payload patch of before_provider_request, and that patch
-// finds the block by its mark.
+// Every watched AGENTS.md and MACHINE_RULES.md has its own marked block. Pi's project_context is inventory, not a
+// second copy of those blocks: the forced prompt is composed from the live watched files only.
 
-import { join } from "node:path";
-import { markedRulesBlock, markedMachineRulesBlock, routeDuplicatesOf, rulesReadingsOf, skillRoutesOf, skillsListedFor } from "./kernel.js";
+import { markedWatchedRulesBlocks, routeDuplicatesOf, rulesReadingsOf, skillDirectoriesOf, skillRoutesOf, skillsListedFor } from "./kernel.js";
 
 // The whole greeting. An empty rules text composes nothing: the machine leaves the prompt to the harness, which is
-// the rollback path design.md row 2 keeps.
+// the rollback path design.md row 2 keeps. The marked blocks are the rules section; no heading is added beside them.
 export function composeStandingPrompt(input) {
-	const rulesText = String(((input && input.rulesText) || "")).trim();
+	const rulesText = String((input && input.rulesText) || "").trim();
 	if (rulesText === "") return "";
-	const parts = ["## Rules", rulesText];
+	const parts = [rulesText];
 	const cwd = String((input && input.cwd) || "");
 	if (cwd !== "") parts.push("Working directory: " + cwd);
 	return parts.join("\n\n");
 }
 
-// The run-start handler: compose, then force. The composition reads the held rules reading, so it costs no second
-// reading of the rules file.
+// The run-start handler: compose every watched block, then force. The composition reads the held readings, so it
+// costs no second reading of a rules file that has not changed.
 export function standingPromptReplacement(deps) {
-	return async (event) => {
+	return async (event, ctx) => {
 		const options = event && event.systemPromptOptions;
 		if (!options || typeof options !== "object") return "skipped: no prompt options in the event";
-		let rulesBlock = "";
-		let machineBlock = "";
-		let machineText = "";
+		const contextPaths = [];
+		const addContextPath = (file) => {
+			const path = String(file && file.path !== undefined ? file.path : file || "");
+			if (path !== "") contextPaths.push(path);
+		};
+		for (const file of options.contextFiles || []) addContextPath(file);
+		for (const file of (options.projectContext && options.projectContext.contextFiles) || []) addContextPath(file);
+		for (const file of (ctx && ctx.contextFiles) || []) addContextPath(file);
+		for (const file of (ctx && ctx.projectContext && ctx.projectContext.contextFiles) || []) addContextPath(file);
+		let watchedBlocks = [];
+		let readings = { readerTexts: [], watched: [], machine: { text: "", livePath: "" } };
 		try {
-			rulesBlock = markedRulesBlock(deps);
+			watchedBlocks = markedWatchedRulesBlocks(deps, contextPaths);
+			readings = rulesReadingsOf(deps, contextPaths);
 		} catch {
-			rulesBlock = "";
+			watchedBlocks = [];
 		}
-		let readerText = "";
-		let readerPath = "";
-		let machinePath = "";
-		try {
-			const readings = rulesReadingsOf(deps);
-			machineText = readings.machine.text;
-			machinePath = String(readings.machine.livePath || "");
-			readerText = readings.reader.text;
-			readerPath = String(readings.reader.livePath || "");
-			machineBlock = markedMachineRulesBlock(deps);
-		} catch {
-			machineBlock = "";
+		const listed = skillsListedFor(deps, skillDirectoriesOf(deps));
+		const routes = [];
+		for (const reading of readings.watched || []) {
+			routes.push(...skillRoutesOf(reading.text, listed).map((route) => ({ ...route, rulesText: reading.livePath })));
 		}
-		const dirs = [join(String(deps.agentHome()), "skills")];
-		if (typeof deps.sourceRoot === "function") {
-			try { dirs.push(join(String(deps.sourceRoot()), "skills")); } catch { /* the agent home alone is enough */ }
-		}
-		const listed = skillsListedFor(deps, dirs);
-		const routes = skillRoutesOf(machineText, listed).map((route) => ({ ...route, rulesText: machinePath }))
-			.concat(skillRoutesOf(readerText, listed).map((route) => ({ ...route, rulesText: readerPath })));
 		const duplicates = routeDuplicatesOf(routes);
 		if (duplicates.length > 0) {
-			deps.log("standing prompt: " + duplicates.length + " situation(s) named by two route lines - " + duplicates.map((dupe) => dupe.situation + ": " + dupe.lines.map((line, index) => line + " (from " + (dupe.rulesTexts && dupe.rulesTexts[index] ? dupe.rulesTexts[index] : "the machine rules text") + ")")).join(" | "));
+			deps.log("standing prompt: " + duplicates.length + " situation(s) named by two route lines - " + duplicates.map((dupe) => dupe.situation + ": " + dupe.lines.map((line, index) => line + " (from " + (dupe.rulesTexts && dupe.rulesTexts[index] ? dupe.rulesTexts[index] : "a watched rules text") + ")")).join(" | "));
 		}
 		const text = composeStandingPrompt({
-			rulesText: [rulesBlock, machineBlock].filter((block) => block !== "").join("\n\n"),
-			cwd: options.cwd,
+			rulesText: watchedBlocks.join("\n\n"),
+			cwd: options.cwd || (typeof deps.cwd === "function" ? deps.cwd() : ""),
 		});
 		if (text === "") {
 			deps.log("standing prompt: nothing composed, the harness prompt stands");
 			return "skipped: nothing to compose";
 		}
 		options.forceSystemPrompt = text;
-		deps.log("standing prompt: forced " + text.length + " characters as the whole system prompt, " + rulesBlock.length + " of them the rules block");
+		deps.log("standing prompt: forced " + text.length + " characters as the whole system prompt, " + watchedBlocks.join("\n\n").length + " of them watched rules blocks");
 		return "forced";
 	};
 }
